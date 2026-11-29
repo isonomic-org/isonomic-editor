@@ -19,6 +19,9 @@ use ui::assets::Assets;
 use ui::{AppContext as _, Bounds, HeadlessAppContext, WindowBounds, WindowOptions, px, size};
 
 const FRAMES: usize = 200;
+/// How many top-level blocks the saved top holds: more than a window
+/// of this height shows.
+const TOP_BLOCKS: usize = 60;
 
 fn document(blocks: usize) -> String {
     let mut out = String::new();
@@ -57,7 +60,7 @@ fn main() -> ExitCode {
         ui::init(cx);
         editor_gpui::init(cx);
     });
-    let options = WindowOptions {
+    let options = || WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds {
             origin: Default::default(),
             size: size(px(900.), px(1200.)),
@@ -71,11 +74,13 @@ fn main() -> ExitCode {
     // state and draw the first frame on it.
     let text = document(blocks);
     let started = Instant::now();
-    let saved = cx.update(|cx| {
+    let (saved, top) = cx.update(|cx| {
         let state = cx.new(|cx| EditorState::from_markdown(&text, 1, cx));
-        state.read(cx).save()
+        let state = state.read(cx);
+        (state.save(), state.save_top(TOP_BLOCKS))
     });
     let Ok(saved) = saved else { return ExitCode::FAILURE };
+    let preview = saved.clone();
     let imported = started.elapsed();
 
     let started = Instant::now();
@@ -86,7 +91,7 @@ fn main() -> ExitCode {
     let reading = started.elapsed();
     let mut made = None;
     let opened = cx.update(|cx| {
-        ui::open_window(options, cx, |_, cx| {
+        ui::open_window(options(), cx, |_, cx| {
             let state = cx.new(|_| read);
             made = Some(state.clone());
             cx.new(|cx| EditorView::new(state, cx))
@@ -114,6 +119,46 @@ fn main() -> ExitCode {
         ms(reading + drawing),
         ms(reading),
         ms(drawing)
+    );
+
+    // The same, shown first from the saved top and then swapped for the
+    // whole document once it is read.
+    let started = Instant::now();
+    let Ok(shown) = EditorState::preview(&top, 4) else { return ExitCode::FAILURE };
+    let reading_top = started.elapsed();
+    let opened = cx.update(|cx| {
+        ui::open_window(options(), cx, |_, cx| {
+            let state = cx.new(|_| shown);
+            cx.new(|cx| EditorView::new(state, cx))
+        })
+    });
+    let Ok((top_window, top_view)) = opened else { return ExitCode::FAILURE };
+    let drawing_top = Instant::now();
+    if cx.update_window(top_window, |_, window, cx| window.draw(cx).clear(cx)).is_err() {
+        return ExitCode::FAILURE;
+    }
+    let drawing_top = drawing_top.elapsed();
+    let Ok(Ok(whole)) = std::thread::spawn(move || EditorState::open(&preview, 5)).join() else {
+        return ExitCode::FAILURE;
+    };
+    let swapping = Instant::now();
+    let swapped = cx.update_window(top_window, |_, window, cx| {
+        let whole = cx.new(|_| whole);
+        top_view.update(cx, |view, cx| view.set_state(whole, cx));
+        window.draw(cx).clear(cx);
+    });
+    if swapped.is_err() {
+        return ExitCode::FAILURE;
+    }
+    let swapping = swapping.elapsed();
+    println!(
+        "first screen from the saved top       {:>6.1} ms to the first frame ({TOP_BLOCKS} blocks: \
+         {:.1} ms reading, {:.1} ms drawing); swapping in the whole document takes {:.1} ms of \
+         the drawing thread",
+        ms(reading_top + drawing_top),
+        ms(reading_top),
+        ms(drawing_top),
+        ms(swapping)
     );
 
     // Type in the middle of the document, one character a frame.
