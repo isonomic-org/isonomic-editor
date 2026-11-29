@@ -110,9 +110,16 @@ pub fn block_to_json(doc: &Document, block: &Block) -> Value {
 
 /// The canonical form: object keys sorted, arrays in document order.
 pub fn to_json(doc: &Document) -> Value {
+    to_json_head(doc, usize::MAX)
+}
+
+/// The canonical form of the first `blocks` top-level blocks and
+/// everything under them: a document of its own, read by [`from_json`].
+pub fn to_json_head(doc: &Document, blocks: usize) -> Value {
     let blocks: Vec<Value> = doc
         .root()
         .iter()
+        .take(blocks)
         .filter_map(|id| doc.get(*id))
         .map(|block| block_value(doc, block))
         .collect();

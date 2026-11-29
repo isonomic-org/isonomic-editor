@@ -68,19 +68,12 @@ pub struct EditorView {
     /// A selection whose head sits at the end of the line above a wrap,
     /// where End put it. Any other selection drops it.
     pub(crate) upstream: Option<Selection>,
-    _observe: Subscription,
+    pub(crate) _observe: Subscription,
 }
 
 impl EditorView {
     pub fn new(state: Entity<EditorState>, cx: &mut Context<Self>) -> Self {
-        let observe = cx.observe(&state, |this, state, cx| {
-            if this.upstream.as_ref() != Some(state.read(cx).selection()) {
-                this.upstream = None;
-            }
-            // Any change shows the caret and starts its blink over.
-            this.restart_blink(cx);
-            cx.notify();
-        });
+        let observe = Self::watch(&state, cx);
         Self {
             state,
             focus: cx.focus_handle(),

@@ -35,6 +35,9 @@ pub struct EditorState {
     composing: Option<(BlockId, Range<usize>)>,
     pub(crate) menu: Option<InsertMenu>,
     pub(crate) find: Option<Find>,
+    /// A preview shown while the whole document loads: it moves the
+    /// selection but changes nothing.
+    pub(crate) read_only: bool,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -71,6 +74,7 @@ impl EditorState {
             composing: None,
             menu: None,
             find: None,
+            read_only: false,
         };
         state.settle();
         state
@@ -181,7 +185,7 @@ impl EditorState {
 
     /// Applies a command's transaction. `false` when it did not apply.
     pub(crate) fn run(&mut self, tx: Option<Transaction>, cx: &mut Context<Self>) -> bool {
-        let Some(tx) = tx else { return false };
+        let Some(tx) = tx.filter(|_| !self.read_only) else { return false };
         if self.store.apply(&tx, Some(&self.selection)).is_err() {
             return false;
         }
@@ -262,6 +266,9 @@ impl EditorState {
     }
 
     pub fn undo(&mut self, cx: &mut Context<Self>) {
+        if self.read_only {
+            return;
+        }
         if let Some(undone) = self.store.undo() {
             self.selection = undone.selection.unwrap_or_else(|| self.selection.clone());
             self.settle();
@@ -270,6 +277,9 @@ impl EditorState {
     }
 
     pub fn redo(&mut self, cx: &mut Context<Self>) {
+        if self.read_only {
+            return;
+        }
         if let Some(redone) = self.store.redo() {
             self.selection = redone.selection.unwrap_or_else(|| self.selection.clone());
             self.settle();
