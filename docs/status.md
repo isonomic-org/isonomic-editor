@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-11-29: R1 and R3 are met by the component library
+
+- R3 (building a custom inline node from code) is met: `InlineNode::custom(MarkdownNode::new(name, data))` is public at the pinned revision, with the node's fallback text set by `MarkdownNode::text`. Mentions, dates and inline equations can be built on it.
+- R1 is met in its second form: the geometry takes a caret with an affinity (`Caret`, `CaretAffinity`), and `position_for_caret` draws an upstream caret at the end of the upper line of a wrap; `caret_for_position` keeps the line that was hit. The editor does not use it yet, so End still rests one character short of a wrap. Holding an affinity on the selection's head and passing it to the geometry is editor work, now on the queue.
+- Both are removed from `docs/requests.md`. No code changed.
+
 ## 2026-11-29: underlines and strikes available from the component library
 
 - `crates/ui` now pins the component library at `9e466808`, its main later on 29 November. The faster backend's packages stay at 0.1.14, as in the library's own lock file.
