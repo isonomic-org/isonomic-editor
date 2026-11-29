@@ -1,9 +1,37 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use editor_model::{Content, Document, Intent, Mark, MarkKind, Op, Selection, Transaction};
+use std::ops::Range;
+
+use editor_model::{
+    BlockId, Content, Document, Intent, Mark, MarkKind, Op, Selection, Transaction,
+};
 
 use crate::build::{block_ranges, content};
+
+fn covers(doc: &Document, ranges: &[(BlockId, Range<usize>)], kind: MarkKind) -> bool {
+    ranges.iter().all(|(id, range)| match content(doc, *id) {
+        Some(Content::Inline(inline)) => inline.range_has(range.clone(), kind),
+        _ => false,
+    })
+}
+
+/// The text the selection covers in blocks that hold marks.
+fn marked_ranges(doc: &Document, selection: &Selection) -> Vec<(BlockId, Range<usize>)> {
+    block_ranges(doc, selection)
+        .into_iter()
+        .filter(|(id, range)| {
+            range.start < range.end && matches!(content(doc, *id), Some(Content::Inline(_)))
+        })
+        .collect()
+}
+
+/// Whether all of the selected text has the mark, which is when
+/// [`toggle_mark`] would take it away. A caret has none.
+pub fn selection_has(doc: &Document, selection: &Selection, kind: MarkKind) -> bool {
+    let ranges = marked_ranges(doc, selection);
+    !ranges.is_empty() && covers(doc, &ranges, kind)
+}
 
 /// Adds the mark to the selected text, or removes it when all of the
 /// selection already has it. A caret selects nothing, so there is
@@ -14,19 +42,11 @@ pub fn toggle_mark(
     kind: MarkKind,
     value: Option<&str>,
 ) -> Option<Transaction> {
-    let ranges: Vec<_> = block_ranges(doc, selection)
-        .into_iter()
-        .filter(|(id, range)| {
-            range.start < range.end && matches!(content(doc, *id), Some(Content::Inline(_)))
-        })
-        .collect();
+    let ranges = marked_ranges(doc, selection);
     if ranges.is_empty() {
         return None;
     }
-    let all = ranges.iter().all(|(id, range)| match content(doc, *id) {
-        Some(Content::Inline(inline)) => inline.range_has(range.clone(), kind),
-        _ => false,
-    });
+    let all = covers(doc, &ranges, kind);
     let remove = all && (value.is_none() || !kind.has_value());
     let mut tx = Transaction::new(Intent::Command).select(selection.clone());
     for (id, range) in ranges {

@@ -19,7 +19,7 @@ mod text;
 
 pub use build::block_ranges as selection_ranges;
 pub use find::find_text;
-pub use marks::{set_link, toggle_mark};
+pub use marks::{selection_has, set_link, toggle_mark};
 pub use menu::{MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
 pub use normalize::normalize;
 pub use paste::{copy_fragment, duplicate_blocks, insert_block, insert_fragment};

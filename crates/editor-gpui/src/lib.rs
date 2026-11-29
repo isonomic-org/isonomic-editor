@@ -29,6 +29,7 @@ mod open;
 mod rows;
 mod state;
 mod surface;
+mod toolbar;
 mod units;
 mod view;
 
@@ -38,6 +39,7 @@ pub use find::Find;
 pub use link::openable;
 pub use menu::InsertMenu;
 pub use state::{EditorEvent, EditorState};
+pub use toolbar::{FORMAT_BUTTONS, FormatButton};
 pub use view::EditorView;
 
 /// Registers the editor's key bindings. Call once at start-up.

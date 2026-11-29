@@ -436,6 +436,7 @@ impl Render for EditorView {
             .child(surface)
             .children(self.render_menu(window, cx))
             .children(self.render_block_menu(cx))
+            .children(self.render_format_toolbar(window, cx))
             .child(
                 div()
                     .absolute()
