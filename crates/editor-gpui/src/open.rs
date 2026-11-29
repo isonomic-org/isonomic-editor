@@ -6,15 +6,20 @@
 //! Reading a long document back takes many frames' worth of time, so
 //! a host that is already drawing opens with [`EditorState::load`],
 //! which reads on another thread and hands the state over when it is
-//! whole.
+//! whole. To show something meanwhile, the host also saves the top of
+//! the document with [`EditorState::save_top`], shows it at once with
+//! [`EditorState::preview`], and swaps the whole state in with
+//! [`EditorView::set_state`] when it is read.
 
 use std::sync::Arc;
 
 use editor_blocks::{normalizer, standard_registry};
+use editor_formats::FormatError;
+use editor_model::{Intent, Limits, Selection, Transaction};
 use editor_store::{Store, StoreError};
-use ui::{App, AppContext as _, Entity, Task};
+use ui::{App, AppContext as _, Context, Entity, Subscription, Task};
 
-use crate::EditorState;
+use crate::{EditorState, EditorView};
 
 impl EditorState {
     /// The document and its history as bytes, for [`EditorState::open`]
@@ -41,6 +46,75 @@ impl EditorState {
         cx.spawn(async move |cx| {
             let store = reading.await?;
             Ok(cx.new(|_| Self::over(store)))
+        })
+    }
+}
+
+impl EditorState {
+    /// The first `blocks` top-level blocks and what is under them, as
+    /// the canonical JSON, for [`EditorState::preview`]. A host saves it
+    /// beside the document; a screenful is a few dozen blocks.
+    pub fn save_top(&self, blocks: usize) -> String {
+        editor_formats::to_json_head(&self.snapshot(), blocks).to_string()
+    }
+
+    /// A state that shows the blocks a saved top holds and changes
+    /// nothing: the selection moves, and edits, undo and redo are
+    /// refused. Blocks keep their IDs, so a selection carries over to
+    /// the whole document.
+    pub fn preview(top: &str, replica: u64) -> Result<Self, FormatError> {
+        let registry = Arc::new(standard_registry());
+        let doc = editor_formats::from_json(top, registry.clone(), Limits::default())?;
+        let mut store = Store::new(registry, replica);
+        store.set_normalizer(normalizer());
+        let tx = Transaction { ops: doc.insert_ops(), selection: None, intent: Intent::Command };
+        store.apply(&tx, None).map_err(|error| FormatError::Syntax(error.to_string()))?;
+        let mut state = Self::over(store);
+        state.read_only = true;
+        Ok(state)
+    }
+
+    /// Whether this is a preview, which changes nothing.
+    pub fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+}
+
+impl EditorView {
+    /// Shows another state in this view, such as the whole document in
+    /// place of its preview. The selection carries over where its
+    /// blocks are in the new document.
+    pub fn set_state(&mut self, state: Entity<EditorState>, cx: &mut Context<Self>) {
+        let selection = self.state.read(cx).selection().clone();
+        state.update(cx, |state, cx| {
+            let doc = state.snapshot();
+            let fits = match &selection {
+                Selection::Text { anchor, head } => {
+                    [anchor, head].iter().all(|at| doc.get(at.block).is_some())
+                }
+                Selection::Blocks(ids) => ids.iter().all(|id| doc.get(*id).is_some()),
+                Selection::Cells { table, .. } => doc.get(*table).is_some(),
+            };
+            if fits {
+                state.select(selection, cx);
+            }
+        });
+        self._observe = Self::watch(&state, cx);
+        self.state = state;
+        self.upstream = None;
+        self.linking = None;
+        cx.notify();
+    }
+
+    /// Redraws on every change of `state`.
+    pub(crate) fn watch(state: &Entity<EditorState>, cx: &mut Context<Self>) -> Subscription {
+        cx.observe(state, |this, state, cx| {
+            if this.upstream.as_ref() != Some(state.read(cx).selection()) {
+                this.upstream = None;
+            }
+            // Any change shows the caret and starts its blink over.
+            this.restart_blink(cx);
+            cx.notify();
         })
     }
 }

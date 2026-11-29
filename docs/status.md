@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-11-29: the first screen before the whole document is read
+
+- A host can save the top of a document beside it: `EditorState::save_top(blocks)` gives the first top-level blocks and what is under them as the canonical JSON (`editor_formats::to_json_head`). `EditorState::preview` makes a state from it at once. A preview draws, scrolls and moves the selection, and refuses edits, undo and redo (`is_read_only`). When `EditorState::load` has read the whole document, `EditorView::set_state` swaps it in; the selection carries over, since blocks keep their IDs.
+- The saved document's own format is unchanged; the top is a second, small blob, and a host without it opens as before.
+- `cargo run --release -p editor-gpui --example frames`, 10,000 blocks, on Linux (four cores, a virtual machine, load average about 3): opening from saved bytes is 227 ms to the first frame (220 ms reading off the drawing thread, 7.4 ms drawing); from a 60-block saved top it is 5.2 ms (2.4 ms reading, 2.8 ms drawing), and swapping in the whole document later takes 9.9 ms of the drawing thread. One run each.
+- New test `tests/preview.rs`.
+
+**Not checked yet:** timings on the Intel Mac; how the swap looks by hand; a host that saves the top (the playground does not yet).
+
 ## 2026-11-29: licence stated in the README
 
 - The README now states the licence, GPL-3.0-or-later. LICENSE, every Cargo.toml and every source header already said so. No code changes.
