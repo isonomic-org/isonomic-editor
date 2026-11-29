@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-11-29: the cursor and the menu's hover and press states
+
+- The library sets no cursor on its own, so the view now asks for one. Text shows the I-beam. The box of a to-do shows the pointing hand, because a press ticks it. Insert menu rows show the pointing hand and take the library's hover and press wash, unless the row is already selected. The menu itself shows the arrow.
+- Links inside text keep the pointing hand that the library gives them.
+- A new test (`tests/cursor.rs`) moves the pointer over text, over a to-do's box, back over its text, and beside a paragraph. Both backends, Linux.
+- The component library pin moves to the commit that adds the press tint and the cursor check.
+
+**Not checked:** how it looks on a real display. The view's cursor is only read back in tests.
+
 ## 2026-11-29: the first screen measured on the Intel Mac
 
 macOS 15.7 on a 2.6 GHz six-core Intel laptop, release build, `cargo run --release -p editor-gpui --example frames` at `a6bc9dc`, 10,000 blocks. Three runs, each started with the one-minute load average under 2 (1.86 to 1.97); the five- and fifteen-minute averages were still raised from earlier work (4.2 to 4.7 and 6.9 to 7.3), so the machine was not fully quiet.

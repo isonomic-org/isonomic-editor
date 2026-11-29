@@ -7,7 +7,10 @@
 
 use editor_model::{BlockId, kinds};
 use ui::base::text::editor_host::Caret;
-use ui::{App, Context, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Window, point};
+use ui::{
+    App, Context, CursorStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Window,
+    point,
+};
 
 use crate::view::EditorView;
 
@@ -170,12 +173,27 @@ impl EditorView {
         self.dragging = event.click_count == 1;
     }
 
+    /// The cursor over the text: the I-beam, and the pointing hand on a
+    /// to-do's box, which a press ticks.
+    pub fn pointer_cursor(&self) -> CursorStyle {
+        if self.over_checkbox && !self.dragging {
+            CursorStyle::PointingHand
+        } else {
+            CursorStyle::IBeam
+        }
+    }
+
     pub(crate) fn mouse_move(
         &mut self,
         event: &MouseMoveEvent,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let over = !self.dragging && self.checkbox_at(event.position, window, cx).is_some();
+        if over != self.over_checkbox {
+            self.over_checkbox = over;
+            cx.notify();
+        }
         if !self.dragging || event.pressed_button != Some(MouseButton::Left) {
             return self.end_drag();
         }
