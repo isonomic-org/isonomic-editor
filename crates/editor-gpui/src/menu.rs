@@ -8,7 +8,9 @@ use editor_blocks::{MenuEntry, search_menu, standard};
 use editor_commands as cmd;
 use editor_model::Position;
 use ui::base::text::editor_host::Caret;
-use ui::component::{ActiveTheme as _, ThemeStyled as _};
+use ui::base::PressableExt as _;
+use ui::component::{ActiveTheme as _, PressTintExt as _, ThemeStyled as _};
+use ui::prelude::FluentBuilder as _;
 use ui::{
     Anchor, AnyElement, Bounds, Context, InteractiveElement as _, IntoElement as _, MouseButton,
     ParentElement as _, Pixels, Styled as _, Window, anchored, canvas, deferred, div, point, rems,
@@ -140,6 +142,10 @@ impl EditorView {
                 .px_3()
                 .py_1()
                 .when_selected(index == menu.selected, active)
+                // A row is pressed to insert it: the hand, and a tint
+                // while hovered or held unless it is already selected.
+                .pressable(true)
+                .when(index != menu.selected, |row| row.press_tint(cx))
                 .child(entry.title)
                 .on_mouse_down(
                     MouseButton::Left,
@@ -152,6 +158,7 @@ impl EditorView {
         let list = div()
             .id("insert-menu")
             .occlude()
+            .cursor_default()
             .popover_style(cx)
             .min_w(rems(MENU_REMS))
             .py_1()

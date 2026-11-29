@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-11-29: the cursor and the menu's hover and press states
+
+- The library sets no cursor on its own, so the view now asks for one. Text shows the I-beam. The box of a to-do shows the pointing hand, because a press ticks it. Insert menu rows show the pointing hand and take the library's hover and press wash, unless the row is already selected. The menu itself shows the arrow.
+- Links inside text keep the pointing hand that the library gives them.
+- A new test (`tests/cursor.rs`) moves the pointer over text, over a to-do's box, back over its text, and beside a paragraph. Both backends, Linux.
+- The component library pin moves to the commit that adds the press tint and the cursor check.
+
+**Not checked:** how it looks on a real display. The view's cursor is only read back in tests.
+
 ## 2026-11-29: empty blocks without a stand-in character
 
 - The component library now gives an empty text leaf one line of geometry: its bounds, its line height and a caret at index 0. The editor used to draw a zero-width space in every empty text block to get that line; it no longer does, so an empty block holds nothing that is not in the document. This was request R7, now removed from `docs/requests.md`.

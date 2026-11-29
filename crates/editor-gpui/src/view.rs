@@ -40,6 +40,8 @@ pub struct EditorView {
     /// A stable number per block: its leaf key and its element ID.
     pub(crate) keys: SharedKeys,
     pub(crate) dragging: bool,
+    /// Whether the pointer rests on a to-do's box.
+    pub(crate) over_checkbox: bool,
     /// Where the pointer is while a drag holds it past the top or the
     /// bottom, which scrolls a little more each frame.
     pub(crate) drag_past: Option<Point<Pixels>>,
@@ -79,6 +81,7 @@ impl EditorView {
             frame: SharedFrame::default(),
             keys: SharedKeys::default(),
             dragging: false,
+            over_checkbox: false,
             drag_past: None,
             blink: Blink::default(),
             menu_drawn: Rc::default(),
@@ -285,6 +288,7 @@ impl Render for EditorView {
             .track_focus(&self.focus)
             .relative()
             .size_full()
+            .cursor(self.pointer_cursor())
             .on_action(cx.listener(|this, _: &Backspace, _, cx| {
                 this.edit(cx, |s, cx| s.backspace(false, cx))
             }))
