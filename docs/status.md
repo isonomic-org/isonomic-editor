@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-11-29: the component library at its current main
+
+- `crates/ui` now pins the component library at `51d6a592`, its main on 29 November, in place of `834fc6a5`. The faster backend's packages stay at 0.1.14, the version the library's own lock file holds at that revision. No code in this repository had to change.
+- Checked on Linux (four cores, a virtual machine): format, lint and the 70 tests pass on the default backend and on the faster one, and `cargo xtask deps` and `cargo xtask sizes` pass. The screenshot example's two frames (`docs/images/editor.png`, `editor-menu.png`) are identical to the pixel with the old ones.
+
+**Not checked yet:** this revision on the Intel Mac, and timings at it. Whether the library's newer text seam closes any of the requests in `docs/requests.md` is being checked one request at a time; each one that is closed removes its workaround and its entry in its own pull request.
+
 ## 2026-11-26: measured on the Intel Mac
 
 macOS 15.7 on a 2.6 GHz six-core Intel laptop, release build. The machine was busy throughout (load average 7 to 23), so the timings are indicative.
