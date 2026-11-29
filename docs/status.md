@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-11-29: empty blocks without a stand-in character
+
+- The component library now gives an empty text leaf one line of geometry: its bounds, its line height and a caret at index 0. The editor used to draw a zero-width space in every empty text block to get that line; it no longer does, so an empty block holds nothing that is not in the document. This was request R7, now removed from `docs/requests.md`.
+- A new test (`tests/empty.rs`) takes an empty block through all nine text types, from text to code, and checks for each that it has a line, that nothing is drawn in it, that a click on it puts the caret at its start, that there is no hidden character to step over, and that typing in it saves only what was typed. Both backends, Linux. The screenshot frames are identical to the pixel.
+- S1 is filed as isonomic-org/isonomic-sdk#71 and V1 as isonomic-org/isonomic-views#23.
+
+**Not checked:** whether the old stand-in character ever reached the clipboard or a saved document; no test found it doing so.
+
 ## 2026-11-29: the component library at its current main
 
 - `crates/ui` now pins the component library at `51d6a592`, its main on 29 November, in place of `834fc6a5`. The faster backend's packages stay at 0.1.14, the version the library's own lock file holds at that revision. No code in this repository had to change.

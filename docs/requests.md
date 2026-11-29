@@ -1,6 +1,6 @@
 # Requests to other repositories
 
-What Isonomic Editor needs from repositories it does not own. Each is written to be filed as it stands, with what building the view taught. **None has been filed yet.**
+What Isonomic Editor needs from repositories it does not own. Each is written to be filed as it stands, with what building the view taught. The requests to the component library are worked on in that repository directly; S1 and V1 are filed.
 
 ## To Isonomic UI: the text seam
 
@@ -44,15 +44,11 @@ The editor draws every block through the text seam (`base::text::editor_host`) a
 
 **Why.** Screen readers. Blocks only the last milestone.
 
-### R7. Geometry for an empty leaf (new)
-
-**Found while building the view.** A leaf with no text reports no geometry, so there is nowhere to place a caret in an empty paragraph, and a click on it finds nothing. The editor draws a zero-width space in every empty text block to get a line. That character is not part of the document, but it is one more thing every offset calculation has to know about.
-
-**Need.** An empty leaf that still reports one line: its bounds, its line height and a caret position at index zero.
-
 ## To the SDK
 
 ### S1. A documents interface
+
+Filed as isonomic-org/isonomic-sdk#71.
 
 **Need.** In the SDK's app crate, behind the `editor` feature that already reserves an empty `editor` module: a way to open a document by ID and get its snapshot bytes, to send local updates and receive remote ones as they arrive, and to write a history checkpoint. The editor's store already imports and exports snapshots and updates in the replicated format, so the interface carries opaque bytes and never needs to know what is in them.
 
@@ -63,6 +59,8 @@ The editor draws every block through the text seam (`base::text::editor_host`) a
 ## To Isonomic Views
 
 ### V1. A host slot component
+
+Filed as isonomic-org/isonomic-views#23.
 
 **Need.** A component in the views catalog whose content the host draws, so a view can contain something the views engine does not know how to render.
 
