@@ -255,7 +255,7 @@ fn home_and_end_stop_at_the_visual_line(cx: &mut TestAppContext) {
     let length = words.trim_end().len();
     let caret = |view: &Entity<EditorView>, cx: &mut VisualTestContext| {
         let head = selection(view, cx).head().unwrap();
-        (head.offset, view.read_with(cx, |view, _| view.caret_point(head)).unwrap())
+        (head.offset, view.read_with(cx, |view, cx| view.head_point(cx)).unwrap())
     };
     let (_, top) = caret(&view, cx);
 
@@ -263,15 +263,16 @@ fn home_and_end_stop_at_the_visual_line(cx: &mut TestAppContext) {
     let (first_end, at) = caret(&view, cx);
     assert!(first_end > 0 && first_end < length, "the first line's end, not the block's");
     assert_eq!(at.y, top.y, "the caret stays on its line");
+    assert!(at.x > top.x, "at the line's end, after its last character");
     keys(cx, "end");
-    assert_eq!(caret(&view, cx).0, first_end, "end twice stays put");
+    assert_eq!(caret(&view, cx), (first_end, at), "end twice stays put");
 
     keys(cx, "down end");
     let (second_end, low) = caret(&view, cx);
     assert!(second_end > first_end && second_end < length && low.y > top.y);
     keys(cx, "home");
     let (second_start, start) = caret(&view, cx);
-    assert!(second_start > first_end && second_start < second_end);
+    assert_eq!(second_start, first_end, "a wrapped line's end is the next line's start");
     assert_eq!(start.y, low.y);
     keys(cx, "shift-end");
     assert_eq!(selection(&view, cx), Selection::range(id, second_start, second_end));

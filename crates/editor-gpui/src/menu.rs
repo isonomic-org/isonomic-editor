@@ -7,8 +7,8 @@
 use editor_blocks::{MenuEntry, search_menu, standard};
 use editor_commands as cmd;
 use editor_model::Position;
-use ui::base::text::editor_host::Caret;
 use ui::base::PressableExt as _;
+use ui::base::text::editor_host::Caret;
 use ui::component::{ActiveTheme as _, PressTintExt as _, ThemeStyled as _};
 use ui::prelude::FluentBuilder as _;
 use ui::{

@@ -8,7 +8,8 @@
 use editor_model::{BlockId, kinds};
 use ui::base::text::editor_host::Caret;
 use ui::{
-    Context, CursorStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Window, point,
+    App, Context, CursorStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Window,
+    point,
 };
 
 use crate::view::EditorView;
@@ -28,24 +29,50 @@ impl EditorView {
             let frame = self.frame.borrow();
             let key = self.keys.borrow().get(head.block);
             key.and_then(|key| frame.leaves.get(&key)).map(|leaf| {
-                let at = leaf.position_for_caret(Caret::new(head.offset.min(leaf.len())));
+                let at = leaf.position_for_caret(self.head_caret(head.offset, leaf.len(), cx));
                 let bounds = leaf.bounds();
                 let x = if end { bounds.origin.x + bounds.size.width } else { bounds.origin.x };
-                (point(x, at.y + leaf.line_height() * 0.5), at.y)
+                point(x, at.y + leaf.line_height() * 0.5)
             })
         };
-        let found = aim.and_then(|(aim, line)| Some((self.position_at(aim, cx)?, line)));
-        let Some((mut to, line)) = found.filter(|(to, _)| to.block == head.block) else {
+        let found = aim.and_then(|aim| Some((self.position_at(aim, cx)?, aim)));
+        let Some((to, aim)) = found.filter(|(to, _)| to.block == head.block) else {
             self.state.update(cx, |state, cx| state.move_to_edge(end, extend, cx));
             return;
         };
-        // Where a line wraps, its end is also the next line's start and
-        // the caret draws there: stay on this line, one character back.
-        if end && self.caret_point(to).is_some_and(|at| at.y > line) {
-            let text = self.state.read(cx).text_of(to.block);
-            to.offset = text[..to.offset].char_indices().next_back().map_or(0, |(at, _)| at);
-        }
         self.state.update(cx, |state, cx| state.move_head(to, extend, cx));
+        self.keep_aimed_line(aim, cx);
+    }
+
+    /// After a move aimed at a point: where the head's offset ends the
+    /// line the point is on and also starts the next, a wrap, the caret
+    /// is drawn on the aimed line.
+    fn keep_aimed_line(&mut self, aim: Point<Pixels>, cx: &mut Context<Self>) {
+        let head = self.state.read(cx).head();
+        let below = head.and_then(|head| self.caret_point(head)).is_some_and(|at| aim.y < at.y);
+        self.upstream = below.then(|| self.state.read(cx).selection().clone());
+        cx.notify();
+    }
+
+    /// Where the caret is drawn for the head in the last frame: at a wrap,
+    /// on the line End left it on.
+    pub fn head_point(&self, cx: &App) -> Option<Point<Pixels>> {
+        let head = self.state.read(cx).head()?;
+        let frame = self.frame.borrow();
+        let leaf = frame.leaves.get(&self.keys.borrow().get(head.block)?)?;
+        Some(leaf.position_for_caret(self.head_caret(head.offset, leaf.len(), cx)))
+    }
+
+    /// The caret for the head at `offset` in a leaf of `len` bytes, on
+    /// the line above a wrap when End put it there.
+    fn head_caret(&self, offset: usize, len: usize, cx: &App) -> Caret {
+        let offset = offset.min(len);
+        match &self.upstream {
+            Some(upstream) if upstream == self.state.read(cx).selection() => {
+                Caret::upstream(offset)
+            }
+            _ => Caret::new(offset),
+        }
     }
 
     /// Moves the head one visual line up or down, keeping its column.
@@ -55,7 +82,7 @@ impl EditorView {
             let frame = self.frame.borrow();
             let key = self.keys.borrow().get(head.block);
             key.and_then(|key| Some((key, frame.leaves.get(&key)?))).and_then(|(key, leaf)| {
-                let at = leaf.position_for_caret(Caret::new(head.offset.min(leaf.len())));
+                let at = leaf.position_for_caret(self.head_caret(head.offset, leaf.len(), cx));
                 let line = leaf.line_height();
                 let bounds = leaf.bounds();
                 let y = if down { at.y + line * 1.5 } else { at.y - line * 0.5 };
@@ -83,7 +110,12 @@ impl EditorView {
             })
         };
         match target.and_then(|target| self.position_at(target, cx)) {
-            Some(to) => self.state.update(cx, |state, cx| state.move_head(to, extend, cx)),
+            Some(to) => {
+                self.state.update(cx, |state, cx| state.move_head(to, extend, cx));
+                if let Some(aim) = target {
+                    self.keep_aimed_line(aim, cx);
+                }
+            }
             // Nothing drawn that way, or the head itself is out of
             // view: step to the neighbouring block instead.
             None => self.state.update(cx, |state, cx| state.move_by_block(down, extend, cx)),
@@ -133,6 +165,9 @@ impl EditorView {
             3 => state.select_block_at(to, cx),
             _ => state.move_head(to, extend, cx),
         });
+        // A click at the end of a wrapped line keeps the caret there; any
+        // other click places it afresh, even on the same offset.
+        self.keep_aimed_line(event.position, cx);
         // A second or third click selects a word or a block, and a
         // drag after it would only undo that.
         self.dragging = event.click_count == 1;

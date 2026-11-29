@@ -10,7 +10,9 @@ mod common;
 
 use common::{blocks, open, settle};
 use editor_model::Position;
-use ui::{CursorStyle, MouseMoveEvent, Pixels, Point, TestAppContext, VisualTestContext, point, px};
+use ui::{
+    CursorStyle, MouseMoveEvent, Pixels, Point, TestAppContext, VisualTestContext, point, px,
+};
 
 fn hover(cx: &mut VisualTestContext, at: Point<Pixels>) {
     cx.simulate_event(MouseMoveEvent { position: at, ..Default::default() });

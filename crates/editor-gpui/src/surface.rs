@@ -48,6 +48,8 @@ pub struct Head {
     pub row: Option<usize>,
     /// Whether the selection is a caret, which is drawn.
     pub caret: bool,
+    /// Whether it sits at the end of the line above a wrap.
+    pub upstream: bool,
 }
 
 pub struct Surface {
@@ -123,7 +125,9 @@ impl Element for Surface {
         });
         let head = self.head.and_then(|head| {
             let leaf = leaves.get(&head.key)?;
-            let at = leaf.position_for_caret(Caret::new(head.offset.min(leaf.len())));
+            let offset = head.offset.min(leaf.len());
+            let caret = if head.upstream { Caret::upstream(offset) } else { Caret::new(offset) };
+            let at = leaf.position_for_caret(caret);
             Some(Bounds::new(at, size(CARET_WIDTH, leaf.caret_height())))
         });
         {
