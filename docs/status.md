@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-11-29: licence stated in the README
+
+- The README now states the licence, GPL-3.0-or-later. LICENSE, every Cargo.toml and every source header already said so. No code changes.
+
 ## 2026-11-29: End rests at the end of a wrapped line
 
 - At a soft wrap one offset is both the end of a line and the start of the next. End now puts the caret at that offset and draws it at the end of the line it was on, instead of one character short. Up and Down, and a click, keep the caret on the line they aimed at in the same way; any other move that lands on the offset draws it at the start of the next line. This uses the component library's caret affinity (R1).
