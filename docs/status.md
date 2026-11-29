@@ -11,6 +11,25 @@ Newest first.
 
 **Not checked:** how it looks on a real display. The view's cursor is only read back in tests.
 
+## 2026-11-29: the first screen measured on the Intel Mac
+
+macOS 15.7 on a 2.6 GHz six-core Intel laptop, release build, `cargo run --release -p editor-gpui --example frames` at `a6bc9dc`, 10,000 blocks. Three runs, each started with the one-minute load average under 2 (1.86 to 1.97); the five- and fifteen-minute averages were still raised from earlier work (4.2 to 4.7 and 6.9 to 7.3), so the machine was not fully quiet.
+
+| | run 1 | run 2 | run 3 |
+|---|---|---|---|
+| first frame from the saved top (60 blocks) | 8.2 ms | 7.9 ms | 8.2 ms |
+| of which reading the top, drawing | 3.9, 4.3 ms | 3.6, 4.3 ms | 3.9, 4.3 ms |
+| swapping in the whole document, drawing thread | 7.7 ms | 7.1 ms | 7.6 ms |
+| first frame from the whole saved document | 357 ms | 361 ms | 349 ms |
+| typing a character a frame, mean and 99th | 4.88, 5.47 ms | 5.37, 12.54 ms | 5.04, 14.48 ms |
+| the caret moving down a row, mean and 99th | 5.01, 5.77 ms | 5.12, 6.04 ms | 5.07, 6.04 ms |
+
+- Opening to the first frame is inside its 150 ms budget when the host shows the saved top first. Opening the whole saved document is still about 350 ms, now off the drawing thread and behind the preview.
+- Typing stays inside its 8 ms budget on the mean; its 99th percentile reached 12.5 and 14.5 ms in two of the three runs, which the raised background load may explain. Not yet checked on a quiet machine.
+- The example now draws 36 rows a frame where earlier Mac runs drew 21; the cause is not yet looked into, so compare with older figures with care.
+
+**Not checked yet:** the swap by hand.
+
 ## 2026-11-29: the first screen before the whole document is read
 
 - A host can save the top of a document beside it: `EditorState::save_top(blocks)` gives the first top-level blocks and what is under them as the canonical JSON (`editor_formats::to_json_head`). `EditorState::preview` makes a state from it at once. A preview draws, scrolls and moves the selection, and refuses edits, undo and redo (`is_read_only`). When `EditorState::load` has read the whole document, `EditorView::set_state` swaps it in; the selection carries over, since blocks keep their IDs.
