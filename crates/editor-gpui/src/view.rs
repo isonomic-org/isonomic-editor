@@ -48,6 +48,7 @@ pub struct EditorView {
     pub(crate) blink: Blink,
     /// Where the insert menu was last drawn.
     pub(crate) menu_drawn: Rc<Cell<Option<Bounds<Pixels>>>>,
+    pub(crate) block_menu_drawn: Rc<Cell<Option<Bounds<Pixels>>>>,
     /// The search bar's field, made the first time the bar opens.
     pub(crate) find_input: Option<Entity<InputState>>,
     /// The link bar's field, and what the bar will link while it is open.
@@ -84,6 +85,7 @@ impl EditorView {
             drag_past: None,
             blink: Blink::default(),
             menu_drawn: Rc::default(),
+            block_menu_drawn: Rc::default(),
             find_input: None,
             link_input: None,
             linking: None,
@@ -265,6 +267,8 @@ impl Render for EditorView {
             caret_in: selection.head().filter(|_| selection.is_caret()).map(|head| head.block),
             drawn: self.drawn.clone(),
             numbers: Default::default(),
+            menu_for: self.state.read(cx).block_menu().map(|menu| menu.block),
+            state: self.state.clone(),
         };
         let rows = list(self.list.clone(), move |ix, window, cx| rows.row(ix, window, cx));
         let surface = Surface {
@@ -312,9 +316,10 @@ impl Render for EditorView {
             }))
             .on_action(cx.listener(|this, _: &Cancel, _, cx| {
                 this.edit(cx, |state, cx| {
-                    // Escape closes the insert menu first, then the search.
-                    if state.insert_menu().is_some() {
+                    // Escape closes a menu first, then the search.
+                    if state.insert_menu().is_some() || state.block_menu().is_some() {
                         state.close_menu(cx);
+                        state.close_block_menu(cx);
                     } else {
                         state.end_find(cx);
                     }
@@ -430,6 +435,7 @@ impl Render for EditorView {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .child(surface)
             .children(self.render_menu(window, cx))
+            .children(self.render_block_menu(cx))
             .child(
                 div()
                     .absolute()

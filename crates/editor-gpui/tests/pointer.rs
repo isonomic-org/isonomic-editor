@@ -152,7 +152,8 @@ fn a_click_past_the_end_of_a_line_lands_at_its_end(cx: &mut TestAppContext) {
         press(cx, end + point(px(200.), px(6.)), 1);
         assert_eq!(selection(&view, cx), Selection::caret(ids[index], length), "block {index}");
         let start = caret(&view, cx, Position::new(ids[index], 0));
-        press(cx, point(px(1.), start.y + px(6.)), 1);
+        // Just past the space on the left where the block's handle is.
+        press(cx, point(px(25.), start.y + px(6.)), 1);
         assert_eq!(selection(&view, cx), Selection::caret(ids[index], 0), "block {index}");
     }
 }

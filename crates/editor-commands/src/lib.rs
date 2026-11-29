@@ -22,7 +22,7 @@ pub use find::find_text;
 pub use marks::{set_link, toggle_mark};
 pub use menu::{MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
 pub use normalize::normalize;
-pub use paste::{copy_fragment, insert_block, insert_fragment};
+pub use paste::{copy_fragment, duplicate_blocks, insert_block, insert_fragment};
 pub use rules::input_rule;
 pub use structure::{
     convert_block, indent, move_down, move_up, outdent, select_all, split_block, toggle_todo,

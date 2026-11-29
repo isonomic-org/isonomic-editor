@@ -386,3 +386,29 @@ fn finding_text_ignores_case_and_respects_graphemes() {
     assert_eq!(found("i\u{307}stanbul"), ["İstanbul"]);
     assert!(found("istanbul").is_empty());
 }
+
+#[test]
+fn a_duplicate_carries_what_is_nested_and_undoes_in_one_step() {
+    let mut s = Session::new(1);
+    s.type_text("- one");
+    s.enter();
+    s.type_text("two");
+    assert!(s.tab());
+    let before = s.markdown();
+    assert_eq!(before, "- one\n  - two\n");
+    s.selection = Selection::Blocks(vec![s.block(0)]);
+    let doc = s.doc();
+    let tx = cmd::duplicate_blocks(&doc, &s.selection, s.store.ids());
+    assert!(s.run(tx));
+    let doc = s.doc();
+    assert_eq!(s.markdown(), "- one\n  - two\n- one\n  - two\n");
+    let copies = match &s.selection {
+        Selection::Blocks(ids) => ids.clone(),
+        other => panic!("the copies are selected: {other:?}"),
+    };
+    assert_eq!(copies.len(), 1);
+    assert!(!copies.contains(&s.block(0)), "a copy has an ID of its own");
+    assert_eq!(doc.children(Some(copies[0])).len(), doc.children(Some(s.block(0))).len());
+    assert!(s.undo());
+    assert_eq!(s.markdown(), before);
+}

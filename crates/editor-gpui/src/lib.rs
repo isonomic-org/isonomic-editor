@@ -16,6 +16,7 @@ extern crate ui as gpui;
 
 mod actions;
 mod blink;
+mod block_menu;
 mod blocks;
 mod find;
 mod input;
@@ -32,6 +33,7 @@ mod units;
 mod view;
 
 pub use actions::*;
+pub use block_menu::{BlockAction, BlockMenu, turn_into_entries};
 pub use find::Find;
 pub use link::openable;
 pub use menu::InsertMenu;

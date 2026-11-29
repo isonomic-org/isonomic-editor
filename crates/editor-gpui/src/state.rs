@@ -13,6 +13,7 @@ use editor_model::{
 use editor_store::Store;
 use ui::{Context, EventEmitter};
 
+use crate::block_menu::BlockMenu;
 use crate::find::Find;
 use crate::menu::InsertMenu;
 
@@ -34,6 +35,7 @@ pub struct EditorState {
     /// Text the platform is still composing: block and byte range.
     composing: Option<(BlockId, Range<usize>)>,
     pub(crate) menu: Option<InsertMenu>,
+    pub(crate) block_menu: Option<BlockMenu>,
     pub(crate) find: Option<Find>,
     /// A preview shown while the whole document loads: it moves the
     /// selection but changes nothing.
@@ -73,6 +75,7 @@ impl EditorState {
             pending: None,
             composing: None,
             menu: None,
+            block_menu: None,
             find: None,
             read_only: false,
         };

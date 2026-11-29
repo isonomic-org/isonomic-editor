@@ -11,9 +11,11 @@ use std::rc::Rc;
 
 use editor_model::{BlockId, Document, kinds};
 use ui::base::text::editor_host::{FlowPosition, RenderContext};
-use ui::{AnyElement, App, Hsla, IntoElement as _, ParentElement as _, Styled as _, Window, div};
+use ui::{AnyElement, App, Entity, Hsla, IntoElement as _, Window, div};
 
+use crate::block_menu::{handle, row_with_handle};
 use crate::nodes::{PLACEHOLDER, node_for};
+use crate::state::EditorState;
 
 /// How far each level of nesting is indented, in rems.
 const INDENT_REMS: f32 = 1.5;
@@ -57,6 +59,10 @@ pub struct Rows {
     pub drawn: Drawn,
     /// Places in runs of numbered items, worked out once per frame.
     pub numbers: RefCell<HashMap<BlockId, u32>>,
+    /// Whose handles open the block menu.
+    pub state: Entity<EditorState>,
+    /// The block whose menu is open, which keeps its handle shown.
+    pub menu_for: Option<BlockId>,
 }
 
 impl Rows {
@@ -130,9 +136,9 @@ impl Rows {
         if let Some(hint) = hint {
             rcx = rcx.with_foreground_ranges(key, vec![(0..hint.len(), self.muted)]);
         }
-        div()
-            .pl(window.rem_size() * INDENT_REMS * depth as f32)
-            .child(node.render_with_id(("editor-block", key as usize), flow, &rcx, window, cx))
-            .into_any_element()
+        let indent = window.rem_size() * INDENT_REMS * depth as f32;
+        let grip = handle(id, key, self.menu_for == Some(id), &self.state, window, cx);
+        let node = node.render_with_id(("editor-block", key as usize), flow, &rcx, window, cx);
+        row_with_handle(node, grip, indent, window)
     }
 }
