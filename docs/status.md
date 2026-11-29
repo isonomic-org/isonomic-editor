@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-11-29: underlines and strikes available from the component library
+
+- `crates/ui` now pins the component library at `9e466808`, its main later on 29 November. The faster backend's packages stay at 0.1.14, as in the library's own lock file.
+- At this revision the text seam draws solid, dotted and wavy underlines and a strike over a byte range of a leaf, each in its own color (`collect_leaf_geometry_with_lines`). R2 is met and removed from `docs/requests.md`. The editor does not draw any yet: spell-check, suggestions and comments are not built.
+- V1 is met in Isonomic Views (isonomic-org/isonomic-views#26): a view can hold a `<Slot name="..." />` that the host grants and draws. It is removed from `docs/requests.md`; the editor does not use slots yet.
+- No code in this repository had to change.
+- Checked on Linux (four cores, a virtual machine): format, lint and the 71 tests pass on the default backend and on the faster one, and `cargo xtask deps` and `cargo xtask sizes` pass.
+
+**Not checked yet:** this revision on the Intel Mac.
+
 ## 2026-11-29: empty blocks without a stand-in character
 
 - The component library now gives an empty text leaf one line of geometry: its bounds, its line height and a caret at index 0. The editor used to draw a zero-width space in every empty text block to get that line; it no longer does, so an empty block holds nothing that is not in the document. This was request R7, now removed from `docs/requests.md`.
