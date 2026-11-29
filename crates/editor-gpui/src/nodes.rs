@@ -9,10 +9,6 @@ use ui::base::text::editor_host::{
 };
 use ui::{Hsla, SharedString};
 
-/// What an empty text leaf shows, so it still has a line to place the
-/// caret on. Zero width; not part of the document.
-pub const EMPTY: &str = "\u{200B}";
-
 /// What an empty paragraph says while the caret is in it. Not part of
 /// the document.
 pub const PLACEHOLDER: &str = "Type / to insert a block";
@@ -20,7 +16,11 @@ pub const PLACEHOLDER: &str = "Type / to insert a block";
 fn paragraph(text: &InlineText, key: u64, highlight: Hsla, hint: Option<&str>) -> Paragraph {
     let mut out = Paragraph::default();
     if text.is_empty() {
-        out.push(InlineNode::new(hint.unwrap_or(EMPTY).to_owned()));
+        // An empty keyed leaf still reports one line, so the caret has a
+        // place without any stand-in text.
+        if let Some(hint) = hint {
+            out.push(InlineNode::new(hint.to_owned()));
+        }
         return out.with_leaf_key(key);
     }
     let marks = text
@@ -101,7 +101,7 @@ pub fn node_for(
             let language = block.props.get("language").and_then(PropValue::as_text);
             let language =
                 language.filter(|name| !name.is_empty()).map(|name| name.to_owned().into());
-            let code = if text.is_empty() { EMPTY.to_owned() } else { text.text().to_owned() };
+            let code = text.text().to_owned();
             BlockNode::CodeBlock(
                 CodeBlock::new(code.into(), language, None::<Span>).with_leaf_key(key),
             )
