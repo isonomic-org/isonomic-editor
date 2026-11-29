@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-11-29: the format toolbar
+
+- While text is selected, a toolbar floats above the selection, or under it near the top of the window. Its buttons bold, italicize, underline, strike, mark as code and link the selection. A button shows as on when all of the selected text has its mark, and a second press takes the mark away. The buttons show the pointing hand and take the library's hover and press wash.
+- It hides while the pointer is still dragging a selection, while a menu or the link bar is open, and when the selection's start is not drawn. Link opens the link bar.
+- `editor_commands::selection_has` says whether all of the selected text has a mark; `toggle_mark` uses the same test.
+- New test `tests/toolbar.rs`. Both backends, Linux.
+
+**Not built yet:** highlight and text color, and moving through the toolbar with the keys. **Not checked:** how it looks by hand or on macOS. The buttons are text labels, because the icon set has no format icons. Like any floating bar it covers the text under it while it shows; a pointer test now drops the selection before it clicks a to-do's box.
+
 ## 2026-11-29: the block handle and the block menu
 
 - Every row now has a space on its left where a handle shows while the pointer is over the row. Pressing the handle selects the block and opens the block menu where it was pressed. The handle and the menu's rows show the pointing hand and take the library's hover and press wash.

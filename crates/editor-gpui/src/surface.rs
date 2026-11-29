@@ -31,6 +31,8 @@ const CARET_WIDTH: Pixels = px(2.);
 pub struct Frame {
     pub leaves: HashMap<u64, LeafGeometry>,
     pub order: Vec<(u64, BlockId)>,
+    /// Where the format toolbar was drawn, when it was.
+    pub toolbar: Option<Bounds<Pixels>>,
 }
 
 pub type SharedFrame = Rc<RefCell<Frame>>;

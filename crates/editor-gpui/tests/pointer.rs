@@ -44,7 +44,10 @@ fn clicks_select_words_and_blocks_and_tick_to_dos(cx: &mut TestAppContext) {
     press(cx, in_beta, 3);
     assert_eq!(selection(&view, cx), Selection::range(ids[0], 0, 17), "a triple click, the block");
 
-    // The checkbox sits left of the to-do's text; its text does not tick it.
+    // A single click drops the selection, and the format toolbar under
+    // it with the selection. The checkbox sits left of the to-do's text;
+    // its text does not tick it.
+    press(cx, in_beta, 1);
     let text = caret(&view, cx, Position::new(ids[1], 0));
     press(cx, text + point(px(-14.), px(8.)), 1);
     assert!(markdown(&view, cx).ends_with("- [x] buy milk\n"));
