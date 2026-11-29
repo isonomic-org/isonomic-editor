@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-11-29: End rests at the end of a wrapped line
+
+- At a soft wrap one offset is both the end of a line and the start of the next. End now puts the caret at that offset and draws it at the end of the line it was on, instead of one character short. Up and Down, and a click, keep the caret on the line they aimed at in the same way; any other move that lands on the offset draws it at the start of the next line. This uses the component library's caret affinity (R1).
+- The view holds the affinity beside the selection, for as long as the selection is the one it was set with; nothing in the document model changes.
+- `EditorView::head_point` gives where the caret is drawn. New test `tests/wrap.rs`; the Home and End test now expects the line's end at the wrap.
+- Checked on Linux (four cores, a virtual machine): format, lint and the 72 tests pass on the default backend and on the faster one, and `cargo xtask deps` and `cargo xtask sizes` pass.
+
+**Not checked yet:** on the Intel Mac, and by hand in the playground.
+
 ## 2026-11-29: R1 and R3 are met by the component library
 
 - R3 (building a custom inline node from code) is met: `InlineNode::custom(MarkdownNode::new(name, data))` is public at the pinned revision, with the node's fallback text set by `MarkdownNode::text`. Mentions, dates and inline equations can be built on it.

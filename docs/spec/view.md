@@ -8,7 +8,7 @@
 - **Out.** For each keyed leaf laid out in the frame: bounds, line height, caret height, byte index for a point, position for a byte index, a caret for a point and a position for a caret with soft-wrap affinity, and the inline atom under a point. Indices are UTF-8 bytes; each inline atom counts as one placeholder character.
 - **Not provided,** by its own statement: visual caret navigation, pagination, accessibility, native input. Those are the host's.
 
-**Requests to Isonomic UI,** filed at M0, all additive. Nothing is patched locally.
+**Requests to Isonomic UI,** filed at M0, all additive. Nothing is patched locally. R1 (met as a caret affinity rather than a list of lines), R2 and R3 are met by the component library; R4 to R6 are open.
 
 | | Request | Needed for |
 |---|---|---|
@@ -19,7 +19,7 @@
 | R5 | HTML and custom flavors on the clipboard, read and write | Rich paste from and to other apps |
 | R6 | Exposing a host-owned leaf's text, selection and caret to assistive technology | Screen readers |
 
-Until R1 lands, vertical movement probes the geometry one line height above or below the caret. Also to confirm in Spike 2: that the seam, the scrollbar interface and the grouped undo history are re-exported through the `ui` crate.
+Up, Down, Home and End aim at a point on the caret's line or the one above or below it and ask the geometry for the offset there. Where that offset is a soft wrap, the end of one line and the start of the next, the caret is drawn on the line that was aimed at, and a click does the same. Also to confirm in Spike 2: that the seam, the scrollbar interface and the grouped undo history are re-exported through the `ui` crate.
 
 **Flat rows.** The view flattens the visible part of the tree into rows: one row per block, with its depth. A collapsed toggle hides its descendants' rows. Nesting is indentation plus gutter decoration: a quote bar or a callout background is drawn per row and joins across consecutive rows of the same container. Two kinds of block are *islands*, a single row that lays out its own children: columns and tables. Embeds (views, grids, canvases) are single rows hosting an element.
 
