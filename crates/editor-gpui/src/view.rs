@@ -63,12 +63,18 @@ pub struct EditorView {
     estimated: Rc<Cell<Pixels>>,
     /// The head as of the last frame; a change scrolls it into view.
     last_head: Option<Position>,
+    /// A selection whose head sits at the end of the line above a wrap,
+    /// where End put it. Any other selection drops it.
+    pub(crate) upstream: Option<Selection>,
     _observe: Subscription,
 }
 
 impl EditorView {
     pub fn new(state: Entity<EditorState>, cx: &mut Context<Self>) -> Self {
-        let observe = cx.observe(&state, |this, _, cx| {
+        let observe = cx.observe(&state, |this, state, cx| {
+            if this.upstream.as_ref() != Some(state.read(cx).selection()) {
+                this.upstream = None;
+            }
             // Any change shows the caret and starts its blink over.
             this.restart_blink(cx);
             cx.notify();
@@ -91,6 +97,7 @@ impl EditorView {
             reveal_again: Rc::default(),
             estimated: Rc::default(),
             last_head: None,
+            upstream: None,
             _observe: observe,
         }
     }
@@ -238,6 +245,7 @@ impl Render for EditorView {
             offset: head.offset,
             row: if reveal { order.iter().position(|id| *id == head.block) } else { None },
             caret: selection.is_caret(),
+            upstream: self.upstream.as_ref() == Some(&selection),
         });
         if let Some(Head { key, row: Some(row), .. }) = head
             && !retry

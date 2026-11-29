@@ -6,6 +6,21 @@ Newest first.
 
 - The README now states the licence, GPL-3.0-or-later. LICENSE, every Cargo.toml and every source header already said so. No code changes.
 
+## 2026-11-29: End rests at the end of a wrapped line
+
+- At a soft wrap one offset is both the end of a line and the start of the next. End now puts the caret at that offset and draws it at the end of the line it was on, instead of one character short. Up and Down, and a click, keep the caret on the line they aimed at in the same way; any other move that lands on the offset draws it at the start of the next line. This uses the component library's caret affinity (R1).
+- The view holds the affinity beside the selection, for as long as the selection is the one it was set with; nothing in the document model changes.
+- `EditorView::head_point` gives where the caret is drawn. New test `tests/wrap.rs`; the Home and End test now expects the line's end at the wrap.
+- Checked on Linux (four cores, a virtual machine): format, lint and the 72 tests pass on the default backend and on the faster one, and `cargo xtask deps` and `cargo xtask sizes` pass.
+
+**Not checked yet:** on the Intel Mac, and by hand in the playground.
+
+## 2026-11-29: R1 and R3 are met by the component library
+
+- R3 (building a custom inline node from code) is met: `InlineNode::custom(MarkdownNode::new(name, data))` is public at the pinned revision, with the node's fallback text set by `MarkdownNode::text`. Mentions, dates and inline equations can be built on it.
+- R1 is met in its second form: the geometry takes a caret with an affinity (`Caret`, `CaretAffinity`), and `position_for_caret` draws an upstream caret at the end of the upper line of a wrap; `caret_for_position` keeps the line that was hit. The editor does not use it yet, so End still rests one character short of a wrap. Holding an affinity on the selection's head and passing it to the geometry is editor work, now on the queue.
+- Both are removed from `docs/requests.md`. No code changed.
+
 ## 2026-11-29: underlines and strikes available from the component library
 
 - `crates/ui` now pins the component library at `9e466808`, its main later on 29 November. The faster backend's packages stay at 0.1.14, as in the library's own lock file.
