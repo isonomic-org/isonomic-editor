@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-11-29: the block handle and the block menu
+
+- Every row now has a space on its left where a handle shows while the pointer is over the row. Pressing the handle selects the block and opens the block menu where it was pressed. The handle and the menu's rows show the pointing hand and take the library's hover and press wash.
+- The menu turns a block that holds text into any type that holds text (the insert menu's entries), and duplicates, moves up, moves down or deletes the block. Each is one undo step. Escape, or a press outside the menu, closes it.
+- Duplicate is a new command, `editor_commands::duplicate_blocks`: the copies, with what is nested in them and fresh IDs, go after the last selected block and come out selected. It places blocks the way paste already does; the two now share that code.
+- New tests: `tests/block_menu.rs` (the handle opens, selects and closes; each action, and undo) and a headless one in `editor-blocks/tests/editing.rs`. Both backends, Linux.
+
+**Not built yet:** dragging by the handle, tunes, copy link to block, and moving through the menu with the keys. **Not checked:** how the handle looks and lines up beside headings by hand; its height is one line of body text.
+
 ## 2026-11-29: the cursor and the menu's hover and press states
 
 - The library sets no cursor on its own, so the view now asks for one. Text shows the I-beam. The box of a to-do shows the pointing hand, because a press ticks it. Insert menu rows show the pointing hand and take the library's hover and press wash, unless the row is already selected. The menu itself shows the arrow.

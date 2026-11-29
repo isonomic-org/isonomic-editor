@@ -8,7 +8,7 @@ use editor_model::{
     Transaction, kinds,
 };
 
-use crate::build::{Builder, content, delete_range, ordered};
+use crate::build::{Builder, content, delete_range, ordered, targets};
 
 /// Pastes a fragment at the selection. One childless text block goes
 /// in as text; anything else goes in as blocks after the current one,
@@ -35,7 +35,32 @@ pub fn insert_fragment(
     }
     let parent = build.doc.parent(target);
     let base = build.doc.index_in_parent(target)? + 1;
+    let (copies, caret) = place_copies(&mut build, fragment, parent, base, ids)?;
+    let empty = build.doc.get(target).is_some_and(|block| {
+        block.kind.is(kinds::PARAGRAPH) && block.content.is_empty() && block.children.is_empty()
+    });
+    if empty && !copies.is_empty() {
+        build.push(Op::RemoveBlock { id: target })?;
+    }
+    if build.ops.is_empty() {
+        return None;
+    }
+    let selection = caret.or_else(|| build.doc.contains(target).then(|| selection.clone()));
+    Some(Transaction { ops: build.ops, selection, intent: Intent::Paste })
+}
+
+/// Puts copies of a fragment's blocks, with fresh IDs, under `parent`
+/// from `base` on. Returns the copies' top-level IDs and a caret at
+/// the end of the last copy that has text.
+fn place_copies(
+    build: &mut Builder,
+    fragment: &Document,
+    parent: Option<BlockId>,
+    base: usize,
+    ids: &mut dyn IdSource,
+) -> Option<(Vec<BlockId>, Option<Selection>)> {
     let mut fresh: HashMap<BlockId, BlockId> = HashMap::new();
+    let mut top = Vec::new();
     let mut caret = None;
     for old in fragment.flat() {
         let block = fragment.get(old)?;
@@ -51,24 +76,38 @@ pub fn insert_fragment(
         let index = fragment.index_in_parent(old)?;
         let op = match fragment.parent(old).and_then(|p| fresh.get(&p)) {
             Some(parent) => Op::InsertBlock { parent: Some(*parent), index, block: draft },
-            None => Op::InsertBlock { parent, index: base + index, block: draft },
+            None => {
+                top.push(id);
+                Op::InsertBlock { parent, index: base + index, block: draft }
+            }
         };
         build.push(op)?;
         if block.content.has_text() {
             caret = Some(Selection::caret(id, block.content.len()));
         }
     }
-    let empty = build.doc.get(target).is_some_and(|block| {
-        block.kind.is(kinds::PARAGRAPH) && block.content.is_empty() && block.children.is_empty()
-    });
-    if empty && !fresh.is_empty() {
-        build.push(Op::RemoveBlock { id: target })?;
-    }
-    if build.ops.is_empty() {
-        return None;
-    }
-    let selection = caret.or_else(|| build.doc.contains(target).then(|| selection.clone()));
-    Some(Transaction { ops: build.ops, selection, intent: Intent::Paste })
+    Some((top, caret))
+}
+
+/// Duplicates the blocks a command acts on, with what is nested in
+/// them: the copies go after the last of them and come out selected.
+pub fn duplicate_blocks(
+    doc: &Document,
+    selection: &Selection,
+    ids: &mut dyn IdSource,
+) -> Option<Transaction> {
+    let blocks = targets(doc, selection);
+    let last = *blocks.last()?;
+    let fragment = copy_fragment(doc, &Selection::Blocks(blocks))?;
+    let mut build = Builder::new(doc);
+    let parent = doc.parent(last);
+    let base = doc.index_in_parent(last)? + 1;
+    let (top, _) = place_copies(&mut build, &fragment, parent, base, ids)?;
+    Some(Transaction {
+        ops: build.ops,
+        selection: Some(Selection::Blocks(top)),
+        intent: Intent::Command,
+    })
 }
 
 /// Inserts a new block of `kind` at the caret, as a slash menu would:
