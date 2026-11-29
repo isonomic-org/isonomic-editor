@@ -9,7 +9,7 @@ Newest first.
 - `editor_commands::selection_has` says whether all of the selected text has a mark; `toggle_mark` uses the same test.
 - New test `tests/toolbar.rs`. Both backends, Linux.
 
-**Not built yet:** highlight and text color, and moving through the toolbar with the keys. **Not checked:** how it looks by hand or on macOS. The buttons are text labels, because the icon set has no format icons.
+**Not built yet:** highlight and text color, and moving through the toolbar with the keys. **Not checked:** how it looks by hand or on macOS. The buttons are text labels, because the icon set has no format icons. Like any floating bar it covers the text under it while it shows; a pointer test now drops the selection before it clicks a to-do's box.
 
 ## 2026-11-29: the block handle and the block menu
 
