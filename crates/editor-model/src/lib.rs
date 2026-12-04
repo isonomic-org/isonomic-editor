@@ -29,7 +29,7 @@ pub use inline::{
     word_range,
 };
 pub use limits::Limits;
-pub use marks::{Mark, MarkKind, Marks};
+pub use marks::{DEFAULT_HIGHLIGHT, Mark, MarkKind, Marks};
 pub use ops::{Changes, Intent, Normalizer, Op, Transaction};
 pub use position::{Affinity, Position, Selection};
 pub use schema::{BlockSchema, ChildPolicy, ContentKind, PropDef, PropType, Registry};

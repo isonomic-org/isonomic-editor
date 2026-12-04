@@ -61,13 +61,35 @@ pub fn toggle_mark(
 
 /// Links the selected text to `url`, or removes its link with `None`.
 pub fn set_link(doc: &Document, selection: &Selection, url: Option<&str>) -> Option<Transaction> {
-    match url {
-        Some(url) => toggle_mark(doc, selection, MarkKind::Link, Some(url)),
+    set_valued(doc, selection, MarkKind::Link, url)
+}
+
+/// Colors the selected text `color`, over any color it had, or takes
+/// its color away with `None`. The color is a name the view maps to
+/// one of its theme's colors.
+pub fn set_color(
+    doc: &Document,
+    selection: &Selection,
+    color: Option<&str>,
+) -> Option<Transaction> {
+    set_valued(doc, selection, MarkKind::Color, color)
+}
+
+/// Sets a mark that carries a value on the selected text, or removes
+/// it with `None`.
+fn set_valued(
+    doc: &Document,
+    selection: &Selection,
+    kind: MarkKind,
+    value: Option<&str>,
+) -> Option<Transaction> {
+    match value {
+        Some(value) => toggle_mark(doc, selection, kind, Some(value)),
         None => {
             let mut tx = Transaction::new(Intent::Command).select(selection.clone());
             for (id, range) in block_ranges(doc, selection) {
                 if range.start < range.end && matches!(content(doc, id), Some(Content::Inline(_))) {
-                    tx.ops.push(Op::RemoveMark { id, range, kind: MarkKind::Link });
+                    tx.ops.push(Op::RemoveMark { id, range, kind });
                 }
             }
             (!tx.ops.is_empty()).then_some(tx)

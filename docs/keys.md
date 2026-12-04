@@ -22,11 +22,14 @@ Add Shift to any of these to select as it moves.
 | Enter | Split the block; in an empty list item, lift it out, then turn it into a paragraph |
 | Backspace, Delete | Remove a character; at a block's start, Backspace unwraps the block before it joins the one above |
 | Word key with Backspace or Delete | Remove a word (Option does this everywhere) |
+| Command with Backspace or Delete (macOS); Control and Shift with them (elsewhere) | Remove to the start or end of the line as it is drawn; a selection is removed as it is |
 | Tab, Shift with Tab | Indent or outdent the block |
 | Command with B, I, U | Bold, italic, underline |
 | Command with Shift and X | Strike |
 | Command with E | Code |
+| Command with Shift and H | Highlight |
 | Command with C, X, V | Copy, cut and paste; what is copied carries its structure and marks as Markdown |
+| Command with Shift and V | Paste as plain text: no Markdown is read, each line is a paragraph |
 | Command with Z, Shift with Command and Z | Undo and redo |
 
 ## Typed at the start of a paragraph
@@ -78,6 +81,8 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 | Typing in the bar | Look for the text, ignoring case, and select the first match at or after the selection |
 | Enter, Command-G | Go to the next match, round to the first after the last |
 | Shift-Enter, Command-Shift-G | Go to the match before |
+| Enter, in the replace field | Replace the selected match and go to the next; with none selected, select the next first |
+| Replace, Replace all | The same, or every match at once as one undo step; each replacement keeps the marks of what it replaces |
 | Escape | Close the bar; the last match stays selected |
 
 Every match is shaded while the bar is open, and the bar says which one is selected and how many there are. Matches are looked for again after each edit.

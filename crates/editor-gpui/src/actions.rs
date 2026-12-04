@@ -17,6 +17,8 @@ ui::actions!(
         BackspaceWord,
         Delete,
         DeleteWord,
+        DeleteToLineStart,
+        DeleteToLineEnd,
         Newline,
         Indent,
         Outdent,
@@ -64,9 +66,11 @@ ui::actions!(
         ToggleUnderline,
         ToggleStrike,
         ToggleCode,
+        ToggleHighlight,
         Copy,
         Cut,
         Paste,
+        PastePlain,
     ]
 );
 
@@ -109,12 +113,22 @@ const DOCUMENT_EDGES: [&str; 4] = ["cmd-up", "cmd-down", "cmd-shift-up", "cmd-sh
 #[cfg(not(target_os = "macos"))]
 const DOCUMENT_EDGES: [&str; 4] = ["ctrl-home", "ctrl-end", "ctrl-shift-home", "ctrl-shift-end"];
 
+/// The keys that delete to the start and the end of the line: Command
+/// with Backspace and Delete on macOS, Control and Shift with them
+/// elsewhere, where Control alone deletes a word.
+#[cfg(target_os = "macos")]
+const LINE_DELETES: [&str; 2] = ["cmd-backspace", "cmd-delete"];
+#[cfg(not(target_os = "macos"))]
+const LINE_DELETES: [&str; 2] = ["ctrl-shift-backspace", "ctrl-shift-delete"];
+
 pub(crate) fn bind_keys(cx: &mut App) {
     let context = Some(CONTEXT);
     cx.bind_keys([
         KeyBinding::new("backspace", Backspace, context),
         KeyBinding::new("alt-backspace", BackspaceWord, context),
         KeyBinding::new("delete", Delete, context),
+        KeyBinding::new(LINE_DELETES[0], DeleteToLineStart, context),
+        KeyBinding::new(LINE_DELETES[1], DeleteToLineEnd, context),
         KeyBinding::new("alt-delete", DeleteWord, context),
         KeyBinding::new(by_word!("backspace"), BackspaceWord, context),
         KeyBinding::new(by_word!("delete"), DeleteWord, context),
@@ -168,6 +182,8 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("c"), Copy, context),
         KeyBinding::new(secondary!("x"), Cut, context),
         KeyBinding::new(secondary!("v"), Paste, context),
+        KeyBinding::new(secondary!("shift-v"), PastePlain, context),
+        KeyBinding::new(secondary!("shift-h"), ToggleHighlight, context),
     ]);
     cx.bind_keys([KeyBinding::new("escape", Cancel, Some(LINK_CONTEXT))]);
     let find = Some(FIND_CONTEXT);

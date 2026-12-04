@@ -13,13 +13,14 @@ use ui::base::input::InputState;
 use ui::base::text::editor_host::Caret;
 use ui::component::ActiveTheme as _;
 use ui::{
-    App, Bounds, ClipboardItem, Context, Entity, FocusHandle, Focusable, Hsla,
-    InteractiveElement as _, IntoElement, ListAlignment, ListState, MouseButton,
-    ParentElement as _, Pixels, Point, Render, Styled as _, Subscription, Window, div, list, px,
+    App, Bounds, Context, Entity, FocusHandle, Focusable, Hsla, InteractiveElement as _,
+    IntoElement, ListAlignment, ListState, MouseButton, ParentElement as _, Pixels, Point, Render,
+    Styled as _, Subscription, Window, div, list, px,
 };
 
 use crate::actions::*;
 use crate::blink::Blink;
+use crate::find::ReplaceDrawn;
 use crate::rows::{Drawn, Rows, SharedKeys};
 use crate::state::EditorState;
 use crate::surface::{Head, SharedFrame, Surface};
@@ -51,6 +52,8 @@ pub struct EditorView {
     pub(crate) block_menu_drawn: Rc<Cell<Option<Bounds<Pixels>>>>,
     /// The search bar's field, made the first time the bar opens.
     pub(crate) find_input: Option<Entity<InputState>>,
+    pub(crate) replace_input: Option<Entity<InputState>>,
+    pub(crate) replace_drawn: ReplaceDrawn,
     /// The link bar's field, and what the bar will link while it is open.
     pub(crate) link_input: Option<Entity<InputState>>,
     pub(crate) linking: Option<Selection>,
@@ -87,6 +90,8 @@ impl EditorView {
             menu_drawn: Rc::default(),
             block_menu_drawn: Rc::default(),
             find_input: None,
+            replace_input: None,
+            replace_drawn: ReplaceDrawn::default(),
             link_input: None,
             linking: None,
             list: ListState::new(0, ListAlignment::Top, px(OVERDRAW)),
@@ -417,20 +422,8 @@ impl Render for EditorView {
             .on_action(cx.listener(|this, _: &ToggleCode, _, cx| {
                 this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Code, cx))
             }))
-            .on_action(cx.listener(|this, _: &Copy, _, cx| {
-                if let Some(text) = this.state.read(cx).copy() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
-                }
-            }))
-            .on_action(cx.listener(|this, _: &Cut, _, cx| {
-                if let Some(text) = this.state.update(cx, |state, cx| state.cut(cx)) {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
-                }
-            }))
-            .on_action(cx.listener(|this, _: &Paste, _, cx| {
-                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                    this.state.update(cx, |state, cx| state.paste(&text, cx));
-                }
+            .on_action(cx.listener(|this, _: &ToggleHighlight, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Highlight, cx))
             }))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .child(surface)
@@ -447,6 +440,8 @@ impl Render for EditorView {
                     .child(Scrollbar::vertical(&self.list).viewport_from_layout()),
             );
         let editor = self.block_actions(editor, cx);
+        let editor = self.clipboard_actions(editor, cx);
+        let editor = self.line_actions(editor, cx);
         // The search bar sits beside the text, not inside it, so that
         // keys typed in it are not also the editor's.
         let bar = match self.link_bar(cx) {

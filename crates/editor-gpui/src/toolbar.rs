@@ -3,7 +3,7 @@
 
 //! The format toolbar: while text is selected, a row of buttons floats
 //! above the selection that bolds, italicizes, underlines, strikes,
-//! marks as code or links it.
+//! marks as code, highlights or links it.
 
 use editor_commands as cmd;
 use editor_model::{MarkKind, Selection};
@@ -26,16 +26,20 @@ const GAP_REMS: f32 = 0.25;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FormatButton {
     Mark(MarkKind),
+    /// Opens or closes the row of text colors.
+    Color,
     Link,
 }
 
 /// The toolbar's buttons, in order, with their labels.
-pub const FORMAT_BUTTONS: [(FormatButton, &str); 6] = [
+pub const FORMAT_BUTTONS: [(FormatButton, &str); 8] = [
     (FormatButton::Mark(MarkKind::Bold), "B"),
     (FormatButton::Mark(MarkKind::Italic), "I"),
     (FormatButton::Mark(MarkKind::Underline), "U"),
     (FormatButton::Mark(MarkKind::Strike), "S"),
     (FormatButton::Mark(MarkKind::Code), "Code"),
+    (FormatButton::Mark(MarkKind::Highlight), "Highlight"),
+    (FormatButton::Color, "Color"),
     (FormatButton::Link, "Link"),
 ];
 
@@ -56,6 +60,7 @@ impl EditorView {
             FormatButton::Mark(kind) => {
                 self.state.update(cx, |state, cx| state.toggle_mark(kind, cx));
             }
+            FormatButton::Color => self.toggle_color_palette(cx),
             FormatButton::Link => self.open_link_bar(window, cx),
         }
     }
@@ -68,12 +73,20 @@ impl EditorView {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        self.frame.borrow_mut().toolbar = None;
+        {
+            let mut frame = self.frame.borrow_mut();
+            (frame.toolbar, frame.palette) = (None, None);
+        }
         let state = self.state.read(cx);
         let selection = state.selection().clone();
-        let Selection::Text { anchor, head } = selection else { return None };
+        let Selection::Text { anchor, head } = selection else {
+            self.frame.borrow_mut().palette_open = false;
+            return None;
+        };
         let busy = state.insert_menu().is_some() || state.block_menu().is_some();
         if anchor == head || busy || self.dragging || self.linking.is_some() {
+            // The row of colors closes with the toolbar.
+            self.frame.borrow_mut().palette_open = false;
             return None;
         }
         let doc = state.snapshot();
@@ -102,6 +115,7 @@ impl EditorView {
             let button = *button;
             let on = match button {
                 FormatButton::Mark(kind) => cmd::selection_has(&doc, &selection, kind),
+                FormatButton::Color => self.frame.borrow().palette_open,
                 FormatButton::Link => cmd::selection_has(&doc, &selection, MarkKind::Link),
             };
             div()
@@ -128,6 +142,8 @@ impl EditorView {
                     }),
                 )
         });
+        let buttons = div().flex().flex_row().gap_1().children(buttons);
+        let palette = self.frame.borrow().palette_open.then(|| self.render_palette(cx));
         let frame = self.frame.clone();
         let bar = div()
             .id("format-toolbar")
@@ -135,9 +151,10 @@ impl EditorView {
             .popover_style(cx)
             .p_1()
             .flex()
-            .flex_row()
+            .flex_col()
             .gap_1()
-            .children(buttons)
+            .child(buttons)
+            .children(palette)
             .child(
                 // Notes where the toolbar ended up, for tests and hosts.
                 canvas(

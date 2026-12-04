@@ -1,0 +1,153 @@
+# Features
+
+Every feature the specification names, and where it stands. The list follows the specification's sections (`docs/spec.md`) and the milestones in B21; `docs/status.md` has the detail of each change.
+
+**done**: built and tested. **partial**: built in part, or built and not yet checked where the specification asks (by hand, on macOS). **missing**: not built.
+
+Count: 101 features. 56 done, 16 partial, 29 missing.
+
+## Document model and store (B4, B5)
+
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| 1 | Block tree with stable 128-bit IDs, never reused | done | |
+| 2 | Content kinds: rich text, plain text, none | done | |
+| 3 | Child policies (none, any, a fixed set) | done | |
+| 4 | Inline text with mark runs and its invariants | done | |
+| 5 | Inline atoms (one placeholder character with attributes) | partial | In the model and every format; no atom is drawn or inserted from the view |
+| 6 | Unknown block types kept intact | done | Drawn as text, not yet as a generic placeholder block |
+| 7 | Prop schema with defaults | done | |
+| 8 | Prop migration by schema version | missing | Schemas carry a version; no migration runs |
+| 9 | Tunes on every block | partial | Stored and serialized; no tune is defined or shown |
+| 10 | Snapshots with a revision per block | done | |
+| 11 | Transactions: atomic, normalized, one change summary | done | |
+| 12 | Origins and actors on every transaction | partial | Intent recorded; actors beyond the local replica not yet |
+| 13 | Undo and redo, coalesced by intent | done | |
+| 14 | Per-actor undo | missing | Needs agent actors (M5) |
+| 15 | Anchors resolved through the store | done | |
+| 16 | Sync by version: export since, import | done | |
+| 17 | Version checkpoints, read-only checkout, diff | missing | |
+| 18 | History compaction | missing | |
+| 19 | Chunked updates over SDK frames | missing | Waits on S1 |
+| 20 | Tables: ordered rows, columns, keyed cells | missing | M3 |
+
+## Commands and normalization (B7, B8)
+
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| 21 | Insert text | done | |
+| 22 | Delete character, word, selection | done | |
+| 23 | Delete to line start or end | partial | Command-Backspace and Command-Delete on macOS, Control-Shift with them elsewhere; tested in headless windows, not yet checked on macOS |
+| 24 | Split block | done | |
+| 25 | Join with the block before or after | done | |
+| 26 | Indent and outdent | done | |
+| 27 | Move blocks up and down | done | |
+| 28 | Toggle mark | done | |
+| 29 | Set and remove a link | done | |
+| 30 | Convert block type | done | |
+| 31 | Toggle to-do | done | |
+| 32 | Select all in steps: text, block, document | done | |
+| 33 | Duplicate blocks | done | |
+| 34 | Paste a fragment as text or blocks | done | |
+| 35 | Normalization: deterministic, idempotent, no-op on a valid document | done | |
+| 36 | Leaving containers with Enter or Backspace | done | |
+| 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Block selections exist (Command-A, the handle); Escape and arrows do not lift or extend them |
+| 38 | Cell selection inside tables | missing | M3 |
+| 39 | Islands (tables, columns) select whole | missing | M3 |
+
+## Blocks (B6)
+
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| 40 | Paragraph | done | |
+| 41 | Heading, levels 1 to 3 | done | |
+| 42 | Bulleted list | done | |
+| 43 | Numbered list, numbered at render | done | |
+| 44 | To-do with a box to tick | done | |
+| 45 | Quote | done | |
+| 46 | Divider | done | |
+| 47 | Code block with a language | partial | Language is a prop; there is no way to set it from the view |
+| 48 | Callout | missing | |
+| 49 | Toggle and toggle heading, collapsing their children | missing | |
+| 50 | Table | missing | |
+| 51 | Image, file, bookmark | missing | Need `Host` |
+| 52 | Columns | missing | |
+| 53 | Equation (block and inline) | missing | |
+| 54 | Mention, date, page link | missing | Inline nodes can now be built (R3 met) |
+| 55 | Table of contents | missing | |
+| 56 | View, grid and canvas blocks | missing | Adapters live outside this repository |
+| 57 | Synced block, button, template, AI block | missing | M5 |
+
+## Marks (B4)
+
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| 58 | Bold, italic, underline, strike, inline code | done | Keys and the toolbar |
+| 59 | Link | done | Link bar, Command-K, Command-click opens allowed schemes |
+| 60 | Highlight | partial | Toolbar button and Command-Shift-H, in the default color; tested in headless windows, not yet checked on macOS |
+| 61 | Text color | partial | Six theme colors from the toolbar's Color row, drawn in the text; tested in headless windows, not yet checked on macOS. Markdown drops it |
+| 62 | Expanding and non-expanding marks at the trailing edge | done | |
+| 63 | Pending marks at a caret | done | |
+
+## Input (B10)
+
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| 64 | Keyboard motion by character, word, line, document | done | |
+| 65 | End and Up/Down at a soft wrap | done | |
+| 66 | Input rules (`# `, `- `, `1. `, `[] `, `> `, ```` ``` ````, `---`) | done | |
+| 67 | IME composition, one undo step, UTF-16 at the boundary | partial | Built; not yet verified on macOS with Japanese, Chinese and Korean |
+| 68 | Click, Shift-click, double and triple click | done | |
+| 69 | Drag selection with edge auto-scroll | done | |
+| 70 | Drag and drop of blocks by the handle | missing | |
+| 71 | Files dropped from outside go to `Host` | missing | |
+| 72 | Copy and cut as Markdown | done | |
+| 73 | Paste Markdown as text or blocks | done | |
+| 74 | Paste as plain text | partial | Command-Shift-V; tested in headless windows, not yet checked on macOS |
+| 75 | Typed payload attached to copied text | missing | Copy writes Markdown only |
+| 76 | Paste images through `Host` | missing | |
+| 77 | HTML on the clipboard | missing | Waits on R5 |
+| 78 | Submit policy for compact editors | missing | |
+
+## Chrome (B11)
+
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| 79 | Insert menu on `/`, filtered, with hover and press | done | Not yet grouped or extensible |
+| 80 | Block handle with the pointing hand, hover and press | done | |
+| 81 | Block menu: turn into, duplicate, move, delete | done | |
+| 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; no tunes, and following such a link is not built |
+| 83 | Moving through the block menu and toolbar with the keys | missing | |
+| 84 | Format toolbar on selected text | done | |
+| 85 | Link bar | done | |
+| 86 | Placeholder in an empty block | partial | Empty paragraphs only |
+| 87 | Find, with every match shaded | done | |
+| 88 | Replace and replace all, one undo step | partial | Built and tested; find and replace run on the main thread, not off it as B20 asks |
+| 89 | Mention and page-link pickers from `Host` | missing | |
+| 90 | Table grips | missing | |
+| 91 | Presets: Document, Compact, ReadOnly | partial | A read-only preview exists; no presets |
+| 92 | Explicit cursors on every interactive element | done | I-beam on text, the pointing hand with hover and press on every button, row, box and color swatch |
+
+## Rendering and performance (B9, B16)
+
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| 93 | Flat rows, only the rows in view drawn | done | |
+| 94 | The first screen from a saved top, then the whole document | done | |
+| 95 | Budgets met at 10,000 blocks on the Intel Mac | partial | Typing and the first frame inside; opening the whole document and the 50,000-block open over |
+
+## Formats and host (B12, B13)
+
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| 96 | Canonical JSON, round-trip and golden files | done | |
+| 97 | Markdown in and out, fenced fallback for other types | done | |
+| 98 | HTML export | partial | Export only; import through an allow-list missing |
+| 99 | Limits on load, paste, import and remote update | done | |
+| 100 | `Host` trait (images, files, links, mentions, embeds) | missing | Links open through the platform; the trait is not defined |
+
+## Later milestones (B6, B14, B15, B20)
+
+| # | Feature | Status | Notes |
+|---|---|---|---|
+| 101 | Extension API, agents, comments, presence, change feed, accessibility, bidirectional text | missing | M4 to M6; the shared parts wait on S1, R4 and R6 |

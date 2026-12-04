@@ -1,0 +1,164 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Text color: the names a color mark can carry, the theme colors they
+//! draw in, and the row of swatches the format toolbar opens.
+
+use std::ops::Range;
+
+use editor_commands as cmd;
+use editor_model::{Content, InlineText, Mark, MarkKind};
+use ui::base::PressableExt as _;
+use ui::component::{ActiveTheme as _, PressTintExt as _};
+use ui::prelude::FluentBuilder as _;
+use ui::{
+    AnyElement, App, Bounds, Context, Hsla, InteractiveElement as _, IntoElement as _, MouseButton,
+    ParentElement as _, Pixels, Styled as _, canvas, div,
+};
+
+use crate::state::EditorState;
+use crate::view::EditorView;
+
+/// The colors text can take from the toolbar, by the name the document
+/// keeps, in the order the swatches show.
+pub const TEXT_COLORS: [&str; 6] = ["red", "yellow", "green", "blue", "magenta", "cyan"];
+
+/// The theme color a color name draws in. A name this view does not
+/// know, from another editor or an import, draws as ordinary text.
+pub(crate) fn text_color(name: &str, cx: &App) -> Option<Hsla> {
+    let theme = cx.theme();
+    Some(match name {
+        "red" => theme.red,
+        "yellow" => theme.yellow,
+        "green" => theme.green,
+        "blue" => theme.blue,
+        "magenta" => theme.magenta,
+        "cyan" => theme.cyan,
+        _ => return None,
+    })
+}
+
+/// The ranges of `text` drawn in a color of their own.
+pub(crate) fn color_ranges(text: &InlineText, cx: &App) -> Vec<(Range<usize>, Hsla)> {
+    text.spans()
+        .filter_map(|(range, run)| Some((range, text_color(run.marks.color.as_deref()?, cx)?)))
+        .collect()
+}
+
+/// The color ranges of a block's text, when it has any.
+pub(crate) fn block_color_ranges(content: &Content, cx: &App) -> Vec<(Range<usize>, Hsla)> {
+    match content {
+        Content::Inline(text) => color_ranges(text, cx),
+        _ => Vec::new(),
+    }
+}
+
+impl EditorState {
+    /// Colors the selected text, or takes its color away with `None`.
+    /// With a caret, what is typed next takes the color.
+    pub fn set_text_color(&mut self, color: Option<&str>, cx: &mut Context<Self>) {
+        let doc = self.snapshot();
+        if !self.selection.is_caret() {
+            self.run(cmd::set_color(&doc, &self.selection, color), cx);
+            return;
+        }
+        let Some(head) = self.head() else { return };
+        let Some(Content::Inline(text)) = doc.get(head.block).map(|block| &block.content) else {
+            return;
+        };
+        let mut marks = self.pending.take().unwrap_or_else(|| text.marks_at(head.offset));
+        match color {
+            Some(color) => marks.set(&Mark::Color(color.to_owned())),
+            None => marks.clear(MarkKind::Color),
+        }
+        self.pending = Some(marks);
+        cx.notify();
+    }
+}
+
+impl EditorView {
+    /// Whether the toolbar's row of colors is open.
+    pub fn color_palette_open(&self) -> bool {
+        self.frame.borrow().palette_open
+    }
+
+    /// Where the row of colors was drawn in the last frame.
+    pub fn color_palette_bounds(&self) -> Option<Bounds<Pixels>> {
+        self.frame.borrow().palette
+    }
+
+    /// Opens or closes the toolbar's row of colors.
+    pub(crate) fn toggle_color_palette(&mut self, cx: &mut Context<Self>) {
+        let mut frame = self.frame.borrow_mut();
+        frame.palette_open = !frame.palette_open;
+        cx.notify();
+    }
+
+    /// Does what a swatch does: colors the selection, or with `None`
+    /// takes its color away, and closes the row.
+    pub fn press_color(&mut self, color: Option<&str>, cx: &mut Context<Self>) {
+        self.frame.borrow_mut().palette_open = false;
+        self.state.update(cx, |state, cx| state.set_text_color(color, cx));
+        cx.notify();
+    }
+
+    /// The row of swatches under the toolbar's buttons: "None", then a
+    /// letter in each color. Each shows the pointing hand and takes the
+    /// hover and press wash; the selection's own color shows as on.
+    pub(crate) fn render_palette(&self, cx: &mut Context<Self>) -> AnyElement {
+        let state = self.state.read(cx);
+        let doc = state.snapshot();
+        let selection = state.selection().clone();
+        let current: Option<String> = cmd::selection_ranges(&doc, &selection)
+            .first()
+            .and_then(|(id, range)| match &doc.get(*id)?.content {
+                Content::Inline(text) => {
+                    text.slice(range.clone()).runs().first()?.marks.color.clone()
+                }
+                _ => None,
+            })
+            .filter(|_| cmd::selection_has(&doc, &selection, MarkKind::Color));
+        let (radius, active) = (cx.theme().radius, cx.theme().list_active);
+        let none = std::iter::once((None, "None", None));
+        let named = TEXT_COLORS.iter().map(|name| (Some(*name), "A", text_color(name, cx)));
+        let swatches: Vec<_> = none.chain(named).collect();
+        let swatches = swatches.into_iter().enumerate().map(|(index, (name, label, color))| {
+            let on = name.is_some() && name == current.as_deref();
+            div()
+                .id(("color-swatch", index))
+                .px_2()
+                .py_1()
+                .rounded(radius)
+                .when(on, |this| this.bg(active))
+                .pressable(true)
+                .when(!on, |this| this.press_tint(cx))
+                .when_some(color, |this, color| this.text_color(color))
+                .child(label)
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.press_color(name, cx);
+                    }),
+                )
+        });
+        let frame = self.frame.clone();
+        div()
+            .id("color-palette")
+            .flex()
+            .flex_row()
+            .gap_1()
+            .relative()
+            .children(swatches)
+            .child(
+                // Notes where the row ended up, for tests and hosts.
+                canvas(
+                    move |bounds, _, _| frame.borrow_mut().palette = Some(bounds),
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
+            .into_any_element()
+    }
+}

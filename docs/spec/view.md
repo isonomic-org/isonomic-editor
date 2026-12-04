@@ -50,6 +50,8 @@ Up, Down, Home and End aim at a point on the caret's line or the one above or be
 
 Slash menu (filterable, grouped, extensible); block handle with drag and a block menu (convert to, tunes, duplicate, delete, copy link to block); floating format toolbar on text selection; link editor popover; placeholder text on empty blocks; table grips for rows and columns; mention and page-link pickers fed by `Host`. All of it is built from Isonomic UI components and can be replaced or hidden per preset.
 
+A link to a block is `#block-` and its ID in 32 hex digits; a host that has an address for the document puts that before it. Text colors are names the document keeps (`red`, `yellow`, `green`, `blue`, `magenta`, `cyan`), each drawn in the theme's color of that name; a name the view does not know draws as ordinary text and is kept.
+
 **Presets.** `Document` (full page), `Compact` (comments, composers: reduced block set, submit policy, auto-grow), `ReadOnly` (selectable, no editing).
 
 ## B15. Accessibility and languages
