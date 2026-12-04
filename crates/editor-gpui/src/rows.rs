@@ -12,7 +12,8 @@ use std::rc::Rc;
 use editor_model::{BlockId, Document, kinds};
 use ui::base::text::editor_host::{FlowPosition, RenderContext};
 use ui::{
-    AnyElement, App, Entity, Hsla, IntoElement as _, ParentElement as _, Styled as _, Window, div,
+    AnyElement, App, Entity, FocusHandle, Hsla, IntoElement as _, ParentElement as _, Styled as _,
+    Window, div,
 };
 
 use crate::block_menu::{handle, row_with_handle};
@@ -25,7 +26,7 @@ use crate::surface::SharedFrame;
 use crate::toggle::disclosure;
 
 /// How far each level of nesting is indented, in rems.
-const INDENT_REMS: f32 = 1.5;
+pub(crate) const INDENT_REMS: f32 = 1.5;
 
 /// A stable number per block: its leaf key and its element ID.
 #[derive(Default)]
@@ -72,6 +73,8 @@ pub struct Rows {
     pub frame: SharedFrame,
     /// The block whose menu is open, which keeps its handle shown.
     pub menu_for: Option<BlockId>,
+    /// The editor's focus, which a press on a handle takes.
+    pub focus: FocusHandle,
 }
 
 impl Rows {
@@ -135,12 +138,17 @@ impl Rows {
         };
         let depth = self.doc.depth(id).saturating_sub(1);
         // Left alone, a click on a link would open whatever it points
-        // at. Here it takes the command modifier, and only web and mail
-        // addresses open.
-        let mut rcx = RenderContext::from_app(cx).on_link_click(|url, event, _, cx| {
-            if event.modifiers().secondary(cx)
-                && let Some(url) = crate::openable(url)
-            {
+        // at. Here it takes the command modifier: a link to a block of
+        // this document goes to it, and only web and mail addresses open.
+        let state = self.state.clone();
+        let mut rcx = RenderContext::from_app(cx).on_link_click(move |url, event, _, cx| {
+            if !event.modifiers().secondary(cx) {
+                return;
+            }
+            if state.update(cx, |state, cx| state.follow_block_link(url, cx)) {
+                return;
+            }
+            if let Some(url) = crate::openable(url) {
                 cx.open_url(&url);
             }
         });
@@ -153,7 +161,10 @@ impl Rows {
         }
         let indent = window.rem_size() * INDENT_REMS * depth as f32;
         let grip = match self.state.read(cx).preset().has_block_menu() {
-            true => handle(id, key, self.menu_for == Some(id), &self.state, window, cx),
+            true => {
+                let shown = self.menu_for == Some(id);
+                handle(id, key, shown, &self.state, &self.focus, window, cx)
+            }
             false => div().into_any_element(),
         };
         let node = match block.kind.as_str() {
@@ -176,6 +187,6 @@ impl Rows {
                 }
             }
         };
-        row_with_handle(node, grip, indent, window)
+        row_with_handle(id, node, grip, indent, &self.frame, window)
     }
 }

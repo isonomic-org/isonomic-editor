@@ -58,6 +58,8 @@ pub struct EditorState {
     pub(crate) preset: Preset,
     /// The code block whose list of languages is open.
     pub(crate) language_picker: Option<BlockId>,
+    /// Blocks picked up by a handle, while its button is held.
+    pub(crate) block_drag: Option<crate::drag::BlockDrag>,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -101,6 +103,7 @@ impl EditorState {
             block_range: None,
             preset: Preset::Document,
             language_picker: None,
+            block_drag: None,
         };
         state.settle();
         state

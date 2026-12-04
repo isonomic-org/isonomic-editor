@@ -177,10 +177,13 @@ impl EditorView {
         self.dragging = event.click_count == 1;
     }
 
-    /// The cursor over the text: the I-beam, and the pointing hand on a
-    /// to-do's box, which a press ticks.
+    /// The cursor over the text: the I-beam, the pointing hand on a
+    /// to-do's box, which a press ticks, and the closed hand while
+    /// blocks are dragged by a handle.
     pub fn pointer_cursor(&self) -> CursorStyle {
-        if self.over_checkbox && !self.dragging {
+        if self.grabbing {
+            CursorStyle::ClosedHand
+        } else if self.over_checkbox && !self.dragging {
             CursorStyle::PointingHand
         } else {
             CursorStyle::IBeam
@@ -193,6 +196,11 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if event.pressed_button == Some(MouseButton::Left)
+            && self.drag_blocks(event.position, window, cx)
+        {
+            return;
+        }
         let over = !self.dragging && self.checkbox_at(event.position, window, cx).is_some();
         if over != self.over_checkbox {
             self.over_checkbox = over;

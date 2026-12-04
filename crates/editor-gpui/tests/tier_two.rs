@@ -150,7 +150,7 @@ fn the_block_menu_moves_with_the_arrows_and_enter_does_the_row(cx: &mut TestAppC
     };
     open_menu(&view, cx);
     assert_eq!(menu(&view, cx), Some(None), "no row until a key moves");
-    let rows = editor_gpui::block_menu_rows(true);
+    let rows = editor_gpui::block_menu_rows(&editor_blocks::standard_registry(), true);
     keys(cx, "down down");
     assert_eq!(menu(&view, cx), Some(Some(1)));
     keys(cx, "up up");

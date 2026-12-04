@@ -75,7 +75,8 @@ impl EditorState {
 
     /// Whether a transaction only makes blocks of types the preset
     /// offers. Input rules and turning a block into another type are
-    /// held to it; splitting and pasting keep the types they have.
+    /// held to it; splitting keeps the type it has, and a paste is held
+    /// to the preset's types before it is made (see `paste_fragment`).
     pub(crate) fn offers_tx(&self, tx: &Transaction) -> bool {
         tx.ops.iter().all(|op| match op {
             Op::SetKind { kind, .. } => self.preset.offers(kind.as_str()),

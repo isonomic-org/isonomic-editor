@@ -6,21 +6,22 @@
 //! that turns the block into another type, duplicates, moves or
 //! deletes it, or copies a link to it.
 
-use editor_blocks::{MenuEntry, search_menu, standard, standard_registry};
+use editor_blocks::{MenuEntry, search_menu, standard};
 use editor_commands as cmd;
-use editor_model::{BlockId, BlockKind, ContentKind, Selection};
+use editor_model::{BlockId, BlockKind, ContentKind, Registry, Selection};
 use ui::base::PressableExt as _;
 use ui::component::{
     ActiveTheme as _, Icon, IconName, PressTintExt as _, Sizable as _, ThemeStyled as _,
 };
 use ui::prelude::FluentBuilder as _;
 use ui::{
-    AnyElement, App, Bounds, ClipboardItem, Context, Entity, InteractiveElement as _,
+    AnyElement, App, Bounds, ClipboardItem, Context, Entity, FocusHandle, InteractiveElement as _,
     IntoElement as _, MouseButton, ParentElement as _, Pixels, Point, Styled as _, Window,
     anchored, canvas, deferred, div, rems,
 };
 
 use crate::state::EditorState;
+use crate::surface::SharedFrame;
 use crate::view::EditorView;
 
 /// The narrowest the menu is drawn, in rems.
@@ -60,21 +61,53 @@ pub fn block_link(block: BlockId) -> String {
     format!("#block-{block}")
 }
 
+/// The block a link points at, when it is a link to a block: `#block-`
+/// and 32 hex digits, with or without an address before it.
+pub fn linked_block(link: &str) -> Option<BlockId> {
+    let (_, id) = link.trim().rsplit_once("#block-")?;
+    (id.len() == 32).then(|| id.parse().ok()).flatten()
+}
+
+impl EditorState {
+    /// Follows a link to a block of this document: opens the toggles
+    /// around the block and puts the caret at its start, or selects it
+    /// when it has no text. `false`, changing nothing, when the link is
+    /// not to a block here; a host may then open it itself.
+    pub fn follow_block_link(&mut self, link: &str, cx: &mut Context<Self>) -> bool {
+        let doc = self.snapshot();
+        let Some(id) = linked_block(link).filter(|id| doc.contains(*id)) else { return false };
+        if doc.get(id).is_some_and(|block| block.content.has_text()) {
+            self.go_to_block(id, cx);
+        } else {
+            let mut at = doc.parent(id);
+            while let Some(parent) = at {
+                self.set_collapsed(parent, false, cx);
+                at = doc.parent(parent);
+            }
+            self.select(Selection::Blocks(vec![id]), cx);
+        }
+        true
+    }
+}
+
 /// The types a block that holds text can be turned into: those of
-/// the insert menu's entries that hold text too.
-pub fn turn_into_entries() -> Vec<MenuEntry> {
-    let registry = standard_registry();
+/// the insert menu's entries that `registry`, the document's own,
+/// declares as holding text. A type the document does not know is not
+/// offered.
+pub fn turn_into_entries(registry: &Registry) -> Vec<MenuEntry> {
+    let holds_text =
+        |kind: &BlockKind| registry.is_known(kind) && registry.content(kind) != ContentKind::None;
     search_menu(&standard(), "")
         .into_iter()
-        .filter(|entry| registry.content(&BlockKind::new(entry.kind)) != ContentKind::None)
+        .filter(|entry| holds_text(&BlockKind::new(entry.kind)))
         .collect()
 }
 
 /// The block menu's rows, in order, for a block that holds text or
-/// one that does not: the types to turn it into, then what can be done
-/// to any block.
-pub fn block_menu_rows(holds_text: bool) -> Vec<(&'static str, BlockAction)> {
-    let turn = turn_into_entries().into_iter().enumerate();
+/// one that does not, in a document of `registry`: the types to turn
+/// it into, then what can be done to any block.
+pub fn block_menu_rows(registry: &Registry, holds_text: bool) -> Vec<(&'static str, BlockAction)> {
+    let turn = turn_into_entries(registry).into_iter().enumerate();
     let turn =
         turn.filter(|_| holds_text).map(|(at, entry)| (entry.title, BlockAction::TurnInto(at)));
     turn.chain([
@@ -95,9 +128,13 @@ impl EditorState {
     /// The rows of the open block menu.
     pub(crate) fn block_menu_rows(&self) -> Vec<(&'static str, BlockAction)> {
         let Some(menu) = &self.block_menu else { return Vec::new() };
-        let kind = self.snapshot().get(menu.block).map(|block| block.kind.clone());
-        let registry = standard_registry();
-        block_menu_rows(kind.is_some_and(|kind| registry.content(&kind) != ContentKind::None))
+        let doc = self.snapshot();
+        let registry = doc.registry();
+        let kind = doc.get(menu.block).map(|block| &block.kind);
+        block_menu_rows(
+            registry,
+            kind.is_some_and(|kind| registry.content(kind) != ContentKind::None),
+        )
     }
 
     /// Moves the open block menu's row down or up by one, round from
@@ -150,7 +187,8 @@ impl EditorState {
         let doc = self.snapshot();
         let tx = match action {
             BlockAction::TurnInto(index) => {
-                let Some(entry) = turn_into_entries().into_iter().nth(index) else { return false };
+                let entries = turn_into_entries(doc.registry());
+                let Some(entry) = entries.into_iter().nth(index) else { return false };
                 cmd::convert_block(&doc, &selection, entry.kind, &entry.props)
             }
             BlockAction::Duplicate => cmd::duplicate_blocks(&doc, &selection, self.store.ids()),
@@ -171,10 +209,12 @@ pub(crate) fn handle(
     key: u64,
     shown: bool,
     state: &Entity<EditorState>,
+    focus: &FocusHandle,
     window: &Window,
     cx: &App,
 ) -> AnyElement {
-    let state = state.clone();
+    let grabbing = state.read(cx).block_drag().is_some_and(|drag| drag.moving);
+    let (state, focus) = (state.clone(), focus.clone());
     let size = window.rem_size() * GUTTER_REMS;
     let muted = cx.theme().muted_foreground;
     div()
@@ -187,7 +227,7 @@ pub(crate) fn handle(
         .text_color(muted)
         .opacity(if shown { 1. } else { 0. })
         .group_hover(ROW_GROUP, |style| style.opacity(1.))
-        .pressable(true)
+        .grabbable(grabbing)
         .press_tint(cx)
         // How far below the row's top its text starts is not known
         // here, so the grip sits at the top and the whole height of
@@ -199,26 +239,41 @@ pub(crate) fn handle(
                 .items_center()
                 .child(Icon::new(IconName::EllipsisVertical).small()),
         )
-        .on_mouse_down(MouseButton::Left, move |event, _, cx| {
+        // A press picks the block up; letting go without moving opens
+        // the block menu (see `crate::drag`).
+        .on_mouse_down(MouseButton::Left, move |event, window, cx| {
             cx.stop_propagation();
+            window.focus(&focus, cx);
             let at = event.position;
-            state.update(cx, |state, cx| state.open_block_menu(id, at, cx));
+            state.update(cx, |state, cx| state.press_handle(id, at, cx));
         })
         .into_any_element()
 }
 
-/// A row wrapped so that its handle shows while it is hovered.
+/// A row wrapped so that its handle shows while it is hovered. Where
+/// it is drawn, and where its text starts, go in the frame, for drops.
 pub(crate) fn row_with_handle(
+    id: BlockId,
     row: AnyElement,
     handle: AnyElement,
     indent: Pixels,
+    frame: &SharedFrame,
     window: &Window,
 ) -> AnyElement {
     let gutter = window.rem_size() * GUTTER_REMS;
+    let frame = frame.clone();
+    let note = canvas(
+        move |bounds, _, _| {
+            let text = bounds.origin.x + indent + gutter;
+            frame.borrow_mut().rows.insert(id, (bounds, text));
+        },
+        |_, _, _, _| {},
+    );
     div()
         .group(ROW_GROUP)
         .relative()
         .pl(indent + gutter)
+        .child(note.absolute().top_0().left_0().size_full())
         .child(div().absolute().top_0().bottom_0().left(indent).child(handle))
         .child(row)
         .into_any_element()

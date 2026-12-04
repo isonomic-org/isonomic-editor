@@ -52,6 +52,9 @@ impl EditorState {
     /// Escape: closes a menu, then the search, then lifts a text
     /// selection to the blocks it touches.
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
+        if self.cancel_block_drag(cx) {
+            return;
+        }
         let menus = self.insert_menu().is_some() || self.block_menu().is_some();
         if menus || self.language_picker().is_some() {
             self.close_menu(cx);
@@ -184,6 +187,7 @@ impl EditorView {
     /// Escape closes the row of colors, then gives the toolbar's keys
     /// back, before it does what it does in the text.
     pub(crate) fn cancel(&mut self, cx: &mut Context<Self>) {
+        self.grabbing = false;
         {
             let mut frame = self.frame.borrow_mut();
             if frame.palette_focus.take().is_some() {

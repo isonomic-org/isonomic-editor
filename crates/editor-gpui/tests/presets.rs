@@ -102,3 +102,38 @@ fn a_read_only_editor_selects_and_changes_nothing(cx: &mut TestAppContext) {
     type_text(cx, "!");
     assert_eq!(markdown(&view, cx), "hello world!\n");
 }
+
+#[ui::test]
+fn a_compact_paste_is_held_to_the_types_it_offers(app: &mut TestAppContext) {
+    let pasted = "# Title\n\n---\n\n- item\n\n> quoted\n";
+    let paste = |view: &Entity<EditorView>, payload: Option<String>, cx: &mut VisualTestContext| {
+        view.update(cx, |view, cx| {
+            view.state().update(cx, |s, cx| s.paste_with_payload(pasted, payload.as_deref(), cx))
+        });
+        settle(cx);
+    };
+    // A full page keeps every type pasted into it.
+    let (view, cx) = open(app, "x\n");
+    keys(cx, "end");
+    paste(&view, None, cx);
+    assert_eq!(markdown(&view, cx), "x\n\n# Title\n\n---\n\n- item\n\n> quoted\n");
+
+    // A compact one makes paragraphs of the types it does not offer and
+    // leaves out a divider, which has no text; a list and a quote it
+    // offers stay. The typed payload is held the same way.
+    let copied = view.read_with(cx, |view, cx| {
+        let state = view.state().read(cx);
+        let doc = state.snapshot();
+        let all = Selection::Blocks(doc.root()[1..].to_vec());
+        editor_formats::to_json_string(&editor_commands::copy_fragment(&doc, &all).unwrap())
+    });
+    for payload in [None, Some(copied)] {
+        let (view, cx) = open(app, "x\n");
+        set(&view, Preset::Compact, cx);
+        keys(cx, "end");
+        paste(&view, payload, cx);
+        assert_eq!(markdown(&view, cx), "x\n\nTitle\n\n- item\n\n> quoted\n");
+        keys(cx, "secondary-z");
+        assert_eq!(markdown(&view, cx), "x\n", "one undo step");
+    }
+}

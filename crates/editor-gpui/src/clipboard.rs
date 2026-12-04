@@ -12,6 +12,7 @@ use editor_model::Document;
 use ui::{ClipboardItem, Context, Div, InteractiveElement as _, Stateful};
 
 use crate::actions::{Copy, Cut, Paste, PastePlain};
+use crate::preset::Preset;
 use crate::{EditorState, EditorView};
 
 /// What a copy puts on the clipboard: Markdown as the text, and the
@@ -97,7 +98,17 @@ impl EditorState {
         self.paste_fragment(&doc, &fragment, cx);
     }
 
+    /// Pastes a fragment at the selection. A compact editor holds it to
+    /// the types it offers first (`editor_commands::restrict_fragment`).
     fn paste_fragment(&mut self, doc: &Document, fragment: &Document, cx: &mut Context<Self>) {
+        let preset = self.preset();
+        let held;
+        let fragment = if preset == Preset::Compact {
+            held = cmd::restrict_fragment(fragment, &|kind| preset.offers(kind));
+            &held
+        } else {
+            fragment
+        };
         let tx = cmd::insert_fragment(doc, &self.selection, fragment, self.store.ids());
         self.run(tx, cx);
     }

@@ -42,6 +42,8 @@ pub struct EditorView {
     /// A stable number per block: its leaf key and its element ID.
     pub(crate) keys: SharedKeys,
     pub(crate) dragging: bool,
+    /// Whether blocks are being dragged by a handle.
+    pub(crate) grabbing: bool,
     /// Whether the pointer rests on a to-do's box.
     pub(crate) over_checkbox: bool,
     /// Where the pointer is while a drag holds it past the top or the
@@ -85,6 +87,7 @@ impl EditorView {
             frame: SharedFrame::default(),
             keys: SharedKeys::default(),
             dragging: false,
+            grabbing: false,
             over_checkbox: false,
             drag_past: None,
             blink: Blink::default(),
@@ -269,6 +272,7 @@ impl Render for EditorView {
             frame.contents.clear();
             frame.language_buttons.clear();
             frame.language_choices.clear();
+            frame.rows.clear();
         }
         let rows = Rows {
             frame: self.frame.clone(),
@@ -282,6 +286,7 @@ impl Render for EditorView {
             numbers: Default::default(),
             menu_for: self.state.read(cx).block_menu().map(|menu| menu.block),
             state: self.state.clone(),
+            focus: self.focus.clone(),
         };
         let rows = list(self.list.clone(), move |ix, window, cx| rows.row(ix, window, cx));
         let surface = Surface {
@@ -397,6 +402,7 @@ impl Render for EditorView {
             .child(surface)
             .children(self.render_menu(window, cx))
             .children(self.render_block_menu(cx))
+            .children(self.render_drop_line(cx))
             .children(self.render_format_toolbar(window, cx))
             .child(
                 div()
