@@ -37,6 +37,8 @@ pub struct Frame {
     /// drawn.
     pub palette_open: bool,
     pub palette: Option<Bounds<Pixels>>,
+    /// Where each heading's entry in a table of contents was drawn.
+    pub contents: HashMap<BlockId, Bounds<Pixels>>,
 }
 
 pub type SharedFrame = Rc<RefCell<Frame>>;

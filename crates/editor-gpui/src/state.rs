@@ -1,6 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::collections::HashSet;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -15,6 +16,7 @@ use ui::{Context, EventEmitter};
 
 use crate::block_menu::BlockMenu;
 use crate::find::Find;
+use crate::keys::SubmitPolicy;
 use crate::menu::InsertMenu;
 
 use editor_model::DEFAULT_HIGHLIGHT;
@@ -26,6 +28,9 @@ pub enum EditorEvent {
     Edited,
     /// Only the selection moved.
     SelectionChanged,
+    /// Enter was pressed under [`SubmitPolicy::Submit`]; the document
+    /// did not change.
+    Submitted,
 }
 
 /// One document being edited: its store, its selection and the marks
@@ -42,6 +47,10 @@ pub struct EditorState {
     /// A preview shown while the whole document loads: it moves the
     /// selection but changes nothing.
     pub(crate) read_only: bool,
+    /// The toggles whose children are hidden: this view's, not the
+    /// document's.
+    pub(crate) collapsed: HashSet<BlockId>,
+    pub(crate) submit: SubmitPolicy,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -80,6 +89,8 @@ impl EditorState {
             block_menu: None,
             find: None,
             read_only: false,
+            collapsed: HashSet::new(),
+            submit: SubmitPolicy::Newline,
         };
         state.settle();
         state
@@ -157,6 +168,7 @@ impl EditorState {
             self.selection =
                 first.map_or(Selection::Blocks(Vec::new()), |id| Selection::caret(id, 0));
         }
+        self.reveal_selection();
     }
 
     fn edited(&mut self, cx: &mut Context<Self>) {

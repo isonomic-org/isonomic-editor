@@ -294,7 +294,8 @@ fn the_insert_menu_opens_filters_and_converts(cx: &mut TestAppContext) {
     // Typing narrows it; Down and Up step through and wrap around.
     type_text(cx, "h");
     type_text(cx, "e");
-    assert_eq!(menu(&view, cx).unwrap().0, ["Heading 1", "Heading 2", "Heading 3"]);
+    let titles = menu(&view, cx).unwrap().0;
+    assert_eq!(titles[..3], ["Heading 1", "Heading 2", "Heading 3"], "then toggle headings");
     keys(cx, "down down down up");
     assert_eq!(menu(&view, cx).unwrap().1, 2);
     let before = selection(&view, cx);

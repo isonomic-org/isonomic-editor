@@ -18,6 +18,9 @@ pub mod kinds {
     pub const QUOTE: &str = "quote";
     pub const DIVIDER: &str = "divider";
     pub const CODE: &str = "code";
+    pub const CALLOUT: &str = "callout";
+    pub const TOGGLE: &str = "toggle";
+    pub const TABLE_OF_CONTENTS: &str = "table_of_contents";
 }
 
 /// A block type's name, such as `paragraph` or `acme.kanban`.

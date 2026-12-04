@@ -12,6 +12,7 @@ mod find;
 mod marks;
 mod menu;
 mod normalize;
+mod outline;
 mod paste;
 mod rules;
 mod structure;
@@ -24,6 +25,7 @@ pub use marks::{
 };
 pub use menu::{MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
 pub use normalize::normalize;
+pub use outline::{OutlineEntry, outline};
 pub use paste::{copy_fragment, duplicate_blocks, insert_block, insert_fragment};
 pub use rules::input_rule;
 pub use structure::{

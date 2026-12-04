@@ -67,8 +67,50 @@ fn spec(
     Standard { name, content, children, props: Vec::new(), menu }
 }
 
-/// The tier 1 blocks: paragraph, headings, lists, to-do, quote,
-/// divider and code.
+/// The icon a new callout shows.
+pub const CALLOUT_ICON: &str = "\u{1F4A1}";
+
+/// The tier 2 blocks built so far: callout, toggle (a toggle heading
+/// is a toggle with a level of 1 to 3) and table of contents.
+fn tier_two() -> Vec<Standard> {
+    use ChildPolicy::{Any, None as NoChildren};
+    let mut callout = spec(
+        kinds::CALLOUT,
+        ContentKind::Inline,
+        Any,
+        vec![entry("Callout", &["callout", "note", "tip", "aside"], kinds::CALLOUT)],
+    );
+    callout.props =
+        vec![PropDef::new("icon", PropType::Text, PropValue::Text(CALLOUT_ICON.to_owned()))];
+    let toggle = |level: i64, title: &'static str| MenuEntry {
+        title,
+        keywords: &["toggle", "collapse", "fold", "details"],
+        kind: kinds::TOGGLE,
+        props: Props::from([("level".to_owned(), PropValue::Int(level))]),
+    };
+    let mut toggles = spec(
+        kinds::TOGGLE,
+        ContentKind::Inline,
+        Any,
+        vec![
+            toggle(0, "Toggle list"),
+            toggle(1, "Toggle heading 1"),
+            toggle(2, "Toggle heading 2"),
+            toggle(3, "Toggle heading 3"),
+        ],
+    );
+    toggles.props = vec![PropDef::new("level", PropType::Int, PropValue::Int(0))];
+    let contents = spec(
+        kinds::TABLE_OF_CONTENTS,
+        ContentKind::None,
+        NoChildren,
+        vec![entry("Table of contents", &["toc", "contents", "outline"], kinds::TABLE_OF_CONTENTS)],
+    );
+    vec![callout, toggles, contents]
+}
+
+/// The standard blocks: tier 1 (paragraph, headings, lists, to-do,
+/// quote, divider and code) and the tier 2 blocks built so far.
 pub fn standard() -> Vec<Box<dyn BlockSpec>> {
     use ChildPolicy::{Any, None as NoChildren};
     use ContentKind::{Inline, Plain};
@@ -129,7 +171,8 @@ pub fn standard() -> Vec<Box<dyn BlockSpec>> {
         ),
         code,
     ];
-    specs.into_iter().map(|spec| Box::new(spec) as Box<dyn BlockSpec>).collect()
+    let specs = specs.into_iter().chain(tier_two());
+    specs.map(|spec| Box::new(spec) as Box<dyn BlockSpec>).collect()
 }
 
 /// A registry holding the given specs.

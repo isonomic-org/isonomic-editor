@@ -97,6 +97,16 @@ pub fn node_for(
             let checked = block.props.get("checked").and_then(PropValue::as_bool).unwrap_or(false);
             item(false, Some(checked))
         }
+        kinds::TOGGLE => match int(block, "level").unwrap_or(0) {
+            level @ 1..=3 => BlockNode::Heading {
+                level: level as u8,
+                children: paragraph(&text, key, highlight, None),
+                span: None,
+            },
+            _ => leaf(),
+        },
+        // Drawn by the view as a list of headings, with no text leaf.
+        kinds::TABLE_OF_CONTENTS => BlockNode::Paragraph(Paragraph::default()),
         kinds::QUOTE => BlockNode::Blockquote { children: vec![leaf()], span: None },
         kinds::DIVIDER => BlockNode::HorizontalRule { span: None },
         kinds::CODE => {

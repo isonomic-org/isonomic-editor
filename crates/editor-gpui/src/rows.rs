@@ -11,12 +11,17 @@ use std::rc::Rc;
 
 use editor_model::{BlockId, Document, kinds};
 use ui::base::text::editor_host::{FlowPosition, RenderContext};
-use ui::{AnyElement, App, Entity, Hsla, IntoElement as _, Window, div};
+use ui::{
+    AnyElement, App, Entity, Hsla, IntoElement as _, ParentElement as _, Styled as _, Window, div,
+};
 
 use crate::block_menu::{handle, row_with_handle};
 use crate::colors::Highlights;
+use crate::contents::{callout, table_of_contents};
 use crate::nodes::{PLACEHOLDER, node_for};
 use crate::state::EditorState;
+use crate::surface::SharedFrame;
+use crate::toggle::disclosure;
 
 /// How far each level of nesting is indented, in rems.
 const INDENT_REMS: f32 = 1.5;
@@ -62,6 +67,8 @@ pub struct Rows {
     pub numbers: RefCell<HashMap<BlockId, u32>>,
     /// Whose handles open the block menu.
     pub state: Entity<EditorState>,
+    /// What the frame noted, for a table of contents' entries.
+    pub frame: SharedFrame,
     /// The block whose menu is open, which keeps its handle shown.
     pub menu_for: Option<BlockId>,
 }
@@ -143,7 +150,25 @@ impl Rows {
         }
         let indent = window.rem_size() * INDENT_REMS * depth as f32;
         let grip = handle(id, key, self.menu_for == Some(id), &self.state, window, cx);
-        let node = node.render_with_id(("editor-block", key as usize), flow, &rcx, window, cx);
+        let node = match block.kind.as_str() {
+            kinds::TABLE_OF_CONTENTS => {
+                table_of_contents(&self.doc, key, &self.state, &self.frame, cx)
+            }
+            kind => {
+                let node =
+                    node.render_with_id(("editor-block", key as usize), flow, &rcx, window, cx);
+                match kind {
+                    kinds::CALLOUT => callout(block, node, cx),
+                    kinds::TOGGLE => {
+                        let collapsed = self.state.read(cx).is_collapsed(id);
+                        let open = disclosure(id, key, collapsed, &self.state, window, cx);
+                        let text = div().flex_1().min_w_0().child(node);
+                        div().flex().flex_row().child(open).child(text).into_any_element()
+                    }
+                    _ => node,
+                }
+            }
+        };
         row_with_handle(node, grip, indent, window)
     }
 }

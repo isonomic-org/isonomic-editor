@@ -13,6 +13,7 @@ use ui::base::PressableExt as _;
 use ui::component::{
     ActiveTheme as _, Icon, IconName, PressTintExt as _, Sizable as _, ThemeStyled as _,
 };
+use ui::prelude::FluentBuilder as _;
 use ui::{
     AnyElement, App, Bounds, ClipboardItem, Context, Entity, InteractiveElement as _,
     IntoElement as _, MouseButton, ParentElement as _, Pixels, Point, Styled as _, Window,
@@ -34,6 +35,9 @@ const ROW_GROUP: &str = "editor-row";
 pub struct BlockMenu {
     pub block: BlockId,
     pub at: Point<Pixels>,
+    /// The row Up and Down have moved to, which Enter does; none until
+    /// a key moves.
+    pub selected: Option<usize>,
 }
 
 /// What a row of the block menu does.
@@ -66,9 +70,57 @@ pub fn turn_into_entries() -> Vec<MenuEntry> {
         .collect()
 }
 
+/// The block menu's rows, in order, for a block that holds text or
+/// one that does not: the types to turn it into, then what can be done
+/// to any block.
+pub fn block_menu_rows(holds_text: bool) -> Vec<(&'static str, BlockAction)> {
+    let turn = turn_into_entries().into_iter().enumerate();
+    let turn =
+        turn.filter(|_| holds_text).map(|(at, entry)| (entry.title, BlockAction::TurnInto(at)));
+    turn.chain([
+        ("Duplicate", BlockAction::Duplicate),
+        ("Move up", BlockAction::MoveUp),
+        ("Move down", BlockAction::MoveDown),
+        ("Delete", BlockAction::Delete),
+        ("Copy link", BlockAction::CopyLink),
+    ])
+    .collect()
+}
+
 impl EditorState {
     pub fn block_menu(&self) -> Option<&BlockMenu> {
         self.block_menu.as_ref()
+    }
+
+    /// The rows of the open block menu.
+    pub(crate) fn block_menu_rows(&self) -> Vec<(&'static str, BlockAction)> {
+        let Some(menu) = &self.block_menu else { return Vec::new() };
+        let kind = self.snapshot().get(menu.block).map(|block| block.kind.clone());
+        let registry = standard_registry();
+        block_menu_rows(kind.is_some_and(|kind| registry.content(&kind) != ContentKind::None))
+    }
+
+    /// Moves the open block menu's row down or up by one, round from
+    /// the last to the first. The first key picks the first or last.
+    pub fn step_block_menu(&mut self, down: bool, cx: &mut Context<Self>) {
+        let count = self.block_menu_rows().len();
+        let Some(menu) = self.block_menu.as_mut() else { return };
+        if count == 0 {
+            return;
+        }
+        menu.selected = Some(match (menu.selected, down) {
+            (None, true) => 0,
+            (None, false) => count - 1,
+            (Some(at), true) => (at + 1) % count,
+            (Some(at), false) => (at + count - 1) % count,
+        });
+        cx.notify();
+    }
+
+    /// What the open block menu's moved-to row does, if a key moved.
+    pub fn selected_block_action(&self) -> Option<BlockAction> {
+        let at = self.block_menu.as_ref()?.selected?;
+        self.block_menu_rows().get(at).map(|(_, action)| *action)
     }
 
     /// Selects a block and opens its menu at `at`.
@@ -78,7 +130,7 @@ impl EditorState {
         }
         self.menu = None;
         self.select(Selection::Blocks(vec![block]), cx);
-        self.block_menu = Some(BlockMenu { block, at });
+        self.block_menu = Some(BlockMenu { block, at, selected: None });
         cx.notify();
     }
 
@@ -196,21 +248,26 @@ impl EditorView {
         let drawn = self.block_menu_drawn.clone();
         let state = self.state.read(cx);
         let menu = state.block_menu()?.clone();
-        let block = state.snapshot().get(menu.block)?.clone();
-        let registry = standard_registry();
-        let holds_text = registry.content(&block.kind) != ContentKind::None;
-        let muted = cx.theme().muted_foreground;
-        let row = |id: (&'static str, usize),
-                   title: &'static str,
-                   action,
-                   cx: &mut Context<Self>| {
-            div().id(id).px_3().py_1().pressable(true).press_tint(cx).child(title).on_mouse_down(
-                MouseButton::Left,
-                cx.listener(move |this, _, _, cx| {
-                    cx.stop_propagation();
-                    this.press_block_action(action, cx);
-                }),
-            )
+        let rows = state.block_menu_rows();
+        let turns = rows.iter().filter(|(_, a)| matches!(a, BlockAction::TurnInto(_))).count();
+        let (muted, active) = (cx.theme().muted_foreground, cx.theme().list_active);
+        let row = |index: usize, title: &'static str, action, cx: &mut Context<Self>| {
+            let on = menu.selected == Some(index);
+            div()
+                .id(("block-menu-row", index))
+                .px_3()
+                .py_1()
+                .when(on, |this| this.bg(active))
+                .pressable(true)
+                .when(!on, |this| this.press_tint(cx))
+                .child(title)
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.press_block_action(action, cx);
+                    }),
+                )
         };
         let heading =
             |title: &'static str| div().px_3().py_1().text_xs().text_color(muted).child(title);
@@ -222,27 +279,14 @@ impl EditorView {
             .py_1()
             .flex()
             .flex_col();
-        if holds_text {
-            list = list.child(heading("Turn into"));
-            for (index, entry) in turn_into_entries().iter().enumerate() {
-                list = list.child(row(
-                    ("block-menu-turn", index),
-                    entry.title,
-                    BlockAction::TurnInto(index),
-                    cx,
-                ));
+        for (index, (title, action)) in rows.into_iter().enumerate() {
+            if index == 0 && turns > 0 {
+                list = list.child(heading("Turn into"));
             }
-        }
-        let actions = [
-            ("Duplicate", BlockAction::Duplicate),
-            ("Move up", BlockAction::MoveUp),
-            ("Move down", BlockAction::MoveDown),
-            ("Delete", BlockAction::Delete),
-            ("Copy link", BlockAction::CopyLink),
-        ];
-        list = list.child(heading("Block"));
-        for (index, (title, action)) in actions.into_iter().enumerate() {
-            list = list.child(row(("block-menu-action", index), title, action, cx));
+            if index == turns {
+                list = list.child(heading("Block"));
+            }
+            list = list.child(row(index, title, action, cx));
         }
         let list = list
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
