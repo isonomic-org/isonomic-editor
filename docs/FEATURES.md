@@ -4,7 +4,7 @@ Every feature the specification names, and where it stands. The list follows the
 
 **done**: built and tested. **partial**: built in part, or built and not yet checked where the specification asks (by hand, on macOS). **missing**: not built.
 
-Count: 101 features. 57 done, 21 partial, 23 missing.
+Count: 101 features. 57 done, 22 partial, 22 missing.
 
 ## Document model and store (B4, B5)
 
@@ -99,7 +99,7 @@ Count: 101 features. 57 done, 21 partial, 23 missing.
 | 67 | IME composition, one undo step, UTF-16 at the boundary | partial | Built; not yet verified on macOS with Japanese, Chinese and Korean |
 | 68 | Click, Shift-click, double and triple click | done | |
 | 69 | Drag selection with edge auto-scroll | done | |
-| 70 | Drag and drop of blocks by the handle | missing | |
+| 70 | Drag and drop of blocks by the handle | partial | A press on the handle picks up the block or the block selection it is in; a line shows where it would go (before, after, or a level in as first children), Escape puts it back, letting go is one undo step (`editor_commands::move_blocks`). Tested in headless windows, not yet checked on macOS. No scrolling while a drag is held past the top or bottom |
 | 71 | Files dropped from outside go to `Host` | missing | |
 | 72 | Copy and cut as Markdown | done | |
 | 73 | Paste Markdown as text or blocks | done | |
@@ -114,9 +114,9 @@ Count: 101 features. 57 done, 21 partial, 23 missing.
 | # | Feature | Status | Notes |
 |---|---|---|---|
 | 79 | Insert menu on `/`, filtered, with hover and press | done | Not yet grouped or extensible |
-| 80 | Block handle with the pointing hand, hover and press | done | |
-| 81 | Block menu: turn into, duplicate, move, delete | done | |
-| 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; no tunes, and following such a link is not built |
+| 80 | Block handle with the grab cursor, hover and press | done | The open hand at rest and the closed hand while it drags, as the component library's rule for something a person drags; a press without a drag opens the block menu |
+| 81 | Block menu: turn into, duplicate, move, delete | done | Turn into offers the types of the document's own registry |
+| 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; a command-click on such a link goes to the block, opening the toggles around it (`EditorState::follow_block_link`). No tunes |
 | 83 | Moving through the block menu and toolbar with the keys | partial | Up, Down and Enter in the block menu; Option-F10 gives the toolbar the keys, Left, Right, Enter and Escape move, press and leave, into the row of colors too. The row or button the keys are on is marked. Tested in headless windows, not yet checked on macOS |
 | 84 | Format toolbar on selected text | done | |
 | 85 | Link bar | done | |
@@ -125,8 +125,8 @@ Count: 101 features. 57 done, 21 partial, 23 missing.
 | 88 | Replace and replace all, one undo step | partial | Built and tested; find and replace run on the main thread, not off it as B20 asks |
 | 89 | Mention and page-link pickers from `Host` | missing | |
 | 90 | Table grips | missing | |
-| 91 | Presets: Document, Compact, ReadOnly | partial | `EditorState::set_preset`. Compact: fewer block types (`COMPACT_KINDS`) in the menu, keys and input rules, no handle or block menu, Enter submits. ReadOnly: no edits, undo or redo, no handle, menus, toolbar or language list. Tested in headless windows, not yet checked on macOS. Compact does not yet grow with its text; paste keeps types Compact does not offer |
-| 92 | Explicit cursors on every interactive element | done | I-beam on text, the pointing hand with hover and press on every button, row, box, color swatch, toggle triangle, table of contents entry, code language button and language in its list |
+| 91 | Presets: Document, Compact, ReadOnly | partial | `EditorState::set_preset`. Compact: fewer block types (`COMPACT_KINDS`) in the menu, keys and input rules, no handle or block menu, Enter submits. ReadOnly: no edits, undo or redo, no handle, menus, toolbar or language list. Tested in headless windows, not yet checked on macOS. A Compact paste is held to Compact's types: other types with text become paragraphs, those without are left out (`editor_commands::restrict_fragment`). Compact does not yet grow with its text |
+| 92 | Explicit cursors on every interactive element | done | I-beam on text, the pointing hand with hover and press on every button, row, box, color swatch, toggle triangle, table of contents entry, code language button and language in its list; the open hand on a block handle and the closed hand while blocks are dragged |
 
 ## Rendering and performance (B9, B16)
 

@@ -9,6 +9,7 @@
 
 mod blocks;
 mod build;
+mod drop;
 mod find;
 mod marks;
 mod menu;
@@ -21,6 +22,7 @@ mod text;
 
 pub use blocks::{BlockRange, lift_selection, step_blocks};
 pub use build::block_ranges as selection_ranges;
+pub use drop::{DropPlace, can_drop, move_blocks};
 pub use find::{find_text, replace_matches, replaceable_matches};
 pub use marks::{
     selection_has, selection_value, set_color, set_link, toggle_highlight, toggle_mark,
@@ -28,7 +30,9 @@ pub use marks::{
 pub use menu::{MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
 pub use normalize::normalize;
 pub use outline::{OutlineEntry, outline};
-pub use paste::{copy_fragment, duplicate_blocks, insert_block, insert_fragment};
+pub use paste::{
+    copy_fragment, duplicate_blocks, insert_block, insert_fragment, restrict_fragment,
+};
 pub use rules::input_rule;
 pub use structure::{
     convert_block, indent, move_down, move_up, outdent, select_all, set_prop, split_block,

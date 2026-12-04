@@ -47,6 +47,10 @@ pub struct Frame {
     /// open list of languages, were drawn.
     pub language_buttons: HashMap<BlockId, Bounds<Pixels>>,
     pub language_choices: HashMap<usize, Bounds<Pixels>>,
+    /// Where each row was drawn, and where its text starts.
+    pub rows: HashMap<BlockId, (Bounds<Pixels>, Pixels)>,
+    /// The line that shows where dragged blocks would go.
+    pub drop_line: Option<Bounds<Pixels>>,
 }
 
 pub type SharedFrame = Rc<RefCell<Frame>>;
@@ -212,7 +216,10 @@ impl Element for Surface {
         let view = self.view.clone();
         window.on_mouse_event(move |_: &MouseUpEvent, phase, _, cx| {
             if phase == DispatchPhase::Bubble {
-                view.update(cx, |view, _| view.end_drag());
+                view.update(cx, |view, cx| {
+                    view.end_drag();
+                    view.release_blocks(cx);
+                });
             }
         });
         let handler = ElementInputHandler::new(bounds, self.view.clone());

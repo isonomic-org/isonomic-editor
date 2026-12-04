@@ -22,6 +22,7 @@ mod clipboard;
 mod code;
 mod colors;
 mod contents;
+mod drag;
 mod find;
 mod input;
 mod keys;
@@ -42,11 +43,14 @@ mod units;
 mod view;
 
 pub use actions::*;
-pub use block_menu::{BlockAction, BlockMenu, block_link, block_menu_rows, turn_into_entries};
+pub use block_menu::{
+    BlockAction, BlockMenu, block_link, block_menu_rows, linked_block, turn_into_entries,
+};
 pub use clipboard::Copied;
 pub use code::{CODE_LANGUAGES, code_language, language_label};
 pub use colors::TEXT_COLORS;
 pub use contents::NO_HEADINGS;
+pub use drag::BlockDrag;
 pub use find::{Find, REPLACE_BUTTONS, ReplaceButton};
 pub use keys::SubmitPolicy;
 pub use link::openable;

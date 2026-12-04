@@ -198,3 +198,37 @@ pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> 
     }
     (!out.is_empty()).then_some(out)
 }
+
+/// A fragment held to the block types `offers` takes, for an editor
+/// that offers only some (a compact preset). A block of any other type
+/// that has text becomes a paragraph with its text, marks and
+/// children; one with no text (a divider, a table of contents) is left
+/// out, and its children take its place. Blocks of offered types are
+/// kept as they are. IDs are kept; pasting gives fresh ones.
+pub fn restrict_fragment(fragment: &Document, offers: &dyn Fn(&str) -> bool) -> Document {
+    let mut out = Document::with_limits(fragment.registry().clone(), fragment.limits().clone());
+    for id in fragment.flat() {
+        let Some(block) = fragment.get(id) else { continue };
+        let keep = offers(block.kind.as_str());
+        if !keep && !block.content.has_text() {
+            continue;
+        }
+        let mut draft = BlockDraft::new(id, kinds::PARAGRAPH).text(block.content.to_inline());
+        if keep {
+            draft.kind = block.kind.clone();
+            draft.props = block.props.clone();
+        }
+        draft.tunes = block.tunes.clone();
+        // The nearest ancestor kept, which a left-out block's children
+        // move up to; visiting in order keeps them in its place.
+        let mut parent = fragment.parent(id);
+        while let Some(up) = parent.filter(|up| !out.contains(*up)) {
+            parent = fragment.parent(up);
+        }
+        let index = out.children(parent).len();
+        // The fragment already met every limit, and this one has no
+        // more blocks or depth than it; a refusal only leaves it out.
+        let _ = out.apply(&Op::InsertBlock { parent, index, block: draft });
+    }
+    out
+}

@@ -59,6 +59,7 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 
 | Key | What it does |
 |---|---|
+| Escape, while dragging blocks by a handle | Put them back where they were |
 | Escape | Select the blocks the text selection is in (after closing a menu or the search) |
 | Up, Down, with blocks selected | Select the block above or below instead; with Shift, move the selection's far end: away from where it started it grows, back towards it it shrinks |
 | Command-Enter (Control-Enter off macOS) | Collapse or open the toggle the caret is in |
@@ -85,7 +86,7 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 | Command-K (Control-K off macOS) | Open the link bar for the selection; for a caret, for the link it is in, else for the word it is in |
 | Enter, in the bar | Point the text at the address typed; an empty address takes the link away |
 | Escape, in the bar | Close the bar and change nothing |
-| Command-click on a link | Open it, if it is a web or mail address. A plain click only places the caret |
+| Command-click on a link | Go to the block, if it is a link to a block of this document; otherwise open it, if it is a web or mail address. A plain click only places the caret |
 
 ## Find
 
@@ -109,5 +110,6 @@ Every match is shaded while the bar is open, and the bar says which one is selec
 | Drag | Select; held above or below the text, scroll that way |
 | Double click | Select the word |
 | Triple click | Select the block's text |
+| Drag a block's handle | Move the block, or the selected blocks it is among, to where the line shows; one undo step. A press without a drag opens the block menu |
 | Click a to-do's checkbox | Tick or untick it |
 | Wheel, scrollbar | Scroll |

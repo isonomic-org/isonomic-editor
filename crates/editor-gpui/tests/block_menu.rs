@@ -59,7 +59,10 @@ fn the_handle_selects_its_block_and_opens_the_menu(cx: &mut ui::TestAppContext) 
 fn the_menu_turns_duplicates_moves_and_deletes(cx: &mut ui::TestAppContext) {
     let (view, cx) = open(cx, "alpha\n\nbeta\n");
     let ids = blocks(&view, cx);
-    let heading = turn_into_entries().iter().position(|entry| entry.title == "Heading 1").unwrap();
+    let heading = turn_into_entries(&editor_blocks::standard_registry())
+        .iter()
+        .position(|entry| entry.title == "Heading 1")
+        .unwrap();
 
     press_handle(&view, ids[1], cx);
     choose(&view, BlockAction::TurnInto(heading), cx);
@@ -98,4 +101,100 @@ fn copy_link_puts_a_link_to_the_block_on_the_clipboard(cx: &mut ui::TestAppConte
     assert_eq!(copied.unwrap(), format!("#block-{:032x}", ids[1].0));
     assert!(!menu_open(&view, cx), "choosing closes the menu");
     assert_eq!(markdown(&view, cx), "alpha\n\nbeta\n", "the document is unchanged");
+}
+
+#[ui::test]
+fn the_menu_offers_the_types_of_the_documents_own_registry(cx: &mut ui::TestAppContext) {
+    use editor_blocks::{BlockSpec, normalizer, registry_of, standard};
+    use editor_gpui::{EditorState, block_menu_rows};
+    use editor_model::{BlockDraft, IdSource as _, Intent, Op, Transaction, kinds};
+    use std::sync::Arc;
+    use ui::AppContext as _;
+
+    // A document whose registry has no headings and no quotes.
+    let specs: Vec<Box<dyn BlockSpec>> = standard()
+        .into_iter()
+        .filter(|spec| ![kinds::HEADING, kinds::QUOTE].contains(&spec.name()))
+        .collect();
+    let registry = registry_of(&specs);
+    let titles: Vec<&str> = turn_into_entries(&registry).iter().map(|e| e.title).collect();
+    assert!(!titles.iter().any(|t| t.starts_with("Heading ") || *t == "Quote"), "{titles:?}");
+    assert!(titles.contains(&"Bulleted list"));
+    let rows = block_menu_rows(&registry, true);
+    let standard_rows = block_menu_rows(&editor_blocks::standard_registry(), true);
+    assert!(rows.len() < standard_rows.len());
+    let first = turn_into_entries(&registry).remove(0);
+
+    cx.update(|cx| {
+        ui::init(cx);
+        editor_gpui::init(cx);
+    });
+    let registry = Arc::new(registry);
+    let (view, cx) = cx.add_window_view(move |_, cx| {
+        let mut store = editor_store::Store::new(registry, 1);
+        store.set_normalizer(normalizer());
+        let block = BlockDraft::new(store.ids().next_id(), kinds::PARAGRAPH);
+        let op = Op::InsertBlock { parent: None, index: 0, block };
+        store.apply(&Transaction::new(Intent::Command).op(op), None).unwrap();
+        let state = cx.new(|_| EditorState::over(store));
+        EditorView::new(state, cx)
+    });
+    settle(cx);
+    let id = blocks(&view, cx)[0];
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| {
+            state.open_block_menu(id, point(px(10.), px(10.)), cx);
+            // Up from no row goes round to the last of the menu's rows.
+            state.step_block_menu(false, cx);
+        })
+    });
+    let selected =
+        view.read_with(cx, |view, cx| view.state().read(cx).block_menu().unwrap().selected);
+    assert_eq!(selected, Some(rows.len() - 1), "the rows are the document's, not the standard set");
+    // Turning into the first type is the document's first type.
+    view.update(cx, |view, cx| {
+        view.state()
+            .update(cx, |state, cx| state.choose_block_action(BlockAction::TurnInto(0), cx));
+    });
+    settle(cx);
+    let kind = view.read_with(cx, |view, cx| {
+        view.state().read(cx).snapshot().get(id).unwrap().kind.as_str().to_owned()
+    });
+    assert_eq!(kind, first.kind);
+}
+
+#[ui::test]
+fn a_link_to_a_block_goes_to_it(cx: &mut ui::TestAppContext) {
+    use editor_gpui::linked_block;
+    let (view, cx) = open(cx, "go there\n\n---\n\nbeta\n");
+    let ids = blocks(&view, cx);
+    let link = editor_gpui::block_link(ids[2]);
+    assert_eq!(linked_block(&link), Some(ids[2]));
+    assert_eq!(linked_block(&format!("https://example.test/doc{link}")), Some(ids[2]));
+    assert_eq!(linked_block("#block-12"), None, "32 hex digits only");
+    assert_eq!(linked_block("https://example.test/"), None);
+
+    // Command-click on a link to a block puts the caret there.
+    let word = Selection::Text { anchor: Position::new(ids[0], 0), head: Position::new(ids[0], 2) };
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| assert!(state.set_link(&word, &link, cx)))
+    });
+    settle(cx);
+    let on_link = view.read_with(cx, |view, _| view.caret_point(Position::new(ids[0], 1))).unwrap();
+    let secondary = cx.update(|_, cx| Modifiers::secondary_key(cx));
+    cx.simulate_click(on_link + point(px(0.), px(4.)), secondary);
+    settle(cx);
+    assert_eq!(selection(&view, cx), Selection::caret(ids[2], 0));
+
+    // A block with no text is selected; a block not here changes nothing.
+    let follow = |link: String, cx: &mut VisualTestContext| {
+        view.update(cx, |view, cx| {
+            view.state().update(cx, |state, cx| state.follow_block_link(&link, cx))
+        })
+    };
+    assert!(follow(editor_gpui::block_link(ids[1]), cx));
+    assert_eq!(selection(&view, cx), Selection::Blocks(vec![ids[1]]));
+    assert!(!follow(editor_gpui::block_link(BlockId(7)), cx));
+    assert_eq!(selection(&view, cx), Selection::Blocks(vec![ids[1]]));
+    assert_eq!(markdown(&view, cx), format!("[go]({link}) there\n\n---\n\nbeta\n"));
 }
