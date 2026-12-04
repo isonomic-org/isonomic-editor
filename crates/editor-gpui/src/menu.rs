@@ -49,7 +49,7 @@ impl EditorState {
             return;
         }
         if let Some(from) = cmd::menu_trigger(&self.snapshot(), self.selection()) {
-            let entries = search_menu(&standard(), "");
+            let entries = self.offered(search_menu(&standard(), ""));
             self.menu = Some(InsertMenu { from, entries, selected: 0 });
             cx.notify();
         }
@@ -58,11 +58,12 @@ impl EditorState {
     /// Call after any change: narrows the menu to what is now typed
     /// after the trigger, or closes it when that is nothing it knows.
     pub(crate) fn follow_menu(&mut self) {
-        let Some(menu) = &mut self.menu else { return };
+        let Some(from) = self.menu.as_ref().map(|menu| menu.from) else { return };
         let doc = self.store.snapshot();
-        let entries = cmd::menu_query(&doc, &self.selection, menu.from)
-            .map(|query| search_menu(&standard(), &query))
+        let entries = cmd::menu_query(&doc, &self.selection, from)
+            .map(|query| self.offered(search_menu(&standard(), &query)))
             .unwrap_or_default();
+        let Some(menu) = &mut self.menu else { return };
         if entries.is_empty() {
             self.menu = None;
         } else {

@@ -4,7 +4,7 @@ Every feature the specification names, and where it stands. The list follows the
 
 **done**: built and tested. **partial**: built in part, or built and not yet checked where the specification asks (by hand, on macOS). **missing**: not built.
 
-Count: 101 features. 56 done, 22 partial, 23 missing.
+Count: 101 features. 57 done, 21 partial, 23 missing.
 
 ## Document model and store (B4, B5)
 
@@ -51,7 +51,7 @@ Count: 101 features. 56 done, 22 partial, 23 missing.
 | 34 | Paste a fragment as text or blocks | done | |
 | 35 | Normalization: deterministic, idempotent, no-op on a valid document | done | |
 | 36 | Leaving containers with Enter or Backspace | done | |
-| 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Escape lifts text to its blocks, Up and Down step, Shift grows (`lift_selection`, `step_blocks`); tested in headless windows, not yet checked on macOS. Shift grows only outward, it does not shrink |
+| 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Escape lifts text to its blocks, Up and Down step, Shift moves the far end from an anchor, so it grows and shrinks back (`lift_selection`, `step_blocks`, `BlockRange`); a selection whose first block is hidden steps from its first block drawn. Tested in headless windows, not yet checked on macOS |
 | 38 | Cell selection inside tables | missing | M3 |
 | 39 | Islands (tables, columns) select whole | missing | M3 |
 
@@ -66,7 +66,7 @@ Count: 101 features. 56 done, 22 partial, 23 missing.
 | 44 | To-do with a box to tick | done | |
 | 45 | Quote | done | |
 | 46 | Divider | done | |
-| 47 | Code block with a language | partial | Language is a prop; there is no way to set it from the view |
+| 47 | Code block with a language | partial | A button above the code says its language and opens a list of sixteen, plain text first; choosing one is one undo step (`editor_commands::set_prop`). Read-only shows the name only. Tested in headless windows, not yet checked on macOS; the code is not yet colored by it |
 | 48 | Callout | partial | An `icon` prop, a muted background and the icon before the text; tested in headless windows, not yet checked on macOS. The icon cannot be changed from the view, and children are drawn under it, outside its background |
 | 49 | Toggle and toggle heading, collapsing their children | partial | One type with a `level` (0 a toggle list, 1 to 3 a toggle heading). The triangle and Command-Enter collapse it; the caret steps over hidden rows and selecting inside opens it. Collapsing is the view's and is not saved. Tested in headless windows, not yet checked on macOS |
 | 50 | Table | missing | |
@@ -107,7 +107,7 @@ Count: 101 features. 56 done, 22 partial, 23 missing.
 | 75 | Typed payload attached to copied text | partial | Copy and cut attach the fragment as canonical JSON to the Markdown text; paste reads it, with fresh IDs, and falls back to Markdown. Tested in headless windows, not yet checked with the macOS clipboard |
 | 76 | Paste images through `Host` | missing | |
 | 77 | HTML on the clipboard | missing | Waits on R5 |
-| 78 | Submit policy for compact editors | partial | `SubmitPolicy::Submit`: Enter sends `EditorEvent::Submitted`, Shift-Enter splits. Tested in headless windows, not yet checked on macOS; no Compact preset uses it yet (91) |
+| 78 | Submit policy for compact editors | partial | `SubmitPolicy::Submit`: Enter sends `EditorEvent::Submitted`, Shift-Enter splits; the Compact preset sets it. Tested in headless windows, not yet checked on macOS |
 
 ## Chrome (B11)
 
@@ -120,13 +120,13 @@ Count: 101 features. 56 done, 22 partial, 23 missing.
 | 83 | Moving through the block menu and toolbar with the keys | partial | Up, Down and Enter in the block menu; Option-F10 gives the toolbar the keys, Left, Right, Enter and Escape move, press and leave, into the row of colors too. The row or button the keys are on is marked. Tested in headless windows, not yet checked on macOS |
 | 84 | Format toolbar on selected text | done | |
 | 85 | Link bar | done | |
-| 86 | Placeholder in an empty block | partial | Empty paragraphs only |
+| 86 | Placeholder in an empty block | done | While the caret is in it: the paragraph's invitation, and the type's name in headings, lists, to-dos, quotes, callouts and toggles (`hint_for`). Code draws its own leaf and shows none |
 | 87 | Find, with every match shaded | done | |
 | 88 | Replace and replace all, one undo step | partial | Built and tested; find and replace run on the main thread, not off it as B20 asks |
 | 89 | Mention and page-link pickers from `Host` | missing | |
 | 90 | Table grips | missing | |
-| 91 | Presets: Document, Compact, ReadOnly | partial | A read-only preview exists; no presets |
-| 92 | Explicit cursors on every interactive element | done | I-beam on text, the pointing hand with hover and press on every button, row, box, color swatch, toggle triangle and table of contents entry |
+| 91 | Presets: Document, Compact, ReadOnly | partial | `EditorState::set_preset`. Compact: fewer block types (`COMPACT_KINDS`) in the menu, keys and input rules, no handle or block menu, Enter submits. ReadOnly: no edits, undo or redo, no handle, menus, toolbar or language list. Tested in headless windows, not yet checked on macOS. Compact does not yet grow with its text; paste keeps types Compact does not offer |
+| 92 | Explicit cursors on every interactive element | done | I-beam on text, the pointing hand with hover and press on every button, row, box, color swatch, toggle triangle, table of contents entry, code language button and language in its list |
 
 ## Rendering and performance (B9, B16)
 

@@ -18,6 +18,7 @@ use crate::block_menu::BlockMenu;
 use crate::find::Find;
 use crate::keys::SubmitPolicy;
 use crate::menu::InsertMenu;
+use crate::preset::Preset;
 
 use editor_model::DEFAULT_HIGHLIGHT;
 
@@ -51,6 +52,12 @@ pub struct EditorState {
     /// document's.
     pub(crate) collapsed: HashSet<BlockId>,
     pub(crate) submit: SubmitPolicy,
+    /// Where the arrows last left a block selection; used only while
+    /// it still gives the selection.
+    pub(crate) block_range: Option<editor_commands::BlockRange>,
+    pub(crate) preset: Preset,
+    /// The code block whose list of languages is open.
+    pub(crate) language_picker: Option<BlockId>,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -91,6 +98,9 @@ impl EditorState {
             read_only: false,
             collapsed: HashSet::new(),
             submit: SubmitPolicy::Newline,
+            block_range: None,
+            preset: Preset::Document,
+            language_picker: None,
         };
         state.settle();
         state
@@ -203,7 +213,7 @@ impl EditorState {
 
     /// Applies a command's transaction. `false` when it did not apply.
     pub(crate) fn run(&mut self, tx: Option<Transaction>, cx: &mut Context<Self>) -> bool {
-        let Some(tx) = tx.filter(|_| !self.read_only) else { return false };
+        let Some(tx) = tx.filter(|_| !self.is_read_only()) else { return false };
         if self.store.apply(&tx, Some(&self.selection)).is_err() {
             return false;
         }
@@ -224,7 +234,7 @@ impl EditorState {
         }
         let doc = self.snapshot();
         let rule = cmd::input_rule(&doc, &self.selection, self.store.ids());
-        self.run(rule, cx);
+        self.run(rule.filter(|tx| self.offers_tx(tx)), cx);
         self.open_menu_if_triggered(text, cx);
     }
 
@@ -296,7 +306,7 @@ impl EditorState {
     }
 
     pub fn undo(&mut self, cx: &mut Context<Self>) {
-        if self.read_only {
+        if self.is_read_only() {
             return;
         }
         if let Some(undone) = self.store.undo() {
@@ -307,7 +317,7 @@ impl EditorState {
     }
 
     pub fn redo(&mut self, cx: &mut Context<Self>) {
-        if self.read_only {
+        if self.is_read_only() {
             return;
         }
         if let Some(redone) = self.store.redo() {

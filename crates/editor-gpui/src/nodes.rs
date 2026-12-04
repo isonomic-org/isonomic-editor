@@ -15,6 +15,28 @@ use crate::colors::Highlights;
 /// the document.
 pub const PLACEHOLDER: &str = "Type / to insert a block";
 
+/// What an empty block of text says while the caret is in it, by its
+/// type: the paragraph's invitation, or the name of what it is. Code,
+/// which draws its own leaf, and blocks without text say nothing.
+pub fn hint_for(block: &Block) -> Option<&'static str> {
+    let level = int(block, "level").unwrap_or(0);
+    Some(match block.kind.as_str() {
+        kinds::PARAGRAPH => PLACEHOLDER,
+        kinds::HEADING => match level {
+            2 => "Heading 2",
+            3 => "Heading 3",
+            _ => "Heading 1",
+        },
+        kinds::BULLETED | kinds::NUMBERED => "List",
+        kinds::TODO => "To-do",
+        kinds::QUOTE => "Quote",
+        kinds::CALLOUT => "Callout",
+        kinds::TOGGLE if (1..=3).contains(&level) => "Toggle heading",
+        kinds::TOGGLE => "Toggle",
+        _ => return None,
+    })
+}
+
 fn paragraph(text: &InlineText, key: u64, highlight: Highlights, hint: Option<&str>) -> Paragraph {
     let mut out = Paragraph::default();
     if text.is_empty() {
@@ -88,7 +110,7 @@ pub fn node_for(
     match block.kind.as_str() {
         kinds::HEADING => BlockNode::Heading {
             level: int(block, "level").unwrap_or(1).clamp(1, 3) as u8,
-            children: paragraph(&text, key, highlight, None),
+            children: paragraph(&text, key, highlight, hint),
             span: None,
         },
         kinds::BULLETED => item(false, None),
@@ -100,7 +122,7 @@ pub fn node_for(
         kinds::TOGGLE => match int(block, "level").unwrap_or(0) {
             level @ 1..=3 => BlockNode::Heading {
                 level: level as u8,
-                children: paragraph(&text, key, highlight, None),
+                children: paragraph(&text, key, highlight, hint),
                 span: None,
             },
             _ => leaf(),

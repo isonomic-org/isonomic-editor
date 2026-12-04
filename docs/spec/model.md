@@ -136,7 +136,7 @@ pub enum Selection {
 }
 ```
 
-Offsets are UTF-8 bytes on grapheme boundaries. Conversion to UTF-16 happens only at the IME boundary. Invalid positions return an error value. Selection ends are held as anchors, so remote edits move them correctly. Escape lifts a text selection to a block selection; arrow keys and Shift extend block selections.
+Offsets are UTF-8 bytes on grapheme boundaries. Conversion to UTF-16 happens only at the IME boundary. Invalid positions return an error value. Selection ends are held as anchors, so remote edits move them correctly. Escape lifts a text selection to a block selection; arrow keys and Shift extend block selections. Shift with an arrow moves the selection's head a block from an anchor that stays, over the blocks as drawn, so stepping back towards the anchor shrinks it and past the anchor grows it on the other side. A selection whose first block is hidden steps from its first block drawn.
 **Islands.** A text selection never ends inside a table or a column layout it did not start in. Dragging or extending across an island selects the island whole, as a block. Inside a table, dragging across cells becomes a cell selection.
 
 **Order.** Comparing two positions (which comes first) and counting rows between them are answered by the view's row index (B9), not by walking the tree.

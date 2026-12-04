@@ -16,9 +16,10 @@ use ui::{
 };
 
 use crate::block_menu::{handle, row_with_handle};
+use crate::code::code_block;
 use crate::colors::Highlights;
 use crate::contents::{callout, table_of_contents};
-use crate::nodes::{PLACEHOLDER, node_for};
+use crate::nodes::{hint_for, node_for};
 use crate::state::EditorState;
 use crate::surface::SharedFrame;
 use crate::toggle::disclosure;
@@ -113,11 +114,13 @@ impl Rows {
         let Some((id, block)) = block else { return div().into_any_element() };
         let key = self.keys.borrow_mut().of(id);
         self.drawn.borrow_mut().insert(ix, (key, id));
-        // An empty paragraph with the caret in it says what can be typed.
+        // An empty block of text with the caret in it says what can be
+        // typed there.
         let hint = (self.caret_in == Some(id)
-            && block.kind.is(kinds::PARAGRAPH)
-            && block.content.is_empty())
-        .then_some(PLACEHOLDER);
+            && block.content.is_empty()
+            && self.doc.registry().is_known(&block.kind))
+        .then(|| hint_for(block))
+        .flatten();
         let node = node_for(&self.doc, block, key, self.number(id), self.highlight, hint);
         // Spacing depends on what comes before, so build that too.
         let before = ix
@@ -149,7 +152,10 @@ impl Rows {
             rcx = rcx.with_foreground_ranges(key, colors);
         }
         let indent = window.rem_size() * INDENT_REMS * depth as f32;
-        let grip = handle(id, key, self.menu_for == Some(id), &self.state, window, cx);
+        let grip = match self.state.read(cx).preset().has_block_menu() {
+            true => handle(id, key, self.menu_for == Some(id), &self.state, window, cx),
+            false => div().into_any_element(),
+        };
         let node = match block.kind.as_str() {
             kinds::TABLE_OF_CONTENTS => {
                 table_of_contents(&self.doc, key, &self.state, &self.frame, cx)
@@ -159,6 +165,7 @@ impl Rows {
                     node.render_with_id(("editor-block", key as usize), flow, &rcx, window, cx);
                 match kind {
                     kinds::CALLOUT => callout(block, node, cx),
+                    kinds::CODE => code_block(block, key, node, &self.state, &self.frame, cx),
                     kinds::TOGGLE => {
                         let collapsed = self.state.read(cx).is_collapsed(id);
                         let open = disclosure(id, key, collapsed, &self.state, window, cx);

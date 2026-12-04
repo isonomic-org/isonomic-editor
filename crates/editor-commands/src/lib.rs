@@ -19,7 +19,7 @@ mod rules;
 mod structure;
 mod text;
 
-pub use blocks::{lift_selection, step_blocks};
+pub use blocks::{BlockRange, lift_selection, step_blocks};
 pub use build::block_ranges as selection_ranges;
 pub use find::{find_text, replace_matches, replaceable_matches};
 pub use marks::{
@@ -31,6 +31,7 @@ pub use outline::{OutlineEntry, outline};
 pub use paste::{copy_fragment, duplicate_blocks, insert_block, insert_fragment};
 pub use rules::input_rule;
 pub use structure::{
-    convert_block, indent, move_down, move_up, outdent, select_all, split_block, toggle_todo,
+    convert_block, indent, move_down, move_up, outdent, select_all, set_prop, split_block,
+    toggle_todo,
 };
 pub use text::{Unit, delete_backward, delete_forward, delete_selection, insert_text};

@@ -128,3 +128,25 @@ fn the_outline_lists_headings_in_order_with_their_levels() {
     let got: Vec<(u8, &str)> = outline.iter().map(|e| (e.level, e.text.as_str())).collect();
     assert_eq!(got, [(1, "One"), (3, "Three")], "an empty heading is left out");
 }
+
+#[test]
+fn set_prop_takes_only_a_declared_property_of_its_type() {
+    let mut s = Session::new(1);
+    s.type_text("``` ");
+    let code = s.block(0);
+    assert!(s.doc().get(code).unwrap().kind.is(kinds::CODE), "{}", s.markdown());
+    let text = |value: &str| PropValue::Text(value.to_owned());
+    let doc = s.doc();
+    assert!(cmd::set_prop(&doc, code, "language", text("")).is_none(), "the default already");
+    assert!(cmd::set_prop(&doc, code, "language", PropValue::Int(1)).is_none(), "another type");
+    assert!(cmd::set_prop(&doc, code, "colour", text("red")).is_none(), "not declared");
+    let missing = BlockId(u128::MAX);
+    assert!(cmd::set_prop(&doc, missing, "language", text("rust")).is_none());
+
+    assert!(s.run(cmd::set_prop(&doc, code, "language", text("rust"))));
+    assert_eq!(s.doc().get(code).unwrap().props.get("language"), Some(&text("rust")));
+    assert!(cmd::set_prop(&s.doc(), code, "language", text("rust")).is_none(), "no change");
+    assert!(s.undo());
+    let back = s.doc().get(code).unwrap().props.get("language").cloned();
+    assert_ne!(back, Some(text("rust")));
+}

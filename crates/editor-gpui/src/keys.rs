@@ -52,9 +52,11 @@ impl EditorState {
     /// Escape: closes a menu, then the search, then lifts a text
     /// selection to the blocks it touches.
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
-        if self.insert_menu().is_some() || self.block_menu().is_some() {
+        let menus = self.insert_menu().is_some() || self.block_menu().is_some();
+        if menus || self.language_picker().is_some() {
             self.close_menu(cx);
             self.close_block_menu(cx);
+            self.close_language_picker(cx);
         } else if self.found().is_some() {
             self.end_find(cx);
         } else if let Some(lifted) = cmd::lift_selection(&self.snapshot(), &self.selection) {
@@ -63,7 +65,8 @@ impl EditorState {
     }
 
     /// Up and Down over a block selection: the block above or below,
-    /// or with `extend` the selection grown by it. `false` when the
+    /// or with `extend` the selection's head moved by a block, which
+    /// grows it or, back towards where it started, shrinks it. `false` when the
     /// selection is not of blocks.
     pub fn step_block_selection(
         &mut self,
@@ -76,7 +79,11 @@ impl EditorState {
         }
         let doc = self.snapshot();
         let order = self.visible_order(&doc);
-        if let Some(stepped) = cmd::step_blocks(&doc, &order, &self.selection, down, extend) {
+        let range = self.block_range;
+        if let Some((stepped, range)) =
+            cmd::step_blocks(&doc, &order, &self.selection, range, down, extend)
+        {
+            self.block_range = Some(range);
             self.select(stepped, cx);
         }
         true

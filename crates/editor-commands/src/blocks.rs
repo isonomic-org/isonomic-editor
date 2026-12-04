@@ -20,32 +20,69 @@ pub fn lift_selection(doc: &Document, selection: &Selection) -> Option<Selection
     }
 }
 
+/// The two ends of a block selection made with the arrows: the block
+/// it grows from, which stays, and the block it last grew to, which
+/// moves. Blocks are stepped in the order drawn, so the selection is
+/// every block from one to the other, with what is nested in them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockRange {
+    pub anchor: BlockId,
+    pub head: BlockId,
+}
+
 /// Moves a block selection to the block before or after it, or with
-/// `extend` grows it by that block. `order` is the blocks as drawn, top
-/// to bottom, so hidden blocks are skipped; blocks inside a selected
-/// one move with it and are never stepped onto. At the document's
-/// edge nothing changes.
+/// `extend` moves its head by a block, which grows the selection or,
+/// back towards the anchor, shrinks it. `order` is the blocks as
+/// drawn, top to bottom, so hidden blocks are skipped: a selection
+/// whose first block is hidden steps from its first block drawn.
+/// Blocks inside a selected one move with it and are never stepped
+/// onto. `range` is the one this returned last; when it no longer
+/// gives `selection`, the selection's own ends are used, the anchor
+/// at the end away from the step. At the document's edge, or with no
+/// selected block drawn, nothing changes.
 pub fn step_blocks(
     doc: &Document,
     order: &[BlockId],
     selection: &Selection,
+    range: Option<BlockRange>,
     down: bool,
     extend: bool,
-) -> Option<Selection> {
+) -> Option<(Selection, BlockRange)> {
     let Selection::Blocks(_) = selection else { return None };
     let selected = targets(doc, selection);
     let inside = |id: BlockId| selected.iter().any(|s| *s == id || doc.is_ancestor(*s, id));
     let at = |id: &BlockId| order.iter().position(|o| o == id);
-    let (first, last) = (at(selected.first()?)?, selected.iter().filter_map(at).max()?);
-    let next = match down {
-        true => order[last + 1..].iter().copied().find(|id| !inside(*id)),
-        false => order[..first].iter().rev().copied().find(|id| !inside(*id)),
-    }?;
+    let shown: Vec<usize> =
+        order.iter().enumerate().filter(|(_, id)| inside(**id)).map(|(at, _)| at).collect();
+    let (first, last) = (*shown.first()?, *shown.last()?);
     if !extend {
-        return Some(Selection::Blocks(vec![next]));
+        let next = match down {
+            true => order[last + 1..].iter().copied().find(|id| !inside(*id)),
+            false => order[..first].iter().rev().copied().find(|id| !inside(*id)),
+        }?;
+        return Some((Selection::Blocks(vec![next]), BlockRange { anchor: next, head: next }));
     }
-    let mut grown = selected;
-    grown.push(next);
-    let grown = targets(doc, &Selection::Blocks(grown));
-    Some(Selection::Blocks(grown))
+    let kept = range.and_then(|r| {
+        let ends = (at(&r.anchor)?, at(&r.head)?);
+        (span(doc, order, ends) == selected).then_some(ends)
+    });
+    let (anchor, mut head) = kept.unwrap_or(if down { (first, last) } else { (last, first) });
+    loop {
+        head = match down {
+            true => head.checked_add(1).filter(|h| *h < order.len())?,
+            false => head.checked_sub(1)?,
+        };
+        let grown = span(doc, order, (anchor, head));
+        if grown != selected {
+            let range = BlockRange { anchor: order[anchor], head: order[head] };
+            return Some((Selection::Blocks(grown), range));
+        }
+    }
+}
+
+/// The blocks drawn from one position in `order` to another, either
+/// way round, as a block selection keeps them.
+fn span(doc: &Document, order: &[BlockId], (a, b): (usize, usize)) -> Vec<BlockId> {
+    let blocks = order[a.min(b)..=a.max(b)].to_vec();
+    targets(doc, &Selection::Blocks(blocks))
 }
