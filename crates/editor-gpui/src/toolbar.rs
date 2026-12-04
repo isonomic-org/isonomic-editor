@@ -12,11 +12,14 @@ use ui::base::text::editor_host::Caret;
 use ui::component::{ActiveTheme as _, PressTintExt as _, ThemeStyled as _};
 use ui::prelude::FluentBuilder as _;
 use ui::{
-    Anchor, AnyElement, Bounds, Context, FontWeight, InteractiveElement as _, IntoElement as _,
-    MouseButton, ParentElement as _, Pixels, Styled as _, Window, anchored, canvas, deferred, div,
-    point, px,
+    Anchor, AnyElement, Bounds, Context, Div, FontWeight, InteractiveElement as _,
+    IntoElement as _, MouseButton, ParentElement as _, Pixels, Stateful, Styled as _, Window,
+    anchored, canvas, deferred, div, point, px,
 };
 
+use crate::actions::{
+    ToggleBold, ToggleCode, ToggleHighlight, ToggleItalic, ToggleStrike, ToggleUnderline,
+};
 use crate::view::EditorView;
 
 /// The gap between the selection and the toolbar, in rems.
@@ -44,6 +47,39 @@ pub const FORMAT_BUTTONS: [(FormatButton, &str); 8] = [
 ];
 
 impl EditorView {
+    /// Answers the mark keys on the editor's element.
+    pub(crate) fn format_actions(
+        &self,
+        element: Stateful<Div>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        element
+            .on_action(cx.listener(|this, _: &ToggleBold, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Bold, cx))
+            }))
+            .on_action(cx.listener(|this, _: &ToggleItalic, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Italic, cx))
+            }))
+            .on_action(cx.listener(|this, _: &ToggleUnderline, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Underline, cx))
+            }))
+            .on_action(cx.listener(|this, _: &ToggleStrike, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Strike, cx))
+            }))
+            .on_action(cx.listener(|this, _: &ToggleCode, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Code, cx))
+            }))
+            .on_action(cx.listener(|this, _: &ToggleHighlight, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Highlight, cx))
+            }))
+    }
+
+    fn close_toolbar_keys(&self) {
+        let mut frame = self.frame.borrow_mut();
+        frame.palette_open = false;
+        (frame.toolbar_focus, frame.palette_focus) = (None, None);
+    }
+
     /// Where the format toolbar was drawn in the last frame.
     pub fn format_toolbar_bounds(&self) -> Option<Bounds<Pixels>> {
         self.frame.borrow().toolbar
@@ -80,13 +116,13 @@ impl EditorView {
         let state = self.state.read(cx);
         let selection = state.selection().clone();
         let Selection::Text { anchor, head } = selection else {
-            self.frame.borrow_mut().palette_open = false;
+            self.close_toolbar_keys();
             return None;
         };
         let busy = state.insert_menu().is_some() || state.block_menu().is_some();
         if anchor == head || busy || self.dragging || self.linking.is_some() {
-            // The row of colors closes with the toolbar.
-            self.frame.borrow_mut().palette_open = false;
+            // The row of colors, and the keys, go with the toolbar.
+            self.close_toolbar_keys();
             return None;
         }
         let doc = state.snapshot();
@@ -110,7 +146,8 @@ impl EditorView {
             Some(under) if over.y < tall => (Anchor::TopLeft, point(over.x, under.y) + gap),
             _ => (Anchor::BottomLeft, over - gap),
         };
-        let active = cx.theme().list_active;
+        let (active, ring, popover) = (cx.theme().list_active, cx.theme().ring, cx.theme().popover);
+        let focus = self.frame.borrow().toolbar_focus;
         let buttons = FORMAT_BUTTONS.iter().enumerate().map(|(index, (button, label))| {
             let button = *button;
             let on = match button {
@@ -123,6 +160,9 @@ impl EditorView {
                 .px_2()
                 .py_1()
                 .rounded(cx.theme().radius)
+                // The button the keys are on has a ring.
+                .border_1()
+                .border_color(if focus == Some(index) { ring } else { popover })
                 .when(on, |this| this.bg(active))
                 .pressable(true)
                 .when(!on, |this| this.press_tint(cx))

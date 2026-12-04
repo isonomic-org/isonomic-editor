@@ -7,7 +7,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use editor_commands::selection_ranges;
-use editor_model::{BlockId, Document, MarkKind, Position, Selection};
+use editor_model::{BlockId, Document, Position, Selection};
 use ui::base::Scrollbar;
 use ui::base::input::InputState;
 use ui::base::text::editor_host::Caret;
@@ -20,6 +20,7 @@ use ui::{
 
 use crate::actions::*;
 use crate::blink::Blink;
+use crate::colors::Highlights;
 use crate::find::ReplaceDrawn;
 use crate::rows::{Drawn, Rows, SharedKeys};
 use crate::state::EditorState;
@@ -236,7 +237,7 @@ impl Render for EditorView {
             (state.snapshot(), state.selection().clone())
         };
         let (selection_color, caret_color) = (cx.theme().selection, cx.theme().caret);
-        let order = Rc::new(doc.flat());
+        let order = Rc::new(self.state.read(cx).visible_order(&doc));
         self.list_rows(&order);
         // The head is where the caret goes and what scrolling follows.
         let head = selection.head();
@@ -263,11 +264,13 @@ impl Render for EditorView {
             decorations.entry(key).or_default().extend(ranges);
         }
         self.drawn.borrow_mut().clear();
+        self.frame.borrow_mut().contents.clear();
         let rows = Rows {
+            frame: self.frame.clone(),
             doc,
             order,
             keys: self.keys.clone(),
-            highlight: selection_color,
+            highlight: Highlights::new(selection_color, cx),
             muted: cx.theme().muted_foreground,
             caret_in: selection.head().filter(|_| selection.is_caret()).map(|head| head.block),
             drawn: self.drawn.clone(),
@@ -313,23 +316,7 @@ impl Render for EditorView {
                     this.edit(cx, |s, cx| s.delete(true, cx))
                 }),
             )
-            .on_action(cx.listener(|this, _: &Newline, _, cx| {
-                this.edit(cx, |s, cx| match s.insert_menu() {
-                    Some(_) => s.choose_menu_entry(None, cx),
-                    None => s.newline(cx),
-                })
-            }))
-            .on_action(cx.listener(|this, _: &Cancel, _, cx| {
-                this.edit(cx, |state, cx| {
-                    // Escape closes a menu first, then the search.
-                    if state.insert_menu().is_some() || state.block_menu().is_some() {
-                        state.close_menu(cx);
-                        state.close_block_menu(cx);
-                    } else {
-                        state.end_find(cx);
-                    }
-                })
-            }))
+            .on_action(cx.listener(|this, _: &Cancel, _, cx| this.cancel(cx)))
             .on_action(cx.listener(|this, _: &Find, window, cx| this.open_find(window, cx)))
             .on_action(cx.listener(|this, _: &EditLink, window, cx| this.open_link_bar(window, cx)))
             .on_action(
@@ -347,12 +334,8 @@ impl Render for EditorView {
             .on_action(
                 cx.listener(|this, _: &SelectAll, _, cx| this.edit(cx, |s, cx| s.select_all(cx))),
             )
-            .on_action(cx.listener(|this, _: &MoveLeft, _, cx| {
-                this.edit(cx, |s, cx| s.move_horizontally(false, false, cx))
-            }))
-            .on_action(cx.listener(|this, _: &MoveRight, _, cx| {
-                this.edit(cx, |s, cx| s.move_horizontally(true, false, cx))
-            }))
+            .on_action(cx.listener(|this, _: &MoveLeft, _, cx| this.left_right(false, cx)))
+            .on_action(cx.listener(|this, _: &MoveRight, _, cx| this.left_right(true, cx)))
             .on_action(cx.listener(|this, _: &SelectLeft, _, cx| {
                 this.edit(cx, |s, cx| s.move_horizontally(false, true, cx))
             }))
@@ -399,32 +382,12 @@ impl Render for EditorView {
             .on_action(cx.listener(|this, _: &SelectToDocumentEnd, _, cx| {
                 this.edit(cx, |s, cx| s.move_to_document_edge(true, true, cx))
             }))
-            .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.move_or_step_menu(false, cx)))
-            .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.move_or_step_menu(true, cx)))
             .on_action(
                 cx.listener(|this, _: &SelectUp, _, cx| this.move_vertically(false, true, cx)),
             )
             .on_action(
                 cx.listener(|this, _: &SelectDown, _, cx| this.move_vertically(true, true, cx)),
             )
-            .on_action(cx.listener(|this, _: &ToggleBold, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Bold, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ToggleItalic, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Italic, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ToggleUnderline, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Underline, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ToggleStrike, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Strike, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ToggleCode, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Code, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ToggleHighlight, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Highlight, cx))
-            }))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .child(surface)
             .children(self.render_menu(window, cx))
@@ -440,6 +403,8 @@ impl Render for EditorView {
                     .child(Scrollbar::vertical(&self.list).viewport_from_layout()),
             );
         let editor = self.block_actions(editor, cx);
+        let editor = self.format_actions(editor, cx);
+        let editor = self.key_actions(editor, cx);
         let editor = self.clipboard_actions(editor, cx);
         let editor = self.line_actions(editor, cx);
         // The search bar sits beside the text, not inside it, so that
@@ -453,16 +418,7 @@ impl Render for EditorView {
 }
 
 impl EditorView {
-    /// Up and Down step through the insert menu while it is open.
-    fn move_or_step_menu(&mut self, down: bool, cx: &mut Context<Self>) {
-        if self.state.read(cx).insert_menu().is_some() {
-            self.state.update(cx, |state, cx| state.step_menu(down, cx));
-        } else {
-            self.move_vertically(down, false, cx);
-        }
-    }
-
-    fn edit(
+    pub(crate) fn edit(
         &mut self,
         cx: &mut Context<Self>,
         run: impl FnOnce(&mut EditorState, &mut Context<EditorState>),

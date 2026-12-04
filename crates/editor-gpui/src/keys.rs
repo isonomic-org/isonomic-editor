@@ -1,0 +1,205 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Enter, Escape and the arrows where they do more than move the
+//! caret: in a menu, over a block selection and through the format
+//! toolbar. And the submit policy.
+
+use editor_commands as cmd;
+use editor_model::Selection;
+use ui::{Context, Div, InteractiveElement as _, Stateful, Window};
+
+use crate::actions::{FocusToolbar, ModifiedNewline, MoveDown, MoveUp, Newline, ToggleCollapsed};
+use crate::colors::TEXT_COLORS;
+use crate::state::{EditorEvent, EditorState};
+use crate::toolbar::{FORMAT_BUTTONS, FormatButton};
+use crate::view::EditorView;
+
+/// What Enter does in a block of text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SubmitPolicy {
+    /// Enter splits the block, as in a document.
+    #[default]
+    Newline,
+    /// Enter sends [`EditorEvent::Submitted`] and changes nothing, as
+    /// in a composer or a comment; Shift-Enter splits the block.
+    Submit,
+}
+
+impl EditorState {
+    pub fn submit_policy(&self) -> SubmitPolicy {
+        self.submit
+    }
+
+    pub fn set_submit_policy(&mut self, policy: SubmitPolicy) {
+        self.submit = policy;
+    }
+
+    /// Enter: chooses in an open menu, or submits or splits the block
+    /// as the submit policy says. `modified` is Shift-Enter, which
+    /// always splits.
+    pub fn enter(&mut self, modified: bool, cx: &mut Context<Self>) {
+        if self.insert_menu().is_some() {
+            return self.choose_menu_entry(None, cx);
+        }
+        if self.submit == SubmitPolicy::Submit && !modified {
+            cx.emit(EditorEvent::Submitted);
+            return;
+        }
+        self.newline(cx);
+    }
+
+    /// Escape: closes a menu, then the search, then lifts a text
+    /// selection to the blocks it touches.
+    pub fn cancel(&mut self, cx: &mut Context<Self>) {
+        if self.insert_menu().is_some() || self.block_menu().is_some() {
+            self.close_menu(cx);
+            self.close_block_menu(cx);
+        } else if self.found().is_some() {
+            self.end_find(cx);
+        } else if let Some(lifted) = cmd::lift_selection(&self.snapshot(), &self.selection) {
+            self.select(lifted, cx);
+        }
+    }
+
+    /// Up and Down over a block selection: the block above or below,
+    /// or with `extend` the selection grown by it. `false` when the
+    /// selection is not of blocks.
+    pub fn step_block_selection(
+        &mut self,
+        down: bool,
+        extend: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !matches!(self.selection, Selection::Blocks(_)) {
+            return false;
+        }
+        let doc = self.snapshot();
+        let order = self.visible_order(&doc);
+        if let Some(stepped) = cmd::step_blocks(&doc, &order, &self.selection, down, extend) {
+            self.select(stepped, cx);
+        }
+        true
+    }
+}
+
+impl EditorView {
+    /// Answers Enter, Up, Down and the collapse key on the editor.
+    pub(crate) fn key_actions(
+        &self,
+        element: Stateful<Div>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        element
+            .on_action(
+                cx.listener(|this, _: &Newline, window, cx| this.press_enter(false, window, cx)),
+            )
+            .on_action(cx.listener(|this, _: &ModifiedNewline, window, cx| {
+                this.press_enter(true, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &FocusToolbar, _, cx| this.focus_toolbar(cx)))
+            .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.move_or_step_menu(false, cx)))
+            .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.move_or_step_menu(true, cx)))
+            .on_action(cx.listener(|this, _: &ToggleCollapsed, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_collapsed(cx))
+            }))
+    }
+
+    /// Enter presses the toolbar button or swatch the keys moved to.
+    /// In the block menu it does the row the arrows moved to, and with
+    /// none moved to it closes the menu. Elsewhere it is the state's.
+    fn press_enter(&mut self, modified: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let (toolbar, palette) = {
+            let frame = self.frame.borrow();
+            (frame.toolbar_focus, frame.palette_focus)
+        };
+        if let Some(at) = palette {
+            self.frame.borrow_mut().palette_focus = None;
+            let color = at.checked_sub(1).and_then(|at| TEXT_COLORS.get(at).copied());
+            return self.press_color(color, cx);
+        }
+        if let Some((button, _)) = toolbar.and_then(|at| FORMAT_BUTTONS.get(at)) {
+            self.press_format_button(*button, window, cx);
+            if *button == FormatButton::Color && self.color_palette_open() {
+                self.frame.borrow_mut().palette_focus = Some(0);
+            }
+            return cx.notify();
+        }
+        let state = self.state.read(cx);
+        if state.block_menu().is_some() {
+            match state.selected_block_action() {
+                Some(action) => self.press_block_action(action, cx),
+                None => self.edit(cx, |s, cx| s.close_block_menu(cx)),
+            }
+            return;
+        }
+        self.edit(cx, |s, cx| s.enter(modified, cx));
+    }
+
+    /// Gives the keys to the format toolbar while it shows: Left and
+    /// Right move through its buttons, Enter presses one, Escape gives
+    /// the keys back to the text.
+    pub fn focus_toolbar(&mut self, cx: &mut Context<Self>) {
+        let mut frame = self.frame.borrow_mut();
+        if frame.toolbar.is_some() {
+            frame.toolbar_focus = Some(0);
+            cx.notify();
+        }
+    }
+
+    /// The toolbar button the keys are on, while the toolbar has them.
+    pub fn toolbar_focus(&self) -> Option<FormatButton> {
+        let at = self.frame.borrow().toolbar_focus?;
+        FORMAT_BUTTONS.get(at).map(|(button, _)| *button)
+    }
+
+    /// Left and Right: through the row of colors or the toolbar while
+    /// it has the keys, round at the ends; otherwise the caret's.
+    pub(crate) fn left_right(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let step = |at: usize, count: usize| match forward {
+            true => (at + 1) % count,
+            false => (at + count - 1) % count,
+        };
+        {
+            let mut frame = self.frame.borrow_mut();
+            if let Some(at) = frame.palette_focus {
+                frame.palette_focus = Some(step(at, TEXT_COLORS.len() + 1));
+                return cx.notify();
+            }
+            if let Some(at) = frame.toolbar_focus {
+                frame.toolbar_focus = Some(step(at, FORMAT_BUTTONS.len()));
+                return cx.notify();
+            }
+        }
+        self.edit(cx, |s, cx| s.move_horizontally(forward, false, cx));
+    }
+
+    /// Escape closes the row of colors, then gives the toolbar's keys
+    /// back, before it does what it does in the text.
+    pub(crate) fn cancel(&mut self, cx: &mut Context<Self>) {
+        {
+            let mut frame = self.frame.borrow_mut();
+            if frame.palette_focus.take().is_some() {
+                frame.palette_open = false;
+                return cx.notify();
+            }
+            if frame.toolbar_focus.take().is_some() {
+                return cx.notify();
+            }
+        }
+        self.edit(cx, |s, cx| s.cancel(cx));
+    }
+
+    /// Up and Down step through the insert menu or the block menu
+    /// while one is open, and move the caret otherwise.
+    fn move_or_step_menu(&mut self, down: bool, cx: &mut Context<Self>) {
+        let state = self.state.read(cx);
+        if state.insert_menu().is_some() {
+            self.edit(cx, |s, cx| s.step_menu(down, cx));
+        } else if state.block_menu().is_some() {
+            self.edit(cx, |s, cx| s.step_block_menu(down, cx));
+        } else {
+            self.move_vertically(down, false, cx);
+        }
+    }
+}

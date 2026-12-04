@@ -14,13 +14,14 @@ use ui::Context;
 use crate::state::EditorState;
 
 impl EditorState {
-    /// The nearest block with text before or after `id` in document
-    /// order.
-    fn neighbour(doc: &Document, id: BlockId, forward: bool) -> Option<BlockId> {
+    /// The nearest drawn block with text before or after `id` in
+    /// document order.
+    fn neighbour(&self, doc: &Document, id: BlockId, forward: bool) -> Option<BlockId> {
         let mut at = id;
         loop {
             at = if forward { doc.next_in_order(at)? } else { doc.prev_in_order(at)? };
-            if doc.get(at).is_some_and(|block| block.content.has_text()) {
+            if doc.get(at).is_some_and(|block| block.content.has_text()) && !self.is_hidden(doc, at)
+            {
                 return Some(at);
             }
         }
@@ -44,7 +45,7 @@ impl EditorState {
         } else if !forward && head.offset > 0 {
             Position::new(head.block, prev_grapheme(&text, head.offset))
         } else {
-            match Self::neighbour(&doc, head.block, forward) {
+            match self.neighbour(&doc, head.block, forward) {
                 Some(next) if forward => Position::new(next, 0),
                 Some(prev) => Position::new(prev, self.text_of(prev).len()),
                 None => return,
@@ -70,6 +71,7 @@ impl EditorState {
             if doc
                 .get(at)
                 .is_some_and(|block| !matches!(block.content, editor_model::Content::None))
+                && !self.is_hidden(&doc, at)
             {
                 let offset = if down { 0 } else { self.text_of(at).len() };
                 break Position::new(at, offset);
@@ -102,7 +104,7 @@ impl EditorState {
     /// the last one.
     pub fn move_to_document_edge(&mut self, end: bool, extend: bool, cx: &mut Context<Self>) {
         let doc = self.snapshot();
-        let order = doc.flat();
+        let order = self.visible_order(&doc);
         let has_text = |id: &&BlockId| doc.get(**id).is_some_and(|block| block.content.has_text());
         let edge =
             if end { order.iter().rev().find(has_text) } else { order.iter().find(has_text) };

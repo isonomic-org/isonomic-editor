@@ -1,6 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::collections::HashSet;
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -15,6 +16,7 @@ use ui::{Context, EventEmitter};
 
 use crate::block_menu::BlockMenu;
 use crate::find::Find;
+use crate::keys::SubmitPolicy;
 use crate::menu::InsertMenu;
 
 use editor_model::DEFAULT_HIGHLIGHT;
@@ -26,6 +28,9 @@ pub enum EditorEvent {
     Edited,
     /// Only the selection moved.
     SelectionChanged,
+    /// Enter was pressed under [`SubmitPolicy::Submit`]; the document
+    /// did not change.
+    Submitted,
 }
 
 /// One document being edited: its store, its selection and the marks
@@ -42,6 +47,10 @@ pub struct EditorState {
     /// A preview shown while the whole document loads: it moves the
     /// selection but changes nothing.
     pub(crate) read_only: bool,
+    /// The toggles whose children are hidden: this view's, not the
+    /// document's.
+    pub(crate) collapsed: HashSet<BlockId>,
+    pub(crate) submit: SubmitPolicy,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -80,6 +89,8 @@ impl EditorState {
             block_menu: None,
             find: None,
             read_only: false,
+            collapsed: HashSet::new(),
+            submit: SubmitPolicy::Newline,
         };
         state.settle();
         state
@@ -157,9 +168,11 @@ impl EditorState {
             self.selection =
                 first.map_or(Selection::Blocks(Vec::new()), |id| Selection::caret(id, 0));
         }
+        self.reveal_selection();
     }
 
     fn edited(&mut self, cx: &mut Context<Self>) {
+        self.prune_collapsed();
         self.follow_menu();
         self.refind();
         cx.emit(EditorEvent::Edited);
@@ -248,12 +261,16 @@ impl EditorState {
     pub fn toggle_mark(&mut self, kind: MarkKind, cx: &mut Context<Self>) {
         let doc = self.snapshot();
         if !self.selection.is_caret() {
-            // A highlight is added in its default color, and taken away
-            // when all of the selection has one.
-            let value = (kind == MarkKind::Highlight
-                && !cmd::selection_has(&doc, &self.selection, kind))
-            .then_some(DEFAULT_HIGHLIGHT);
-            self.run(cmd::toggle_mark(&doc, &self.selection, kind, value), cx);
+            // A highlight is added in its default color where there is
+            // none, keeps any named color it had, and is taken away when
+            // all of the selection has one.
+            let tx = match kind {
+                MarkKind::Highlight => {
+                    cmd::toggle_highlight(&doc, &self.selection, DEFAULT_HIGHLIGHT)
+                }
+                _ => cmd::toggle_mark(&doc, &self.selection, kind, None),
+            };
+            self.run(tx, cx);
             return;
         }
         let Some(head) = self.head() else { return };
@@ -305,46 +322,5 @@ impl EditorState {
         if let Some(selection) = cmd::select_all(&doc, &self.selection) {
             self.select(selection, cx);
         }
-    }
-
-    /// The selection as Markdown, for the clipboard.
-    pub fn copy(&self) -> Option<String> {
-        let fragment = cmd::copy_fragment(&self.snapshot(), &self.selection)?;
-        Some(editor_formats::to_markdown(&fragment))
-    }
-
-    /// Copies the selection and removes it.
-    pub fn cut(&mut self, cx: &mut Context<Self>) -> Option<String> {
-        let copied = self.copy()?;
-        let doc = self.snapshot();
-        self.run(cmd::delete_selection(&doc, &self.selection), cx);
-        Some(copied)
-    }
-
-    /// Pastes Markdown at the selection: one line goes in as text,
-    /// anything more as blocks.
-    pub fn paste(&mut self, markdown: &str, cx: &mut Context<Self>) {
-        let doc = self.snapshot();
-        if markdown.len() > doc.limits().paste_bytes {
-            return;
-        }
-        let fragment =
-            editor_formats::from_markdown(markdown, doc.registry().clone(), self.store.ids());
-        let tx = cmd::insert_fragment(&doc, &self.selection, &fragment, self.store.ids());
-        self.run(tx, cx);
-    }
-
-    /// Pastes text as it is: no Markdown is read, so nothing in it
-    /// becomes a mark or a block type. One line goes in as text, more
-    /// as paragraphs.
-    pub fn paste_plain(&mut self, text: &str, cx: &mut Context<Self>) {
-        let doc = self.snapshot();
-        if text.len() > doc.limits().paste_bytes {
-            return;
-        }
-        let fragment =
-            editor_formats::from_plain_text(text, doc.registry().clone(), self.store.ids());
-        let tx = cmd::insert_fragment(&doc, &self.selection, &fragment, self.store.ids());
-        self.run(tx, cx);
     }
 }

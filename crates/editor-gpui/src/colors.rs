@@ -38,6 +38,37 @@ pub(crate) fn text_color(name: &str, cx: &App) -> Option<Hsla> {
     })
 }
 
+/// The colors highlights draw in: the light theme color of a name the
+/// view knows, and the default one for any other, `default` among them.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Highlights {
+    default: Hsla,
+    named: [Hsla; TEXT_COLORS.len()],
+}
+
+impl Highlights {
+    pub(crate) fn new(default: Hsla, cx: &App) -> Self {
+        let theme = cx.theme();
+        let named = [
+            theme.red_light,
+            theme.yellow_light,
+            theme.green_light,
+            theme.blue_light,
+            theme.magenta_light,
+            theme.cyan_light,
+        ];
+        Self { default, named }
+    }
+
+    /// The color a highlight of this name draws in.
+    pub(crate) fn of(&self, name: &str) -> Hsla {
+        TEXT_COLORS
+            .iter()
+            .position(|known| *known == name)
+            .map_or(self.default, |at| self.named[at])
+    }
+}
+
 /// The ranges of `text` drawn in a color of their own.
 pub(crate) fn color_ranges(text: &InlineText, cx: &App) -> Vec<(Range<usize>, Hsla)> {
     text.spans()
@@ -87,10 +118,25 @@ impl EditorView {
         self.frame.borrow().palette
     }
 
+    /// The color whose swatch shows as on: the one all of the selected
+    /// text shares. Text in two colors, or colored in part, has none.
+    pub fn shared_color(&self, cx: &App) -> Option<String> {
+        let state = self.state.read(cx);
+        cmd::selection_value(&state.snapshot(), state.selection(), MarkKind::Color)
+    }
+
+    /// The swatch the keys are on, while the row of colors has them:
+    /// `Some(None)` for None, `Some(Some(name))` for a color.
+    pub fn palette_focus(&self) -> Option<Option<&'static str>> {
+        let at = self.frame.borrow().palette_focus?;
+        Some(at.checked_sub(1).and_then(|at| TEXT_COLORS.get(at).copied()))
+    }
+
     /// Opens or closes the toolbar's row of colors.
     pub(crate) fn toggle_color_palette(&mut self, cx: &mut Context<Self>) {
         let mut frame = self.frame.borrow_mut();
         frame.palette_open = !frame.palette_open;
+        frame.palette_focus = None;
         cx.notify();
     }
 
@@ -106,19 +152,10 @@ impl EditorView {
     /// letter in each color. Each shows the pointing hand and takes the
     /// hover and press wash; the selection's own color shows as on.
     pub(crate) fn render_palette(&self, cx: &mut Context<Self>) -> AnyElement {
-        let state = self.state.read(cx);
-        let doc = state.snapshot();
-        let selection = state.selection().clone();
-        let current: Option<String> = cmd::selection_ranges(&doc, &selection)
-            .first()
-            .and_then(|(id, range)| match &doc.get(*id)?.content {
-                Content::Inline(text) => {
-                    text.slice(range.clone()).runs().first()?.marks.color.clone()
-                }
-                _ => None,
-            })
-            .filter(|_| cmd::selection_has(&doc, &selection, MarkKind::Color));
+        let current = self.shared_color(cx);
         let (radius, active) = (cx.theme().radius, cx.theme().list_active);
+        let (ring, popover) = (cx.theme().ring, cx.theme().popover);
+        let focus = self.frame.borrow().palette_focus;
         let none = std::iter::once((None, "None", None));
         let named = TEXT_COLORS.iter().map(|name| (Some(*name), "A", text_color(name, cx)));
         let swatches: Vec<_> = none.chain(named).collect();
@@ -129,6 +166,8 @@ impl EditorView {
                 .px_2()
                 .py_1()
                 .rounded(radius)
+                .border_1()
+                .border_color(if focus == Some(index) { ring } else { popover })
                 .when(on, |this| this.bg(active))
                 .pressable(true)
                 .when(!on, |this| this.press_tint(cx))

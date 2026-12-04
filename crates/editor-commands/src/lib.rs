@@ -7,21 +7,27 @@
 //! an optional [`editor_model::Transaction`]. `None` means the command
 //! does not apply; nothing here mutates a document.
 
+mod blocks;
 mod build;
 mod find;
 mod marks;
 mod menu;
 mod normalize;
+mod outline;
 mod paste;
 mod rules;
 mod structure;
 mod text;
 
+pub use blocks::{lift_selection, step_blocks};
 pub use build::block_ranges as selection_ranges;
 pub use find::{find_text, replace_matches, replaceable_matches};
-pub use marks::{selection_has, set_color, set_link, toggle_mark};
+pub use marks::{
+    selection_has, selection_value, set_color, set_link, toggle_highlight, toggle_mark,
+};
 pub use menu::{MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
 pub use normalize::normalize;
+pub use outline::{OutlineEntry, outline};
 pub use paste::{copy_fragment, duplicate_blocks, insert_block, insert_fragment};
 pub use rules::input_rule;
 pub use structure::{

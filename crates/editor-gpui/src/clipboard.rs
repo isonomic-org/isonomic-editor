@@ -2,13 +2,106 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Copy, cut and paste through the platform clipboard. What is copied
-//! is Markdown; paste reads it back as Markdown, and paste as plain
-//! text reads it as it is.
+//! is Markdown, with the same blocks as canonical JSON attached to it:
+//! the typed payload, which loses nothing. Paste reads the payload when
+//! it is there and can be read, and the text as Markdown when not.
+//! Paste as plain text reads the text as it is.
 
+use editor_commands as cmd;
+use editor_model::Document;
 use ui::{ClipboardItem, Context, Div, InteractiveElement as _, Stateful};
 
-use crate::EditorView;
 use crate::actions::{Copy, Cut, Paste, PastePlain};
+use crate::{EditorState, EditorView};
+
+/// What a copy puts on the clipboard: Markdown as the text, and the
+/// typed payload, canonical JSON, attached to it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Copied {
+    pub markdown: String,
+    pub payload: String,
+}
+
+impl Copied {
+    fn item(self) -> ClipboardItem {
+        ClipboardItem::new_string_with_metadata(self.markdown, self.payload)
+    }
+}
+
+impl EditorState {
+    /// The selection as Markdown, for the clipboard.
+    pub fn copy(&self) -> Option<String> {
+        self.copy_with_payload().map(|copied| copied.markdown)
+    }
+
+    /// The selection as Markdown with its typed payload.
+    pub fn copy_with_payload(&self) -> Option<Copied> {
+        let fragment = cmd::copy_fragment(&self.snapshot(), &self.selection)?;
+        Some(Copied {
+            markdown: editor_formats::to_markdown(&fragment),
+            payload: editor_formats::to_json_string(&fragment),
+        })
+    }
+
+    /// Copies the selection and removes it.
+    pub fn cut(&mut self, cx: &mut Context<Self>) -> Option<Copied> {
+        let copied = self.copy_with_payload()?;
+        let doc = self.snapshot();
+        self.run(cmd::delete_selection(&doc, &self.selection), cx);
+        Some(copied)
+    }
+
+    /// Pastes Markdown at the selection: one line goes in as text,
+    /// anything more as blocks.
+    pub fn paste(&mut self, markdown: &str, cx: &mut Context<Self>) {
+        let doc = self.snapshot();
+        if markdown.len() > doc.limits().paste_bytes {
+            return;
+        }
+        let fragment =
+            editor_formats::from_markdown(markdown, doc.registry().clone(), self.store.ids());
+        self.paste_fragment(&doc, &fragment, cx);
+    }
+
+    /// Pastes what was copied: the typed payload when it reads as a
+    /// document of this format, otherwise the text as Markdown. The
+    /// pasted blocks take fresh IDs.
+    pub fn paste_with_payload(
+        &mut self,
+        text: &str,
+        payload: Option<&str>,
+        cx: &mut Context<Self>,
+    ) {
+        let doc = self.snapshot();
+        let read = payload.and_then(|payload| {
+            editor_formats::from_json(payload, doc.registry().clone(), doc.limits().clone()).ok()
+        });
+        match read {
+            Some(fragment) if !fragment.root().is_empty() => {
+                self.paste_fragment(&doc, &fragment, cx)
+            }
+            _ => self.paste(text, cx),
+        }
+    }
+
+    /// Pastes text as it is: no Markdown is read, so nothing in it
+    /// becomes a mark or a block type. One line goes in as text, more
+    /// as paragraphs.
+    pub fn paste_plain(&mut self, text: &str, cx: &mut Context<Self>) {
+        let doc = self.snapshot();
+        if text.len() > doc.limits().paste_bytes {
+            return;
+        }
+        let fragment =
+            editor_formats::from_plain_text(text, doc.registry().clone(), self.store.ids());
+        self.paste_fragment(&doc, &fragment, cx);
+    }
+
+    fn paste_fragment(&mut self, doc: &Document, fragment: &Document, cx: &mut Context<Self>) {
+        let tx = cmd::insert_fragment(doc, &self.selection, fragment, self.store.ids());
+        self.run(tx, cx);
+    }
+}
 
 impl EditorView {
     /// Answers the clipboard actions on the editor's element.
@@ -19,19 +112,22 @@ impl EditorView {
     ) -> Stateful<Div> {
         element
             .on_action(cx.listener(|this, _: &Copy, _, cx| {
-                if let Some(text) = this.state.read(cx).copy() {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                if let Some(copied) = this.state.read(cx).copy_with_payload() {
+                    cx.write_to_clipboard(copied.item());
                 }
             }))
             .on_action(cx.listener(|this, _: &Cut, _, cx| {
-                if let Some(text) = this.state.update(cx, |state, cx| state.cut(cx)) {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                if let Some(copied) = this.state.update(cx, |state, cx| state.cut(cx)) {
+                    cx.write_to_clipboard(copied.item());
                 }
             }))
             .on_action(cx.listener(|this, _: &Paste, _, cx| {
-                if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                    this.state.update(cx, |state, cx| state.paste(&text, cx));
-                }
+                let Some(item) = cx.read_from_clipboard() else { return };
+                let Some(text) = item.text() else { return };
+                let payload = item.metadata().cloned();
+                this.state.update(cx, |state, cx| {
+                    state.paste_with_payload(&text, payload.as_deref(), cx)
+                });
             }))
             .on_action(cx.listener(|this, _: &PastePlain, _, cx| {
                 if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {

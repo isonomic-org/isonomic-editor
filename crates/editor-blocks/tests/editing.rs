@@ -225,9 +225,13 @@ fn the_insert_menu_finds_and_inserts_blocks() {
     let titles = |query: &str| -> Vec<&str> {
         editor_blocks::search_menu(&specs, query).iter().map(|entry| entry.title).collect()
     };
-    assert_eq!(titles("head"), ["Heading 1", "Heading 2", "Heading 3"]);
+    let headings = ["Heading 1", "Heading 2", "Heading 3"];
+    let toggles = ["Toggle heading 1", "Toggle heading 2", "Toggle heading 3"];
+    assert_eq!(titles("head"), [headings, toggles].concat(), "title prefixes first");
     assert_eq!(titles("task"), ["To-do"]);
-    assert_eq!(titles("").len(), 10);
+    assert_eq!(titles("toc"), ["Table of contents"]);
+    assert_eq!(titles("note"), ["Callout"]);
+    assert_eq!(titles("").len(), 16);
     let mut s = Session::new(1);
     s.type_text("text");
     let entry = &editor_blocks::search_menu(&specs, "divider")[0];
@@ -254,7 +258,8 @@ fn the_insert_menu_follows_what_is_typed_and_applies_a_choice() {
     assert_eq!(query, "hea");
     let entries = search_menu(&specs, &query);
     let titles: Vec<_> = entries.iter().map(|entry| entry.title).collect();
-    assert_eq!(titles, ["Heading 1", "Heading 2", "Heading 3"]);
+    assert_eq!(titles[..3], ["Heading 1", "Heading 2", "Heading 3"]);
+    assert!(titles[3..].iter().all(|title| title.starts_with("Toggle heading")));
 
     // Choosing removes the trigger and query and converts the block,
     // in one step that one undo takes back.

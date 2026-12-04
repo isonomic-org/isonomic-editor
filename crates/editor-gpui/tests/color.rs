@@ -106,3 +106,74 @@ fn a_color_this_view_does_not_know_draws_as_text(cx: &mut TestAppContext) {
             .is_some()
     );
 }
+
+fn shared(view: &Entity<EditorView>, cx: &mut VisualTestContext) -> Option<String> {
+    view.read_with(cx, |view, cx| view.shared_color(cx))
+}
+
+#[ui::test]
+fn text_in_two_colors_shows_no_swatch_as_on(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "alpha beta\n");
+    keys(cx, "shift-end");
+    view.update(cx, |view, cx| view.press_color(Some("red"), cx));
+    settle(cx);
+    assert_eq!(shared(&view, cx).as_deref(), Some("red"));
+
+    // "beta" turns blue: across both words no color is shared.
+    keys(cx, "end shift-word-left");
+    view.update(cx, |view, cx| view.press_color(Some("blue"), cx));
+    settle(cx);
+    assert_eq!(shared(&view, cx).as_deref(), Some("blue"));
+    keys(cx, "home shift-end");
+    assert_eq!(shared(&view, cx), None, "red and blue");
+    press(&view, FormatButton::Color, cx);
+    assert!(palette_open(&view, cx), "the row still opens over mixed colors");
+
+    // Colored in part: none either.
+    keys(cx, "end shift-word-left");
+    view.update(cx, |view, cx| view.press_color(None, cx));
+    settle(cx);
+    keys(cx, "home shift-end");
+    assert_eq!(shared(&view, cx), None, "red and no color");
+}
+
+fn highlight_at(
+    view: &Entity<EditorView>,
+    id: BlockId,
+    at: usize,
+    cx: &mut VisualTestContext,
+) -> Option<String> {
+    view.read_with(cx, |view, cx| match &view.state().read(cx).snapshot().get(id)?.content {
+        Content::Inline(text) => text.marks_at(at).highlight.clone(),
+        _ => None,
+    })
+}
+
+#[ui::test]
+fn highlighting_keeps_a_named_highlight(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "alpha beta\n");
+    let id = blocks(&view, cx)[0];
+    // A yellow highlight, as another editor or an import would leave.
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| {
+            let selection = editor_model::Selection::range(id, 0, 5);
+            let doc = state.snapshot();
+            let tx = editor_commands::toggle_mark(
+                &doc,
+                &selection,
+                editor_model::MarkKind::Highlight,
+                Some("yellow"),
+            )
+            .expect("a transaction");
+            state.store_mut().apply(&tx, None).expect("applies");
+            state.refresh(cx);
+        })
+    });
+    settle(cx);
+    keys(cx, "home shift-end secondary-shift-h");
+    assert_eq!(highlight_at(&view, id, 2, cx).as_deref(), Some("yellow"), "kept");
+    assert_eq!(highlight_at(&view, id, 7, cx).as_deref(), Some(editor_model::DEFAULT_HIGHLIGHT));
+    keys(cx, "secondary-shift-h");
+    assert_eq!(highlight_at(&view, id, 2, cx), None, "a second press takes all of it away");
+    assert_eq!(highlight_at(&view, id, 7, cx), None);
+}
