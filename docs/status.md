@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-04: review of the toggle and table of contents work
+
+- A collapsed toggle turned into another kind (block menu, undo or a remote change) no longer hides its children. Only a block that is still a toggle hides rows, and after every edit and refresh the view forgets collapsed IDs that are no longer toggles, so one turned back starts open (`editor-gpui/tests/tier_two.rs`).
+- Collapsing a toggle lets go of every selected block it hides, not only when the first one is inside; with none left, the caret goes to the end of the toggle's text.
+- `go_to_block` now opens the toggles around the heading itself, as its comment says, and a test presses a table of contents entry for a heading inside a collapsed toggle.
+- The plain text reader has its own tests in `editor-formats/tests/plain.rs`: one paragraph a line with no Markdown read, atoms dropped, and lines the text and block limits refuse left out.
+- The table of contents indents its entries with the spacing scale (`ml_4`, `ml_8`) instead of a raw size in rems.
+- The specification (B9, flat rows) now says what collapsing does to a block selection and to a toggle turned into another kind.
+
 ## 2026-12-04: callout, toggle, table of contents, the typed payload, block selections and the keys in the menus
 
 Review of PR #36:

@@ -23,8 +23,10 @@ impl EditorState {
         self.collapsed.contains(&id)
     }
 
-    /// Hides or shows a toggle's children. A selection inside them
-    /// moves to the end of the toggle's own text first. Anything that
+    /// Hides or shows a toggle's children. A text selection with an
+    /// end inside them moves to the end of the toggle's own text; a
+    /// block selection lets go of the blocks inside them, and moves
+    /// there too if none is left. Anything that
     /// is not a toggle stays as it is.
     pub fn set_collapsed(&mut self, id: BlockId, collapsed: bool, cx: &mut Context<Self>) {
         let doc = self.snapshot();
@@ -37,16 +39,19 @@ impl EditorState {
             }
             return;
         }
-        let inside = |at: Option<Position>| at.is_some_and(|at| doc.is_ancestor(id, at.block));
-        let (anchor, head) = match &self.selection {
-            Selection::Text { anchor, head } => (Some(*anchor), Some(*head)),
-            Selection::Blocks(blocks) => (blocks.first().map(|b| Position::new(*b, 0)), None),
-            Selection::Cells { .. } => (None, None),
-        };
+        let inside = |at: &Position| doc.is_ancestor(id, at.block);
         self.collapsed.insert(id);
-        if inside(anchor) || inside(head) {
-            let end = doc.get(id).map_or(0, |block| block.content.len());
-            self.select(Selection::caret(id, end), cx);
+        let end = Selection::caret(id, doc.get(id).map_or(0, |block| block.content.len()));
+        match &self.selection {
+            Selection::Text { anchor, head } if inside(anchor) || inside(head) => {
+                self.select(end, cx);
+            }
+            Selection::Blocks(blocks) if blocks.iter().any(|b| doc.is_ancestor(id, *b)) => {
+                let kept: Vec<BlockId> =
+                    blocks.iter().copied().filter(|b| !doc.is_ancestor(id, *b)).collect();
+                self.select(if kept.is_empty() { end } else { Selection::Blocks(kept) }, cx);
+            }
+            _ => {}
         }
         cx.notify();
     }
@@ -66,14 +71,27 @@ impl EditorState {
         }
     }
 
+    /// Forgets collapsed toggles that are gone or are no longer
+    /// toggles, after an edit here or from another replica, so that a
+    /// block turned into another kind shows its children again and
+    /// stays open if it is turned back.
+    pub(crate) fn prune_collapsed(&mut self) {
+        if self.collapsed.is_empty() {
+            return;
+        }
+        let doc = self.snapshot();
+        self.collapsed.retain(|id| is_toggle(&doc, *id));
+    }
+
     /// Whether a block is inside a collapsed toggle, and so not drawn.
+    /// Only a block that is still a toggle hides anything.
     pub fn is_hidden(&self, doc: &Document, id: BlockId) -> bool {
         if self.collapsed.is_empty() {
             return false;
         }
         let mut at = doc.parent(id);
         while let Some(parent) = at {
-            if self.collapsed.contains(&parent) {
+            if self.collapsed.contains(&parent) && is_toggle(doc, parent) {
                 return true;
             }
             at = doc.parent(parent);
@@ -111,6 +129,10 @@ impl EditorState {
             }
         }
     }
+}
+
+fn is_toggle(doc: &Document, id: BlockId) -> bool {
+    doc.get(id).is_some_and(|block| block.kind.is(kinds::TOGGLE))
 }
 
 /// The triangle before a toggle's text: it points right while the

@@ -11,14 +11,12 @@ use ui::base::PressableExt as _;
 use ui::component::{ActiveTheme as _, PressTintExt as _};
 use ui::{
     AnyElement, App, Entity, InteractiveElement as _, IntoElement as _, MouseButton,
-    ParentElement as _, Styled as _, canvas, div, rems,
+    ParentElement as _, Styled, canvas, div,
 };
 
 use crate::state::EditorState;
 use crate::surface::SharedFrame;
 
-/// How far each level of the table of contents is indented, in rems.
-const CONTENTS_INDENT_REMS: f32 = 1.;
 /// What an empty table of contents says.
 pub const NO_HEADINGS: &str = "Add a heading to list it here";
 
@@ -59,12 +57,9 @@ pub(crate) fn table_of_contents(
     }
     for (index, entry) in entries.into_iter().enumerate() {
         let (state, frame, heading) = (state.clone(), frame.clone(), entry.block);
-        let indent = rems(CONTENTS_INDENT_REMS * f32::from(entry.level - 1));
         list = list.child(
-            div()
-                .id(("contents-entry", index))
+            indent(div().id(("contents-entry", index)), entry.level)
                 .relative()
-                .ml(indent)
                 .px_2()
                 .rounded(cx.theme().radius)
                 .text_color(muted)
@@ -93,13 +88,30 @@ pub(crate) fn table_of_contents(
     list.into_any_element()
 }
 
+/// Indents a table of contents entry by its heading's level, from the
+/// spacing scale: none for level 1, one step for each level below it.
+fn indent<E: Styled>(entry: E, level: u8) -> E {
+    match level {
+        0 | 1 => entry,
+        2 => entry.ml_4(),
+        _ => entry.ml_8(),
+    }
+}
+
 impl EditorState {
-    /// Puts the caret at the start of a block, opening any toggle it
-    /// is in, so the view brings it into view.
+    /// Puts the caret at the start of a block and opens every toggle
+    /// it is in, so the view draws it and brings it into view.
     pub fn go_to_block(&mut self, id: BlockId, cx: &mut ui::Context<Self>) {
-        if self.snapshot().get(id).is_some_and(|block| block.content.has_text()) {
-            self.select(Selection::caret(id, 0), cx);
+        if !self.snapshot().get(id).is_some_and(|block| block.content.has_text()) {
+            return;
         }
+        let doc = self.snapshot();
+        let mut at = doc.parent(id);
+        while let Some(parent) = at {
+            self.set_collapsed(parent, false, cx);
+            at = doc.parent(parent);
+        }
+        self.select(Selection::caret(id, 0), cx);
     }
 }
 

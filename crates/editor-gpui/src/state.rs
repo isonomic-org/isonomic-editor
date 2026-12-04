@@ -172,6 +172,7 @@ impl EditorState {
     }
 
     fn edited(&mut self, cx: &mut Context<Self>) {
+        self.prune_collapsed();
         self.follow_menu();
         self.refind();
         cx.emit(EditorEvent::Edited);
