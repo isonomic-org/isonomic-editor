@@ -4,16 +4,18 @@
 //! Turning model blocks into the component library's block nodes.
 
 use editor_model::{Block, Content, Document, InlineText, PropValue, kinds};
+use ui::SharedString;
 use ui::base::text::editor_host::{
     BlockNode, CodeBlock, InlineNode, LinkMark, Paragraph, Span, TextMark,
 };
-use ui::{Hsla, SharedString};
+
+use crate::colors::Highlights;
 
 /// What an empty paragraph says while the caret is in it. Not part of
 /// the document.
 pub const PLACEHOLDER: &str = "Type / to insert a block";
 
-fn paragraph(text: &InlineText, key: u64, highlight: Hsla, hint: Option<&str>) -> Paragraph {
+fn paragraph(text: &InlineText, key: u64, highlight: Highlights, hint: Option<&str>) -> Paragraph {
     let mut out = Paragraph::default();
     if text.is_empty() {
         // An empty keyed leaf still reports one line, so the caret has a
@@ -34,7 +36,7 @@ fn paragraph(text: &InlineText, key: u64, highlight: Hsla, hint: Option<&str>) -
                 strikethrough: marks.strike,
                 underline: marks.underline,
                 code: marks.code,
-                highlight: marks.highlight.as_ref().map(|_| highlight),
+                highlight: marks.highlight.as_deref().map(|name| highlight.of(name)),
                 link: marks.link.as_ref().map(|url| LinkMark {
                     url: SharedString::from(url.clone()),
                     identifier: None,
@@ -59,7 +61,7 @@ pub fn node_for(
     block: &Block,
     key: u64,
     number: u32,
-    highlight: Hsla,
+    highlight: Highlights,
     hint: Option<&str>,
 ) -> BlockNode {
     let text = match &block.content {

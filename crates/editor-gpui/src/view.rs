@@ -7,7 +7,7 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use editor_commands::selection_ranges;
-use editor_model::{BlockId, Document, MarkKind, Position, Selection};
+use editor_model::{BlockId, Document, Position, Selection};
 use ui::base::Scrollbar;
 use ui::base::input::InputState;
 use ui::base::text::editor_host::Caret;
@@ -20,6 +20,7 @@ use ui::{
 
 use crate::actions::*;
 use crate::blink::Blink;
+use crate::colors::Highlights;
 use crate::find::ReplaceDrawn;
 use crate::rows::{Drawn, Rows, SharedKeys};
 use crate::state::EditorState;
@@ -267,7 +268,7 @@ impl Render for EditorView {
             doc,
             order,
             keys: self.keys.clone(),
-            highlight: selection_color,
+            highlight: Highlights::new(selection_color, cx),
             muted: cx.theme().muted_foreground,
             caret_in: selection.head().filter(|_| selection.is_caret()).map(|head| head.block),
             drawn: self.drawn.clone(),
@@ -407,24 +408,6 @@ impl Render for EditorView {
             .on_action(
                 cx.listener(|this, _: &SelectDown, _, cx| this.move_vertically(true, true, cx)),
             )
-            .on_action(cx.listener(|this, _: &ToggleBold, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Bold, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ToggleItalic, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Italic, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ToggleUnderline, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Underline, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ToggleStrike, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Strike, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ToggleCode, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Code, cx))
-            }))
-            .on_action(cx.listener(|this, _: &ToggleHighlight, _, cx| {
-                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Highlight, cx))
-            }))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .child(surface)
             .children(self.render_menu(window, cx))
@@ -440,6 +423,7 @@ impl Render for EditorView {
                     .child(Scrollbar::vertical(&self.list).viewport_from_layout()),
             );
         let editor = self.block_actions(editor, cx);
+        let editor = self.format_actions(editor, cx);
         let editor = self.clipboard_actions(editor, cx);
         let editor = self.line_actions(editor, cx);
         // The search bar sits beside the text, not inside it, so that
@@ -462,7 +446,7 @@ impl EditorView {
         }
     }
 
-    fn edit(
+    pub(crate) fn edit(
         &mut self,
         cx: &mut Context<Self>,
         run: impl FnOnce(&mut EditorState, &mut Context<EditorState>),

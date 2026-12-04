@@ -33,6 +33,54 @@ pub fn selection_has(doc: &Document, selection: &Selection, kind: MarkKind) -> b
     !ranges.is_empty() && covers(doc, &ranges, kind)
 }
 
+/// The value of a valued mark (a link, a highlight or a color) when
+/// every selected character has the mark with that same value. Text
+/// with two colors, or with the mark on only part of it, has none.
+pub fn selection_value(doc: &Document, selection: &Selection, kind: MarkKind) -> Option<String> {
+    let ranges = marked_ranges(doc, selection);
+    let mut shared: Option<String> = None;
+    for (id, range) in &ranges {
+        let Some(Content::Inline(inline)) = content(doc, *id) else { return None };
+        for run in inline.slice(range.clone()).runs() {
+            let value = run.marks.get(kind)?.value()?.to_owned();
+            match &shared {
+                Some(seen) if *seen != value => return None,
+                Some(_) => {}
+                None => shared = Some(value),
+            }
+        }
+    }
+    shared
+}
+
+/// Highlights the selected text in `color`, or takes the highlight
+/// away when all of it is highlighted. Text that already has a
+/// highlight of its own keeps it: only the parts with none take
+/// `color`, so a named color read from another editor survives.
+pub fn toggle_highlight(doc: &Document, selection: &Selection, color: &str) -> Option<Transaction> {
+    let ranges = marked_ranges(doc, selection);
+    if ranges.is_empty() {
+        return None;
+    }
+    if covers(doc, &ranges, MarkKind::Highlight) {
+        return toggle_mark(doc, selection, MarkKind::Highlight, None);
+    }
+    let mut tx = Transaction::new(Intent::Command).select(selection.clone());
+    let mark = Mark::Highlight(color.to_owned());
+    for (id, range) in ranges {
+        let Some(Content::Inline(inline)) = content(doc, id) else { continue };
+        let mut at = range.start;
+        for run in inline.slice(range.clone()).runs() {
+            let end = at + run.len;
+            if run.marks.highlight.is_none() && at < end {
+                tx.ops.push(Op::AddMark { id, range: at..end, mark: mark.clone() });
+            }
+            at = end;
+        }
+    }
+    Some(tx)
+}
+
 /// Adds the mark to the selected text, or removes it when all of the
 /// selection already has it. A caret selects nothing, so there is
 /// nothing to toggle; pending marks are the view's concern.

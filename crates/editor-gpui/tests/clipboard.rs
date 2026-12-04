@@ -1,0 +1,116 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The clipboard: the typed payload copied with the text, and paste as
+//! plain text.
+
+extern crate ui as gpui;
+
+mod common;
+
+use common::{blocks, keys, markdown, open, settle};
+use editor_gpui::EditorView;
+use editor_model::{BlockId, Content};
+use ui::{ClipboardItem, Entity, TestAppContext, VisualTestContext};
+
+fn color_at(
+    view: &Entity<EditorView>,
+    id: BlockId,
+    at: usize,
+    cx: &mut VisualTestContext,
+) -> Option<String> {
+    view.read_with(cx, |view, cx| match &view.state().read(cx).snapshot().get(id)?.content {
+        Content::Inline(text) => text.marks_at(at).color.clone(),
+        _ => None,
+    })
+}
+
+fn texts(view: &Entity<EditorView>, cx: &mut VisualTestContext) -> Vec<String> {
+    view.read_with(cx, |view, cx| {
+        let doc = view.state().read(cx).snapshot();
+        doc.flat().iter().map(|id| doc.get(*id).unwrap().content.text().to_owned()).collect()
+    })
+}
+
+#[ui::test]
+fn copy_attaches_the_typed_payload_and_paste_reads_it(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "alpha\n\nbeta\n");
+    let first = blocks(&view, cx)[0];
+    keys(cx, "shift-end");
+    view.update(cx, |view, cx| view.press_color(Some("green"), cx));
+    settle(cx);
+    keys(cx, "secondary-c");
+
+    // The text is Markdown, which has no color; the payload keeps it.
+    let item = cx.read_from_clipboard().expect("copied");
+    assert_eq!(item.text().as_deref(), Some("alpha\n"));
+    let payload = item.metadata().expect("a payload").clone();
+    assert!(payload.contains("isonomic.doc/1") && payload.contains("green"), "{payload}");
+
+    keys(cx, "down end secondary-v");
+    let ids = blocks(&view, cx);
+    assert_eq!(texts(&view, cx), ["alpha", "betaalpha"]);
+    assert_eq!(color_at(&view, ids[1], 6, cx).as_deref(), Some("green"), "the color came along");
+    assert_eq!(color_at(&view, ids[1], 2, cx), None);
+    assert_eq!(ids[0], first);
+
+    // Cut attaches it too.
+    keys(cx, "up home shift-end secondary-x");
+    let item = cx.read_from_clipboard().expect("cut");
+    assert!(item.metadata().is_some_and(|payload| payload.contains("green")));
+}
+
+#[ui::test]
+fn whole_blocks_paste_from_the_payload_with_fresh_ids(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "- one\n- two\n\nend\n");
+    keys(cx, "secondary-a secondary-a secondary-a secondary-c");
+    let before = blocks(&view, cx);
+    keys(cx, "document-end secondary-v");
+    let after = blocks(&view, cx);
+    assert_eq!(after.len(), before.len() * 2, "{:?}", markdown(&view, cx));
+    let mut unique = after.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), after.len(), "no ID is used twice");
+}
+
+#[ui::test]
+fn a_payload_that_does_not_read_falls_back_to_the_markdown(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "start\n");
+    keys(cx, "end");
+    let payloads = [
+        "not json",
+        "{\"format\":\"other/9\",\"blocks\":[]}",
+        "{\"format\":\"isonomic.doc/1\",\"blocks\":[]}",
+    ];
+    for payload in payloads {
+        cx.write_to_clipboard(ClipboardItem::new_string_with_metadata(
+            " **x**".to_owned(),
+            payload.to_owned(),
+        ));
+        keys(cx, "secondary-v");
+    }
+    assert_eq!(markdown(&view, cx), "start**xxx**\n", "read as Markdown each time");
+}
+
+#[ui::test]
+fn paste_as_plain_text_makes_a_paragraph_of_each_line(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "start\n");
+    keys(cx, "end");
+    // Markdown and a payload both, and neither is read.
+    cx.write_to_clipboard(ClipboardItem::new_string_with_metadata(
+        "# not a heading\n- not a list\n**not bold**".to_owned(),
+        "{\"format\":\"isonomic.doc/1\",\"blocks\":[]}".to_owned(),
+    ));
+    keys(cx, "secondary-shift-v");
+    // More than one line goes in as paragraphs after this one.
+    assert_eq!(texts(&view, cx), ["start", "# not a heading", "- not a list", "**not bold**"]);
+    let kinds: Vec<String> = view.read_with(cx, |view, cx| {
+        let doc = view.state().read(cx).snapshot();
+        doc.flat().iter().map(|id| doc.get(*id).unwrap().kind.as_str().to_owned()).collect()
+    });
+    assert!(kinds.iter().all(|kind| kind == "paragraph"), "{kinds:?}");
+    // One undo step takes the whole paste away.
+    keys(cx, "secondary-z");
+    assert_eq!(texts(&view, cx), ["start"]);
+}

@@ -14,6 +14,7 @@ use ui::base::text::editor_host::{FlowPosition, RenderContext};
 use ui::{AnyElement, App, Entity, Hsla, IntoElement as _, Window, div};
 
 use crate::block_menu::{handle, row_with_handle};
+use crate::colors::Highlights;
 use crate::nodes::{PLACEHOLDER, node_for};
 use crate::state::EditorState;
 
@@ -51,7 +52,7 @@ pub struct Rows {
     pub doc: Document,
     pub order: Rc<Vec<BlockId>>,
     pub keys: SharedKeys,
-    pub highlight: Hsla,
+    pub highlight: Highlights,
     /// The color of a hint in an empty block.
     pub muted: Hsla,
     /// The block the caret is in, when the selection is a caret.

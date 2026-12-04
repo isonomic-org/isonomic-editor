@@ -12,11 +12,14 @@ use ui::base::text::editor_host::Caret;
 use ui::component::{ActiveTheme as _, PressTintExt as _, ThemeStyled as _};
 use ui::prelude::FluentBuilder as _;
 use ui::{
-    Anchor, AnyElement, Bounds, Context, FontWeight, InteractiveElement as _, IntoElement as _,
-    MouseButton, ParentElement as _, Pixels, Styled as _, Window, anchored, canvas, deferred, div,
-    point, px,
+    Anchor, AnyElement, Bounds, Context, Div, FontWeight, InteractiveElement as _,
+    IntoElement as _, MouseButton, ParentElement as _, Pixels, Stateful, Styled as _, Window,
+    anchored, canvas, deferred, div, point, px,
 };
 
+use crate::actions::{
+    ToggleBold, ToggleCode, ToggleHighlight, ToggleItalic, ToggleStrike, ToggleUnderline,
+};
 use crate::view::EditorView;
 
 /// The gap between the selection and the toolbar, in rems.
@@ -44,6 +47,33 @@ pub const FORMAT_BUTTONS: [(FormatButton, &str); 8] = [
 ];
 
 impl EditorView {
+    /// Answers the mark keys on the editor's element.
+    pub(crate) fn format_actions(
+        &self,
+        element: Stateful<Div>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        element
+            .on_action(cx.listener(|this, _: &ToggleBold, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Bold, cx))
+            }))
+            .on_action(cx.listener(|this, _: &ToggleItalic, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Italic, cx))
+            }))
+            .on_action(cx.listener(|this, _: &ToggleUnderline, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Underline, cx))
+            }))
+            .on_action(cx.listener(|this, _: &ToggleStrike, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Strike, cx))
+            }))
+            .on_action(cx.listener(|this, _: &ToggleCode, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Code, cx))
+            }))
+            .on_action(cx.listener(|this, _: &ToggleHighlight, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Highlight, cx))
+            }))
+    }
+
     /// Where the format toolbar was drawn in the last frame.
     pub fn format_toolbar_bounds(&self) -> Option<Bounds<Pixels>> {
         self.frame.borrow().toolbar

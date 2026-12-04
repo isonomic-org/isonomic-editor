@@ -38,6 +38,7 @@ mod view;
 
 pub use actions::*;
 pub use block_menu::{BlockAction, BlockMenu, block_link, turn_into_entries};
+pub use clipboard::Copied;
 pub use colors::TEXT_COLORS;
 pub use find::{Find, REPLACE_BUTTONS, ReplaceButton};
 pub use link::openable;
