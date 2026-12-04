@@ -4,7 +4,7 @@ Every feature the specification names, and where it stands. The list follows the
 
 **done**: built and tested. **partial**: built in part, or built and not yet checked where the specification asks (by hand, on macOS). **missing**: not built.
 
-Count: 101 features. 56 done, 16 partial, 29 missing.
+Count: 101 features. 56 done, 22 partial, 23 missing.
 
 ## Document model and store (B4, B5)
 
@@ -51,7 +51,7 @@ Count: 101 features. 56 done, 16 partial, 29 missing.
 | 34 | Paste a fragment as text or blocks | done | |
 | 35 | Normalization: deterministic, idempotent, no-op on a valid document | done | |
 | 36 | Leaving containers with Enter or Backspace | done | |
-| 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Block selections exist (Command-A, the handle); Escape and arrows do not lift or extend them |
+| 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Escape lifts text to its blocks, Up and Down step, Shift grows (`lift_selection`, `step_blocks`); tested in headless windows, not yet checked on macOS. Shift grows only outward, it does not shrink |
 | 38 | Cell selection inside tables | missing | M3 |
 | 39 | Islands (tables, columns) select whole | missing | M3 |
 
@@ -67,14 +67,14 @@ Count: 101 features. 56 done, 16 partial, 29 missing.
 | 45 | Quote | done | |
 | 46 | Divider | done | |
 | 47 | Code block with a language | partial | Language is a prop; there is no way to set it from the view |
-| 48 | Callout | missing | |
-| 49 | Toggle and toggle heading, collapsing their children | missing | |
+| 48 | Callout | partial | An `icon` prop, a muted background and the icon before the text; tested in headless windows, not yet checked on macOS. The icon cannot be changed from the view, and children are drawn under it, outside its background |
+| 49 | Toggle and toggle heading, collapsing their children | partial | One type with a `level` (0 a toggle list, 1 to 3 a toggle heading). The triangle and Command-Enter collapse it; the caret steps over hidden rows and selecting inside opens it. Collapsing is the view's and is not saved. Tested in headless windows, not yet checked on macOS |
 | 50 | Table | missing | |
 | 51 | Image, file, bookmark | missing | Need `Host` |
 | 52 | Columns | missing | |
 | 53 | Equation (block and inline) | missing | |
 | 54 | Mention, date, page link | missing | Inline nodes can now be built (R3 met) |
-| 55 | Table of contents | missing | |
+| 55 | Table of contents | partial | Lists headings and toggle headings by level (`editor_commands::outline`); pressing one takes the caret there. Tested in headless windows, not yet checked on macOS |
 | 56 | View, grid and canvas blocks | missing | Adapters live outside this repository |
 | 57 | Synced block, button, template, AI block | missing | M5 |
 
@@ -84,8 +84,8 @@ Count: 101 features. 56 done, 16 partial, 29 missing.
 |---|---|---|---|
 | 58 | Bold, italic, underline, strike, inline code | done | Keys and the toolbar |
 | 59 | Link | done | Link bar, Command-K, Command-click opens allowed schemes |
-| 60 | Highlight | partial | Toolbar button and Command-Shift-H, in the default color; tested in headless windows, not yet checked on macOS |
-| 61 | Text color | partial | Six theme colors from the toolbar's Color row, drawn in the text; tested in headless windows, not yet checked on macOS. Markdown drops it |
+| 60 | Highlight | partial | Toolbar button and Command-Shift-H, in the default color where text has none; a named highlight is kept and drawn in the theme's light color of that name. Tested in headless windows, not yet checked on macOS |
+| 61 | Text color | partial | Six theme colors from the toolbar's Color row, drawn in the text; a swatch shows as on only when all of the selection has its color. Tested in headless windows, not yet checked on macOS. Markdown drops it; the clipboard's typed payload keeps it |
 | 62 | Expanding and non-expanding marks at the trailing edge | done | |
 | 63 | Pending marks at a caret | done | |
 
@@ -103,11 +103,11 @@ Count: 101 features. 56 done, 16 partial, 29 missing.
 | 71 | Files dropped from outside go to `Host` | missing | |
 | 72 | Copy and cut as Markdown | done | |
 | 73 | Paste Markdown as text or blocks | done | |
-| 74 | Paste as plain text | partial | Command-Shift-V; tested in headless windows, not yet checked on macOS |
-| 75 | Typed payload attached to copied text | missing | Copy writes Markdown only |
+| 74 | Paste as plain text | partial | Command-Shift-V, one paragraph per line, one undo step; tested in headless windows, not yet checked on macOS |
+| 75 | Typed payload attached to copied text | partial | Copy and cut attach the fragment as canonical JSON to the Markdown text; paste reads it, with fresh IDs, and falls back to Markdown. Tested in headless windows, not yet checked with the macOS clipboard |
 | 76 | Paste images through `Host` | missing | |
 | 77 | HTML on the clipboard | missing | Waits on R5 |
-| 78 | Submit policy for compact editors | missing | |
+| 78 | Submit policy for compact editors | partial | `SubmitPolicy::Submit`: Enter sends `EditorEvent::Submitted`, Shift-Enter splits. Tested in headless windows, not yet checked on macOS; no Compact preset uses it yet (91) |
 
 ## Chrome (B11)
 
@@ -117,7 +117,7 @@ Count: 101 features. 56 done, 16 partial, 29 missing.
 | 80 | Block handle with the pointing hand, hover and press | done | |
 | 81 | Block menu: turn into, duplicate, move, delete | done | |
 | 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; no tunes, and following such a link is not built |
-| 83 | Moving through the block menu and toolbar with the keys | missing | |
+| 83 | Moving through the block menu and toolbar with the keys | partial | Up, Down and Enter in the block menu; Option-F10 gives the toolbar the keys, Left, Right, Enter and Escape move, press and leave, into the row of colors too. The row or button the keys are on is marked. Tested in headless windows, not yet checked on macOS |
 | 84 | Format toolbar on selected text | done | |
 | 85 | Link bar | done | |
 | 86 | Placeholder in an empty block | partial | Empty paragraphs only |
@@ -126,7 +126,7 @@ Count: 101 features. 56 done, 16 partial, 29 missing.
 | 89 | Mention and page-link pickers from `Host` | missing | |
 | 90 | Table grips | missing | |
 | 91 | Presets: Document, Compact, ReadOnly | partial | A read-only preview exists; no presets |
-| 92 | Explicit cursors on every interactive element | done | I-beam on text, the pointing hand with hover and press on every button, row, box and color swatch |
+| 92 | Explicit cursors on every interactive element | done | I-beam on text, the pointing hand with hover and press on every button, row, box, color swatch, toggle triangle and table of contents entry |
 
 ## Rendering and performance (B9, B16)
 

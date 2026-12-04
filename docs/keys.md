@@ -19,7 +19,8 @@ Add Shift to any of these to select as it moves.
 
 | Key | Does |
 |---|---|
-| Enter | Split the block; in an empty list item, lift it out, then turn it into a paragraph |
+| Enter | Split the block; in an empty list item, lift it out, then turn it into a paragraph. In a compact editor that submits, Enter submits and changes nothing |
+| Shift with Enter | Split the block, in a compact editor that submits too |
 | Backspace, Delete | Remove a character; at a block's start, Backspace unwraps the block before it joins the one above |
 | Word key with Backspace or Delete | Remove a word (Option does this everywhere) |
 | Command with Backspace or Delete (macOS); Control and Shift with them (elsewhere) | Remove to the start or end of the line as it is drawn; a selection is removed as it is |
@@ -28,7 +29,7 @@ Add Shift to any of these to select as it moves.
 | Command with Shift and X | Strike |
 | Command with E | Code |
 | Command with Shift and H | Highlight |
-| Command with C, X, V | Copy, cut and paste; what is copied carries its structure and marks as Markdown |
+| Command with C, X, V | Copy, cut and paste; what is copied is Markdown, with the blocks themselves attached, so a paste in this editor keeps everything (text color too), with new IDs |
 | Command with Shift and V | Paste as plain text: no Markdown is read, each line is a paragraph |
 | Command with Z, Shift with Command and Z | Undo and redo |
 
@@ -58,11 +59,24 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 
 | Key | What it does |
 |---|---|
+| Escape | Select the blocks the text selection is in (after closing a menu or the search) |
+| Up, Down, with blocks selected | Select the block above or below instead; with Shift, add it |
+| Command-Enter (Control-Enter off macOS) | Collapse or open the toggle the caret is in |
 | Option-Shift-Up, Option-Shift-Down (Alt off macOS) | Move the selected blocks, with what is nested in them, up or down among their siblings |
 | Command-Option-0 (Control-Alt off macOS) | Turn the selected blocks into text |
 | Command-Option-1, 2, 3 | Heading 1, 2, 3 |
 | Command-Option-4, 5, 6 | To-do, bulleted item, numbered item |
 | Command-Option-7, 8 | Quote, code |
+
+## The block menu and the format toolbar
+
+| Key | What it does |
+|---|---|
+| Up, Down, in the block menu | Move through its rows, around the ends |
+| Enter, in the block menu | Do the row moved to; with none moved to, close the menu |
+| Option-F10 (Alt-F10 off macOS), with text selected | Give the keys to the format toolbar |
+| Left, Right, Enter, in the toolbar | Move through its buttons, around the ends, and press one. Color takes the keys into its row of colors |
+| Escape, in the toolbar | Close the row of colors, then give the keys back to the text |
 
 ## Links
 

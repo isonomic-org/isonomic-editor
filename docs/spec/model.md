@@ -122,7 +122,7 @@ Unknown block types in a loaded document are kept intact and shown as a generic 
 | Tier | Blocks | Milestone |
 |---|---|---|
 | 1 | Paragraph, heading (one type with a level of 1 to 3), bulleted list, numbered list, to-do, quote, divider, code | M1 |
-| 2 | Callout, toggle, toggle heading, table, image, file, bookmark, columns, equation, table of contents, page link, mention, date | M2 to M3 |
+| 2 | Callout, toggle, toggle heading, table, image, file, bookmark, columns, equation, table of contents, page link, mention, date. Built: callout (`icon`), toggle (`level`: 0 a toggle list, 1 to 3 a toggle heading) and table of contents (no text, lists the headings and toggle headings) | M2 to M3 |
 | 3 | View block (Isonomic Views), grid block (Isonomic Grid), canvas block, synced block, button, template, AI block | M3 to M5 |
 
 ## B7. Positions and selection

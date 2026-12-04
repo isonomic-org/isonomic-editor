@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2026-12-04: callout, toggle, table of contents, the typed payload, block selections and the keys in the menus
+
+Review of PR #36:
+- Paste as plain text is tested from the view over several lines: one paragraph a line, nothing read as Markdown or from the payload, one undo step (`editor-gpui/tests/clipboard.rs`).
+- Text in two colors, or colored in part, shows no swatch as on. `editor_commands::selection_value` gives the value all of a selection shares; `EditorView::shared_color` uses it.
+- Highlighting keeps named highlight colors: `editor_commands::toggle_highlight` adds the default color only where there is no highlight, and a second press takes all of them away. Named highlights draw in the theme's light color of that name.
+
+New:
+- Callout, toggle (a toggle heading is a toggle with a `level` of 1 to 3) and table of contents are standard blocks with insert-menu entries. None has a Markdown form, so each travels as a tagged fence. A callout draws on a muted background with its icon. A table of contents lists the headings (`editor_commands::outline`); pressing one puts the caret there.
+- Toggles collapse with the triangle before their text or Command-Enter. Collapsing is the view's, not the document's, so it is not undone or saved. The caret steps over hidden rows, and whatever selects inside a collapsed toggle opens it. The specification now says so (B9).
+- Copy and cut attach the copied blocks as canonical JSON to the Markdown text. Paste reads that typed payload when it reads, with fresh IDs, and the Markdown otherwise, so a paste keeps text color and every block type. The state's clipboard methods moved to `clipboard.rs`.
+- Escape lifts a text selection to its blocks, after closing a menu or the search. Up and Down move a block selection, and Shift grows it, over the rows drawn (`editor_commands::lift_selection`, `step_blocks`).
+- Up, Down and Enter move through the block menu and do a row. Option-F10 (Alt-F10 elsewhere) gives the keys to the format toolbar, and from Color to its row of swatches; Escape gives them back. A ring marks the button the keys are on, and the arrow-selected menu row is drawn as active.
+- `SubmitPolicy::Submit` makes Enter send `EditorEvent::Submitted` and Shift-Enter split the block (B10).
+- The new controls show the pointing hand and take the library's hover and press wash. The mark keys, Enter and the arrows moved out of `view.rs` to stay under the size limit.
+- New tests: `editor-blocks/tests/marks.rs`, `tier_two.rs`, `block_selection.rs`; `editor-gpui/tests/clipboard.rs`, `tier_two.rs`, `keyboard.rs`, `submit.rs`, and new cases in `color.rs`. Both backends, Linux.
+
+**Not built yet:** prop migration (it needs the version a block's props were written at, which the model, the store and the JSON do not yet keep), changing a callout's icon from the view, a callout's background around its children, a Compact preset. **Not checked:** any of this by hand or on macOS. The test platform does not report the cursor an element sets, so the pointing hand on the new controls comes from the library's helper and is not asserted.
+
 ## 2026-12-04: review of the replace work; text color, copy link, delete to the line's edge
 
 - Replace all reported how many matches there were, not how many it changed. It now counts only the matches it can still replace: `editor_commands::replaceable_matches` says which, and `replace_matches` replaces exactly those (`editor-blocks/tests/replace.rs`, `editor-gpui/tests/replace.rs`).
