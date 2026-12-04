@@ -19,7 +19,7 @@ mod rules;
 mod structure;
 mod text;
 
-pub use blocks::{lift_selection, step_blocks};
+pub use blocks::{BlockRange, lift_selection, step_blocks};
 pub use build::block_ranges as selection_ranges;
 pub use find::{find_text, replace_matches, replaceable_matches};
 pub use marks::{

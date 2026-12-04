@@ -63,7 +63,8 @@ impl EditorState {
     }
 
     /// Up and Down over a block selection: the block above or below,
-    /// or with `extend` the selection grown by it. `false` when the
+    /// or with `extend` the selection's head moved by a block, which
+    /// grows it or, back towards where it started, shrinks it. `false` when the
     /// selection is not of blocks.
     pub fn step_block_selection(
         &mut self,
@@ -76,7 +77,11 @@ impl EditorState {
         }
         let doc = self.snapshot();
         let order = self.visible_order(&doc);
-        if let Some(stepped) = cmd::step_blocks(&doc, &order, &self.selection, down, extend) {
+        let range = self.block_range;
+        if let Some((stepped, range)) =
+            cmd::step_blocks(&doc, &order, &self.selection, range, down, extend)
+        {
+            self.block_range = Some(range);
             self.select(stepped, cx);
         }
         true

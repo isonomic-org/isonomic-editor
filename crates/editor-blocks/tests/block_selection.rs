@@ -44,7 +44,7 @@ fn the_arrows_move_and_grow_a_block_selection() {
     let doc = s.doc();
     let order = doc.flat();
     let step = |selection: &Selection, down: bool, extend: bool| {
-        cmd::step_blocks(&doc, &order, selection, down, extend)
+        cmd::step_blocks(&doc, &order, selection, None, down, extend).map(|(s, _)| s)
     };
     let just = |id| Selection::Blocks(vec![id]);
     assert_eq!(step(&just(a), true, false), Some(just(b)));
@@ -64,6 +64,71 @@ fn the_arrows_move_and_grow_a_block_selection() {
 
     // Hidden blocks are not in the order and are stepped over.
     let shown: Vec<BlockId> = order.iter().copied().filter(|id| *id != c).collect();
-    assert_eq!(cmd::step_blocks(&doc, &shown, &just(d), false, false), Some(just(b)));
+    let stepped = cmd::step_blocks(&doc, &shown, &just(d), None, false, false);
+    assert_eq!(stepped.map(|(s, _)| s), Some(just(b)));
     assert_eq!(step(&Selection::caret(a, 0), true, false), None, "text is not stepped");
+}
+
+/// Steps `selection` with the range kept from the step before, as the
+/// view does, and gives the selection.
+fn walk(
+    doc: &Document,
+    order: &[BlockId],
+    from: Selection,
+    steps: &[(bool, bool)],
+) -> Vec<Selection> {
+    let (mut selection, mut range) = (from, None);
+    let mut seen = Vec::new();
+    for (down, extend) in steps {
+        if let Some((next, kept)) = cmd::step_blocks(doc, order, &selection, range, *down, *extend)
+        {
+            (selection, range) = (next, Some(kept));
+        }
+        seen.push(selection.clone());
+    }
+    seen
+}
+
+#[test]
+fn shift_back_towards_the_anchor_shrinks_the_selection() {
+    let (s, [a, b, c, d]) = four();
+    let doc = s.doc();
+    let order = doc.flat();
+    let blocks = |ids: &[BlockId]| Selection::Blocks(ids.to_vec());
+    // Down, down, then up and up again: it grows to the end, comes back
+    // to where it started, and grows the other way.
+    let (down, up) = ((true, true), (false, true));
+    let seen = walk(&doc, &order, blocks(&[a]), &[down, down, up, up]);
+    assert_eq!(seen, [blocks(&[a, b]), blocks(&[a, b, d]), blocks(&[a, b]), blocks(&[a])]);
+
+    // Up from the last block, then back down: the anchor stays at d.
+    let seen = walk(&doc, &order, blocks(&[d]), &[up, up, down, down, down]);
+    let expected = [blocks(&[c, d]), blocks(&[b, d]), blocks(&[c, d]), blocks(&[d]), blocks(&[d])];
+    assert_eq!(seen, expected, "and stops at the document's end");
+
+    // Past the anchor it grows on the other side.
+    let seen = walk(&doc, &order, blocks(&[b]), &[down, up, up]);
+    assert_eq!(seen, [blocks(&[b, d]), blocks(&[b]), blocks(&[a, b])]);
+
+    // A range that no longer gives the selection is not used.
+    let stale = cmd::BlockRange { anchor: a, head: d };
+    let stepped = cmd::step_blocks(&doc, &order, &blocks(&[d]), Some(stale), false, true);
+    assert_eq!(stepped.map(|(s, _)| s), Some(blocks(&[c, d])));
+}
+
+#[test]
+fn a_hidden_first_block_steps_from_the_first_one_drawn() {
+    let (s, [_, b, c, d]) = four();
+    let doc = s.doc();
+    // c is hidden, and selected with d.
+    let shown: Vec<BlockId> = doc.flat().into_iter().filter(|id| *id != c).collect();
+    let both = Selection::Blocks(vec![c, d]);
+    let step =
+        |down, extend| cmd::step_blocks(&doc, &shown, &both, None, down, extend).map(|(s, _)| s);
+    assert_eq!(step(false, false), Some(Selection::Blocks(vec![b])));
+    assert_eq!(step(false, true), Some(Selection::Blocks(vec![b, d])), "b holds c");
+    assert_eq!(step(true, false), None, "nothing after d");
+    // With no selected block drawn there is nothing to step from.
+    let hidden = Selection::Blocks(vec![c]);
+    assert_eq!(cmd::step_blocks(&doc, &shown, &hidden, None, false, false), None);
 }

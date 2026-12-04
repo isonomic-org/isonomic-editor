@@ -42,6 +42,20 @@ fn escape_lifts_to_blocks_and_the_arrows_step_and_grow(cx: &mut TestAppContext) 
 }
 
 #[ui::test]
+fn shift_back_shrinks_a_block_selection(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "one\n\ntwo\n\nthree\n");
+    let ids = blocks(&view, cx);
+    keys(cx, "down escape shift-down");
+    assert_eq!(selection(&view, cx), Selection::Blocks(vec![ids[1], ids[2]]));
+    keys(cx, "shift-up");
+    assert_eq!(selection(&view, cx), Selection::Blocks(vec![ids[1]]), "back to the anchor");
+    keys(cx, "shift-up");
+    assert_eq!(selection(&view, cx), Selection::Blocks(vec![ids[0], ids[1]]), "and past it");
+    keys(cx, "shift-down shift-down");
+    assert_eq!(selection(&view, cx), Selection::Blocks(vec![ids[1], ids[2]]));
+}
+
+#[ui::test]
 fn the_toolbar_takes_the_keys_and_gives_them_back(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, "alpha beta\n");
     let id = blocks(&view, cx)[0];

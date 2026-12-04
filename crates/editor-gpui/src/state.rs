@@ -51,6 +51,9 @@ pub struct EditorState {
     /// document's.
     pub(crate) collapsed: HashSet<BlockId>,
     pub(crate) submit: SubmitPolicy,
+    /// Where the arrows last left a block selection; used only while
+    /// it still gives the selection.
+    pub(crate) block_range: Option<editor_commands::BlockRange>,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -91,6 +94,7 @@ impl EditorState {
             read_only: false,
             collapsed: HashSet::new(),
             submit: SubmitPolicy::Newline,
+            block_range: None,
         };
         state.settle();
         state
