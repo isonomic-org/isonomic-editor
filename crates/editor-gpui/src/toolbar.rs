@@ -3,7 +3,7 @@
 
 //! The format toolbar: while text is selected, a row of buttons floats
 //! above the selection that bolds, italicizes, underlines, strikes,
-//! marks as code or links it.
+//! marks as code, highlights or links it.
 
 use editor_commands as cmd;
 use editor_model::{MarkKind, Selection};
@@ -30,12 +30,13 @@ pub enum FormatButton {
 }
 
 /// The toolbar's buttons, in order, with their labels.
-pub const FORMAT_BUTTONS: [(FormatButton, &str); 6] = [
+pub const FORMAT_BUTTONS: [(FormatButton, &str); 7] = [
     (FormatButton::Mark(MarkKind::Bold), "B"),
     (FormatButton::Mark(MarkKind::Italic), "I"),
     (FormatButton::Mark(MarkKind::Underline), "U"),
     (FormatButton::Mark(MarkKind::Strike), "S"),
     (FormatButton::Mark(MarkKind::Code), "Code"),
+    (FormatButton::Mark(MarkKind::Highlight), "Highlight"),
     (FormatButton::Link, "Link"),
 ];
 

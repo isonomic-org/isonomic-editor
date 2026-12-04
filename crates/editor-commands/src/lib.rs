@@ -18,7 +18,7 @@ mod structure;
 mod text;
 
 pub use build::block_ranges as selection_ranges;
-pub use find::find_text;
+pub use find::{find_text, replace_matches};
 pub use marks::{selection_has, set_link, toggle_mark};
 pub use menu::{MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
 pub use normalize::normalize;

@@ -17,6 +17,10 @@ use crate::block_menu::BlockMenu;
 use crate::find::Find;
 use crate::menu::InsertMenu;
 
+/// The color a highlight takes from the toolbar and its key: the one
+/// Markdown's `==` reads as.
+pub const DEFAULT_HIGHLIGHT: &str = "default";
+
 /// What an [`EditorState`] tells its observers.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditorEvent {
@@ -246,7 +250,12 @@ impl EditorState {
     pub fn toggle_mark(&mut self, kind: MarkKind, cx: &mut Context<Self>) {
         let doc = self.snapshot();
         if !self.selection.is_caret() {
-            self.run(cmd::toggle_mark(&doc, &self.selection, kind, None), cx);
+            // A highlight is added in its default color, and taken away
+            // when all of the selection has one.
+            let value = (kind == MarkKind::Highlight
+                && !cmd::selection_has(&doc, &self.selection, kind))
+            .then_some(DEFAULT_HIGHLIGHT);
+            self.run(cmd::toggle_mark(&doc, &self.selection, kind, value), cx);
             return;
         }
         let Some(head) = self.head() else { return };
@@ -256,7 +265,10 @@ impl EditorState {
         let mut marks = self.pending.take().unwrap_or_else(|| text.marks_at(head.offset));
         match marks.has(kind) {
             true => marks.clear(kind),
-            false => marks.set(&editor_model::Mark::new(kind, None)),
+            false => {
+                let value = (kind == MarkKind::Highlight).then_some(DEFAULT_HIGHLIGHT);
+                marks.set(&editor_model::Mark::new(kind, value))
+            }
         }
         self.pending = Some(marks);
         cx.notify();
@@ -320,6 +332,20 @@ impl EditorState {
         }
         let fragment =
             editor_formats::from_markdown(markdown, doc.registry().clone(), self.store.ids());
+        let tx = cmd::insert_fragment(&doc, &self.selection, &fragment, self.store.ids());
+        self.run(tx, cx);
+    }
+
+    /// Pastes text as it is: no Markdown is read, so nothing in it
+    /// becomes a mark or a block type. One line goes in as text, more
+    /// as paragraphs.
+    pub fn paste_plain(&mut self, text: &str, cx: &mut Context<Self>) {
+        let doc = self.snapshot();
+        if text.len() > doc.limits().paste_bytes {
+            return;
+        }
+        let fragment =
+            editor_formats::from_plain_text(text, doc.registry().clone(), self.store.ids());
         let tx = cmd::insert_fragment(&doc, &self.selection, &fragment, self.store.ids());
         self.run(tx, cx);
     }

@@ -18,6 +18,7 @@ mod actions;
 mod blink;
 mod block_menu;
 mod blocks;
+mod clipboard;
 mod find;
 mod input;
 mod link;
@@ -35,7 +36,7 @@ mod view;
 
 pub use actions::*;
 pub use block_menu::{BlockAction, BlockMenu, turn_into_entries};
-pub use find::Find;
+pub use find::{Find, REPLACE_BUTTONS, ReplaceButton};
 pub use link::openable;
 pub use menu::InsertMenu;
 pub use state::{EditorEvent, EditorState};

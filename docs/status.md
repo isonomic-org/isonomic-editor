@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2026-12-04: replace, highlight, paste as plain text, and the feature list
+
+- The search bar has a replace field and two buttons. Replace changes the selected match and selects the next; with no match selected it selects the next one first and changes nothing. Replace all changes every match as one undo step. A replacement keeps the marks of the first character it replaces; in code it stays plain. Enter in the field is Replace. The buttons show the pointing hand and take the library's hover and press wash.
+- `editor_commands::replace_matches` builds the transaction. It skips matches that are stale, off grapheme boundaries, past the text or overlapping, and puts the caret after the last replacement.
+- The format toolbar has a Highlight button, and Command-Shift-H highlights, in the color Markdown's `==` reads as (`default`). A second press takes it away; at a caret it highlights what is typed next.
+- Command-Shift-V pastes as plain text: `editor_formats::from_plain_text` makes one paragraph per line and reads no Markdown.
+- The clipboard actions moved from `view.rs` to `clipboard.rs`, which keeps `view.rs` under the size limit.
+- `docs/FEATURES.md` lists the 101 features the specification names, each done, partial or missing.
+- The specification said find and replace run off the main thread. They run on it, so the specification now says so and names the move as still to do (B20).
+- New tests: `editor-blocks/tests/replace.rs` (headless) and `editor-gpui/tests/replace.rs`. Both backends, Linux.
+
+**Not built yet:** text color, regular expressions and whole-word matching in the search, and moving the search off the main thread. **Not checked:** how the wider bar looks by hand or on macOS.
+
 ## 2026-11-29: the format toolbar
 
 - While text is selected, a toolbar floats above the selection, or under it near the top of the window. Its buttons bold, italicize, underline, strike, mark as code and link the selection. A button shows as on when all of the selected text has its mark, and a second press takes the mark away. The buttons show the pointing hand and take the library's hover and press wash.

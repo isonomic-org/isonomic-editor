@@ -19,7 +19,7 @@ pub use html::to_html;
 pub use json::{FORMAT, block_to_json, from_json, to_json, to_json_head, to_json_string};
 pub use markdown::to_markdown;
 pub use markdown_in::from_markdown;
-pub use plain::to_plain_text;
+pub use plain::{from_plain_text, to_plain_text};
 
 /// Why input could not be read as a document.
 #[derive(Clone, Debug, PartialEq, Eq)]

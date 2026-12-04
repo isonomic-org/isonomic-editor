@@ -1,11 +1,14 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Finding text in a document.
+//! Finding text in a document, and replacing what was found.
 
 use std::ops::Range;
 
-use editor_model::{BlockId, Document, next_grapheme, prev_grapheme};
+use editor_model::{
+    BlockId, Content, Document, InlineText, Intent, Op, Selection, Transaction, next_grapheme,
+    prev_grapheme,
+};
 
 /// Every place `query` occurs, in document order, ignoring case. A
 /// match lies inside one block and never overlaps the one before it.
@@ -58,4 +61,61 @@ fn is_boundary(text: &str, offset: usize) -> bool {
     offset == 0
         || offset == text.len()
         || next_grapheme(text, prev_grapheme(text, offset)) == offset
+}
+
+/// Replaces each of `matches` with `with`, in one transaction, so one
+/// undo step takes all of them back. Each replacement takes the marks
+/// of the first character it replaces. Matches that lie outside their
+/// block's text, are not on grapheme boundaries or overlap the one
+/// before are skipped. The caret goes to the end of the last
+/// replacement. `None` when nothing is left to replace.
+pub fn replace_matches(
+    doc: &Document,
+    matches: &[(BlockId, Range<usize>)],
+    with: &str,
+) -> Option<Transaction> {
+    let mut by_block: Vec<(BlockId, Vec<Range<usize>>)> = Vec::new();
+    for (id, range) in matches {
+        match by_block.iter_mut().find(|(block, _)| block == id) {
+            Some((_, ranges)) => ranges.push(range.clone()),
+            None => by_block.push((*id, vec![range.clone()])),
+        }
+    }
+    let mut tx = Transaction::new(Intent::Command);
+    let mut caret = None;
+    for (id, mut ranges) in by_block {
+        let Some(block) = doc.get(id).filter(|block| block.content.has_text()) else { continue };
+        let text = block.content.text();
+        ranges.sort_by_key(|range| (range.start, range.end));
+        let mut kept: Vec<Range<usize>> = Vec::new();
+        for range in ranges {
+            let fits = range.start < range.end
+                && range.end <= text.len()
+                && is_boundary(text, range.start)
+                && is_boundary(text, range.end);
+            if fits && kept.last().is_none_or(|last| last.end <= range.start) {
+                kept.push(range);
+            }
+        }
+        let Some(last) = kept.last() else { continue };
+        // Where the last replacement ends once every one before it in
+        // the block has changed length.
+        let grown: isize = kept.iter().map(|r| with.len() as isize - r.len() as isize).sum();
+        let end = (last.end as isize + grown) as usize;
+        caret = Some(Selection::caret(id, end));
+        // Last first, so the offsets of the ones before stay put.
+        for range in kept.into_iter().rev() {
+            let replacement = match &block.content {
+                Content::Inline(inline) => {
+                    let marks =
+                        inline.slice(range.clone()).runs().first().map(|run| run.marks.clone());
+                    InlineText::styled(with, marks.unwrap_or_default())
+                }
+                _ => InlineText::plain(with),
+            };
+            tx.ops.push(Op::ReplaceText { id, range, with: replacement });
+        }
+    }
+    tx.selection = caret;
+    (!tx.ops.is_empty()).then_some(tx)
 }

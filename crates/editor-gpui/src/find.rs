@@ -1,23 +1,43 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Finding text: the matches the state holds, and the bar the view
-//! shows to type what to find.
+//! Finding and replacing text: the matches the state holds, and the
+//! bar the view shows to type what to find and what to put instead.
 
+use std::cell::RefCell;
 use std::ops::Range;
+use std::rc::Rc;
 
 use editor_commands as cmd;
 use editor_model::{BlockId, Selection};
+use ui::base::PressableExt as _;
 use ui::base::input::{InputEvent, InputState};
-use ui::component::ActiveTheme as _;
 use ui::component::input::Input;
+use ui::component::{ActiveTheme as _, PressTintExt as _};
 use ui::{
-    AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement,
-    KeyDownEvent, ParentElement as _, Styled as _, Window, div,
+    AnyElement, App, AppContext as _, Bounds, Context, Entity, Focusable as _,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, Pixels,
+    Styled as _, Window, canvas, div,
 };
 
 use crate::actions::{Cancel, FIND_CONTEXT, FindNext, FindPrevious};
 use crate::{EditorState, EditorView};
+
+/// A button of the search bar that replaces what was found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReplaceButton {
+    /// Replace the selected match and go to the next.
+    One = 0,
+    /// Replace every match, as one undo step.
+    All = 1,
+}
+
+/// The replace buttons, in order, with their labels.
+pub const REPLACE_BUTTONS: [(ReplaceButton, &str); 2] =
+    [(ReplaceButton::One, "Replace"), (ReplaceButton::All, "Replace all")];
+
+/// Where each replace button was drawn in the last frame.
+pub(crate) type ReplaceDrawn = Rc<RefCell<[Option<Bounds<Pixels>>; 2]>>;
 
 /// What is being looked for and where it was found.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -90,6 +110,40 @@ impl EditorState {
         cx.notify();
     }
 
+    /// Replaces the selected match with `with`, then selects the next
+    /// match after it. When the selection is not a match, it selects
+    /// the next match from there and replaces nothing, so what changes
+    /// has been seen first.
+    pub fn replace_found(&mut self, with: &str, cx: &mut Context<Self>) -> bool {
+        let Some(find) = &self.find else { return false };
+        let query = find.query.clone();
+        let doc = self.snapshot();
+        let selected = cmd::selection_ranges(&doc, &self.selection);
+        let found = find.current.and_then(|at| find.matches.get(at)).cloned();
+        let Some(found) = found.filter(|found| selected.as_slice() == [found.clone()]) else {
+            self.find(&query, cx);
+            return false;
+        };
+        if !self.run(cmd::replace_matches(&doc, &[found], with), cx) {
+            return false;
+        }
+        self.find(&query, cx);
+        true
+    }
+
+    /// Replaces every match with `with`, as one undo step. Returns how
+    /// many were replaced.
+    pub fn replace_all_found(&mut self, with: &str, cx: &mut Context<Self>) -> usize {
+        let Some(find) = &self.find else { return 0 };
+        let (query, matches) = (find.query.clone(), find.matches.clone());
+        let doc = self.snapshot();
+        if !self.run(cmd::replace_matches(&doc, &matches, with), cx) {
+            return 0;
+        }
+        self.find(&query, cx);
+        matches.len()
+    }
+
     /// Closes the search. The selection stays on the last match.
     pub fn end_find(&mut self, cx: &mut Context<Self>) {
         if self.find.take().is_some() {
@@ -147,6 +201,11 @@ impl EditorView {
                 input
             }
         };
+        if self.replace_input.is_none() {
+            let input = cx.new(|cx| InputState::new(window, cx).placeholder("Replace with"));
+            cx.subscribe_in(&input, window, Self::replace_typed).detach();
+            self.replace_input = Some(input);
+        }
         let seed = self.state.read(cx).selected_text();
         let query = match seed {
             Some(seed) => seed,
@@ -190,8 +249,93 @@ impl EditorView {
         }
     }
 
+    fn replace_typed(
+        &mut self,
+        _: &Entity<InputState>,
+        event: &InputEvent,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let InputEvent::PressEnter { .. } = event {
+            self.press_replace_button(ReplaceButton::One, cx);
+        }
+    }
+
+    /// What the replace field holds.
+    pub fn replacement(&self, cx: &App) -> String {
+        self.replace_input
+            .as_ref()
+            .map(|input| input.read(cx).value().to_string())
+            .unwrap_or_default()
+    }
+
+    /// Puts `text` in the replace field, as typing there would.
+    pub fn set_replacement(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(input) = &self.replace_input {
+            input.update(cx, |input, cx| input.set_value(text.to_owned(), window, cx));
+        }
+    }
+
+    /// Where a replace button was drawn in the last frame.
+    pub fn replace_button_bounds(&self, button: ReplaceButton) -> Option<Bounds<Pixels>> {
+        self.replace_drawn.borrow()[button as usize]
+    }
+
+    /// Does what a replace button does, with what the replace field
+    /// holds.
+    pub fn press_replace_button(&mut self, button: ReplaceButton, cx: &mut Context<Self>) {
+        let with = self.replacement(cx);
+        self.state.update(cx, |state, cx| match button {
+            ReplaceButton::One => {
+                state.replace_found(&with, cx);
+            }
+            ReplaceButton::All => {
+                state.replace_all_found(&with, cx);
+            }
+        });
+    }
+
+    /// The replace buttons, each with the pointing hand and the hover
+    /// and press wash, and a note of where it was drawn.
+    fn replace_buttons(&self, cx: &mut Context<Self>) -> impl Iterator<Item = AnyElement> + use<> {
+        let radius = cx.theme().radius;
+        let buttons = REPLACE_BUTTONS.map(|(button, label)| {
+            let drawn = self.replace_drawn.clone();
+            div()
+                .id(("replace-button", button as usize))
+                .relative()
+                .px_2()
+                .py_1()
+                .text_sm()
+                .rounded(radius)
+                .pressable(true)
+                .press_tint(cx)
+                .child(label)
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.press_replace_button(button, cx);
+                    }),
+                )
+                .child(
+                    canvas(
+                        move |bounds, _, _| drawn.borrow_mut()[button as usize] = Some(bounds),
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full(),
+                )
+                .into_any_element()
+        });
+        buttons.into_iter()
+    }
+
     /// The search bar, while the search is open.
     pub(crate) fn find_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        *self.replace_drawn.borrow_mut() = [None, None];
         let find = self.state.read(cx).found()?;
         let input = self.find_input.as_ref()?;
         let count = match (find.current(), find.matches().len()) {
@@ -200,6 +344,8 @@ impl EditorView {
             (Some(at), total) => format!("{} of {total}", at + 1),
             (None, total) => format!("{total} found"),
         };
+        let replace = self.replace_input.clone()?;
+        let buttons = self.replace_buttons(cx);
         let theme = cx.theme();
         Some(
             div()
@@ -232,7 +378,9 @@ impl EditorView {
                     }
                 }))
                 .child(div().w_48().child(Input::new(input).appearance(false)))
-                .child(div().text_sm().text_color(theme.muted_foreground).child(count)),
+                .child(div().text_sm().text_color(theme.muted_foreground).child(count))
+                .child(div().w_40().child(Input::new(&replace).appearance(false)))
+                .children(buttons),
         )
     }
 }

@@ -64,9 +64,11 @@ ui::actions!(
         ToggleUnderline,
         ToggleStrike,
         ToggleCode,
+        ToggleHighlight,
         Copy,
         Cut,
         Paste,
+        PastePlain,
     ]
 );
 
@@ -168,6 +170,8 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("c"), Copy, context),
         KeyBinding::new(secondary!("x"), Cut, context),
         KeyBinding::new(secondary!("v"), Paste, context),
+        KeyBinding::new(secondary!("shift-v"), PastePlain, context),
+        KeyBinding::new(secondary!("shift-h"), ToggleHighlight, context),
     ]);
     cx.bind_keys([KeyBinding::new("escape", Cancel, Some(LINK_CONTEXT))]);
     let find = Some(FIND_CONTEXT);
