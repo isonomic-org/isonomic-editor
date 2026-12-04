@@ -32,5 +32,7 @@ pub use limits::Limits;
 pub use marks::{DEFAULT_HIGHLIGHT, Mark, MarkKind, Marks};
 pub use ops::{Changes, Intent, Normalizer, Op, Transaction};
 pub use position::{Affinity, Position, Selection};
-pub use schema::{BlockSchema, ChildPolicy, ContentKind, PropDef, PropType, Registry};
+pub use schema::{
+    BlockSchema, ChildPolicy, ContentKind, MigrateFn, Migration, PropDef, PropType, Registry,
+};
 pub use value::{PropValue, Props};

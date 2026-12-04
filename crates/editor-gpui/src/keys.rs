@@ -6,7 +6,7 @@
 //! toolbar. And the submit policy.
 
 use editor_commands as cmd;
-use editor_model::Selection;
+use editor_model::{Content, Selection};
 use ui::{Context, Div, InteractiveElement as _, Stateful, Window};
 
 use crate::actions::{FocusToolbar, ModifiedNewline, MoveDown, MoveUp, Newline, ToggleCollapsed};
@@ -37,16 +37,33 @@ impl EditorState {
 
     /// Enter: chooses in an open menu, or submits or splits the block
     /// as the submit policy says. `modified` is Shift-Enter, which
-    /// always splits.
+    /// always splits. In a code block Enter adds a line under either
+    /// policy, and a read-only editor neither submits nor splits.
     pub fn enter(&mut self, modified: bool, cx: &mut Context<Self>) {
+        if self.is_read_only() {
+            return;
+        }
         if self.insert_menu().is_some() {
             return self.choose_menu_entry(None, cx);
         }
-        if self.submit == SubmitPolicy::Submit && !modified {
+        if self.submit == SubmitPolicy::Submit && !modified && !self.in_code() {
             cx.emit(EditorEvent::Submitted);
             return;
         }
         self.newline(cx);
+    }
+
+    /// Whether the selection is in a block of plain text, such as code,
+    /// where Enter is a line of the text.
+    fn in_code(&self) -> bool {
+        let doc = self.snapshot();
+        let ends = match &self.selection {
+            Selection::Text { anchor, head } => [anchor, head],
+            _ => return false,
+        };
+        ends.iter().all(|at| {
+            doc.get(at.block).is_some_and(|block| matches!(block.content, Content::Plain(_)))
+        })
     }
 
     /// Escape: closes a menu, then the search, then lifts a text
@@ -56,10 +73,11 @@ impl EditorState {
             return;
         }
         let menus = self.insert_menu().is_some() || self.block_menu().is_some();
-        if menus || self.language_picker().is_some() {
+        if menus || self.language_picker().is_some() || self.icon_picker().is_some() {
             self.close_menu(cx);
             self.close_block_menu(cx);
             self.close_language_picker(cx);
+            self.close_icon_picker(cx);
         } else if self.found().is_some() {
             self.end_find(cx);
         } else if let Some(lifted) = cmd::lift_selection(&self.snapshot(), &self.selection) {

@@ -47,6 +47,10 @@ pub struct Frame {
     /// open list of languages, were drawn.
     pub language_buttons: HashMap<BlockId, Bounds<Pixels>>,
     pub language_choices: HashMap<usize, Bounds<Pixels>>,
+    /// Where a callout's icon, and each icon of an open list of icons,
+    /// were drawn.
+    pub icon_buttons: HashMap<BlockId, Bounds<Pixels>>,
+    pub icon_choices: HashMap<usize, Bounds<Pixels>>,
     /// Where each row was drawn, and where its text starts.
     pub rows: HashMap<BlockId, (Bounds<Pixels>, Pixels)>,
     /// The line that shows where dragged blocks would go.

@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 2026-12-04: the host, images, files and bookmarks, HTML import, history, prop migration, scrolling a block drag
+
+Review of the push before this one:
+- A read-only editor neither submits nor splits on Enter, whatever the submit policy (`EditorState::enter`).
+- In a code block Enter adds a line under the Submit policy too; only Enter in rich text submits.
+- The tour (`corpus/tour.md`) has a table of contents, a callout and a toggle heading, and its JSON, HTML and text goldens are regenerated.
+- A held paste is reported, not dropped in silence: `editor_commands::restrict_fragment` returns a `Restricted` with the types it left out and the types it made paragraphs, and the state sends `EditorEvent::PasteHeld(PasteNotice::Held { .. })`. A paste over the paste limit sends `PasteNotice::TooLarge`.
+
+New:
+- A block drag held within a line and a half of the top or bottom of the rows, or past them, scrolls that way, up to six lines a frame, and the drop line follows the rows now in view. Letting go or Escape stops it.
+- `editor_gpui::Host`: `resolve_image`, `store_file` and `open_link`, each with a default, and `NoHost`. `EditorState::set_host` sets one. Links opened from the text go through it.
+- Image, file and bookmark blocks (no text, in no menu). An image is the host's picture or a placeholder; a file and a bookmark are cards that show the pointing hand, take the hover and press wash, and open through the host. Files dropped from outside and images or files pasted go to the host in order and become blocks; a refusal sends `EditorEvent::FileRefused`. A web address pasted into an empty paragraph of a full page becomes a bookmark, one undo step. **Decided:** the specification (B11) now says so.
+- A callout's icon is a button that opens a list of ten icons; choosing one is one undo step; a second press or Escape closes it; read-only shows only the icon.
+- `editor_formats::from_html` reads HTML through an allow-list (`html_tokens.rs`, `html_tags.rs`, `html_in.rs`). The export now writes `<br>` for line breaks in text, the code language as a class, `<aside>` for a callout, `<details>` for a toggle, media blocks as `<img>` and links, a `<div>` for an unknown block with children, and no table of contents; it wrote nested `<p>` before. The tour reads back from its HTML.
+- `editor-store`: `Store::checkpoint`, `checkout` (read-only, the live store untouched), `diff`, `compact` and `export_compacted`. Compaction clears undo.
+- Prop migration: `BlockSchema::migrated(version, f)`. The store keeps the version props were written at under a prefixed key on the block's map and migrates older props when it reads them, without writing back; an edit of the block's props or type writes them migrated. Blocks at version 1 are written as before.
+- New tests: `editor-store/tests/history.rs`, `migration.rs`; `editor-formats/tests/html_in.rs`; `editor-gpui/tests/media.rs`, `callout.rs`, and new cases in `drag.rs`, `submit.rs`, `presets.rs` and `editor-blocks/tests/drop.rs`. Both backends, Linux.
+
+**Not built yet:** mentions and embeds in `Host`, a line while files are dragged over, image sizes and captions, bookmark previews, the prop version in JSON and Markdown, versioned tunes. **Not checked:** any of this by hand or on macOS. The test platform does not report the cursor an element sets, so the pointing hand on the new cards and icon buttons comes from the library's helper and is not asserted.
+
 ## 2026-12-04: dragging blocks by the handle, following a link to a block, a Compact paste, the block menu's registry
 
 - Blocks drag by their handle. A press picks up the block, or the block selection it is among; past a quarter of a rem it is a drag, and a line in the theme's primary color shows where it would go: before a row (its top half), after it (its bottom half), or into it as its first children (a row that shows children, or the pointer a level further in than its text). Letting go moves them, with what is nested in them, as one undo step; Escape puts them back; a place inside a dragged block or under a parent that does not take them shows no line. A press without a drag opens the block menu, which used to open on the press. Headless: `editor_commands::DropPlace`, `can_drop`, `move_blocks`.

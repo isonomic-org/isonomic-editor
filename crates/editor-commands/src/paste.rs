@@ -199,18 +199,39 @@ pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> 
     (!out.is_empty()).then_some(out)
 }
 
+/// A fragment held to the types an editor offers, and what holding it
+/// to them changed.
+#[derive(Clone, Debug)]
+pub struct Restricted {
+    pub fragment: Document,
+    /// The types of blocks left out, one entry a block, in order.
+    pub left_out: Vec<BlockKind>,
+    /// The types of blocks that became paragraphs, one entry a block.
+    pub changed: Vec<BlockKind>,
+}
+
+impl Restricted {
+    /// Whether the fragment came through as it was.
+    pub fn is_whole(&self) -> bool {
+        self.left_out.is_empty() && self.changed.is_empty()
+    }
+}
+
 /// A fragment held to the block types `offers` takes, for an editor
 /// that offers only some (a compact preset). A block of any other type
 /// that has text becomes a paragraph with its text, marks and
 /// children; one with no text (a divider, a table of contents) is left
 /// out, and its children take its place. Blocks of offered types are
-/// kept as they are. IDs are kept; pasting gives fresh ones.
-pub fn restrict_fragment(fragment: &Document, offers: &dyn Fn(&str) -> bool) -> Document {
+/// kept as they are. IDs are kept; pasting gives fresh ones. What was
+/// left out or changed is reported, so the editor can say so.
+pub fn restrict_fragment(fragment: &Document, offers: &dyn Fn(&str) -> bool) -> Restricted {
     let mut out = Document::with_limits(fragment.registry().clone(), fragment.limits().clone());
+    let (mut left_out, mut changed) = (Vec::new(), Vec::new());
     for id in fragment.flat() {
         let Some(block) = fragment.get(id) else { continue };
         let keep = offers(block.kind.as_str());
         if !keep && !block.content.has_text() {
+            left_out.push(block.kind.clone());
             continue;
         }
         let mut draft = BlockDraft::new(id, kinds::PARAGRAPH).text(block.content.to_inline());
@@ -228,7 +249,11 @@ pub fn restrict_fragment(fragment: &Document, offers: &dyn Fn(&str) -> bool) -> 
         let index = out.children(parent).len();
         // The fragment already met every limit, and this one has no
         // more blocks or depth than it; a refusal only leaves it out.
-        let _ = out.apply(&Op::InsertBlock { parent, index, block: draft });
+        match out.apply(&Op::InsertBlock { parent, index, block: draft }) {
+            Err(_) => left_out.push(block.kind.clone()),
+            Ok(_) if !keep => changed.push(block.kind.clone()),
+            Ok(_) => {}
+        }
     }
-    out
+    Restricted { fragment: out, left_out, changed }
 }

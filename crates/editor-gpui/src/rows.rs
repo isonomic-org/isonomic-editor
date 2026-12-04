@@ -17,9 +17,10 @@ use ui::{
 };
 
 use crate::block_menu::{handle, row_with_handle};
+use crate::callout::callout;
 use crate::code::code_block;
 use crate::colors::Highlights;
-use crate::contents::{callout, table_of_contents};
+use crate::contents::table_of_contents;
 use crate::nodes::{hint_for, node_for};
 use crate::state::EditorState;
 use crate::surface::SharedFrame;
@@ -149,7 +150,8 @@ impl Rows {
                 return;
             }
             if let Some(url) = crate::openable(url) {
-                cx.open_url(&url);
+                let host = state.read(cx).host();
+                host.open_link(&url, cx);
             }
         });
         if let Some(hint) = hint {
@@ -171,11 +173,15 @@ impl Rows {
             kinds::TABLE_OF_CONTENTS => {
                 table_of_contents(&self.doc, key, &self.state, &self.frame, cx)
             }
+            kind if crate::media::is_media(kind) => {
+                crate::media_view::media_block(block, key, &self.state, cx)
+                    .unwrap_or_else(|| div().into_any_element())
+            }
             kind => {
                 let node =
                     node.render_with_id(("editor-block", key as usize), flow, &rcx, window, cx);
                 match kind {
-                    kinds::CALLOUT => callout(block, node, cx),
+                    kinds::CALLOUT => callout(block, key, node, &self.state, &self.frame, cx),
                     kinds::CODE => code_block(block, key, node, &self.state, &self.frame, cx),
                     kinds::TOGGLE => {
                         let collapsed = self.state.read(cx).is_collapsed(id);

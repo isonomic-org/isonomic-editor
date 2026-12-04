@@ -21,7 +21,11 @@ use loro::{
 use crate::anchor::Anchor;
 use crate::convert::ATOM_KEY;
 use crate::read::{self, Handles};
-use crate::write;
+use crate::{migrate, write};
+
+mod history;
+
+pub use history::Checkpoint;
 
 const TREE: &str = "blocks";
 const SYSTEM_ORIGIN: &str = "sys:normalize";
@@ -399,6 +403,8 @@ impl Store {
             };
             *dirty = true;
             write::apply(&self.tree, &mut self.handles, written, kept).map_err(replication)?;
+            migrate::stamp(&self.handles, &self.snapshot, &self.registry, op)
+                .map_err(replication)?;
             for gone in doomed {
                 self.handles.remove(&gone);
             }

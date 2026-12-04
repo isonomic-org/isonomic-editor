@@ -52,6 +52,14 @@
     },
     {
       "children": [],
+      "content": null,
+      "id": "00000000000000000000000000001001",
+      "props": {},
+      "tunes": {},
+      "type": "table_of_contents"
+    },
+    {
+      "children": [],
       "content": {
         "text": "Lists"
       },
@@ -157,6 +165,41 @@
       },
       "tunes": {},
       "type": "code"
+    },
+    {
+      "children": [],
+      "content": {
+        "text": "A callout keeps its icon"
+      },
+      "id": "00000000000000000000000000001002",
+      "props": {
+        "icon": "📌"
+      },
+      "tunes": {},
+      "type": "callout"
+    },
+    {
+      "children": [
+        {
+          "children": [],
+          "content": {
+            "text": "Hidden until opened"
+          },
+          "id": "00000000000000000000000000001004",
+          "props": {},
+          "tunes": {},
+          "type": "paragraph"
+        }
+      ],
+      "content": {
+        "text": "A toggle heading hides what it holds"
+      },
+      "id": "00000000000000000000000000001003",
+      "props": {
+        "level": 2
+      },
+      "tunes": {},
+      "type": "toggle"
     },
     {
       "children": [],

@@ -9,10 +9,13 @@
 
 use editor_commands as cmd;
 use editor_model::Document;
-use ui::{ClipboardItem, Context, Div, InteractiveElement as _, Stateful};
+use ui::{ClipboardEntry, ClipboardItem, Context, Div, InteractiveElement as _, Stateful};
+
+use ui::ExternalPaths;
 
 use crate::actions::{Copy, Cut, Paste, PastePlain};
 use crate::preset::Preset;
+use crate::state::{EditorEvent, PasteNotice};
 use crate::{EditorState, EditorView};
 
 /// What a copy puts on the clipboard: Markdown as the text, and the
@@ -56,7 +59,7 @@ impl EditorState {
     /// anything more as blocks.
     pub fn paste(&mut self, markdown: &str, cx: &mut Context<Self>) {
         let doc = self.snapshot();
-        if markdown.len() > doc.limits().paste_bytes {
+        if self.too_large(&doc, markdown, cx) || self.paste_bookmark(markdown, cx) {
             return;
         }
         let fragment =
@@ -90,7 +93,7 @@ impl EditorState {
     /// as paragraphs.
     pub fn paste_plain(&mut self, text: &str, cx: &mut Context<Self>) {
         let doc = self.snapshot();
-        if text.len() > doc.limits().paste_bytes {
+        if self.too_large(&doc, text, cx) {
             return;
         }
         let fragment =
@@ -98,20 +101,49 @@ impl EditorState {
         self.paste_fragment(&doc, &fragment, cx);
     }
 
+    /// Whether `text` is over the paste limit, which is then reported.
+    fn too_large(&self, doc: &Document, text: &str, cx: &mut Context<Self>) -> bool {
+        let limit = doc.limits().paste_bytes;
+        let over = text.len() > limit && !self.is_read_only();
+        if over {
+            cx.emit(EditorEvent::PasteHeld(PasteNotice::TooLarge { bytes: text.len(), limit }));
+        }
+        over
+    }
+
     /// Pastes a fragment at the selection. A compact editor holds it to
-    /// the types it offers first (`editor_commands::restrict_fragment`).
+    /// the types it offers first (`editor_commands::restrict_fragment`),
+    /// and reports what it left out or changed.
     fn paste_fragment(&mut self, doc: &Document, fragment: &Document, cx: &mut Context<Self>) {
         let preset = self.preset();
-        let held;
-        let fragment = if preset == Preset::Compact {
-            held = cmd::restrict_fragment(fragment, &|kind| preset.offers(kind));
-            &held
-        } else {
-            fragment
-        };
-        let tx = cmd::insert_fragment(doc, &self.selection, fragment, self.store.ids());
-        self.run(tx, cx);
+        if preset != Preset::Compact {
+            let tx = cmd::insert_fragment(doc, &self.selection, fragment, self.store.ids());
+            self.run(tx, cx);
+            return;
+        }
+        let held = cmd::restrict_fragment(fragment, &|kind| preset.offers(kind));
+        let tx = cmd::insert_fragment(doc, &self.selection, &held.fragment, self.store.ids());
+        if self.run(tx, cx) && !held.is_whole() {
+            let names = |kinds: &[editor_model::BlockKind]| {
+                kinds.iter().map(|kind| kind.as_str().to_owned()).collect()
+            };
+            let (left_out, changed) = (names(&held.left_out), names(&held.changed));
+            cx.emit(EditorEvent::PasteHeld(PasteNotice::Held { left_out, changed }));
+        }
     }
+}
+
+/// The images and files on the clipboard, for the host. Text with them
+/// is left: a copied image's name is not pasted as well.
+fn clipboard_files(item: &ClipboardItem) -> Vec<crate::host::IncomingFile> {
+    item.entries()
+        .iter()
+        .flat_map(|entry| match entry {
+            ClipboardEntry::Image(image) => vec![crate::media::pasted_image(image)],
+            ClipboardEntry::ExternalPaths(paths) => crate::media::dropped(paths),
+            ClipboardEntry::String(_) => Vec::new(),
+        })
+        .collect()
 }
 
 impl EditorView {
@@ -134,11 +166,22 @@ impl EditorView {
             }))
             .on_action(cx.listener(|this, _: &Paste, _, cx| {
                 let Some(item) = cx.read_from_clipboard() else { return };
+                let files = clipboard_files(&item);
+                if !files.is_empty() {
+                    return this.state.update(cx, |state, cx| state.receive_files(files, None, cx));
+                }
                 let Some(text) = item.text() else { return };
                 let payload = item.metadata().cloned();
                 this.state.update(cx, |state, cx| {
                     state.paste_with_payload(&text, payload.as_deref(), cx)
                 });
+            }))
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
+                // After the row the files were let go over.
+                let at = window.mouse_position();
+                let place = this.drop_place_at(at, window, cx);
+                let files = crate::media::dropped(paths);
+                this.state.update(cx, |state, cx| state.receive_files(files, place, cx));
             }))
             .on_action(cx.listener(|this, _: &PastePlain, _, cx| {
                 if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {

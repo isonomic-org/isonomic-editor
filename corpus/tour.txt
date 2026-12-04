@@ -12,4 +12,7 @@ on two lines
 fn main() {
     println!("code keeps its spacing");
 }
+A callout keeps its icon
+A toggle heading hides what it holds
+  Hidden until opened
 The end

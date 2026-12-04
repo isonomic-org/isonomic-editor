@@ -11,14 +11,16 @@
 ## B13. Host
 
 ```rust
-pub trait Host {
-    fn resolve_image(&self, src: &ImageRef) -> ImageLoad;
-    fn store_file(&self, file: IncomingFile) -> BoxFuture<'static, Result<FileRef>>;
-    fn open_link(&self, link: &Link);
-    fn search_mentions(&self, query: &str, kind: MentionKind) -> BoxFuture<'static, Vec<MentionHit>>;
-    fn embed(&self, kind: &str, block: BlockId) -> Option<EmbedHandle>;
+pub trait Host: Send + Sync + 'static {
+    fn resolve_image(&self, src: &str) -> ImageLoad;              // Ready, Loading, Unavailable
+    fn store_file(&self, file: IncomingFile) -> HostTask<Result<FileRef, HostError>>;
+    fn open_link(&self, url: &str, cx: &mut App);                 // default: through the platform
+    fn search_mentions(&self, query: &str, kind: MentionKind) -> HostTask<Vec<MentionHit>>;  // not yet
+    fn embed(&self, kind: &str, block: BlockId) -> Option<EmbedHandle>;                      // not yet
 }
 ```
+
+Built in `editor-gpui` (`host.rs`): the first three, each with a default, and `NoHost`, which has none. `EditorState::set_host` gives an editor its host; `media_ready` asks it to draw again once an image has loaded. Mentions and embeds wait on their pickers and blocks.
 
 The editor never opens a URL, reads a path or fetches anything itself. A host with no capabilities gives a fully working text editor that shows placeholders.
 

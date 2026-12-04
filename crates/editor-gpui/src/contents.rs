@@ -1,12 +1,10 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! How the tier 2 blocks with chrome of their own are drawn: a
-//! callout's frame and icon, and a table of contents.
+//! How a table of contents is drawn, and going to a heading from it.
 
-use editor_blocks::CALLOUT_ICON;
 use editor_commands as cmd;
-use editor_model::{Block, BlockId, Document, PropValue, Selection};
+use editor_model::{BlockId, Document, Selection};
 use ui::base::PressableExt as _;
 use ui::component::{ActiveTheme as _, PressTintExt as _};
 use ui::{
@@ -19,24 +17,6 @@ use crate::surface::SharedFrame;
 
 /// What an empty table of contents says.
 pub const NO_HEADINGS: &str = "Add a heading to list it here";
-
-/// A callout: its row on a muted background, its icon before its text.
-pub(crate) fn callout(block: &Block, row: AnyElement, cx: &App) -> AnyElement {
-    let icon = block.props.get("icon").and_then(PropValue::as_text).unwrap_or(CALLOUT_ICON);
-    let icon = if icon.is_empty() { CALLOUT_ICON } else { icon };
-    div()
-        .flex()
-        .flex_row()
-        .items_start()
-        .gap_2()
-        .px_3()
-        .py_2()
-        .rounded(cx.theme().radius)
-        .bg(cx.theme().muted)
-        .child(div().flex_none().child(icon.to_owned()))
-        .child(div().flex_1().min_w_0().child(row))
-        .into_any_element()
-}
 
 /// A table of contents: one row per heading, indented by its level.
 /// Pressing one puts the caret at the start of that heading, which

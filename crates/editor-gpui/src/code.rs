@@ -89,7 +89,10 @@ impl EditorState {
 
 /// Notes where an element was drawn, for tests and for what reads the
 /// frame.
-fn noted(frame: &SharedFrame, note: impl Fn(&mut Frame, Bounds<Pixels>) + 'static) -> AnyElement {
+pub(crate) fn noted(
+    frame: &SharedFrame,
+    note: impl Fn(&mut Frame, Bounds<Pixels>) + 'static,
+) -> AnyElement {
     let frame = frame.clone();
     canvas(move |bounds, _, _| note(&mut frame.borrow_mut(), bounds), |_, _, _, _| {})
         .absolute()
@@ -101,7 +104,7 @@ fn noted(frame: &SharedFrame, note: impl Fn(&mut Frame, Bounds<Pixels>) + 'stati
 
 /// A small control that shows the pointing hand and takes the hover
 /// and press wash.
-fn pressable(element: Stateful<ui::Div>, cx: &App) -> Stateful<ui::Div> {
+pub(crate) fn pressable(element: Stateful<ui::Div>, cx: &App) -> Stateful<ui::Div> {
     element
         .relative()
         .px_2()
@@ -179,7 +182,7 @@ pub(crate) fn code_block(
     column.child(row).into_any_element()
 }
 
-trait Chosen {
+pub(crate) trait Chosen {
     fn when_chosen(self, chosen: bool, cx: &App) -> Self;
 }
 

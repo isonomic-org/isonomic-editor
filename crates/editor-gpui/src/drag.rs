@@ -28,6 +28,11 @@ use crate::view::EditorView;
 const DRAG_START_REMS: f32 = 0.25;
 /// How thick the line that shows where dragged blocks go is, in rems.
 const DROP_LINE_REMS: f32 = 0.125;
+/// How near the top or bottom of the rows, in lines, dragged blocks
+/// start to scroll them; past the edge counts too.
+const SCROLL_EDGE_LINES: f32 = 1.5;
+/// The most a held drag scrolls in a frame, in lines.
+const MOST_LINES_A_FRAME: f32 = 6.;
 
 /// Blocks picked up by a handle.
 #[derive(Clone, Debug, PartialEq)]
@@ -161,18 +166,73 @@ impl EditorView {
         if !drag.moving && moved < reach {
             return true;
         }
-        let target = self.drop_place_at(at, window, cx);
+        let target = self.drop_place_at(self.within_rows(at, window), window, cx);
         self.state.update(cx, |state, cx| state.drag_blocks_to(target, cx));
         if !self.grabbing {
             self.grabbing = true;
             cx.notify();
         }
+        self.blocks_past = self.edge_scroll(at, window).is_some().then_some(at);
+        if self.blocks_past.is_some() {
+            cx.notify();
+        }
         true
+    }
+
+    /// A point held to the rows in view, half a line in from the top
+    /// and bottom, so a drag past them aims at the rows at their edge.
+    fn within_rows(&self, at: Point<Pixels>, window: &Window) -> Point<Pixels> {
+        let view = self.list.viewport_bounds();
+        let (top, bottom) = (view.origin.y, view.origin.y + view.size.height);
+        let half = window.line_height() * 0.5;
+        if bottom - top <= half * 2. {
+            return at;
+        }
+        point(at.x, at.y.clamp(top + half, bottom - half))
+    }
+
+    /// How far to scroll this frame for dragged blocks held at `at`:
+    /// up near or past the top, down near or past the bottom, further
+    /// the further in or out the pointer is. `None` elsewhere.
+    fn edge_scroll(&self, at: Point<Pixels>, window: &Window) -> Option<Pixels> {
+        let view = self.list.viewport_bounds();
+        let (top, bottom) = (view.origin.y, view.origin.y + view.size.height);
+        let line = window.line_height();
+        let (edge, most) = (line * SCROLL_EDGE_LINES, line * MOST_LINES_A_FRAME);
+        if view.size.height <= edge * 2. {
+            return None;
+        }
+        if at.y < top + edge {
+            Some(-(top + edge - at.y).min(most))
+        } else if at.y > bottom - edge {
+            Some((at.y - (bottom - edge)).min(most))
+        } else {
+            None
+        }
+    }
+
+    /// While dragged blocks are held near or past the top or bottom,
+    /// scrolls that way and finds where they would go among the rows
+    /// now drawn. Called once a frame.
+    pub(crate) fn drag_blocks_past_edge(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(at) = self.blocks_past else { return };
+        let moving = self.state.read(cx).block_drag().is_some_and(|drag| drag.moving);
+        let Some(by) = self.edge_scroll(at, window).filter(|_| moving) else {
+            self.blocks_past = None;
+            return;
+        };
+        // The rows as of the last frame, which drew what the step
+        // before this one scrolled to.
+        let target = self.drop_place_at(self.within_rows(at, window), window, cx);
+        self.state.update(cx, |state, cx| state.drag_blocks_to(target, cx));
+        self.list.scroll_by(by);
+        window.request_animation_frame();
     }
 
     /// The button came up: lets go of any blocks picked up.
     pub(crate) fn release_blocks(&mut self, cx: &mut Context<Self>) {
         self.grabbing = false;
+        self.blocks_past = None;
         self.state.update(cx, |state, cx| state.release_handle(cx));
     }
 

@@ -19,7 +19,7 @@ Add Shift to any of these to select as it moves.
 
 | Key | Does |
 |---|---|
-| Enter | Split the block; in an empty list item, lift it out, then turn it into a paragraph. In a compact editor that submits, Enter submits and changes nothing |
+| Enter | Split the block; in an empty list item, lift it out, then turn it into a paragraph. In a compact editor that submits, Enter submits and changes nothing, except in a code block, where it adds a line. In a read-only editor it does nothing |
 | Shift with Enter | Split the block, in a compact editor that submits too |
 | Backspace, Delete | Remove a character; at a block's start, Backspace unwraps the block before it joins the one above |
 | Word key with Backspace or Delete | Remove a word (Option does this everywhere) |
@@ -31,6 +31,8 @@ Add Shift to any of these to select as it moves.
 | Command with Shift and H | Highlight |
 | Command with C, X, V | Copy, cut and paste; what is copied is Markdown, with the blocks themselves attached, so a paste in this editor keeps everything (text color too), with new IDs |
 | Command with Shift and V | Paste as plain text: no Markdown is read, each line is a paragraph |
+| Command with V, an image or files copied | Each goes to the host, and an image or file block is made for each it keeps |
+| Command with V, a web address, in an empty paragraph | A bookmark of the address |
 | Command with Z, Shift with Command and Z | Undo and redo |
 
 ## Typed at the start of a paragraph
@@ -60,7 +62,7 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 | Key | What it does |
 |---|---|
 | Escape, while dragging blocks by a handle | Put them back where they were |
-| Escape | Select the blocks the text selection is in (after closing a menu or the search) |
+| Escape | Select the blocks the text selection is in (after closing a menu, a list of languages or icons, or the search) |
 | Up, Down, with blocks selected | Select the block above or below instead; with Shift, move the selection's far end: away from where it started it grows, back towards it it shrinks |
 | Command-Enter (Control-Enter off macOS) | Collapse or open the toggle the caret is in |
 | Option-Shift-Up, Option-Shift-Down (Alt off macOS) | Move the selected blocks, with what is nested in them, up or down among their siblings |

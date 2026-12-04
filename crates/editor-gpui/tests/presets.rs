@@ -8,7 +8,10 @@ extern crate ui as gpui;
 mod common;
 
 use common::{blocks, keys, markdown, open, selection, settle, type_text};
-use editor_gpui::{EditorView, Preset, SubmitPolicy};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use editor_gpui::{EditorEvent, EditorView, PasteNotice, Preset, SubmitPolicy};
 use editor_model::{BlockId, Position, Selection};
 use ui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
 
@@ -136,4 +139,64 @@ fn a_compact_paste_is_held_to_the_types_it_offers(app: &mut TestAppContext) {
         keys(cx, "secondary-z");
         assert_eq!(markdown(&view, cx), "x\n", "one undo step");
     }
+}
+
+/// What the state reports while `run` goes on.
+fn heard(
+    view: &Entity<EditorView>,
+    cx: &mut VisualTestContext,
+    run: impl FnOnce(&mut VisualTestContext),
+) -> Vec<EditorEvent> {
+    let state = view.read_with(cx, |view, _| view.state().clone());
+    let log: Rc<RefCell<Vec<EditorEvent>>> = Rc::default();
+    let into = log.clone();
+    let subscription = cx.update(|_, cx| {
+        cx.subscribe(&state, move |_, event: &EditorEvent, _| into.borrow_mut().push(event.clone()))
+    });
+    run(cx);
+    drop(subscription);
+    log.take()
+}
+
+#[ui::test]
+fn a_held_paste_says_what_it_left_out_and_changed(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "x\n");
+    let notices = |events: Vec<EditorEvent>| -> Vec<PasteNotice> {
+        events
+            .into_iter()
+            .filter_map(|event| match event {
+                EditorEvent::PasteHeld(notice) => Some(notice),
+                _ => None,
+            })
+            .collect()
+    };
+    let paste = |text: &'static str| {
+        let view = view.clone();
+        move |cx: &mut VisualTestContext| {
+            view.update(cx, |view, cx| view.state().update(cx, |s, cx| s.paste(text, cx)));
+            settle(cx);
+        }
+    };
+    // A full page takes it all and says nothing.
+    keys(cx, "end");
+    let said = notices(heard(&view, cx, paste("# Title\n\n---\n\nend\n")));
+    assert_eq!(said, []);
+    keys(cx, "secondary-z");
+
+    set(&view, Preset::Compact, cx);
+    keys(cx, "end");
+    let said = notices(heard(&view, cx, paste("# Title\n\n---\n\n> kept\n")));
+    let want = PasteNotice::Held {
+        left_out: vec!["divider".to_owned()],
+        changed: vec!["heading".to_owned()],
+    };
+    assert_eq!(said, [want]);
+    assert_eq!(markdown(&view, cx), "x\n\nTitle\n\n> kept\n");
+
+    // Over the paste limit nothing goes in, and that is said too.
+    let before = markdown(&view, cx);
+    let huge: &'static str = Box::leak("a".repeat((16 << 20) + 1).into_boxed_str());
+    let said = notices(heard(&view, cx, paste(huge)));
+    assert!(matches!(said[..], [PasteNotice::TooLarge { bytes, .. }] if bytes == huge.len()));
+    assert_eq!(markdown(&view, cx), before);
 }

@@ -32,6 +32,22 @@ pub enum EditorEvent {
     /// Enter was pressed under [`SubmitPolicy::Submit`]; the document
     /// did not change.
     Submitted,
+    /// A paste was not taken as it was given; the host may say so.
+    PasteHeld(PasteNotice),
+    /// The host did not keep a file dropped or pasted; no block was
+    /// made for it.
+    FileRefused { name: String, error: crate::host::HostError },
+}
+
+/// Why a paste did not go in whole.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PasteNotice {
+    /// Nothing went in: the text is over the paste limit.
+    TooLarge { bytes: usize, limit: usize },
+    /// The editor does not offer some of the pasted types: blocks with
+    /// no text were left out, and blocks with text became paragraphs.
+    /// Each list names a block's type, one entry a block.
+    Held { left_out: Vec<String>, changed: Vec<String> },
 }
 
 /// One document being edited: its store, its selection and the marks
@@ -58,8 +74,12 @@ pub struct EditorState {
     pub(crate) preset: Preset,
     /// The code block whose list of languages is open.
     pub(crate) language_picker: Option<BlockId>,
+    /// The callout whose list of icons is open.
+    pub(crate) icon_picker: Option<BlockId>,
     /// Blocks picked up by a handle, while its button is held.
     pub(crate) block_drag: Option<crate::drag::BlockDrag>,
+    /// The application's side: images, files and links.
+    pub(crate) host: std::sync::Arc<dyn crate::host::Host>,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -103,7 +123,9 @@ impl EditorState {
             block_range: None,
             preset: Preset::Document,
             language_picker: None,
+            icon_picker: None,
             block_drag: None,
+            host: std::sync::Arc::new(crate::host::NoHost),
         };
         state.settle();
         state

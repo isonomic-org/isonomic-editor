@@ -8,6 +8,9 @@
 //! two equal documents serialize to equal bytes.
 
 mod html;
+mod html_in;
+mod html_tags;
+mod html_tokens;
 mod json;
 mod markdown;
 mod markdown_in;
@@ -16,6 +19,7 @@ mod plain;
 use std::fmt;
 
 pub use html::to_html;
+pub use html_in::from_html;
 pub use json::{FORMAT, block_to_json, from_json, to_json, to_json_head, to_json_string};
 pub use markdown::to_markdown;
 pub use markdown_in::from_markdown;

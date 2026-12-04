@@ -151,3 +151,70 @@ fn a_block_cannot_be_dropped_into_itself(cx: &mut TestAppContext) {
     let opened = view.read_with(cx, |view, cx| view.state().read(cx).block_menu().is_some());
     assert!(opened);
 }
+
+#[ui::test]
+fn a_block_drag_held_past_the_bottom_scrolls_and_drops_there(cx: &mut TestAppContext) {
+    let long: String = (0..300).map(|n| format!("paragraph {n}\n\n")).collect();
+    let (view, cx) = open(cx, &long);
+    let ids = blocks(&view, cx);
+    let position = |id: BlockId| ids.iter().position(|each| *each == id).unwrap();
+    let after = |cx: &mut VisualTestContext| match target(&view, cx) {
+        Some(DropPlace::After(id) | DropPlace::Before(id) | DropPlace::Into(id)) => position(id),
+        None => 0,
+    };
+    press(handle_of(&view, ids[0], cx), cx);
+    let window = cx.update(|window, _| window.viewport_size());
+    let below = point(px(40.), window.height + px(30.));
+    move_to(below, cx);
+    let first = after(cx);
+    for _ in 0..8 {
+        settle(cx);
+    }
+    let later = after(cx);
+    assert!(later > first + 3, "the rows scroll under the drag: {first} then {later}");
+    assert!(view.read_with(cx, |view, _| view.row_bounds(ids[0])).is_none(), "scrolled away");
+    assert!(line(&view, cx), "the line follows to the rows now in view");
+
+    release(below, cx);
+    let moved = blocks(&view, cx);
+    let now = moved.iter().position(|id| *id == ids[0]).unwrap();
+    assert!(now >= first, "dropped where it was held: {now}");
+    let stopped = view.read_with(cx, |view, _| view.row_bounds(moved[now]));
+    settle(cx);
+    settle(cx);
+    assert_eq!(
+        view.read_with(cx, |view, _| view.row_bounds(moved[now])),
+        stopped,
+        "letting go stops it"
+    );
+    keys(cx, "secondary-z");
+    assert_eq!(blocks(&view, cx), ids, "one undo step");
+}
+
+#[ui::test]
+fn a_block_drag_near_the_top_scrolls_back_up(cx: &mut TestAppContext) {
+    let long: String = (0..300).map(|n| format!("paragraph {n}\n\n")).collect();
+    let (view, cx) = open(cx, &long);
+    let ids = blocks(&view, cx);
+    keys(cx, "document-end");
+    settle(cx);
+    let last = *ids.last().unwrap();
+    press(handle_of(&view, last, cx), cx);
+    // Just inside the top edge counts, as the pointer may not leave
+    // the window.
+    let top = view.read_with(cx, |view, _| view.row_bounds(last)).unwrap().origin.y;
+    let near_top = point(px(40.), px(2.));
+    move_to(point(px(40.), top - px(40.)), cx);
+    move_to(near_top, cx);
+    for _ in 0..8 {
+        settle(cx);
+    }
+    let Some(DropPlace::Before(id) | DropPlace::After(id)) = target(&view, cx) else {
+        panic!("a place to drop")
+    };
+    let at = ids.iter().position(|each| *each == id).unwrap();
+    assert!(at + 20 < ids.len(), "the rows scrolled up under the drag: {at}");
+    keys(cx, "escape");
+    release(near_top, cx);
+    assert_eq!(blocks(&view, cx), ids, "Escape put it back");
+}

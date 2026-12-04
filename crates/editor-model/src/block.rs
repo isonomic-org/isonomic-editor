@@ -21,6 +21,9 @@ pub mod kinds {
     pub const CALLOUT: &str = "callout";
     pub const TOGGLE: &str = "toggle";
     pub const TABLE_OF_CONTENTS: &str = "table_of_contents";
+    pub const IMAGE: &str = "image";
+    pub const FILE: &str = "file";
+    pub const BOOKMARK: &str = "bookmark";
 }
 
 /// A block type's name, such as `paragraph` or `acme.kanban`.

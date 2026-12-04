@@ -22,7 +22,7 @@ pub struct InlineText { /* text + mark runs + inline atoms */ }
 - **Marks.** Bold, italic, underline, strikethrough, inline code, link, highlight, text color at M1. Comment anchors and suggestion marks at M5. Each mark declares whether typing at its trailing edge extends it (bold does, link and code do not) and which marks it excludes.
 - **Tables.** A table block holds an ordered list of row IDs, an ordered list of column IDs, column settings (width, alignment, header), and a map of cells keyed by row ID and column ID. A cell is inline text, created as a mergeable object the first time anyone types in it. A missing cell is an empty cell. Inserting, moving or deleting a row or column edits one list; concurrent row and column edits merge with no repair step.
 - **Snapshots.** Readers get an immutable, cheaply cloned snapshot with a revision per block. An edit bumps revisions only on the path from the edited block to the root.
-- **Prop migration.** A block type's prop schema is versioned. Migrations are pure and deterministic and run when props are read; they are never written back on load, so opening an old document on two machines produces no edits.
+- **Prop migration.** A block type's prop schema is versioned. Migrations are pure and deterministic and run when props are read; they are never written back on load, so opening an old document on two machines produces no edits. The store keeps the schema version a block's props were written at on the block's own map (missing means 1) and runs the type's migration (`BlockSchema::migrated`) when it reads an older one. Only an edit to the block's props or type writes the migrated props back, stamped with the current version. Tunes are not versioned.
 
 ## B5. Store, transactions, undo, sync
 
@@ -31,7 +31,7 @@ pub struct InlineText { /* text + mark runs + inline atoms */ }
 - **Origins and actors.** Every transaction records its actor (the user, a named agent, a remote peer) and an origin tag (typing, paste, command, agent, remote). Attribution and per-actor undo come from this.
 - **Undo.** Local-only: undo reverts this actor's transactions and leaves others' edits in place. Coalescing is by intent (a typing run, one IME composition, one paste, one drag are one step each).
 - **Anchors.** A position that must outlive an edit (selection ends, comment ranges, remote carets, an agent's insertion point) is an anchor resolved through the store, never a raw offset.
-- **History.** Version checkpoints, checkout of an earlier version read-only, and diff between two versions.
+- **History.** Version checkpoints, checkout of an earlier version read-only, and diff between two versions (`Store::checkpoint`, `checkout`, `diff`). Compaction (`Store::compact`, `export_compacted`) drops history before a checkpoint; it clears undo, and checkpoints from before it can no longer be checked out. Every replica must be past the cut first; the store does not check.
 - **Sync.** `export(since) -> bytes` and `import(bytes)`. The SDK moves the bytes.
 - **Remote changes** arrive as the same change summary, so the view handles local and remote edits with one code path.
 - **One replicated document per page.** Cross-block transactions, moves and a single undo history need one document. A synced block is its own replicated document, referenced by ID (B20).
@@ -122,7 +122,7 @@ Unknown block types in a loaded document are kept intact and shown as a generic 
 | Tier | Blocks | Milestone |
 |---|---|---|
 | 1 | Paragraph, heading (one type with a level of 1 to 3), bulleted list, numbered list, to-do, quote, divider, code | M1 |
-| 2 | Callout, toggle, toggle heading, table, image, file, bookmark, columns, equation, table of contents, page link, mention, date. Built: callout (`icon`), toggle (`level`: 0 a toggle list, 1 to 3 a toggle heading) and table of contents (no text, lists the headings and toggle headings) | M2 to M3 |
+| 2 | Callout, toggle, toggle heading, table, image, file, bookmark, columns, equation, table of contents, page link, mention, date. Built: callout (`icon`), toggle (`level`: 0 a toggle list, 1 to 3 a toggle heading), table of contents (no text, lists the headings and toggle headings), image (`src`, `alt`), file (`src`, `name`, `size`) and bookmark (`url`, `title`, `description`); the last three have no text, are in no menu and are drawn from what `Host` gives | M2 to M3 |
 | 3 | View block (Isonomic Views), grid block (Isonomic Grid), canvas block, synced block, button, template, AI block | M3 to M5 |
 
 ## B7. Positions and selection

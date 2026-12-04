@@ -71,7 +71,8 @@ fn spec(
 pub const CALLOUT_ICON: &str = "\u{1F4A1}";
 
 /// The tier 2 blocks built so far: callout, toggle (a toggle heading
-/// is a toggle with a level of 1 to 3) and table of contents.
+/// is a toggle with a level of 1 to 3), table of contents, and the
+/// image, file and bookmark blocks.
 fn tier_two() -> Vec<Standard> {
     use ChildPolicy::{Any, None as NoChildren};
     let mut callout = spec(
@@ -106,7 +107,24 @@ fn tier_two() -> Vec<Standard> {
         NoChildren,
         vec![entry("Table of contents", &["toc", "contents", "outline"], kinds::TABLE_OF_CONTENTS)],
     );
-    vec![callout, toggles, contents]
+    vec![callout, toggles, contents].into_iter().chain(media()).collect()
+}
+
+/// Blocks that show something the host keeps: an image, a file and a
+/// bookmark of a web page. None has text, and none is in the insert
+/// menu: images and files come from a drop or a paste through the
+/// host, and a bookmark from a pasted address.
+fn media() -> Vec<Standard> {
+    use ChildPolicy::None as NoChildren;
+    let text = |name: &str| PropDef::new(name, PropType::Text, PropValue::Text(String::new()));
+    let mut image = spec(kinds::IMAGE, ContentKind::None, NoChildren, Vec::new());
+    image.props = vec![text("src"), text("alt")];
+    let mut file = spec(kinds::FILE, ContentKind::None, NoChildren, Vec::new());
+    file.props =
+        vec![text("src"), text("name"), PropDef::new("size", PropType::Int, PropValue::Int(0))];
+    let mut bookmark = spec(kinds::BOOKMARK, ContentKind::None, NoChildren, Vec::new());
+    bookmark.props = vec![text("url"), text("title"), text("description")];
+    vec![image, file, bookmark]
 }
 
 /// The standard blocks: tier 1 (paragraph, headings, lists, to-do,

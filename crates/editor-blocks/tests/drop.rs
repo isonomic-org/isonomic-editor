@@ -90,7 +90,14 @@ fn a_drop_is_one_undo_step() {
 fn a_restricted_paste_keeps_text_and_leaves_out_what_has_none() {
     let fragment = read("# Title\n\n> quoted\n\n---\n\n- item\n  - nested\n\nplain\n");
     let offers = |kind: &str| [kinds::PARAGRAPH, kinds::BULLETED].contains(&kind);
-    let held = cmd::restrict_fragment(&fragment, &offers);
+    let restricted = cmd::restrict_fragment(&fragment, &offers);
+    let kinds_of = |list: &[editor_model::BlockKind]| -> Vec<String> {
+        list.iter().map(|kind| kind.as_str().to_owned()).collect()
+    };
+    assert_eq!(kinds_of(&restricted.left_out), [kinds::DIVIDER], "the divider is reported");
+    assert_eq!(kinds_of(&restricted.changed), [kinds::HEADING, kinds::QUOTE]);
+    assert!(!restricted.is_whole());
+    let held = restricted.fragment;
     assert_eq!(to_markdown(&held), "Title\n\nquoted\n\n- item\n  - nested\n\nplain\n");
     for id in held.flat() {
         let block = held.get(id).unwrap();
@@ -102,7 +109,8 @@ fn a_restricted_paste_keeps_text_and_leaves_out_what_has_none() {
     assert!(held.get(title).unwrap().props.is_empty());
     // Offering everything changes nothing.
     let all = cmd::restrict_fragment(&fragment, &|_| true);
-    assert_eq!(to_markdown(&all), to_markdown(&fragment));
+    assert!(all.is_whole());
+    assert_eq!(to_markdown(&all.fragment), to_markdown(&fragment));
 }
 
 #[test]
@@ -122,7 +130,10 @@ fn a_left_out_block_gives_its_place_to_its_children() {
         fragment.apply(&Op::InsertBlock { parent, index, block }).unwrap();
     }
     let offers = |kind: &str| [kinds::PARAGRAPH, kinds::BULLETED].contains(&kind);
-    let held = cmd::restrict_fragment(&fragment, &offers);
+    let restricted = cmd::restrict_fragment(&fragment, &offers);
+    assert_eq!(restricted.left_out.len(), 1, "the table of contents is reported");
+    assert_eq!(restricted.changed.len(), 1, "the callout is reported");
+    let held = restricted.fragment;
     let shape: Vec<(String, usize)> = held
         .flat()
         .iter()

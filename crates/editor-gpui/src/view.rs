@@ -49,6 +49,9 @@ pub struct EditorView {
     /// Where the pointer is while a drag holds it past the top or the
     /// bottom, which scrolls a little more each frame.
     pub(crate) drag_past: Option<Point<Pixels>>,
+    /// Where the pointer is while dragged blocks are held near or past
+    /// the top or the bottom, which scrolls each frame.
+    pub(crate) blocks_past: Option<Point<Pixels>>,
     pub(crate) blink: Blink,
     /// Where the insert menu was last drawn.
     pub(crate) menu_drawn: Rc<Cell<Option<Bounds<Pixels>>>>,
@@ -90,6 +93,7 @@ impl EditorView {
             grabbing: false,
             over_checkbox: false,
             drag_past: None,
+            blocks_past: None,
             blink: Blink::default(),
             menu_drawn: Rc::default(),
             block_menu_drawn: Rc::default(),
@@ -235,6 +239,7 @@ impl Focusable for EditorView {
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.drag_past_edge(window, cx);
+        self.drag_blocks_past_edge(window, cx);
         let (doc, selection) = {
             let state = self.state.read(cx);
             (state.snapshot(), state.selection().clone())
@@ -272,6 +277,8 @@ impl Render for EditorView {
             frame.contents.clear();
             frame.language_buttons.clear();
             frame.language_choices.clear();
+            frame.icon_buttons.clear();
+            frame.icon_choices.clear();
             frame.rows.clear();
         }
         let rows = Rows {
