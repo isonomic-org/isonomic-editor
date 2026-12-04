@@ -412,3 +412,33 @@ fn a_duplicate_carries_what_is_nested_and_undoes_in_one_step() {
     assert!(s.undo());
     assert_eq!(s.markdown(), before);
 }
+
+#[test]
+fn a_color_replaces_the_one_before_and_none_takes_it_away() {
+    let mut s = Session::new(1);
+    s.type_text("one two");
+    let id = s.block(0);
+    let color_at = |s: &Session, at: usize| {
+        s.doc().get(id).and_then(|block| match &block.content {
+            Content::Inline(text) => text.marks_at(at).color.clone(),
+            _ => None,
+        })
+    };
+    let all = Selection::Text { anchor: Position::new(id, 0), head: Position::new(id, 7) };
+    let first = Selection::Text { anchor: Position::new(id, 0), head: Position::new(id, 3) };
+    let doc = s.doc();
+    assert!(s.run(cmd::set_color(&doc, &all, Some("red"))));
+    let doc = s.doc();
+    assert!(s.run(cmd::set_color(&doc, &first, Some("blue"))));
+    assert_eq!(color_at(&s, 1).as_deref(), Some("blue"));
+    assert_eq!(color_at(&s, 5).as_deref(), Some("red"));
+    // Applying the same color again keeps it, rather than toggling.
+    let doc = s.doc();
+    assert!(s.run(cmd::set_color(&doc, &first, Some("blue"))));
+    assert_eq!(color_at(&s, 1).as_deref(), Some("blue"));
+    let doc = s.doc();
+    assert!(s.run(cmd::set_color(&doc, &all, None)));
+    assert_eq!((color_at(&s, 1), color_at(&s, 5)), (None, None));
+    assert_eq!(s.markdown(), "one two\n", "Markdown has no color");
+    assert!(cmd::set_color(&s.doc(), &Selection::caret(id, 1), Some("red")).is_none());
+}

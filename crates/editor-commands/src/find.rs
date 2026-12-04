@@ -63,17 +63,15 @@ fn is_boundary(text: &str, offset: usize) -> bool {
         || next_grapheme(text, prev_grapheme(text, offset)) == offset
 }
 
-/// Replaces each of `matches` with `with`, in one transaction, so one
-/// undo step takes all of them back. Each replacement takes the marks
-/// of the first character it replaces. Matches that lie outside their
-/// block's text, are not on grapheme boundaries or overlap the one
-/// before are skipped. The caret goes to the end of the last
-/// replacement. `None` when nothing is left to replace.
-pub fn replace_matches(
+/// The matches [`replace_matches`] would replace, by block in the
+/// order the blocks first appear and by offset within a block. A match
+/// is left out when its block is gone or holds no text, when it lies
+/// outside the text or off a grapheme boundary, when it is empty, or
+/// when it overlaps the one kept before it.
+pub fn replaceable_matches(
     doc: &Document,
     matches: &[(BlockId, Range<usize>)],
-    with: &str,
-) -> Option<Transaction> {
+) -> Vec<(BlockId, Vec<Range<usize>>)> {
     let mut by_block: Vec<(BlockId, Vec<Range<usize>>)> = Vec::new();
     for (id, range) in matches {
         match by_block.iter_mut().find(|(block, _)| block == id) {
@@ -81,8 +79,7 @@ pub fn replace_matches(
             None => by_block.push((*id, vec![range.clone()])),
         }
     }
-    let mut tx = Transaction::new(Intent::Command);
-    let mut caret = None;
+    let mut out = Vec::new();
     for (id, mut ranges) in by_block {
         let Some(block) = doc.get(id).filter(|block| block.content.has_text()) else { continue };
         let text = block.content.text();
@@ -97,6 +94,27 @@ pub fn replace_matches(
                 kept.push(range);
             }
         }
+        if !kept.is_empty() {
+            out.push((id, kept));
+        }
+    }
+    out
+}
+
+/// Replaces each of `matches` with `with`, in one transaction, so one
+/// undo step takes all of them back. Each replacement takes the marks
+/// of the first character it replaces. Only the matches
+/// [`replaceable_matches`] keeps are replaced. The caret goes to the
+/// end of the last replacement. `None` when nothing is left to replace.
+pub fn replace_matches(
+    doc: &Document,
+    matches: &[(BlockId, Range<usize>)],
+    with: &str,
+) -> Option<Transaction> {
+    let mut tx = Transaction::new(Intent::Command);
+    let mut caret = None;
+    for (id, kept) in replaceable_matches(doc, matches) {
+        let Some(block) = doc.get(id) else { continue };
         let Some(last) = kept.last() else { continue };
         // Where the last replacement ends once every one before it in
         // the block has changed length.

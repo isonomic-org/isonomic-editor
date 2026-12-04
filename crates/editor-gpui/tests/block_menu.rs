@@ -83,3 +83,19 @@ fn the_menu_turns_duplicates_moves_and_deletes(cx: &mut ui::TestAppContext) {
     keys(cx, "secondary-z");
     assert_eq!(markdown(&view, cx), "alpha\n\n# beta\n\nalpha\n", "one undo step brings it back");
 }
+
+#[ui::test]
+fn copy_link_puts_a_link_to_the_block_on_the_clipboard(cx: &mut ui::TestAppContext) {
+    let (view, cx) = open(cx, "alpha\n\nbeta\n");
+    let ids = blocks(&view, cx);
+    press_handle(&view, ids[1], cx);
+    // The row is the last of the menu; click it as a person would.
+    let menu = view.read_with(cx, |view, _| view.block_menu_bounds()).expect("drawn");
+    cx.simulate_click(point(menu.center().x, menu.bottom() - px(12.)), Modifiers::none());
+    settle(cx);
+    let copied = cx.read_from_clipboard().and_then(|item| item.text());
+    assert_eq!(copied, Some(editor_gpui::block_link(ids[1])));
+    assert_eq!(copied.unwrap(), format!("#block-{:032x}", ids[1].0));
+    assert!(!menu_open(&view, cx), "choosing closes the menu");
+    assert_eq!(markdown(&view, cx), "alpha\n\nbeta\n", "the document is unchanged");
+}

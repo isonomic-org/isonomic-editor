@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use editor_model::{
-    BlockDraft, BlockId, Document, IdSource, InlineText, Mark, Marks, Op, PropValue, Registry,
-    kinds,
+    BlockDraft, BlockId, DEFAULT_HIGHLIGHT, Document, IdSource, InlineText, Mark, Marks, Op,
+    PropValue, Registry, kinds,
 };
 use serde_json::Value;
 
@@ -81,7 +81,7 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
             && let Some(end) = find_close(&rest[2..], "==")
         {
             flush(&mut plain, out);
-            let mark = Mark::Highlight("default".into());
+            let mark = Mark::Highlight(DEFAULT_HIGHLIGHT.into());
             parse_inline(&rest[2..2 + end], &marks.clone().with(mark), out);
             rest = &rest[end + 4..];
             continue;

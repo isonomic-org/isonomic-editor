@@ -55,6 +55,10 @@ impl MarkKind {
     }
 }
 
+/// The color a highlight takes when none is named: the one Markdown's
+/// `==` reads as, and the one the view's toolbar and key add.
+pub const DEFAULT_HIGHLIGHT: &str = "default";
+
 /// One mark with its value.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Mark {

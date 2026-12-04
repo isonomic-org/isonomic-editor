@@ -33,6 +33,10 @@ pub struct Frame {
     pub order: Vec<(u64, BlockId)>,
     /// Where the format toolbar was drawn, when it was.
     pub toolbar: Option<Bounds<Pixels>>,
+    /// Whether the toolbar's row of colors is open, and where it was
+    /// drawn.
+    pub palette_open: bool,
+    pub palette: Option<Bounds<Pixels>>,
 }
 
 pub type SharedFrame = Rc<RefCell<Frame>>;

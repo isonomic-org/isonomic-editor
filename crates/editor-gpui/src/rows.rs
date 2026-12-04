@@ -136,6 +136,10 @@ impl Rows {
         if let Some(hint) = hint {
             rcx = rcx.with_foreground_ranges(key, vec![(0..hint.len(), self.muted)]);
         }
+        let colors = crate::colors::block_color_ranges(&block.content, cx);
+        if !colors.is_empty() {
+            rcx = rcx.with_foreground_ranges(key, colors);
+        }
         let indent = window.rem_size() * INDENT_REMS * depth as f32;
         let grip = handle(id, key, self.menu_for == Some(id), &self.state, window, cx);
         let node = node.render_with_id(("editor-block", key as usize), flow, &rcx, window, cx);

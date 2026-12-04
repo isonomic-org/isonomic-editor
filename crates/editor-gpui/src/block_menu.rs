@@ -4,7 +4,7 @@
 //! The block handle and the block menu. A handle shows beside the row
 //! under the pointer; pressing it selects the block and opens a menu
 //! that turns the block into another type, duplicates, moves or
-//! deletes it.
+//! deletes it, or copies a link to it.
 
 use editor_blocks::{MenuEntry, search_menu, standard, standard_registry};
 use editor_commands as cmd;
@@ -14,9 +14,9 @@ use ui::component::{
     ActiveTheme as _, Icon, IconName, PressTintExt as _, Sizable as _, ThemeStyled as _,
 };
 use ui::{
-    AnyElement, App, Bounds, Context, Entity, InteractiveElement as _, IntoElement as _,
-    MouseButton, ParentElement as _, Pixels, Point, Styled as _, Window, anchored, canvas,
-    deferred, div, rems,
+    AnyElement, App, Bounds, ClipboardItem, Context, Entity, InteractiveElement as _,
+    IntoElement as _, MouseButton, ParentElement as _, Pixels, Point, Styled as _, Window,
+    anchored, canvas, deferred, div, rems,
 };
 
 use crate::state::EditorState;
@@ -46,6 +46,14 @@ pub enum BlockAction {
     MoveUp,
     MoveDown,
     Delete,
+    /// Puts a link to the block on the clipboard: see [`block_link`].
+    CopyLink,
+}
+
+/// A link to a block: its ID as a fragment, `#block-` and 32 hex
+/// digits. A host with an address for the document puts that before it.
+pub fn block_link(block: BlockId) -> String {
+    format!("#block-{block}")
 }
 
 /// The types a block that holds text can be turned into: those of
@@ -97,6 +105,8 @@ impl EditorState {
             BlockAction::MoveUp => cmd::move_up(&doc, &selection),
             BlockAction::MoveDown => cmd::move_down(&doc, &selection),
             BlockAction::Delete => cmd::delete_selection(&doc, &selection),
+            // Changes nothing in the document; the view writes the link.
+            BlockAction::CopyLink => None,
         };
         self.run(tx, cx)
     }
@@ -168,6 +178,18 @@ impl EditorView {
         self.block_menu_drawn.get()
     }
 
+    /// Does what a row of the open block menu does. Copy link puts
+    /// [`block_link`] on the clipboard; every other row changes the
+    /// document through the state.
+    pub fn press_block_action(&mut self, action: BlockAction, cx: &mut Context<Self>) {
+        if action == BlockAction::CopyLink
+            && let Some(menu) = self.state.read(cx).block_menu()
+        {
+            cx.write_to_clipboard(ClipboardItem::new_string(block_link(menu.block)));
+        }
+        self.state.update(cx, |state, cx| state.choose_block_action(action, cx));
+    }
+
     /// The open block menu, floating where its handle was pressed.
     pub(crate) fn render_block_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         self.block_menu_drawn.set(None);
@@ -186,7 +208,7 @@ impl EditorView {
                 MouseButton::Left,
                 cx.listener(move |this, _, _, cx| {
                     cx.stop_propagation();
-                    this.state.update(cx, |state, cx| state.choose_block_action(action, cx));
+                    this.press_block_action(action, cx);
                 }),
             )
         };
@@ -216,6 +238,7 @@ impl EditorView {
             ("Move up", BlockAction::MoveUp),
             ("Move down", BlockAction::MoveDown),
             ("Delete", BlockAction::Delete),
+            ("Copy link", BlockAction::CopyLink),
         ];
         list = list.child(heading("Block"));
         for (index, (title, action)) in actions.into_iter().enumerate() {

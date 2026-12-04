@@ -17,9 +17,7 @@ use crate::block_menu::BlockMenu;
 use crate::find::Find;
 use crate::menu::InsertMenu;
 
-/// The color a highlight takes from the toolbar and its key: the one
-/// Markdown's `==` reads as.
-pub const DEFAULT_HIGHLIGHT: &str = "default";
+use editor_model::DEFAULT_HIGHLIGHT;
 
 /// What an [`EditorState`] tells its observers.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,7 +33,7 @@ pub enum EditorEvent {
 pub struct EditorState {
     pub(crate) store: Store,
     pub(crate) selection: Selection,
-    pending: Option<Marks>,
+    pub(crate) pending: Option<Marks>,
     /// Text the platform is still composing: block and byte range.
     composing: Option<(BlockId, Range<usize>)>,
     pub(crate) menu: Option<InsertMenu>,

@@ -4,7 +4,7 @@ Every feature the specification names, and where it stands. The list follows the
 
 **done**: built and tested. **partial**: built in part, or built and not yet checked where the specification asks (by hand, on macOS). **missing**: not built.
 
-Count: 101 features. 58 done, 11 partial, 32 missing.
+Count: 101 features. 56 done, 16 partial, 29 missing.
 
 ## Document model and store (B4, B5)
 
@@ -37,7 +37,7 @@ Count: 101 features. 58 done, 11 partial, 32 missing.
 |---|---|---|---|
 | 21 | Insert text | done | |
 | 22 | Delete character, word, selection | done | |
-| 23 | Delete to line start or end | missing | |
+| 23 | Delete to line start or end | partial | Command-Backspace and Command-Delete on macOS, Control-Shift with them elsewhere; tested in headless windows, not yet checked on macOS |
 | 24 | Split block | done | |
 | 25 | Join with the block before or after | done | |
 | 26 | Indent and outdent | done | |
@@ -84,8 +84,8 @@ Count: 101 features. 58 done, 11 partial, 32 missing.
 |---|---|---|---|
 | 58 | Bold, italic, underline, strike, inline code | done | Keys and the toolbar |
 | 59 | Link | done | Link bar, Command-K, Command-click opens allowed schemes |
-| 60 | Highlight | done | Toolbar button and Command-Shift-H, in the default color |
-| 61 | Text color | missing | In the model and formats; not drawn or set from the view |
+| 60 | Highlight | partial | Toolbar button and Command-Shift-H, in the default color; tested in headless windows, not yet checked on macOS |
+| 61 | Text color | partial | Six theme colors from the toolbar's Color row, drawn in the text; tested in headless windows, not yet checked on macOS. Markdown drops it |
 | 62 | Expanding and non-expanding marks at the trailing edge | done | |
 | 63 | Pending marks at a caret | done | |
 
@@ -103,7 +103,7 @@ Count: 101 features. 58 done, 11 partial, 32 missing.
 | 71 | Files dropped from outside go to `Host` | missing | |
 | 72 | Copy and cut as Markdown | done | |
 | 73 | Paste Markdown as text or blocks | done | |
-| 74 | Paste as plain text | done | Command-Shift-V |
+| 74 | Paste as plain text | partial | Command-Shift-V; tested in headless windows, not yet checked on macOS |
 | 75 | Typed payload attached to copied text | missing | Copy writes Markdown only |
 | 76 | Paste images through `Host` | missing | |
 | 77 | HTML on the clipboard | missing | Waits on R5 |
@@ -116,7 +116,7 @@ Count: 101 features. 58 done, 11 partial, 32 missing.
 | 79 | Insert menu on `/`, filtered, with hover and press | done | Not yet grouped or extensible |
 | 80 | Block handle with the pointing hand, hover and press | done | |
 | 81 | Block menu: turn into, duplicate, move, delete | done | |
-| 82 | Block menu: tunes, copy link to block | missing | |
+| 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; no tunes, and following such a link is not built |
 | 83 | Moving through the block menu and toolbar with the keys | missing | |
 | 84 | Format toolbar on selected text | done | |
 | 85 | Link bar | done | |
@@ -126,7 +126,7 @@ Count: 101 features. 58 done, 11 partial, 32 missing.
 | 89 | Mention and page-link pickers from `Host` | missing | |
 | 90 | Table grips | missing | |
 | 91 | Presets: Document, Compact, ReadOnly | partial | A read-only preview exists; no presets |
-| 92 | Explicit cursors on every interactive element | done | I-beam on text, the pointing hand on every button, row and box |
+| 92 | Explicit cursors on every interactive element | done | I-beam on text, the pointing hand with hover and press on every button, row, box and color swatch |
 
 ## Rendering and performance (B9, B16)
 

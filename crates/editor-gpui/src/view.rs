@@ -441,6 +441,7 @@ impl Render for EditorView {
             );
         let editor = self.block_actions(editor, cx);
         let editor = self.clipboard_actions(editor, cx);
+        let editor = self.line_actions(editor, cx);
         // The search bar sits beside the text, not inside it, so that
         // keys typed in it are not also the editor's.
         let bar = match self.link_bar(cx) {

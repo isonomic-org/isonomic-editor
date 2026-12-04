@@ -22,6 +22,7 @@ Add Shift to any of these to select as it moves.
 | Enter | Split the block; in an empty list item, lift it out, then turn it into a paragraph |
 | Backspace, Delete | Remove a character; at a block's start, Backspace unwraps the block before it joins the one above |
 | Word key with Backspace or Delete | Remove a word (Option does this everywhere) |
+| Command with Backspace or Delete (macOS); Control and Shift with them (elsewhere) | Remove to the start or end of the line as it is drawn; a selection is removed as it is |
 | Tab, Shift with Tab | Indent or outdent the block |
 | Command with B, I, U | Bold, italic, underline |
 | Command with Shift and X | Strike |

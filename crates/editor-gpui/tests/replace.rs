@@ -10,7 +10,7 @@ mod common;
 
 use common::{keys, markdown, open, settle, type_text};
 use editor_gpui::{EditorView, FormatButton, ReplaceButton};
-use editor_model::MarkKind;
+use editor_model::{InlineText, Intent, MarkKind, Op, Transaction};
 use ui::{ClipboardItem, Entity, Modifiers, TestAppContext, VisualTestContext};
 
 const TEXT: &str = "the cat and the dog\n\nthen the end\n";
@@ -115,4 +115,54 @@ fn paste_as_plain_text_reads_no_markdown(cx: &mut TestAppContext) {
         "start \\*\\*x\\*\\* and \\`y\\`**x** and `y`\n",
         "Markdown trims the space before it"
     );
+}
+
+#[ui::test]
+fn replace_all_counts_only_what_it_replaced(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, TEXT);
+    keys(cx, "secondary-f");
+    type_text(cx, "the");
+    assert_eq!(found(&view, cx), Some((Some(0), 4)));
+
+    // The first block shrinks behind the search's back, so its two
+    // matches lie past its text and cannot be replaced.
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, _| {
+            let first = state.snapshot().flat()[0];
+            let mut tx = Transaction::new(Intent::Command);
+            tx.ops.push(Op::ReplaceText { id: first, range: 0..19, with: InlineText::plain("x") });
+            state.store_mut().apply(&tx, None).expect("the change applies");
+        })
+    });
+    let replaced = view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| state.replace_all_found("a", cx))
+    });
+    assert_eq!(replaced, 2, "the two matches that were still there");
+    assert_eq!(markdown(&view, cx), "x\n\nan a end\n");
+
+    // With nothing left to find, nothing is replaced.
+    let replaced = view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| state.replace_all_found("a", cx))
+    });
+    assert_eq!(replaced, 0);
+}
+
+#[ui::test]
+fn enter_in_the_replace_field_replaces(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, TEXT);
+    keys(cx, "secondary-f");
+    type_text(cx, "the");
+    view.update_in(cx, |view, window, cx| view.focus_replacement(window, cx));
+    settle(cx);
+    type_text(cx, "a");
+    assert_eq!(view.read_with(cx, |view, cx| view.replacement(cx)), "a");
+    assert_eq!(markdown(&view, cx), TEXT, "typing in the field changes nothing");
+
+    keys(cx, "enter");
+    assert_eq!(markdown(&view, cx), "a cat and the dog\n\nthen the end\n");
+    assert_eq!(found(&view, cx), Some((Some(0), 3)), "the next match is selected");
+    keys(cx, "enter");
+    assert_eq!(markdown(&view, cx), "a cat and a dog\n\nthen the end\n");
+    // The keyboard stays in the field, so the text gets no newline.
+    assert_eq!(view.read_with(cx, |view, cx| view.replacement(cx)), "a");
 }

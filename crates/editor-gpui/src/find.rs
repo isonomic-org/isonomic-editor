@@ -132,16 +132,19 @@ impl EditorState {
     }
 
     /// Replaces every match with `with`, as one undo step. Returns how
-    /// many were replaced.
+    /// many were replaced: the matches that could still be replaced,
+    /// or none when the change was refused.
     pub fn replace_all_found(&mut self, with: &str, cx: &mut Context<Self>) -> usize {
         let Some(find) = &self.find else { return 0 };
         let (query, matches) = (find.query.clone(), find.matches.clone());
         let doc = self.snapshot();
+        let replaced: usize =
+            cmd::replaceable_matches(&doc, &matches).iter().map(|(_, ranges)| ranges.len()).sum();
         if !self.run(cmd::replace_matches(&doc, &matches, with), cx) {
             return 0;
         }
         self.find(&query, cx);
-        matches.len()
+        replaced
     }
 
     /// Closes the search. The selection stays on the last match.
@@ -273,6 +276,15 @@ impl EditorView {
     pub fn set_replacement(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(input) = &self.replace_input {
             input.update(cx, |input, cx| input.set_value(text.to_owned(), window, cx));
+        }
+    }
+
+    /// Gives the keyboard to the replace field, as a click in it would.
+    /// Does nothing while the search bar is closed.
+    pub fn focus_replacement(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let open = self.state.read(cx).found().is_some();
+        if let Some(input) = self.replace_input.as_ref().filter(|_| open) {
+            input.focus_handle(cx).focus(window, cx);
         }
     }
 

@@ -134,3 +134,23 @@ fn plain_text_drops_atom_placeholders() {
     assert_eq!(only.content.text(), "ab");
     assert!(from_plain_text("", registry(), &mut SeqIds::new(1)).root().is_empty());
 }
+
+#[test]
+fn replaceable_matches_are_the_ones_replaced() {
+    let s = session(&["the cat and the dog", "abc"]);
+    let doc = s.doc();
+    let (first, second) = (s.block(0), s.block(1));
+    let matches = vec![
+        (first, 12..15),
+        (second, 0..9), // past the text
+        (first, 0..3),
+        (first, 1..4),  // overlaps the one before
+        (second, 1..1), // empty
+        (first, 16..19),
+    ];
+    let kept = cmd::replaceable_matches(&doc, &matches);
+    assert_eq!(kept, vec![(first, vec![0..3, 12..15, 16..19])]);
+    let mut s = s;
+    assert!(s.run(cmd::replace_matches(&doc, &matches, "X")));
+    assert_eq!(s.markdown(), "X cat and X X\n\nabc\n");
+}
