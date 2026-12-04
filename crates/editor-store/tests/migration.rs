@@ -133,3 +133,173 @@ fn a_missing_migration_leaves_props_as_they_are() {
     let want = props(&[("color", PropValue::Text("blue".into()))]);
     assert_eq!(store.snapshot().get(id).unwrap().props, want);
 }
+
+const NOTE: &str = "note";
+
+/// Version 2 of a note calls `tone` `hue`.
+fn note_v2(from: u32, mut props: Props) -> Props {
+    if from < 2
+        && let Some(tone) = props.remove("tone")
+    {
+        props.insert("hue".into(), tone);
+    }
+    props
+}
+
+/// Callouts and notes at version 2, paragraphs at version 1.
+fn two_types() -> Arc<Registry> {
+    let mut registry = Registry::new();
+    registry.register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any));
+    let callout = BlockSchema::new(CALLOUT, ContentKind::Inline, ChildPolicy::None);
+    registry.register(callout.migrated(2, to_v2));
+    let note = BlockSchema::new(NOTE, ContentKind::Inline, ChildPolicy::None);
+    registry.register(note.migrated(2, note_v2));
+    Arc::new(registry)
+}
+
+/// A callout written at version 2, with its size set.
+fn new_callout(store: &mut Store) -> BlockId {
+    let id = store.ids().next_id();
+    let block = BlockDraft::new(id, CALLOUT)
+        .prop("tone", PropValue::Text("red".into()))
+        .prop("size", PropValue::Int(5));
+    store.apply(&tx(vec![Op::InsertBlock { parent: None, index: 0, block }]), None).unwrap();
+    id
+}
+
+fn set_kind(store: &mut Store, id: BlockId, kind: &str) {
+    store.apply(&tx(vec![Op::SetKind { id, kind: BlockKind::new(kind) }]), None).unwrap();
+}
+
+fn reopened(store: &Store, registry: Arc<Registry>, id: BlockId) -> Props {
+    let reopened = Store::open(registry, 9, &store.export_snapshot().unwrap()).unwrap();
+    reopened.snapshot().get(id).unwrap().props.clone()
+}
+
+#[test]
+fn a_new_type_reads_props_from_another_type_as_its_first_version() {
+    let mut store = Store::new(two_types(), 1);
+    let id = new_callout(&mut store);
+    // Both types are at version 2, but the callout's version 2 says
+    // nothing about a note's: the note's migration runs.
+    set_kind(&mut store, id, NOTE);
+    let want = props(&[("hue", PropValue::Text("red".into())), ("size", PropValue::Int(5))]);
+    assert_eq!(store.snapshot().get(id).unwrap().props, want);
+    assert_eq!(reopened(&store, two_types(), id), want);
+    // An edit as a note writes them at the note's version 2.
+    let op = Op::SetProp { id, key: "size".into(), value: Some(PropValue::Int(6)) };
+    store.apply(&tx(vec![op]), None).unwrap();
+    let want = props(&[("hue", PropValue::Text("red".into())), ("size", PropValue::Int(6))]);
+    assert_eq!(store.snapshot().get(id).unwrap().props, want);
+    assert_eq!(reopened(&store, two_types(), id), want);
+}
+
+#[test]
+fn a_type_with_a_lower_version_still_migrates_props_it_is_given() {
+    // Callouts at version 3, notes at version 2: the callout's props
+    // are at a later version than the note has, and the note still
+    // reads them as its version 1.
+    let mut registry = Registry::new();
+    let callout = BlockSchema::new(CALLOUT, ContentKind::Inline, ChildPolicy::None);
+    registry.register(callout.migrated(3, to_v3));
+    let note = BlockSchema::new(NOTE, ContentKind::Inline, ChildPolicy::None);
+    registry.register(note.migrated(2, note_v2));
+    let registry = Arc::new(registry);
+    let mut store = Store::new(registry.clone(), 1);
+    let id = new_callout(&mut store);
+    set_kind(&mut store, id, NOTE);
+    let want = props(&[("hue", PropValue::Text("red".into())), ("size", PropValue::Int(5))]);
+    assert_eq!(store.snapshot().get(id).unwrap().props, want);
+    assert_eq!(reopened(&store, registry, id), want);
+}
+
+#[test]
+fn changing_type_and_back_keeps_the_props_as_they_were() {
+    let mut store = Store::new(two_types(), 1);
+    let id = new_callout(&mut store);
+    let want = props(&[("size", PropValue::Int(5)), ("tone", PropValue::Text("red".into()))]);
+    set_kind(&mut store, id, kinds::PARAGRAPH);
+    assert_eq!(store.snapshot().get(id).unwrap().props, want);
+    set_kind(&mut store, id, CALLOUT);
+    // Still the callout's version 2: not migrated again, size kept.
+    assert_eq!(store.snapshot().get(id).unwrap().props, want);
+    assert_eq!(reopened(&store, two_types(), id), want);
+    store.undo().unwrap();
+    assert_eq!(store.snapshot().get(id).unwrap().props, want);
+}
+
+/// Version 3 calls `tone` `shade`.
+fn to_v3(from: u32, props: Props) -> Props {
+    let mut props = to_v2(from, props);
+    if from < 3
+        && let Some(tone) = props.remove("tone")
+    {
+        props.insert("shade".into(), tone);
+    }
+    props
+}
+
+fn registry_v3() -> Arc<Registry> {
+    let mut registry = Registry::new();
+    let callout = BlockSchema::new(CALLOUT, ContentKind::Inline, ChildPolicy::None);
+    registry.register(callout.migrated(3, to_v3));
+    Arc::new(registry)
+}
+
+#[test]
+fn inserting_writes_the_props_at_the_types_version() {
+    let mut store = Store::new(registry(2), 1);
+    let id = new_callout(&mut store);
+    let at_v2 = props(&[("size", PropValue::Int(5)), ("tone", PropValue::Text("red".into()))]);
+    assert_eq!(reopened(&store, registry(2), id), at_v2);
+    // A later schema migrates them from version 2, not from 1: size
+    // is kept, and only the rename to version 3 runs.
+    let at_v3 = props(&[("shade", PropValue::Text("red".into())), ("size", PropValue::Int(5))]);
+    assert_eq!(reopened(&store, registry_v3(), id), at_v3);
+    // Inserted by a replica on version 1, the same props are migrated.
+    let mut old = Store::new(registry(1), 2);
+    let id = old.ids().next_id();
+    let block = BlockDraft::new(id, CALLOUT).prop("color", PropValue::Text("blue".into()));
+    old.apply(&tx(vec![Op::InsertBlock { parent: None, index: 0, block }]), None).unwrap();
+    assert_eq!(reopened(&old, registry(2), id), migrated());
+}
+
+#[test]
+fn a_stale_prop_merged_next_to_newer_ones_is_migrated() {
+    // With more earlier edits the old replica's write wins over the
+    // new replica's delete of `color`; with none it loses. Both read
+    // the same.
+    for earlier in [0, 8] {
+        let (bytes, id) = old_document();
+        let mut new = Store::open(registry(2), 2, &bytes).unwrap();
+        let mut old = Store::open(registry(1), 3, &bytes).unwrap();
+        // The new replica writes the props at version 2 while the old
+        // one sets `color` at version 1.
+        let op = Op::SetProp { id, key: "size".into(), value: Some(PropValue::Int(5)) };
+        new.apply(&tx(vec![op]), None).unwrap();
+        for value in (0..earlier).map(|n| n.to_string()).chain(["green".to_owned()]) {
+            let op = Op::SetProp { id, key: "color".into(), value: Some(PropValue::Text(value)) };
+            old.apply(&tx(vec![op]), None).unwrap();
+        }
+        let (new_version, old_version) = (new.version(), old.version());
+        new.import(&old.export_since(&new_version).unwrap()).unwrap();
+        old.import(&new.export_since(&old_version).unwrap()).unwrap();
+
+        let want = props(&[("size", PropValue::Int(5)), ("tone", PropValue::Text("blue".into()))]);
+        assert_eq!(new.snapshot().get(id).unwrap().props, want, "{earlier}");
+        assert_eq!(reopened(&new, registry(2), id), want, "{earlier}");
+        assert_eq!(reopened(&old, registry(2), id), want, "{earlier}");
+    }
+}
+
+#[test]
+fn props_all_removed_at_a_later_version_stay_removed() {
+    let mut store = Store::new(registry(2), 1);
+    let id = new_callout(&mut store);
+    for key in ["size", "tone"] {
+        let op = Op::SetProp { id, key: key.into(), value: None };
+        store.apply(&tx(vec![op]), None).unwrap();
+    }
+    assert_eq!(store.snapshot().get(id).unwrap().props, Props::new());
+    assert_eq!(reopened(&store, registry(2), id), Props::new());
+}

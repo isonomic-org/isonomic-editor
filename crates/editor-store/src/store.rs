@@ -405,6 +405,13 @@ impl Store {
             write::apply(&self.tree, &mut self.handles, written, kept).map_err(replication)?;
             migrate::stamp(&self.handles, &self.snapshot, &self.registry, op)
                 .map_err(replication)?;
+            // The props stay as written; the new type reads them its way.
+            if let Op::SetKind { .. } = op
+                && let Some((kind, props, tunes, text)) =
+                    self.handles.get(&id).and_then(|block| read::block_of(block, &self.registry))
+            {
+                self.snapshot.refresh(id, kind, props, tunes, text)?;
+            }
             for gone in doomed {
                 self.handles.remove(&gone);
             }

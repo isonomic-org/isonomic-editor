@@ -15,14 +15,13 @@ use loro::{
 };
 
 use crate::convert;
+use crate::migrate::Stored;
 
 /// Key prefixes in a block's replicated map. Properties and tunes
 /// are plain values under prefixed keys, so a block owns exactly one
 /// nested object: its text.
 pub const PROP: &str = "p:";
 pub const TUNE: &str = "t:";
-/// The prop schema version the props were written at; missing means 1.
-pub const VERSION: &str = "s:version";
 
 /// The replicated objects behind one block.
 #[derive(Clone)]
@@ -43,38 +42,21 @@ fn child_text(meta: &LoroMap) -> Option<LoroText> {
     }
 }
 
-type Fields = (BlockId, Option<String>, Props, Props, u32);
+type Fields = (BlockId, Option<String>, Stored, Props);
 
-/// The prop schema version a block's props were written at.
-pub fn version_of(meta: &LoroMap) -> u32 {
-    match meta.get(VERSION) {
-        Some(ValueOrContainer::Value(value)) => version_from(&value),
-        _ => 1,
-    }
-}
-
-fn version_from(value: &LoroValue) -> u32 {
-    match value {
-        LoroValue::I64(version) => u32::try_from(*version).unwrap_or(1),
-        _ => 1,
-    }
-}
-
-/// A block's ID, type, properties, tunes and prop version, from its
-/// map's values.
+/// A block's ID, type, stored properties and tunes, from its map's
+/// values.
 fn fields(meta: &LoroMap) -> Option<Fields> {
     let LoroValue::Map(map) = meta.get_value() else { return None };
     let mut id = None;
     let mut kind = None;
-    let mut version = 1;
-    let (mut props, mut tunes) = (Props::new(), Props::new());
+    let (mut props, mut tunes) = (Stored::default(), Props::new());
     for (key, value) in map.iter() {
-        if let Some(name) = key.strip_prefix(PROP) {
-            props.insert(name.to_owned(), convert::from_value(value));
-        } else if let Some(name) = key.strip_prefix(TUNE) {
+        if props.take(key, value) {
+            continue;
+        }
+        if let Some(name) = key.strip_prefix(TUNE) {
             tunes.insert(name.to_owned(), convert::from_value(value));
-        } else if key == VERSION {
-            version = version_from(value);
         } else if let LoroValue::String(text) = value {
             match key.as_str() {
                 "id" => id = text.parse::<BlockId>().ok(),
@@ -83,7 +65,7 @@ fn fields(meta: &LoroMap) -> Option<Fields> {
             }
         }
     }
-    Some((id?, kind, props, tunes, version))
+    Some((id?, kind, props, tunes))
 }
 
 /// One block's current type, properties, tunes and text. Props
@@ -92,9 +74,9 @@ pub fn block_of(
     handles: &Handles,
     registry: &Registry,
 ) -> Option<(BlockKind, Props, Props, InlineText)> {
-    let (_, kind, props, tunes, version) = fields(&handles.meta)?;
+    let (_, kind, props, tunes) = fields(&handles.meta)?;
     let kind = kind.map_or_else(|| registry.default_kind(), |kind| BlockKind::new(&kind));
-    let props = registry.migrate_props(&kind, version, props);
+    let props = props.read(registry, &kind);
     Some((kind, props, tunes, text_of(&handles.text)))
 }
 
@@ -151,13 +133,13 @@ pub fn materialize(
             },
             None => None,
         };
-        let (Some(((id, kind, props, tunes, version), text)), Some(inline), Some(meta)) =
+        let (Some(((id, kind, props, tunes), text)), Some(inline), Some(meta)) =
             (read[place].take(), texts[place].take(), metas[place].clone())
         else {
             continue;
         };
         let kind = kind.map_or_else(|| registry.default_kind(), |kind| BlockKind::new(&kind));
-        let props = registry.migrate_props(&kind, version, props);
+        let props = props.read(registry, &kind);
         let draft = BlockDraft { id, kind, props, tunes, text: inline };
         let index = doc.children(parent).len();
         if doc.apply(&Op::InsertBlock { parent, index, block: draft }).is_err() {

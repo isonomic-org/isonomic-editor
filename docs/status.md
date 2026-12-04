@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-04: review of prop migration and media
+
+- **Changed: each stored prop says the version and type it was written at** (`editor-store/src/migrate.rs`). A type at version 1 keeps `p:<name>` as before; a later version keeps `v:<version>:<length>:<type>:<name>`, plus `s:version` and `s:schema` naming what the props were last all written at. Documents written by the previous build, with `s:version` alone, read as before. Specification (`docs/spec/model.md`, prop migration) updated to match.
+- A change of type no longer compares the old type's stored version with the new type's. It writes no props; the new type reads props from another type as its version 1 and migrates them, and changing back reads them as they were.
+- A prop an older replica set while a newer one rewrote the block at a later version is migrated on its own when merged, so `color` no longer shows next to `tone`.
+- A file the host finishes keeping after the editor turned read-only or Compact makes no block; `EditorEvent::FileUnused` hands it back. `EditorState::insert_file` makes nothing then either.
+- New tests: in `editor-store/tests/migration.rs`, a type change across types and versions, changing type and back, inserting at a type's version and reading it under a later one, the merge in both outcomes, and props all removed at a later version; in `editor-gpui/tests/media.rs`, a file kept after the editor changed.
+
 ## 2026-12-04: the host, images, files and bookmarks, HTML import, history, prop migration, scrolling a block drag
 
 Review of the push before this one:

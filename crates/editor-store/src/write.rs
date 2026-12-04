@@ -10,7 +10,7 @@ use editor_model::{BlockId, InlineText, Mark, MarkKind, Op, PropValue};
 use loro::{LoroMap, LoroResult, LoroText, LoroTree, TreeParentId};
 
 use crate::convert::{self, ATOM_KEY};
-use crate::read::{Handles, PROP, TUNE, text_of};
+use crate::read::{Handles, TUNE, text_of};
 
 fn parent_of(handles: &HashMap<BlockId, Handles>, parent: Option<BlockId>) -> TreeParentId {
     match parent.and_then(|id| handles.get(&id)) {
@@ -102,9 +102,6 @@ pub fn apply(
             meta.insert("id", block.id.to_string())?;
             meta.insert("kind", block.kind.as_str())?;
             let text = meta.insert_container("text", LoroText::new())?;
-            for (key, value) in &block.props {
-                set(&meta, PROP, key, &Some(value.clone()))?;
-            }
             for (key, value) in &block.tunes {
                 set(&meta, TUNE, key, &Some(value.clone()))?;
             }
@@ -127,11 +124,8 @@ pub fn apply(
                 reshape(&block.text, &kept_text.unwrap_or_default())?;
             }
         }
-        Op::SetProp { id, key, value } => {
-            if let Some(block) = of(id) {
-                set(&block.meta, PROP, key, value)?;
-            }
-        }
+        // Props are written by `migrate::stamp`, at their version.
+        Op::SetProp { .. } => {}
         Op::SetTune { id, key, value } => {
             if let Some(block) = of(id) {
                 set(&block.meta, TUNE, key, value)?;

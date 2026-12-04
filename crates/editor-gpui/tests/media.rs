@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 use common::{blocks, keys, markdown, open, selection, settle};
 use editor_gpui::{
     EditorEvent, EditorView, FileRef, FileSource, Host, HostError, HostTask, ImageLoad,
-    IncomingFile, file_size,
+    IncomingFile, Preset, file_size,
 };
 use editor_model::{BlockId, PropValue, Selection, kinds};
 use ui::{
@@ -241,4 +241,72 @@ fn sizes_read_as_a_person_would_say_them() {
     assert_eq!(file_size(2048), "2.0 KB");
     assert_eq!(file_size(5 << 20), "5.0 MB");
     assert_eq!(file_size(u64::MAX), "17179869184.0 GB");
+}
+
+/// A host that keeps a file only when the test lets it.
+#[derive(Clone, Default)]
+struct Slow(Arc<Mutex<(bool, Option<std::task::Waker>)>>);
+
+impl Slow {
+    fn finish(&self) {
+        let mut slot = self.0.lock().unwrap();
+        slot.0 = true;
+        if let Some(waker) = slot.1.take() {
+            waker.wake();
+        }
+    }
+}
+
+impl Host for Slow {
+    fn store_file(&self, file: IncomingFile) -> HostTask<Result<FileRef, HostError>> {
+        let slot = self.0.clone();
+        let kept =
+            FileRef { src: format!("kept:{}", file.name), name: file.name, size: 1, image: false };
+        Box::pin(std::future::poll_fn(move |cx| {
+            let mut slot = slot.lock().unwrap();
+            if slot.0 {
+                return std::task::Poll::Ready(Ok(kept.clone()));
+            }
+            slot.1 = Some(cx.waker().clone());
+            std::task::Poll::Pending
+        }))
+    }
+}
+
+#[ui::test]
+fn a_file_kept_after_the_editor_stops_taking_files_makes_no_block(cx: &mut TestAppContext) {
+    for preset in [Preset::Compact, Preset::ReadOnly] {
+        let (view, cx) = open(cx, "one\n");
+        let slow = Slow::default();
+        let host: Arc<dyn Host> = Arc::new(slow.clone());
+        let state = view.read_with(cx, |view, _| view.state().clone());
+        state.update(cx, |s, cx| s.set_host(host, cx));
+        let heard: Rc<RefCell<Vec<EditorEvent>>> = Rc::default();
+        let log = heard.clone();
+        let _subscription = cx.update(|_, cx| {
+            cx.subscribe(&state, move |_, event: &EditorEvent, _| {
+                log.borrow_mut().push(event.clone());
+            })
+        });
+        let ids = blocks(&view, cx);
+        let row = view.read_with(cx, |view, _| view.leaf_bounds(ids[0])).unwrap();
+        drop_files(row.center(), &["notes.pdf"], cx);
+        state.update(cx, |s, cx| s.set_preset(preset, cx));
+        settle(cx);
+        heard.borrow_mut().clear();
+        slow.finish();
+        settle(cx);
+        assert_eq!(blocks(&view, cx), ids, "{preset:?}: nothing was made");
+        let unused = FileRef {
+            src: "kept:notes.pdf".into(),
+            name: "notes.pdf".into(),
+            size: 1,
+            image: false,
+        };
+        assert!(heard.borrow().contains(&EditorEvent::FileUnused(unused)), "{preset:?}");
+        // Called directly, it makes nothing either.
+        let file =
+            FileRef { src: "kept:a.pdf".into(), name: "a.pdf".into(), size: 1, image: false };
+        assert_eq!(state.update(cx, |s, cx| s.insert_file(None, &file, cx)), None);
+    }
 }

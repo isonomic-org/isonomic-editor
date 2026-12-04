@@ -43,7 +43,7 @@ impl EditorState {
         place: Option<DropPlace>,
         cx: &mut Context<Self>,
     ) {
-        if self.is_read_only() || !self.preset().has_block_menu() || files.is_empty() {
+        if !self.takes_files() || files.is_empty() {
             return;
         }
         let host = self.host.clone();
@@ -53,7 +53,9 @@ impl EditorState {
             for file in files {
                 let name = file.name.clone();
                 let kept = host.store_file(file).await;
+                // The editor may have changed while the host worked.
                 let done = this.update(cx, |state, cx| match kept {
+                    Ok(file) if !state.takes_files() => cx.emit(EditorEvent::FileUnused(file)),
                     Ok(file) => {
                         if let Some(id) = state.insert_file(place, &file, cx) {
                             place = Some(DropPlace::After(id));
@@ -69,14 +71,24 @@ impl EditorState {
         .detach();
     }
 
+    /// Whether files dropped or pasted become blocks: not when
+    /// read-only, nor under a preset without a block menu.
+    fn takes_files(&self) -> bool {
+        !self.is_read_only() && self.preset().has_block_menu()
+    }
+
     /// Makes an image or file block for a file the host keeps at
-    /// `place`, or at the end. The block is selected.
+    /// `place`, or at the end. The block is selected. `None`, and
+    /// nothing made, when the editor does not take files.
     pub fn insert_file(
         &mut self,
         place: Option<DropPlace>,
         file: &FileRef,
         cx: &mut Context<Self>,
     ) -> Option<BlockId> {
+        if !self.takes_files() {
+            return None;
+        }
         let id = editor_model::IdSource::next_id(self.store.ids());
         let draft = match file.image {
             true => BlockDraft::new(id, kinds::IMAGE).prop("alt", file.name.as_str()),

@@ -37,6 +37,10 @@ pub enum EditorEvent {
     /// The host did not keep a file dropped or pasted; no block was
     /// made for it.
     FileRefused { name: String, error: crate::host::HostError },
+    /// The host kept a file, but by the time it had, the editor had
+    /// turned read-only or to a preset without such blocks; no block
+    /// was made. The host may let go of the file.
+    FileUnused(crate::host::FileRef),
 }
 
 /// Why a paste did not go in whole.
