@@ -77,6 +77,10 @@ impl EditorView {
 
     /// Moves the head one visual line up or down, keeping its column.
     pub(crate) fn move_vertically(&mut self, down: bool, extend: bool, cx: &mut Context<Self>) {
+        // A block selection steps or grows by whole blocks.
+        if self.state.update(cx, |state, cx| state.step_block_selection(down, extend, cx)) {
+            return;
+        }
         let Some(head) = self.state.read(cx).head() else { return };
         let target = {
             let frame = self.frame.borrow();

@@ -316,17 +316,7 @@ impl Render for EditorView {
                     this.edit(cx, |s, cx| s.delete(true, cx))
                 }),
             )
-            .on_action(cx.listener(|this, _: &Cancel, _, cx| {
-                this.edit(cx, |state, cx| {
-                    // Escape closes a menu first, then the search.
-                    if state.insert_menu().is_some() || state.block_menu().is_some() {
-                        state.close_menu(cx);
-                        state.close_block_menu(cx);
-                    } else {
-                        state.end_find(cx);
-                    }
-                })
-            }))
+            .on_action(cx.listener(|this, _: &Cancel, _, cx| this.cancel(cx)))
             .on_action(cx.listener(|this, _: &Find, window, cx| this.open_find(window, cx)))
             .on_action(cx.listener(|this, _: &EditLink, window, cx| this.open_link_bar(window, cx)))
             .on_action(
@@ -344,12 +334,8 @@ impl Render for EditorView {
             .on_action(
                 cx.listener(|this, _: &SelectAll, _, cx| this.edit(cx, |s, cx| s.select_all(cx))),
             )
-            .on_action(cx.listener(|this, _: &MoveLeft, _, cx| {
-                this.edit(cx, |s, cx| s.move_horizontally(false, false, cx))
-            }))
-            .on_action(cx.listener(|this, _: &MoveRight, _, cx| {
-                this.edit(cx, |s, cx| s.move_horizontally(true, false, cx))
-            }))
+            .on_action(cx.listener(|this, _: &MoveLeft, _, cx| this.left_right(false, cx)))
+            .on_action(cx.listener(|this, _: &MoveRight, _, cx| this.left_right(true, cx)))
             .on_action(cx.listener(|this, _: &SelectLeft, _, cx| {
                 this.edit(cx, |s, cx| s.move_horizontally(false, true, cx))
             }))

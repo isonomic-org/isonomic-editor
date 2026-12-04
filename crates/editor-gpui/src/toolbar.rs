@@ -74,6 +74,12 @@ impl EditorView {
             }))
     }
 
+    fn close_toolbar_keys(&self) {
+        let mut frame = self.frame.borrow_mut();
+        frame.palette_open = false;
+        (frame.toolbar_focus, frame.palette_focus) = (None, None);
+    }
+
     /// Where the format toolbar was drawn in the last frame.
     pub fn format_toolbar_bounds(&self) -> Option<Bounds<Pixels>> {
         self.frame.borrow().toolbar
@@ -110,13 +116,13 @@ impl EditorView {
         let state = self.state.read(cx);
         let selection = state.selection().clone();
         let Selection::Text { anchor, head } = selection else {
-            self.frame.borrow_mut().palette_open = false;
+            self.close_toolbar_keys();
             return None;
         };
         let busy = state.insert_menu().is_some() || state.block_menu().is_some();
         if anchor == head || busy || self.dragging || self.linking.is_some() {
-            // The row of colors closes with the toolbar.
-            self.frame.borrow_mut().palette_open = false;
+            // The row of colors, and the keys, go with the toolbar.
+            self.close_toolbar_keys();
             return None;
         }
         let doc = state.snapshot();
@@ -140,7 +146,8 @@ impl EditorView {
             Some(under) if over.y < tall => (Anchor::TopLeft, point(over.x, under.y) + gap),
             _ => (Anchor::BottomLeft, over - gap),
         };
-        let active = cx.theme().list_active;
+        let (active, ring, popover) = (cx.theme().list_active, cx.theme().ring, cx.theme().popover);
+        let focus = self.frame.borrow().toolbar_focus;
         let buttons = FORMAT_BUTTONS.iter().enumerate().map(|(index, (button, label))| {
             let button = *button;
             let on = match button {
@@ -153,6 +160,9 @@ impl EditorView {
                 .px_2()
                 .py_1()
                 .rounded(cx.theme().radius)
+                // The button the keys are on has a ring.
+                .border_1()
+                .border_color(if focus == Some(index) { ring } else { popover })
                 .when(on, |this| this.bg(active))
                 .pressable(true)
                 .when(!on, |this| this.press_tint(cx))

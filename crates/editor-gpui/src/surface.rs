@@ -37,6 +37,10 @@ pub struct Frame {
     /// drawn.
     pub palette_open: bool,
     pub palette: Option<Bounds<Pixels>>,
+    /// The toolbar button, and the swatch of its row of colors, that
+    /// the keys have moved to, while the toolbar has the keys.
+    pub toolbar_focus: Option<usize>,
+    pub palette_focus: Option<usize>,
     /// Where each heading's entry in a table of contents was drawn.
     pub contents: HashMap<BlockId, Bounds<Pixels>>,
 }

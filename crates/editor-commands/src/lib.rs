@@ -7,6 +7,7 @@
 //! an optional [`editor_model::Transaction`]. `None` means the command
 //! does not apply; nothing here mutates a document.
 
+mod blocks;
 mod build;
 mod find;
 mod marks;
@@ -18,6 +19,7 @@ mod rules;
 mod structure;
 mod text;
 
+pub use blocks::{lift_selection, step_blocks};
 pub use build::block_ranges as selection_ranges;
 pub use find::{find_text, replace_matches, replaceable_matches};
 pub use marks::{
