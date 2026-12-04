@@ -264,7 +264,12 @@ impl Render for EditorView {
             decorations.entry(key).or_default().extend(ranges);
         }
         self.drawn.borrow_mut().clear();
-        self.frame.borrow_mut().contents.clear();
+        {
+            let mut frame = self.frame.borrow_mut();
+            frame.contents.clear();
+            frame.language_buttons.clear();
+            frame.language_choices.clear();
+        }
         let rows = Rows {
             frame: self.frame.clone(),
             doc,

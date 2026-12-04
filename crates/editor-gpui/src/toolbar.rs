@@ -119,7 +119,8 @@ impl EditorView {
             self.close_toolbar_keys();
             return None;
         };
-        let busy = state.insert_menu().is_some() || state.block_menu().is_some();
+        let busy =
+            state.insert_menu().is_some() || state.block_menu().is_some() || state.is_read_only();
         if anchor == head || busy || self.dragging || self.linking.is_some() {
             // The row of colors, and the keys, go with the toolbar.
             self.close_toolbar_keys();

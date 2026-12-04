@@ -33,7 +33,7 @@ impl EditorState {
         let props: Props =
             level.map(|level| ("level".to_owned(), PropValue::Int(level))).into_iter().collect();
         let tx = cmd::convert_block(&doc, &self.selection, kind, &props);
-        self.run(tx, cx)
+        self.run(tx.filter(|_| self.preset().offers(kind)), cx)
     }
 }
 

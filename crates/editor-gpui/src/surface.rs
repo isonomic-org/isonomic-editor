@@ -43,6 +43,10 @@ pub struct Frame {
     pub palette_focus: Option<usize>,
     /// Where each heading's entry in a table of contents was drawn.
     pub contents: HashMap<BlockId, Bounds<Pixels>>,
+    /// Where the language button of a code block, and each entry of an
+    /// open list of languages, were drawn.
+    pub language_buttons: HashMap<BlockId, Bounds<Pixels>>,
+    pub language_choices: HashMap<usize, Bounds<Pixels>>,
 }
 
 pub type SharedFrame = Rc<RefCell<Frame>>;

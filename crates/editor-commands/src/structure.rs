@@ -3,7 +3,7 @@
 
 use editor_model::{
     BlockDraft, BlockId, BlockKind, Content, ContentKind, Document, IdSource, InlineText, Intent,
-    Op, PropValue, Props, Selection, Transaction, kinds,
+    Op, PropType, PropValue, Props, Selection, Transaction, kinds,
 };
 
 use crate::build::{Builder, content, delete_range, ordered, targets};
@@ -226,6 +226,32 @@ pub fn toggle_todo(doc: &Document, id: BlockId) -> Option<Transaction> {
     }
     let checked = block.props.get("checked").and_then(PropValue::as_bool).unwrap_or(false);
     let op = Op::SetProp { id, key: "checked".into(), value: Some(PropValue::Bool(!checked)) };
+    Some(Transaction::new(Intent::Command).op(op))
+}
+
+/// Sets a property that a block's type declares, such as a code
+/// block's language. `None` when the block or the property is unknown,
+/// the value is not of the property's type, or the block has it
+/// already. The selection does not move.
+pub fn set_prop(doc: &Document, id: BlockId, key: &str, value: PropValue) -> Option<Transaction> {
+    let block = doc.get(id)?;
+    let schema = doc.registry().get(&block.kind)?;
+    let def = schema.props.iter().find(|def| def.name == key)?;
+    let fits = matches!(
+        (def.ty, &value),
+        (PropType::Any, _)
+            | (PropType::Bool, PropValue::Bool(_))
+            | (PropType::Int, PropValue::Int(_))
+            | (PropType::Float, PropValue::Float(_))
+            | (PropType::Text, PropValue::Text(_))
+            | (PropType::List, PropValue::List(_))
+            | (PropType::Map, PropValue::Map(_))
+    );
+    let current = block.props.get(key).unwrap_or(&def.default);
+    if !fits || *current == value {
+        return None;
+    }
+    let op = Op::SetProp { id, key: key.to_owned(), value: Some(value) };
     Some(Transaction::new(Intent::Command).op(op))
 }
 

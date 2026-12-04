@@ -74,9 +74,10 @@ impl EditorState {
         Ok(state)
     }
 
-    /// Whether this is a preview, which changes nothing.
+    /// Whether this is a preview, or has the read-only preset: either
+    /// way nothing changes it.
     pub fn is_read_only(&self) -> bool {
-        self.read_only
+        self.read_only || self.preset == crate::preset::Preset::ReadOnly
     }
 }
 

@@ -52,9 +52,11 @@ impl EditorState {
     /// Escape: closes a menu, then the search, then lifts a text
     /// selection to the blocks it touches.
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
-        if self.insert_menu().is_some() || self.block_menu().is_some() {
+        let menus = self.insert_menu().is_some() || self.block_menu().is_some();
+        if menus || self.language_picker().is_some() {
             self.close_menu(cx);
             self.close_block_menu(cx);
+            self.close_language_picker(cx);
         } else if self.found().is_some() {
             self.end_find(cx);
         } else if let Some(lifted) = cmd::lift_selection(&self.snapshot(), &self.selection) {

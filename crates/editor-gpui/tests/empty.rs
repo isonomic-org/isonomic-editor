@@ -82,3 +82,32 @@ fn every_empty_text_block_has_a_line_and_a_caret(cx: &mut TestAppContext) {
         assert!(!saved.contains('\u{200B}'), "type {digit}: {saved:?}");
     }
 }
+
+#[ui::test]
+fn an_empty_block_of_any_text_type_says_what_it_is(cx: &mut TestAppContext) {
+    // Headings 1 to 3, to-do, bulleted, numbered, quote. Code draws its
+    // own leaf and says nothing.
+    for digit in 1..=7u8 {
+        let (view, cx) = open(cx, "Above\n\nBelow\n");
+        keys(cx, "document-start end enter");
+        let id = blocks(&view, cx)[1];
+        turn(cx, digit);
+        settle(cx);
+        assert!(width(&view, cx, id) > px(10.), "type {digit}: the hint is drawn");
+        let block =
+            view.read_with(cx, |view, cx| view.state().read(cx).snapshot().get(id).cloned());
+        let hint = editor_gpui::hint_for(&block.expect("the block"));
+        assert!(
+            hint.is_some_and(|hint| hint != editor_gpui::PLACEHOLDER),
+            "type {digit}: {hint:?}"
+        );
+        assert_eq!(
+            markdown(&view, cx).matches(hint.unwrap()).count(),
+            0,
+            "type {digit}: not saved"
+        );
+        keys(cx, "down");
+        settle(cx);
+        assert_eq!(width(&view, cx, id), px(0.), "type {digit}: only with the caret");
+    }
+}

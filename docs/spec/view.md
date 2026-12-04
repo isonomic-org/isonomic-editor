@@ -48,11 +48,11 @@ Up, Down, Home and End aim at a point on the caret's line or the one above or be
 
 ## B11. Chrome
 
-Slash menu (filterable, grouped, extensible); block handle with drag and a block menu (convert to, tunes, duplicate, delete, copy link to block); floating format toolbar on text selection; link editor popover; placeholder text on empty blocks; table grips for rows and columns; mention and page-link pickers fed by `Host`. All of it is built from Isonomic UI components and can be replaced or hidden per preset. The block menu moves with Up and Down and does a row with Enter; Option-F10 (Alt-F10 off macOS) gives the keys to the format toolbar, where Left and Right move, Enter presses and Escape gives them back.
+Slash menu (filterable, grouped, extensible); block handle with drag and a block menu (convert to, tunes, duplicate, delete, copy link to block); floating format toolbar on text selection; link editor popover; placeholder text on empty blocks (the paragraph's invitation, and the name of every other text type, while the caret is in it); a code block's language, from a button above its code; table grips for rows and columns; mention and page-link pickers fed by `Host`. All of it is built from Isonomic UI components and can be replaced or hidden per preset. The block menu moves with Up and Down and does a row with Enter; Option-F10 (Alt-F10 off macOS) gives the keys to the format toolbar, where Left and Right move, Enter presses and Escape gives them back.
 
 A link to a block is `#block-` and its ID in 32 hex digits; a host that has an address for the document puts that before it. Text colors are names the document keeps (`red`, `yellow`, `green`, `blue`, `magenta`, `cyan`), each drawn in the theme's color of that name; a name the view does not know draws as ordinary text and is kept.
 
-**Presets.** `Document` (full page), `Compact` (comments, composers: reduced block set, submit policy, auto-grow), `ReadOnly` (selectable, no editing).
+**Presets.** `Document` (full page), `Compact` (comments, composers: reduced block set, submit policy, auto-grow), `ReadOnly` (selectable, no editing). `EditorState::set_preset` sets one. Compact offers the types in `COMPACT_KINDS` in the insert menu, to the turn-into keys and to input rules (paste keeps the types it brings), shows no block handle or menu, and sets `SubmitPolicy::Submit`. ReadOnly refuses every edit, undo and redo, and shows no handle, menu, format toolbar or language list. A preview stays read-only under any preset.
 
 ## B15. Accessibility and languages
 

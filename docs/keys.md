@@ -60,7 +60,7 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 | Key | What it does |
 |---|---|
 | Escape | Select the blocks the text selection is in (after closing a menu or the search) |
-| Up, Down, with blocks selected | Select the block above or below instead; with Shift, add it |
+| Up, Down, with blocks selected | Select the block above or below instead; with Shift, move the selection's far end: away from where it started it grows, back towards it it shrinks |
 | Command-Enter (Control-Enter off macOS) | Collapse or open the toggle the caret is in |
 | Option-Shift-Up, Option-Shift-Down (Alt off macOS) | Move the selected blocks, with what is nested in them, up or down among their siblings |
 | Command-Option-0 (Control-Alt off macOS) | Turn the selected blocks into text |

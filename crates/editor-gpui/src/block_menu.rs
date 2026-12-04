@@ -125,7 +125,7 @@ impl EditorState {
 
     /// Selects a block and opens its menu at `at`.
     pub fn open_block_menu(&mut self, block: BlockId, at: Point<Pixels>, cx: &mut Context<Self>) {
-        if !self.snapshot().contains(block) {
+        if !self.snapshot().contains(block) || !self.preset().has_block_menu() {
             return;
         }
         self.menu = None;
