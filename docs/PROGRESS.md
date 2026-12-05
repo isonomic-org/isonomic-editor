@@ -9,3 +9,5 @@
 | M4 Extension API | Not started. |
 | M5 Agents and collaboration | Not started. Sync by version and anchors exist in the store. |
 | M6 Hardening | Not started. |
+
+An architecture review of 5 December 2026, with a ranked optimization plan in phases, is in [`architecture.md`](architecture.md). None of its plan is built.
