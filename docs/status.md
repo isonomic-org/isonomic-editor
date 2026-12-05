@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-05: architecture review and optimization plan
+
+- `docs/architecture.md` reviews the model, the store, the commands, the formats and the view at `73fd0e3`: what is built, 18 problems with the lines they come from, 17 changes ranked by impact and effort, and 28 issue-sized items in six phases. No engine code changed, and no specification text changed: the ten places where the two disagree are listed there, each with the side to fix, as items of the plan.
+- Measured on a 16-core Linux machine at 10,000 blocks, release build: a local Enter is 0.13 ms; a remote Enter is 69 ms and undoing an Enter 53 ms, because any tree change from undo, redo or import re-reads the whole document; deleting a selection of every block takes 2.1 s in the command alone, because finding a block among its siblings is a linear scan.
+- Read, not yet reproduced by a test: a block skipped on load leaves the snapshot and the replicated tree counting children differently; remote text-only changes pass no limits; each receiving peer repairs an imported document with its own edits.
+- An independent read checked about 75 of the cited claims against the code: sound, with corrections that are in the document.
+
+**Not done:** the view was not run or profiled; nothing was measured on the Intel Mac; none of the plan is built.
+
 ## 2026-12-04: dragging blocks by the handle, following a link to a block, a Compact paste, the block menu's registry
 
 - Blocks drag by their handle. A press picks up the block, or the block selection it is among; past a quarter of a rem it is a drag, and a line in the theme's primary color shows where it would go: before a row (its top half), after it (its bottom half), or into it as its first children (a row that shows children, or the pointer a level further in than its text). Letting go moves them, with what is nested in them, as one undo step; Escape puts them back; a place inside a dragged block or under a parent that does not take them shows no line. A press without a drag opens the block menu, which used to open on the press. Headless: `editor_commands::DropPlace`, `can_drop`, `move_blocks`.
