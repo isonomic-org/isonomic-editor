@@ -8,4 +8,4 @@
 | M3 Rich blocks | Not started. |
 | M4 Extension API | Not started. |
 | M5 Agents and collaboration | Not started. Sync by version and anchors exist in the store. |
-| M6 Hardening | Not started. |
+| M6 Hardening | Not started. The store's import and open are tested against damaged, stale and malformed bytes; two defects in how limits hold after a remote update are filed (#50, #51). |

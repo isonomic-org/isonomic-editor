@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-06: tests for bytes from outside the store
+
+- New tests, no change in behavior: `editor-store/tests/remote.rs` (truncated and bit-flipped snapshots and updates, version markers that are cut, ahead or stale, an update that arrives before the one it builds on, the same bytes twice, remote structure past the block and depth limits, the normalizer after an import) and `editor-store/tests/malformed.rs` (blocks with no ID, an ID that does not parse, a duplicate ID, no text object, an unknown type; text with unexpected attributes; a document with no block tree). Damaged bytes are refused and leave the store as it was; malformed blocks are left out with their children.
+- Two defects found and filed, not fixed: a remote edit to an existing block is not held to the text, property and mark limits (#50), and a local insert or move after a block that was left out on load lands one place too early in the bytes (#51).
+
 ## 2026-12-06: wording in the documents
 
 - The plan, the formats section and two status headings are reworded. No behavior or format changes, and no milestone changes state.
