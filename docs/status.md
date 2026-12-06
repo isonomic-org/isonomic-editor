@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-06: tests for the canonical JSON reader on hostile input
+
+- `crates/editor-formats/tests/json.rs` and `json_inline.rs` hold the reader to its contract with 22 tests: what is not a document is refused (`Syntax`, `Unsupported`, `TooLarge`, the size limit inclusive and checked before parsing); a block with no usable ID or type refuses the document at any depth; a repeated ID keeps the first block and drops the twin with its children; props, tunes, content, marks, atoms and children of the wrong shape read as none; mark ranges that are reversed, out of range, off a character boundary or of an unknown type are dropped; atoms are read only where a placeholder stands; each limit (blocks, depth, text, runs, props) leaves out the block that passes it and what is under it; nesting far past the limit is refused without a crash. Every document read is checked to be a sound tree that writes and reads back unchanged.
+- No behavior or format changes. Two defects found are open: the reader refuses what the writer wrote once props or blocks nest past about 128 JSON levels (#45), and reading one block with many marks or atoms takes quadratic time well under the size limit (#49).
+
 ## 2026-12-06: wording in the documents
 
 - The plan, the formats section and two status headings are reworded. No behavior or format changes, and no milestone changes state.
