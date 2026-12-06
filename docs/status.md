@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-06: tests for the input rules
+
+- New tests, no change in behavior or format, and no milestone changes state. `editor-blocks/tests/input_rules.rs`: each prefix and what it makes; near misses, with other characters, full-width forms and text before the prefix; the caret anywhere but right after the prefix, a range and a block selection; headings, quotes and code take no rule; a list item turns only into another kind of list item and keeps its children; a rule that makes a heading, code or a divider out of a paragraph with children lifts them out and undo puts them back; a rule is one undo step and redo returns it; a rule that does not fit the limits leaves the text; a prefix before a long text; forty rules in a row; two replicas firing different rules on the same block agree. `editor-gpui/tests/presets.rs`: a Compact editor fires the rules of its types and keeps a heading's or a divider's prefix as text.
+- Found: a to-do turned into another list item by its prefix keeps the `checked` property (issue 44).
+
 ## 2026-12-06: wording in the documents
 
 - The plan, the formats section and two status headings are reworded. No behavior or format changes, and no milestone changes state.

@@ -13,6 +13,9 @@ use editor_commands as cmd;
 use editor_model::*;
 use editor_store::Store;
 
+/// A prefix, the block it makes and a property it sets.
+type Case = (&'static str, &'static str, Option<(&'static str, PropValue)>);
+
 fn kind(s: &Session, index: usize) -> String {
     let doc = s.doc();
     doc.get(doc.flat()[index]).unwrap().kind.as_str().to_owned()
@@ -25,7 +28,7 @@ fn prop(s: &Session, index: usize, key: &str) -> Option<PropValue> {
 
 #[test]
 fn each_trigger_makes_its_block_and_removes_the_prefix() {
-    let cases: [(&str, &str, Option<(&str, PropValue)>); 11] = [
+    let cases: [Case; 11] = [
         ("# ", kinds::HEADING, Some(("level", PropValue::Int(1)))),
         ("## ", kinds::HEADING, Some(("level", PropValue::Int(2)))),
         ("### ", kinds::HEADING, Some(("level", PropValue::Int(3)))),
