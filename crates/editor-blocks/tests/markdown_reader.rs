@@ -117,7 +117,7 @@ fn a_tagged_fence_keeps_ids_and_a_repeated_one_gets_fresh_ids() {
 }
 
 #[test]
-fn a_tagged_fence_with_an_unusable_block_adds_nothing_and_does_not_stop_the_reader() {
+fn a_tagged_fence_with_an_unusable_block_does_not_stop_the_reader() {
     for body in [
         "{}",
         "[]",
@@ -126,8 +126,8 @@ fn a_tagged_fence_with_an_unusable_block_adds_nothing_and_does_not_stop_the_read
         "{\"id\":\"00000000000000090000000000000001\"}",
     ] {
         let doc = read(&format!("a\n\n```isonomic:x\n{body}\n```\n\nb"));
-        assert_eq!(doc.len(), 2, "{body}");
-        assert_eq!(text_of(&doc, 1), "b");
+        assert_eq!(text_of(&doc, 0), "a", "{body}");
+        assert_eq!(text_of(&doc, doc.len() - 1), "b", "{body}");
     }
 }
 

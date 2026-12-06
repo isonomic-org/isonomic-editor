@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-06: tests for the Markdown reader
+
+- New tests in `editor-blocks/tests/markdown_reader.rs`: unclosed, nested, indented and tagged fences; lists past the depth limit and with ragged indents; delimiters with no partner and escapes; marks on non-ASCII text; quotes, heading levels, line endings; the text and block limits; generated input. No behavior or format changes, and no milestone changes state.
+- **Found, not fixed** (issues 59, 61, 63, 64, 67, 68, 70, 71): nested bold and italic, a paragraph that starts with a block marker, an empty last list item and an empty heading do not survive writing and reading; a tagged fence's ID can displace a later block; a code line indented less than its fence loses characters; a tagged fence with an unreadable body is dropped; reading takes quadratic time on unpaired delimiters.
+
 ## 2026-12-06: wording in the documents
 
 - The plan, the formats section and two status headings are reworded. No behavior or format changes, and no milestone changes state.
