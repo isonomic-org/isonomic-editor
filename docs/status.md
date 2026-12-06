@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-06: tests for byte offsets over wide text
+
+- New tests, no change in behavior or format, and no milestone changes state.
+- `editor-store/tests/offsets.rs`: inserting and deleting at every grapheme boundary of text with a combining accent, emoji sequences, flags, CJK and Hangul; marks added and removed over every pair of boundaries; typed text keeping exactly the marks given inside marked wide text; atoms between wide characters; offsets inside a character refused for every text operation with nothing left behind; anchors across local and remote edits; three peers editing at once; code blocks; long text; and a fixed walk of 600 edits, each compared with the model's own rich text.
+- `editor-store/tests/remote_text.rs`: malformed atoms and marks written by another replica degrade to text, and the block still takes edits.
+- `editor-model/tests/inline_offsets.rs`: grapheme and word steps from every byte, slices clamped to characters, edits off a character refused, and runs checked against the characters.
+- **Known gaps:** an offset inside a grapheme but on a character boundary is accepted by the text operations and by anchors (#48); `InlineText::from_runs` overflows on a run length near the largest integer (#57).
+
 ## 2026-12-06: wording in the documents
 
 - The plan, the formats section and two status headings are reworded. No behavior or format changes, and no milestone changes state.
