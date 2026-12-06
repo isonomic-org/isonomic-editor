@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-06: tests for the HTML export
+
+- New tests in `editor-blocks/tests/html_export.rs`: text escaped once in every block type; a link target that cannot leave its attribute; targets with an unsafe scheme dropped with their text kept; the order marks nest in; atoms; heading levels; to-dos; where lists open and close, nested and at the depth limit; blocks with no form of their own; documents with no registry; a repeated export and one after a canonical round trip; large documents. No behavior or format changes, and no milestone changes state.
+- **Found, not fixed:** a heading level below 1 is written as `<h3>` (#43); an atom's label is not written (#46); the children of a paragraph, callout, toggle or unknown block are written inside its `<p>`, which is not valid HTML (#47).
+
 ## 2026-12-06: wording in the documents
 
 - The plan, the formats section and two status headings are reworded. No behavior or format changes, and no milestone changes state.
