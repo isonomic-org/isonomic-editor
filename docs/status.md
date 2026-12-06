@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-06: tests for normalization
+
+- New tests, no behavior or format changes, and no milestone changes state. `editor-commands/tests/normalize.rs` runs the pass on hand-built documents: an empty document, a valid one (no repairs and no ID taken), a document that ends without text, illegal children lifted in order with what they hold, a lift through several parents, unknown types, changes that name missing blocks, a document at its block limit, the deepest allowed block, and 200 seeded trees that must be valid after one pass and unchanged by a second.
+- `editor-blocks/tests/normalization.rs` runs it through the store: an empty store, a valid transaction and a repeated import (no repairs), removing every block, converting a parent with undo, and two replicas that edit concurrently (a child added under a parent that stops taking children, both ending or emptying the document, a removed last block that the other side types in, a move into a removed parent, blocks moved into each other, an update from a replica that makes no repairs). Each pair must settle in a bounded number of exchanges on the same valid document.
+
+**Known defect:** undo and redo do not run normalization, so undoing a new document's first block leaves it empty, and an undo or redo after a merge can put a block under a parent that refuses it (issue #52).
+
 ## 2026-12-06: wording in the documents
 
 - The plan, the formats section and two status headings are reworded. No behavior or format changes, and no milestone changes state.
