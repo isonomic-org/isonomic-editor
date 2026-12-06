@@ -6,7 +6,7 @@
 - **Replicated snapshot**: the store's binary export, lossless with history.
 - **Markdown**: import and export with a defined mapping; blocks with no Markdown form export as fenced blocks tagged with their type so they round-trip.
 - **HTML**: export for publishing and clipboard; import through the allow-list.
-- **Importers**: the reference product's JSON block format at M4, so existing content moves over.
+- **Importers**: a JSON block format at M4, so existing content moves over.
 
 ## B13. Host
 

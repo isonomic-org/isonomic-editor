@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-06: wording in the documents
+
+- The plan, the formats section and two status headings are reworded. No behavior or format changes, and no milestone changes state.
+
 ## 2026-12-04: dragging blocks by the handle, following a link to a block, a Compact paste, the block menu's registry
 
 - Blocks drag by their handle. A press picks up the block, or the block selection it is among; past a quarter of a rem it is a drag, and a line in the theme's primary color shows where it would go: before a row (its top half), after it (its bottom half), or into it as its first children (a row that shows children, or the pointer a level further in than its text). Letting go moves them, with what is nested in them, as one undo step; Escape puts them back; a place inside a dragged block or under a parent that does not take them shows no line. A press without a drag opens the block menu, which used to open on the press. Headless: `editor_commands::DropPlace`, `can_drop`, `move_blocks`.
@@ -24,7 +28,7 @@ Newest first.
 
 **Not built yet:** Compact growing with its text, holding a paste to Compact's types, coloring code by its language. **Not checked:** any of this by hand or on macOS.
 
-## 2026-12-04: review of the toggle and table of contents work
+## 2026-12-04: fixes to toggles and the table of contents
 
 - A collapsed toggle turned into another kind (block menu, undo or a remote change) no longer hides its children. Only a block that is still a toggle hides rows, and after every edit and refresh the view forgets collapsed IDs that are no longer toggles, so one turned back starts open (`editor-gpui/tests/tier_two.rs`).
 - Collapsing a toggle lets go of every selected block it hides, not only when the first one is inside; with none left, the caret goes to the end of the toggle's text.
@@ -35,7 +39,7 @@ Newest first.
 
 ## 2026-12-04: callout, toggle, table of contents, the typed payload, block selections and the keys in the menus
 
-Review of PR #36:
+Fixed:
 - Paste as plain text is tested from the view over several lines: one paragraph a line, nothing read as Markdown or from the payload, one undo step (`editor-gpui/tests/clipboard.rs`).
 - Text in two colors, or colored in part, shows no swatch as on. `editor_commands::selection_value` gives the value all of a selection shares; `EditorView::shared_color` uses it.
 - Highlighting keeps named highlight colors: `editor_commands::toggle_highlight` adds the default color only where there is no highlight, and a second press takes all of them away. Named highlights draw in the theme's light color of that name.
@@ -52,7 +56,7 @@ New:
 
 **Not built yet:** prop migration (it needs the version a block's props were written at, which the model, the store and the JSON do not yet keep), changing a callout's icon from the view, a callout's background around its children, a Compact preset. **Not checked:** any of this by hand or on macOS. The test platform does not report the cursor an element sets, so the pointing hand on the new controls comes from the library's helper and is not asserted.
 
-## 2026-12-04: review of the replace work; text color, copy link, delete to the line's edge
+## 2026-12-04: fixes to replace; text color, copy link, delete to the line's edge
 
 - Replace all reported how many matches there were, not how many it changed. It now counts only the matches it can still replace: `editor_commands::replaceable_matches` says which, and `replace_matches` replaces exactly those (`editor-blocks/tests/replace.rs`, `editor-gpui/tests/replace.rs`).
 - Enter in the replace field is now tested: it replaces the selected match, goes to the next, and keeps the keyboard in the field. `EditorView::focus_replacement` gives the field the keyboard, as a click would.
