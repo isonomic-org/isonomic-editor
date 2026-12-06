@@ -4,6 +4,8 @@
 //! Find and replace at its edges: where matches may start and end,
 //! what a replacement does to marks, lengths, limits and other
 //! replicas.
+// A block with one match is written as a list of one range.
+#![allow(clippy::single_range_in_vec_init)]
 
 mod common;
 
@@ -201,10 +203,10 @@ fn ranges_that_start_inside_a_character_or_run_backwards_are_left_out() {
     let doc = s.doc();
     #[allow(clippy::reversed_empty_ranges)]
     let matches = vec![
-        (id, 2..3),                   // starts inside "é"
-        (id, 4..9),                   // starts inside the emoji
-        (id, 3..5),                   // ends inside it
-        (id, 5..2),                   // backwards
+        (id, 2..3),                       // starts inside "é"
+        (id, 4..9),                       // starts inside the emoji
+        (id, 3..5),                       // ends inside it
+        (id, 5..2),                       // backwards
         (id, usize::MAX - 1..usize::MAX), // far outside
         (id, 8..usize::MAX),
         (id, 0..0),

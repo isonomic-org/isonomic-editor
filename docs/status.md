@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-06: more tests for find and replace
+
+- New tests in `editor-blocks/tests/find_replace.rs`, headless: matches at the edges of a block and never across two; a search that goes on after a start inside a grapheme (accents, flags, joined emoji); case in Greek, full-width and digraph letters; document order through nesting, code and to-dos; a match across marks; deleting inside a mark; replacements longer and shorter in bytes, read back by a second replica; matches named unsorted or twice; ranges inside a character, backwards or far outside; matches from an older document; a replace-all that would pass the text limit of a block changes nothing and leaves history as it was; replace-all on two replicas converges. No product code changes, and no milestone changes state.
+- Three defects found and not fixed here: a word-final sigma is missed when the case differs (#53); the caret can land inside a grapheme when the replacement joins with the text after it (#54); in a code block the caret lands past the replaced text when the replacement holds an atom placeholder character (#55).
+
 ## 2026-12-06: wording in the documents
 
 - The plan, the formats section and two status headings are reworded. No behavior or format changes, and no milestone changes state.
