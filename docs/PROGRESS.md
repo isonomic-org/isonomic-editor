@@ -9,3 +9,5 @@
 | M4 Extension API | Not started. |
 | M5 Agents and collaboration | Not started. Sync by version and anchors exist in the store. |
 | M6 Hardening | Not started. |
+
+Research: a sweep of the editor's features, references, strategies, test plans and reference videos is in `research/editor/` (2026-12-06). It lists 764 features and interactions (343 done, 167 partial, 254 missing) and 1,926 test cases, and changes no code.

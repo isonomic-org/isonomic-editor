@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-06: research sweep, batch 1
+
+- `research/editor/` holds a research sweep of the editor; no engine code changed. It is to be mirrored to the research repository.
+- `features.md` and `features/`: 764 single features and interactions in 22 areas, each with its state in our code: 343 done, 167 partial, 254 missing. `docs/FEATURES.md` stays the list at the specification's grain (101 rows); the sweep splits its rows and adds what the best editors have that the specification does not name.
+- `references.md` and `references/`: for each group of features, the source files in the best editors, 1,234 links, each checked against its project's file tree on the day.
+- `strategy/` and `qa/`: one design strategy and one test plan per area; 1,926 test cases, each marked headless, view or by hand, with edge cases, input methods, collaboration conflicts and budgets.
+- `videos.md`: the public demos to record as references and the clips of our build to record beside them. Recording is for the test machines.
+- `findings.md`: 27 places where code, specification and feature list disagree, or where behavior is undecided. Among them: input rules run on text an input method is still composing; the projection cache of B9 and its counter test do not exist; the keys that move blocks move only the first selected block; props are limited by count (256) where B19 says 64 KiB; the view holds its selection as plain positions where B7 says anchors. None is fixed here.
+- **Names.** Reference lists must name other projects, which rule 13 forbids. They are named only in `research/editor/references.md`, `references/` and `videos.md`; every other file follows the rule. Whether those three stay in this repository is the owner's call.
+- The task named `docs/architecture.md`; there is none, and `docs/spec.md` was used.
+
 ## 2026-12-04: dragging blocks by the handle, following a link to a block, a Compact paste, the block menu's registry
 
 - Blocks drag by their handle. A press picks up the block, or the block selection it is among; past a quarter of a rem it is a drag, and a line in the theme's primary color shows where it would go: before a row (its top half), after it (its bottom half), or into it as its first children (a row that shows children, or the pointer a level further in than its text). Letting go moves them, with what is nested in them, as one undo step; Escape puts them back; a place inside a dragged block or under a parent that does not take them shows no line. A press without a drag opens the block menu, which used to open on the press. Headless: `editor_commands::DropPlace`, `can_drop`, `move_blocks`.
