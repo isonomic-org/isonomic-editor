@@ -50,6 +50,8 @@ pub(crate) struct Projection {
     /// The registry and the store's count of full reads the cache was
     /// made under. A full read makes a new document whose revisions
     /// start again, so nothing kept from before it can be trusted.
+    /// A store swapped in whole through `EditorState::store_mut` is
+    /// told apart only by its registry; swap the state instead.
     lineage: Option<(usize, usize)>,
     /// The document revision the rows were last checked at.
     revision: u64,
