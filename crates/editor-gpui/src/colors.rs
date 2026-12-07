@@ -40,7 +40,7 @@ pub(crate) fn text_color(name: &str, cx: &App) -> Option<Hsla> {
 
 /// The colors highlights draw in: the light theme color of a name the
 /// view knows, and the default one for any other, `default` among them.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Highlights {
     default: Hsla,
     named: [Hsla; TEXT_COLORS.len()],
