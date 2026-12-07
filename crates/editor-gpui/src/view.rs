@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
@@ -22,6 +22,7 @@ use crate::actions::*;
 use crate::blink::Blink;
 use crate::colors::Highlights;
 use crate::find::ReplaceDrawn;
+use crate::projection::{Projection, ProjectionCounts};
 use crate::rows::{Drawn, Rows, SharedKeys};
 use crate::state::EditorState;
 use crate::surface::{Head, SharedFrame, Surface};
@@ -64,6 +65,8 @@ pub struct EditorView {
     /// draws the ones in view.
     pub(crate) list: ListState,
     listed: Rc<Vec<BlockId>>,
+    /// The rows and nodes kept between frames.
+    pub(crate) projection: Rc<RefCell<Projection>>,
     drawn: Drawn,
     /// Set by the surface when the head's row turned out not to be
     /// drawn after all, to try once more on the next frame.
@@ -100,6 +103,7 @@ impl EditorView {
             linking: None,
             list: ListState::new(0, ListAlignment::Top, px(OVERDRAW)),
             listed: Rc::default(),
+            projection: Rc::default(),
             drawn: Drawn::default(),
             reveal_again: Rc::default(),
             estimated: Rc::default(),
@@ -116,6 +120,19 @@ impl EditorView {
     /// How many text leaves the last frame drew.
     pub fn drawn_leaves(&self) -> usize {
         self.frame.borrow().leaves.len()
+    }
+
+    /// How much work frames have done turning the document into rows
+    /// and nodes. For tests.
+    #[doc(hidden)]
+    pub fn projection_counts(&self) -> ProjectionCounts {
+        self.projection.borrow().counts()
+    }
+
+    /// The blocks the last frame listed as rows, in order. For tests.
+    #[doc(hidden)]
+    pub fn listed_rows(&self) -> Vec<BlockId> {
+        self.listed.to_vec()
     }
 
     /// Where a block's text was drawn in the last frame.
@@ -164,7 +181,7 @@ impl EditorView {
     /// blocks between the longest unchanged start and end.
     fn list_rows(&mut self, order: &Rc<Vec<BlockId>>) {
         let old = &self.listed;
-        if **old == **order {
+        if Rc::ptr_eq(old, order) || **old == **order {
             return;
         }
         let start = old.iter().zip(order.iter()).take_while(|(a, b)| a == b).count();
@@ -240,7 +257,7 @@ impl Render for EditorView {
             (state.snapshot(), state.selection().clone())
         };
         let (selection_color, caret_color) = (cx.theme().selection, cx.theme().caret);
-        let order = Rc::new(self.state.read(cx).visible_order(&doc));
+        let order = self.projection.borrow_mut().order(&doc, self.state.read(cx));
         self.list_rows(&order);
         // The head is where the caret goes and what scrolling follows.
         let head = selection.head();
@@ -284,6 +301,7 @@ impl Render for EditorView {
             caret_in: selection.head().filter(|_| selection.is_caret()).map(|head| head.block),
             drawn: self.drawn.clone(),
             numbers: Default::default(),
+            projection: self.projection.clone(),
             menu_for: self.state.read(cx).block_menu().map(|menu| menu.block),
             state: self.state.clone(),
             focus: self.focus.clone(),
