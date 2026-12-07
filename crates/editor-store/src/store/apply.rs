@@ -1,0 +1,151 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A transaction in two steps: staged on a copy of the snapshot, where
+//! the model can still refuse it, then written to the replicated
+//! document.
+
+use std::collections::HashSet;
+
+use editor_model::{ATOM_CHAR, BlockId, Changes, Content, Document, InlineText, Op};
+
+use super::tally::Tally;
+use super::{NORMALIZE_PASSES, Store, StoreError, replication};
+use crate::read;
+use crate::write;
+
+/// One operation the model accepted, with what writing it needs.
+struct Step {
+    op: Op,
+    /// The blocks a removal takes with it.
+    doomed: Vec<BlockId>,
+    /// The text a new block starts with, or keeps after its type
+    /// changed.
+    kept: Option<InlineText>,
+}
+
+/// A transaction and its repairs, accepted by the model and not yet
+/// written.
+pub(super) struct Staged {
+    draft: Document,
+    steps: Vec<Step>,
+    changes: Tally,
+}
+
+impl Staged {
+    pub fn is_empty(&self) -> bool {
+        self.steps.is_empty()
+    }
+
+    pub fn into_changes(self) -> Changes {
+        self.changes.into_changes()
+    }
+
+    fn push(&mut self, op: &Op) -> Result<(), StoreError> {
+        let doomed = match op {
+            Op::RemoveBlock { id } if self.draft.contains(*id) => self.draft.subtree(*id),
+            _ => Vec::new(),
+        };
+        self.draft.apply(op)?;
+        let content = self.draft.get(op.target()).map(|block| &block.content);
+        let (op, kept) = match (op, content) {
+            (Op::InsertBlock { .. } | Op::SetKind { .. }, Some(content)) => {
+                (op.clone(), Some(content.to_inline()))
+            }
+            // Plain text holds no atoms.
+            (Op::ReplaceText { id, range, with }, Some(Content::Plain(_))) => {
+                let text: String = with.text().chars().filter(|ch| *ch != ATOM_CHAR).collect();
+                let with = InlineText::plain(&text);
+                (Op::ReplaceText { id: *id, range: range.clone(), with }, None)
+            }
+            _ => (op.clone(), None),
+        };
+        self.changes.record(&op);
+        self.steps.push(Step { op, doomed, kept });
+        Ok(())
+    }
+}
+
+impl Store {
+    /// Runs `ops`, then the repairs the result calls for, on a copy of
+    /// the snapshot. `changes` is what has changed already. Nothing of
+    /// the store changes, whatever the outcome, except that block IDs
+    /// the repairs drew are spent.
+    pub(super) fn stage(&mut self, ops: &[Op], changes: Changes) -> Result<Staged, StoreError> {
+        let changes = Tally::from(changes);
+        let mut staged = Staged { draft: self.snapshot.clone(), steps: Vec::new(), changes };
+        for op in ops {
+            staged.push(op)?;
+        }
+        let Some(mut normalizer) = self.normalizer.take() else {
+            return Ok(staged);
+        };
+        let mut result = Ok(());
+        'passes: for _ in 0..NORMALIZE_PASSES {
+            let repairs = normalizer(&staged.draft, staged.changes.changes(), &mut self.ids);
+            if repairs.is_empty() {
+                break;
+            }
+            for op in &repairs {
+                result = staged.push(op);
+                if result.is_err() {
+                    break 'passes;
+                }
+            }
+        }
+        self.normalizer = Some(normalizer);
+        result.map(|()| staged)
+    }
+
+    /// Writes what was staged and makes it the snapshot. On an error
+    /// the replicated document holds part of it and the snapshot none;
+    /// the caller puts the two back in line.
+    pub(super) fn write(&mut self, staged: Staged) -> Result<Changes, StoreError> {
+        let Staged { draft, steps, changes } = staged;
+        let mut texts: Vec<BlockId> = Vec::new();
+        let mut listed: HashSet<BlockId> = HashSet::new();
+        for Step { op, doomed, kept } in steps {
+            // The write drops the removed block's own objects.
+            for gone in &doomed {
+                if let Some(block) = self.handles.get(gone) {
+                    self.by_node.remove(&block.node);
+                }
+            }
+            write::apply(&self.tree, &mut self.handles, &op, kept).map_err(replication)?;
+            for gone in doomed {
+                self.handles.remove(&gone);
+            }
+            let id = op.target();
+            match op {
+                Op::InsertBlock { .. } => {
+                    if let Some(block) = self.handles.get(&id) {
+                        self.by_node.insert(block.node, id);
+                    }
+                }
+                Op::ReplaceText { .. } | Op::AddMark { .. } | Op::RemoveMark { .. }
+                    if listed.insert(id) =>
+                {
+                    texts.push(id);
+                }
+                _ => {}
+            }
+        }
+        self.snapshot = draft;
+        // The replicated text decides which marks an edit ends up
+        // with; where it differs from the model's answer, it wins.
+        for id in texts {
+            let (Some(handles), Some(block)) = (self.handles.get(&id), self.snapshot.get(id))
+            else {
+                continue;
+            };
+            if !block.content.has_text() {
+                continue;
+            }
+            let stored = read::text_of(&handles.text);
+            if stored != block.content.to_inline() {
+                self.snapshot.set_text(id, stored)?;
+            }
+        }
+        Ok(changes.into_changes())
+    }
+}

@@ -1,27 +1,29 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::collections::{HashMap, HashSet};
+mod apply;
+mod refresh;
+mod structure;
+mod tally;
+
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use editor_model::{
-    ATOM_CHAR, BlockId, Changes, Content, Document, InlineText, Intent, Limits, ModelError,
-    Normalizer, Op, Position, Registry, Selection, SeqIds, Transaction,
+    BlockId, Changes, Document, Intent, Limits, ModelError, Normalizer, Position, Registry,
+    Selection, SeqIds, Transaction,
 };
 use loro::cursor::Side;
-use loro::event::Diff;
 use loro::{
-    ExpandType, ExportMode, Index, LoroDoc, LoroTree, StyleConfig, StyleConfigMap, Subscription,
-    TreeID, UndoManager, VersionVector,
+    ExpandType, ExportMode, LoroDoc, LoroTree, StyleConfig, StyleConfigMap, Subscription, TreeID,
+    UndoManager, VersionVector,
 };
 
+use self::refresh::Watch;
 use crate::anchor::Anchor;
 use crate::convert::ATOM_KEY;
-use crate::read::{self, Handles};
-use crate::write;
+use crate::read::Handles;
 
 const TREE: &str = "blocks";
 const SYSTEM_ORIGIN: &str = "sys:normalize";
@@ -72,25 +74,14 @@ struct Step {
     after: Option<Selection>,
 }
 
-/// What the replicated document reported as changed while the store
-/// was listening: the blocks, or that the tree's shape changed.
-#[derive(Default)]
-struct Seen {
-    structure: bool,
-    nodes: HashSet<TreeID>,
-}
-
-#[derive(Default)]
-struct Watch {
-    armed: AtomicBool,
-    seen: Mutex<Seen>,
-}
-
 /// One replicated document and its current snapshot.
 pub struct Store {
     watch: Arc<Watch>,
     _subscription: Subscription,
     by_node: HashMap<TreeID, BlockId>,
+    /// The snapshot holds every node of the replicated tree, so a
+    /// place in one is the same place in the other.
+    exact: bool,
     full_reads: usize,
     doc: LoroDoc,
     tree: LoroTree,
@@ -142,29 +133,12 @@ impl Store {
         undo.add_exclude_origin_prefix("sys:");
         let snapshot = Document::with_limits(registry.clone(), limits.clone());
         let watch = Arc::new(Watch::default());
-        let sink = watch.clone();
-        let subscription = doc.subscribe_root(Arc::new(move |event| {
-            if !sink.armed.load(Ordering::Relaxed) {
-                return;
-            }
-            let Ok(mut seen) = sink.seen.lock() else { return };
-            for change in &event.events {
-                let node = change.path.iter().find_map(|(_, index)| match index {
-                    Index::Node(node) => Some(*node),
-                    _ => None,
-                });
-                match node {
-                    Some(node) if !matches!(change.diff, Diff::Tree(_)) => {
-                        seen.nodes.insert(node);
-                    }
-                    _ => seen.structure = true,
-                }
-            }
-        }));
+        let subscription = doc.subscribe_root(watch.listener());
         Self {
             watch,
             _subscription: subscription,
             by_node: HashMap::new(),
+            exact: true,
             full_reads: 0,
             ids: SeqIds::new(doc.peer_id()),
             doc,
@@ -202,6 +176,13 @@ impl Store {
         self.snapshot.clone()
     }
 
+    /// How many times the whole replicated document has been read to
+    /// make the snapshot. Edits, and undo, redo and imports that can be
+    /// followed block by block, do not add to it.
+    pub fn full_reads(&self) -> usize {
+        self.full_reads
+    }
+
     pub fn replica(&self) -> u64 {
         self.doc.peer_id()
     }
@@ -230,24 +211,25 @@ impl Store {
         before: Option<&Selection>,
     ) -> Result<Changes, StoreError> {
         let join = std::mem::take(&mut self.join_next);
-        let mut changes = Changes::default();
-        let mut dirty = false;
-        let mut result = self.apply_ops(&tx.ops, &mut changes, &mut dirty);
-        if result.is_ok() {
-            result = self.normalize(&mut changes, &mut dirty);
+        // The model refuses a transaction before anything is written,
+        // so one that fails leaves nothing in the history that other
+        // replicas receive.
+        let staged = self.stage(&tx.ops, Changes::default())?;
+        if staged.is_empty() {
+            return Ok(staged.into_changes());
         }
-        if let Err(error) = result {
-            if dirty {
+        let changes = match self.write(staged) {
+            Ok(changes) => changes,
+            Err(error) => {
+                // The replication library refused a write part of the
+                // way through: take back what it did accept.
                 self.doc.commit();
                 let _ = self.undo.undo();
                 self.undone.clear();
                 self.rebuild();
+                return Err(error);
             }
-            return Err(error);
-        }
-        if !dirty {
-            return Ok(changes);
-        }
+        };
         self.doc.commit();
         self.undone.clear();
         let after = tx.selection.clone();
@@ -330,14 +312,20 @@ impl Store {
             before != store.doc.oplog_frontiers()
         });
         imported?;
-        let mut dirty = false;
-        self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
-        let repaired = self.normalize(&mut changes, &mut dirty);
-        if dirty {
+        // Repairs are this replica's own writes, kept out of its undo
+        // history. Ones the model refuses are not made at all.
+        if let Ok(staged) = self.stage(&[], changes.clone())
+            && !staged.is_empty()
+        {
+            self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
+            let written = self.write(staged);
             self.doc.commit();
-        }
-        if repaired.is_err() {
-            self.rebuild();
+            match written {
+                Ok(repaired) => changes = repaired,
+                Err(_) => {
+                    self.rebuild();
+                }
+            }
         }
         Ok(changes)
     }
@@ -362,137 +350,5 @@ impl Store {
         };
         let offset = text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte);
         Some(Position { block: anchor.block, offset, affinity: anchor.affinity })
-    }
-
-    fn apply_ops(
-        &mut self,
-        ops: &[Op],
-        changes: &mut Changes,
-        dirty: &mut bool,
-    ) -> Result<(), StoreError> {
-        for op in ops {
-            let doomed = match op {
-                Op::RemoveBlock { id } if self.snapshot.contains(*id) => self.snapshot.subtree(*id),
-                _ => Vec::new(),
-            };
-            let doomed_nodes: Vec<TreeID> = doomed
-                .iter()
-                .filter_map(|id| self.handles.get(id))
-                .map(|block| block.node)
-                .collect();
-            self.snapshot.apply(op)?;
-            let id = op.target();
-            let content = self.snapshot.get(id).map(|block| block.content.clone());
-            let kept = content.as_ref().map(Content::to_inline);
-            let plain;
-            let written = match (op, &content) {
-                (Op::ReplaceText { range, with, .. }, Some(Content::Plain(_))) => {
-                    let text: String = with.text().chars().filter(|ch| *ch != ATOM_CHAR).collect();
-                    plain = Op::ReplaceText {
-                        id,
-                        range: range.clone(),
-                        with: InlineText::plain(&text),
-                    };
-                    &plain
-                }
-                _ => op,
-            };
-            *dirty = true;
-            write::apply(&self.tree, &mut self.handles, written, kept).map_err(replication)?;
-            for gone in doomed {
-                self.handles.remove(&gone);
-            }
-            for node in doomed_nodes {
-                self.by_node.remove(&node);
-            }
-            if let (Op::InsertBlock { .. }, Some(block)) = (op, self.handles.get(&id)) {
-                self.by_node.insert(block.node, id);
-            }
-            if matches!(op, Op::ReplaceText { .. } | Op::AddMark { .. } | Op::RemoveMark { .. })
-                && let (Some(handles), Some(content)) = (self.handles.get(&id), &content)
-            {
-                let stored = read::text_of(&handles.text);
-                if content.has_text() && stored != content.to_inline() {
-                    self.snapshot.set_text(id, stored)?;
-                }
-            }
-            changes.record(op);
-        }
-        Ok(())
-    }
-
-    fn normalize(&mut self, changes: &mut Changes, dirty: &mut bool) -> Result<(), StoreError> {
-        let Some(mut normalizer) = self.normalizer.take() else {
-            return Ok(());
-        };
-        let mut result = Ok(());
-        for _ in 0..NORMALIZE_PASSES {
-            let ops = normalizer(&self.snapshot, changes, &mut self.ids);
-            if ops.is_empty() {
-                break;
-            }
-            result = self.apply_ops(&ops, changes, dirty);
-            if result.is_err() {
-                break;
-            }
-        }
-        self.normalizer = Some(normalizer);
-        result
-    }
-
-    /// How many times the whole document has been re-read. Undo, redo
-    /// and import refresh only the blocks that changed unless the
-    /// tree's shape changed; tests watch this to keep it so.
-    #[doc(hidden)]
-    pub fn full_reads(&self) -> usize {
-        self.full_reads
-    }
-
-    /// Runs `act`, which changes the replicated document from outside
-    /// a transaction, and brings the snapshot up to date. `act`
-    /// returns whether it changed anything.
-    fn observe(&mut self, act: impl FnOnce(&mut Self) -> bool) -> Changes {
-        if let Ok(mut seen) = self.watch.seen.lock() {
-            *seen = Seen::default();
-        }
-        self.watch.armed.store(true, Ordering::Relaxed);
-        let acted = act(self);
-        self.watch.armed.store(false, Ordering::Relaxed);
-        let seen = self.watch.seen.lock().map(|mut seen| std::mem::take(&mut *seen)).ok();
-        let Some(seen) = seen.filter(|seen| !seen.structure) else { return self.rebuild() };
-        if seen.nodes.is_empty() {
-            // Nothing reported: either nothing happened, or the change
-            // was not reported and only a full read is safe.
-            return if acted { self.rebuild() } else { Changes::default() };
-        }
-        let mut changes = Changes::default();
-        for node in seen.nodes {
-            let read = self.by_node.get(&node).and_then(|id| {
-                let block = read::block_of(self.handles.get(id)?, &self.registry)?;
-                Some((*id, block))
-            });
-            let Some((id, (kind, props, tunes, text))) = read else { return self.rebuild() };
-            match self.snapshot.refresh(id, kind, props, tunes, text) {
-                Ok(true) => changes.changed.push(id),
-                Ok(false) => {}
-                Err(_) => return self.rebuild(),
-            }
-        }
-        changes
-    }
-
-    /// Re-reads the replicated document and reports what differs from
-    /// the previous snapshot.
-    fn rebuild(&mut self) -> Changes {
-        let (snapshot, handles) = read::materialize(&self.tree, &self.registry, &self.limits);
-        let changes = read::diff(&self.snapshot, &snapshot);
-        for id in &changes.added {
-            self.ids.observe(*id);
-        }
-        self.snapshot = snapshot;
-        self.by_node = handles.iter().map(|(id, block)| (block.node, *id)).collect();
-        self.handles = handles;
-        self.full_reads += 1;
-        changes
     }
 }

@@ -75,8 +75,20 @@ pub fn block_of(
     Some((kind, props, tunes, text_of(&handles.text)))
 }
 
+/// A block as its tree node holds it now: its ID, type, properties and
+/// tunes, and its text object.
+pub fn node_of(
+    meta: &LoroMap,
+    registry: &Registry,
+) -> Option<(BlockId, BlockKind, Props, Props, LoroText)> {
+    let (id, kind, props, tunes) = fields(meta)?;
+    let kind = kind.map_or_else(|| registry.default_kind(), |kind| BlockKind::new(&kind));
+    Some((id, kind, props, tunes, child_text(meta)?))
+}
+
 /// Reads the whole tree. Nodes that are malformed, duplicated or past
 /// a limit are skipped with everything under them; nothing panics.
+/// The flag returned tells whether every node became a block.
 ///
 /// The library keeps each block's two objects compressed, in the order
 /// of their identifiers, and decodes one the first time it is read. A
@@ -88,7 +100,7 @@ pub fn materialize(
     tree: &LoroTree,
     registry: &Arc<Registry>,
     limits: &Limits,
-) -> (Document, HashMap<BlockId, Handles>) {
+) -> (Document, HashMap<BlockId, Handles>, bool) {
     // Document order: each node with the place of its parent in the list.
     let mut nodes: Vec<(Option<usize>, TreeID)> = Vec::new();
     let roots = tree.children(TreeParentId::Root).unwrap_or_default();
@@ -142,7 +154,8 @@ pub fn materialize(
         placed[place] = Some(id);
         handles.insert(id, Handles { node: *node, meta, text });
     }
-    (doc, handles)
+    let exact = handles.len() == nodes.len();
+    (doc, handles, exact)
 }
 
 /// The places of the items that are there, in the order the library

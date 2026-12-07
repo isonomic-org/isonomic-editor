@@ -1,58 +1,11 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::sync::Arc;
+mod common;
 
+use common::*;
 use editor_model::*;
 use editor_store::Store;
-
-fn registry() -> Arc<Registry> {
-    let mut registry = Registry::new();
-    registry.register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any));
-    registry.register(BlockSchema::new(kinds::CODE, ContentKind::Plain, ChildPolicy::None));
-    registry.register(BlockSchema::new(kinds::DIVIDER, ContentKind::None, ChildPolicy::None));
-    Arc::new(registry)
-}
-
-fn para(id: BlockId, text: &str) -> BlockDraft {
-    BlockDraft::new(id, kinds::PARAGRAPH).text(InlineText::plain(text))
-}
-
-fn tx(ops: Vec<Op>) -> Transaction {
-    Transaction { ops, selection: None, intent: Intent::Command }
-}
-
-fn add(store: &mut Store, parent: Option<BlockId>, index: usize, text: &str) -> BlockId {
-    let id = store.ids().next_id();
-    store.apply(&tx(vec![Op::InsertBlock { parent, index, block: para(id, text) }]), None).unwrap();
-    id
-}
-
-fn replace(id: BlockId, range: std::ops::Range<usize>, text: &str) -> Op {
-    Op::ReplaceText { id, range, with: InlineText::plain(text) }
-}
-
-/// The snapshot must equal what a fresh replica reads from the bytes.
-fn assert_matches_bytes(store: &Store) {
-    let reopened = Store::open(registry(), 99, &store.export_snapshot().unwrap()).unwrap();
-    let (a, b) = (store.snapshot(), reopened.snapshot());
-    assert_eq!(a.flat(), b.flat());
-    for id in a.flat() {
-        assert_eq!(a.get(id), b.get(id), "block {id}");
-        assert_eq!(a.parent(id), b.parent(id));
-    }
-}
-
-fn sync(a: &mut Store, b: &mut Store) {
-    let (to_b, to_a) =
-        (a.export_since(&b.version()).unwrap(), b.export_since(&a.version()).unwrap());
-    b.import(&to_b).unwrap();
-    a.import(&to_a).unwrap();
-}
-
-fn text(store: &Store, id: BlockId) -> String {
-    store.snapshot().get(id).unwrap().content.text().to_owned()
-}
 
 #[test]
 fn every_primitive_matches_the_replicated_bytes() {
@@ -271,14 +224,14 @@ fn text_changes_from_outside_refresh_only_their_blocks() {
     assert_eq!((x.get(a), x.get(b)), (y.get(a), y.get(b)));
     assert_eq!((one.full_reads(), two.full_reads()), base, "no whole-document read was needed");
 
-    // A change to the tree's shape still re-reads everything.
+    // A change to the tree's shape is followed the same way.
     let c = add(&mut one, Some(a), 0, "child");
     one.undo().unwrap();
     assert!(!one.snapshot().contains(c));
-    assert!(one.full_reads() > base.0);
     one.redo().unwrap();
     let changes = two.import(&one.export_since(&two.version()).unwrap()).unwrap();
     assert_eq!(changes.added, [c]);
     assert_matches_bytes(&one);
     assert_matches_bytes(&two);
+    assert_eq!((one.full_reads(), two.full_reads()), base);
 }

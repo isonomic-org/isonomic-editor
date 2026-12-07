@@ -15,6 +15,7 @@ mod ids;
 mod inline;
 mod limits;
 mod marks;
+mod nodes;
 mod ops;
 mod position;
 mod schema;
