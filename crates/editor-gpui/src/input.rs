@@ -21,6 +21,7 @@ impl EditorView {
         &mut self,
         range_utf16: Option<Range<usize>>,
         text: &str,
+        final_text: bool,
         cx: &mut Context<Self>,
     ) -> Option<(BlockId, usize)> {
         self.state.update(cx, |state, cx| {
@@ -37,10 +38,14 @@ impl EditorView {
             if let Some(range) = range {
                 state.select(Selection::range(head.block, range.start, range.end), cx);
             }
-            if !text.is_empty() {
+            if text.is_empty() {
+                if !state.selection().is_caret() {
+                    state.backspace(false, cx);
+                }
+            } else if final_text {
                 state.insert_text(text, cx);
-            } else if !state.selection().is_caret() {
-                state.backspace(false, cx);
+            } else {
+                state.insert_composing(text, cx);
             }
             state.store.join_next(false);
             let caret = state.head()?;
@@ -105,7 +110,7 @@ impl EntityInputHandler for EditorView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.replace(range, text, cx);
+        self.replace(range, text, true, cx);
         self.state.update(cx, |state, _| state.set_composing(None));
     }
 
@@ -117,7 +122,7 @@ impl EntityInputHandler for EditorView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((block, start)) = self.replace(range, new_text, cx) else { return };
+        let Some((block, start)) = self.replace(range, new_text, false, cx) else { return };
         self.state.update(cx, |state, cx| {
             let composing = (!new_text.is_empty()).then(|| (block, start..start + new_text.len()));
             state.set_composing(composing);

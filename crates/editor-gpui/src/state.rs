@@ -230,14 +230,26 @@ impl EditorState {
 
     /// Types text at the selection, then lets an input rule fire.
     pub fn insert_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.insert(text, true, cx);
+    }
+
+    /// Text the platform is still composing: it may change again
+    /// before it is final, so no input rule reads it.
+    pub(crate) fn insert_composing(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.insert(text, false, cx);
+    }
+
+    fn insert(&mut self, text: &str, rules: bool, cx: &mut Context<Self>) {
         let doc = self.snapshot();
         let marks = self.pending.take();
         if !self.run(cmd::insert_text(&doc, &self.selection, text, marks), cx) {
             return;
         }
-        let doc = self.snapshot();
-        let rule = cmd::input_rule(&doc, &self.selection, self.store.ids());
-        self.run(rule.filter(|tx| self.offers_tx(tx)), cx);
+        if rules {
+            let doc = self.snapshot();
+            let rule = cmd::input_rule(&doc, &self.selection, self.store.ids());
+            self.run(rule.filter(|tx| self.offers_tx(tx)), cx);
+        }
         self.open_menu_if_triggered(text, cx);
     }
 

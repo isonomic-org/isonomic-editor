@@ -3,6 +3,7 @@
 
 //! Shared helpers: selection geometry and a sequential op builder.
 
+use std::collections::HashSet;
 use std::ops::Range;
 
 use editor_model::{
@@ -120,7 +121,11 @@ pub fn targets(doc: &Document, selection: &Selection) -> Vec<BlockId> {
     };
     all.sort_by_key(|id| doc.path(*id));
     all.dedup();
-    let keep = |id: &BlockId| !all.iter().any(|other| doc.is_ancestor(*other, *id));
+    let chosen: HashSet<BlockId> = all.iter().copied().collect();
+    let keep = |id: &BlockId| {
+        std::iter::successors(doc.parent(*id), |above| doc.parent(*above))
+            .all(|above| !chosen.contains(&above))
+    };
     all.iter().copied().filter(keep).collect()
 }
 

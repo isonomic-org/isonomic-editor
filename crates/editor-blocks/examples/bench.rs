@@ -51,7 +51,7 @@ fn main() {
 
     let started = Instant::now();
     store.undo().expect("undo");
-    println!("undo a split (re-reads the document): {:?}", started.elapsed());
+    println!("undo a split: {:?}", started.elapsed());
 
     let started = Instant::now();
     store.undo().expect("undo");
@@ -65,6 +65,40 @@ fn main() {
     let started = Instant::now();
     let reopened = Store::open(registry, 2, &bytes).expect("open");
     println!("open: {:?} ({} blocks)", started.elapsed(), reopened.snapshot().len());
+
+    // Structural history and imports follow only the blocks they touch.
+    let reads = store.full_reads();
+    let doc = store.snapshot();
+    let moved = Selection::Blocks(vec![ids[blocks / 4]]);
+    let tx = cmd::move_down(&doc, &moved).expect("move");
+    store.apply(&tx, Some(&moved)).expect("apply");
+    let started = Instant::now();
+    store.undo().expect("undo");
+    println!("undo a move: {:?}", started.elapsed());
+    let started = Instant::now();
+    store.redo().expect("redo");
+    println!("redo a move: {:?}", started.elapsed());
+
+    let mut other = Store::open(standard_registry().into(), 3, &bytes).expect("open");
+    let doc = other.snapshot();
+    let first = Selection::caret(doc.root()[0], 0);
+    let tx = cmd::split_block(&doc, &first, other.ids()).expect("split");
+    other.apply(&tx, Some(&first)).expect("apply");
+    let update = other.export_since(&store.version()).expect("updates");
+    let started = Instant::now();
+    store.import(&update).expect("import");
+    println!("import a remote split: {:?}", started.elapsed());
+
+    let doc = store.snapshot();
+    let all = Selection::Blocks(doc.root().to_vec());
+    let started = Instant::now();
+    let tx = cmd::delete_selection(&doc, &all).expect("delete");
+    store.apply(&tx, None).expect("apply");
+    println!("delete every block: {:?}", started.elapsed());
+    let started = Instant::now();
+    store.undo().expect("undo");
+    println!("undo deleting every block: {:?}", started.elapsed());
+    println!("whole-document reads in the structural steps: {}", store.full_reads() - reads);
 
     let started = Instant::now();
     let json = editor_formats::to_json_string(&store.snapshot());
