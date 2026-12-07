@@ -61,6 +61,12 @@ pub fn input_rule(
     } else {
         build.push(Op::ReplaceText { id, range: 0..prefix.len(), with: InlineText::new() })?;
         build.push(Op::SetKind { id, kind: editor_model::BlockKind::new(kind) })?;
+        // The old type's properties go, as when a block is converted:
+        // a to-do turned into a bulleted item keeps no `checked`.
+        let keep = prop.as_ref().map(|(key, _)| *key);
+        for key in block.props.keys().filter(|key| Some(key.as_str()) != keep) {
+            build.push(Op::SetProp { id, key: key.clone(), value: None })?;
+        }
         if let Some((key, value)) = prop {
             build.push(Op::SetProp { id, key: (*key).into(), value: Some(value.clone()) })?;
         }

@@ -447,3 +447,27 @@ fn a_color_replaces_the_one_before_and_none_takes_it_away() {
     assert_eq!(s.markdown(), "one two\n", "Markdown has no color");
     assert!(cmd::set_color(&s.doc(), &Selection::caret(id, 1), Some("red")).is_none());
 }
+
+#[test]
+fn a_list_rule_leaves_no_property_of_the_old_kind() {
+    for (todo, rule, kind) in [
+        ("[x] ", "- ", kinds::BULLETED),
+        ("[] ", "1. ", kinds::NUMBERED),
+        ("[x] ", "* ", kinds::BULLETED),
+    ] {
+        let mut s = Session::new(1);
+        s.type_text(todo);
+        assert!(s.doc().get(s.block(0)).unwrap().kind.is(kinds::TODO));
+        s.type_text(rule);
+        let doc = s.doc();
+        let block = doc.get(s.block(0)).unwrap();
+        assert!(block.kind.is(kind), "{rule:?} in a to-do");
+        assert_eq!(block.props.get("checked"), None, "a list item has no checked property");
+        // One undo step takes back the rule, property and all.
+        assert!(s.undo());
+        let doc = s.doc();
+        let block = doc.get(s.block(0)).unwrap();
+        assert!(block.kind.is(kinds::TODO));
+        assert!(block.props.contains_key("checked"));
+    }
+}

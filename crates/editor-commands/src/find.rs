@@ -6,8 +6,8 @@
 use std::ops::Range;
 
 use editor_model::{
-    BlockId, Content, Document, InlineText, Intent, Op, Selection, Transaction,
-    is_grapheme_boundary,
+    ATOM_CHAR, BlockId, Content, Document, InlineText, Intent, Op, Selection, Transaction,
+    is_grapheme_boundary, next_grapheme,
 };
 
 /// Every place `query` occurs, in document order, ignoring case. A
@@ -110,10 +110,29 @@ pub fn replace_matches(
     for (id, kept) in replaceable_matches(doc, matches) {
         let Some(block) = doc.get(id) else { continue };
         let Some(last) = kept.last() else { continue };
+        // Plain text keeps no atoms, so neither does what goes into it.
+        let plain;
+        let with = match &block.content {
+            Content::Inline(_) => with,
+            _ => {
+                plain = with.chars().filter(|ch| *ch != ATOM_CHAR).collect::<String>();
+                plain.as_str()
+            }
+        };
         // Where the last replacement ends once every one before it in
         // the block has changed length.
         let grown: isize = kept.iter().map(|r| with.len() as isize - r.len() as isize).sum();
         let end = (last.end as isize + grown) as usize;
+        // The replacement can join with the text after it into one
+        // grapheme; the caret goes past all of it.
+        let mut after = block.content.text().to_owned();
+        for range in kept.iter().rev() {
+            after.replace_range(range.clone(), with);
+        }
+        let end = match is_grapheme_boundary(&after, end) {
+            true => end,
+            false => next_grapheme(&after, end),
+        };
         caret = Some(Selection::caret(id, end));
         // Last first, so the offsets of the ones before stay put.
         for range in kept.into_iter().rev() {
