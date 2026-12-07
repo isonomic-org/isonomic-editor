@@ -229,6 +229,22 @@ impl Store {
         tx: &Transaction,
         before: Option<&Selection>,
     ) -> Result<Changes, StoreError> {
+        self.apply_recorded(tx, before, true)
+    }
+
+    /// Applies a transaction as [`Store::apply`] does, but as no undo
+    /// step: what a new or loaded document starts with, which undo
+    /// must not take away. The redo history is cleared.
+    pub fn apply_unrecorded(&mut self, tx: &Transaction) -> Result<Changes, StoreError> {
+        self.apply_recorded(tx, None, false)
+    }
+
+    fn apply_recorded(
+        &mut self,
+        tx: &Transaction,
+        before: Option<&Selection>,
+        record: bool,
+    ) -> Result<Changes, StoreError> {
         let join = std::mem::take(&mut self.join_next);
         let mut changes = Changes::default();
         let mut dirty = false;
@@ -250,6 +266,11 @@ impl Store {
         }
         self.doc.commit();
         self.undone.clear();
+        if !record {
+            // The commit stays in the replication library's history,
+            // under every step recorded after it, and is never undone.
+            return Ok(changes);
+        }
         let after = tx.selection.clone();
         match self.steps.last_mut() {
             Some(last)
@@ -290,6 +311,7 @@ impl Store {
         let changes = self.observe(|store| {
             (0..step.commits).fold(false, |any, _| store.undo.undo().unwrap_or(false) || any)
         });
+        let changes = self.repair(changes);
         let selection = step.before.clone();
         self.undone.push(step);
         Some(Undone { changes, selection })
@@ -300,6 +322,7 @@ impl Store {
         let changes = self.observe(|store| {
             (0..step.commits).fold(false, |any, _| store.undo.redo().unwrap_or(false) || any)
         });
+        let changes = self.repair(changes);
         let selection = step.after.clone();
         self.steps.push(step);
         Some(Undone { changes, selection })
@@ -324,22 +347,31 @@ impl Store {
     /// Merges bytes from another replica and reports what changed.
     pub fn import(&mut self, bytes: &[u8]) -> Result<Changes, StoreError> {
         let mut imported = Ok(());
-        let mut changes = self.observe(|store| {
+        let changes = self.observe(|store| {
             let before = store.doc.oplog_frontiers();
             imported = store.doc.import(bytes).map(|_| ()).map_err(replication);
             before != store.doc.oplog_frontiers()
         });
         imported?;
+        Ok(self.repair(changes))
+    }
+
+    /// Runs the normalization pass after a change made outside a
+    /// transaction (undo, redo, import), as a commit that is no undo
+    /// step, and adds its repairs to `changes`.
+    fn repair(&mut self, mut changes: Changes) -> Changes {
         let mut dirty = false;
-        self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
         let repaired = self.normalize(&mut changes, &mut dirty);
         if dirty {
+            // Set only when there is a commit to make: an origin left
+            // set would mark the next local change as no undo step.
+            self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
             self.doc.commit();
         }
         if repaired.is_err() {
             self.rebuild();
         }
-        Ok(changes)
+        changes
     }
 
     /// An anchor at a position, or `None` when the block is gone or
