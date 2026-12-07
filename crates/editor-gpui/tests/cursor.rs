@@ -36,3 +36,26 @@ fn text_shows_the_i_beam_and_a_to_do_box_the_hand(cx: &mut TestAppContext) {
     hover(cx, first + point(px(-14.), px(8.)));
     assert_eq!(cursor(cx), CursorStyle::IBeam, "beside a paragraph, which has no box");
 }
+
+#[ui::test]
+fn a_combining_mark_from_outside_moves_the_caret_off_its_grapheme(cx: &mut TestAppContext) {
+    use editor_model::{InlineText, Intent, Op, Selection, Transaction};
+    let (view, cx) = open(cx, "cafe\n");
+    let ids = blocks(&view, cx);
+    let state = view.read_with(cx, |view, _| view.state().clone());
+    state.update(cx, |s, cx| s.select(Selection::caret(ids[0], 4), cx));
+    // An accent arrives right after the caret's letter, as a remote
+    // replica might send; then the caret is between the letter and it.
+    state.update(cx, |s, cx| {
+        let accent =
+            Op::ReplaceText { id: ids[0], range: 4..4, with: InlineText::plain("\u{301}") };
+        let _ = s.store_mut().apply(&Transaction::new(Intent::Command).op(accent), None);
+        s.select(Selection::caret(ids[0], 4), cx);
+        s.refresh(cx);
+    });
+    settle(cx);
+    assert_eq!(state.read_with(cx, |s, _| s.selection().clone()), Selection::caret(ids[0], 3));
+    // Typing there goes before the whole letter, and is not lost.
+    state.update(cx, |s, cx| s.insert_text("x", cx));
+    assert_eq!(state.read_with(cx, |s, _| s.markdown()), "cafxe\u{301}\n");
+}

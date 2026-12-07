@@ -169,12 +169,7 @@ impl InlineText {
     }
 
     pub fn is_boundary(&self, offset: usize) -> bool {
-        if offset > self.text.len() || !self.text.is_char_boundary(offset) {
-            return false;
-        }
-        GraphemeCursor::new(offset, self.text.len(), true)
-            .is_boundary(&self.text, 0)
-            .unwrap_or(false)
+        is_grapheme_boundary(&self.text, offset)
     }
 
     fn check(&self, range: &Range<usize>) -> Result<(), ModelError> {
@@ -246,6 +241,25 @@ fn floor_boundary(text: &str, mut offset: usize) -> usize {
         offset -= 1;
     }
     offset
+}
+
+/// Whether `offset` is in `text` and between two graphemes, or at
+/// either end.
+pub fn is_grapheme_boundary(text: &str, offset: usize) -> bool {
+    if offset > text.len() || !text.is_char_boundary(offset) {
+        return false;
+    }
+    GraphemeCursor::new(offset, text.len(), true).is_boundary(text, 0).unwrap_or(false)
+}
+
+/// `offset` itself when it is a grapheme boundary in `text`, else the
+/// boundary before it; past the end, the end.
+pub fn grapheme_floor(text: &str, offset: usize) -> usize {
+    let offset = floor_boundary(text, offset.min(text.len()));
+    match is_grapheme_boundary(text, offset) {
+        true => offset,
+        false => prev_grapheme(text, offset),
+    }
 }
 
 /// The grapheme boundary before `offset`, or 0.

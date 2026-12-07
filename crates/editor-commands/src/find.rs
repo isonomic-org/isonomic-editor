@@ -6,8 +6,8 @@
 use std::ops::Range;
 
 use editor_model::{
-    BlockId, Content, Document, InlineText, Intent, Op, Selection, Transaction, next_grapheme,
-    prev_grapheme,
+    BlockId, Content, Document, InlineText, Intent, Op, Selection, Transaction,
+    is_grapheme_boundary,
 };
 
 /// Every place `query` occurs, in document order, ignoring case. A
@@ -35,7 +35,7 @@ fn next_match(text: &str, from: usize, needle: &[char]) -> Option<Range<usize>> 
     text.get(from..)?.char_indices().find_map(|(at, _)| {
         let start = from + at;
         let end = match_at(text, start, needle)?;
-        (is_boundary(text, start) && is_boundary(text, end)).then_some(start..end)
+        (is_grapheme_boundary(text, start) && is_grapheme_boundary(text, end)).then_some(start..end)
     })
 }
 
@@ -55,12 +55,6 @@ fn match_at(text: &str, start: usize, needle: &[char]) -> Option<usize> {
         }
     }
     None
-}
-
-fn is_boundary(text: &str, offset: usize) -> bool {
-    offset == 0
-        || offset == text.len()
-        || next_grapheme(text, prev_grapheme(text, offset)) == offset
 }
 
 /// The matches [`replace_matches`] would replace, by block in the
@@ -88,8 +82,8 @@ pub fn replaceable_matches(
         for range in ranges {
             let fits = range.start < range.end
                 && range.end <= text.len()
-                && is_boundary(text, range.start)
-                && is_boundary(text, range.end);
+                && is_grapheme_boundary(text, range.start)
+                && is_grapheme_boundary(text, range.end);
             if fits && kept.last().is_none_or(|last| last.end <= range.start) {
                 kept.push(range);
             }

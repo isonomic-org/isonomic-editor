@@ -171,9 +171,19 @@ impl EditorState {
     }
 
     /// Puts the selection back on existing text if a change removed
-    /// what it pointed at.
+    /// what it pointed at, and on grapheme boundaries.
     fn settle(&mut self) {
         let doc = self.snapshot();
+        // A change can leave an offset inside a grapheme, as when a
+        // combining mark arrives after it, or past the end: it moves
+        // back to the boundary before it.
+        if let Selection::Text { anchor, head } = &mut self.selection {
+            for at in [anchor, head] {
+                if let Some(block) = doc.get(at.block).filter(|b| b.content.has_text()) {
+                    at.offset = editor_model::grapheme_floor(block.content.text(), at.offset);
+                }
+            }
+        }
         let ok = match &self.selection {
             Selection::Text { anchor, head } => {
                 Self::valid(&doc, anchor) && Self::valid(&doc, head)
