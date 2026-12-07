@@ -116,9 +116,9 @@ impl Rows {
 
     /// The node for a block, from earlier frames when nothing it is
     /// made from changed.
-    fn node(&self, block: &Block) -> Rc<BlockNode> {
+    fn node(&self, block: &Block, hint: Option<&'static str>) -> Rc<BlockNode> {
         let key = self.keys.borrow_mut().of(block.id);
-        let (number, hint) = (self.number(block.id), self.hint(block));
+        let number = self.number(block.id);
         self.projection.borrow_mut().node(&self.doc, block, key, number, self.highlight, hint)
     }
 
@@ -138,14 +138,14 @@ impl Rows {
         let Some((id, block)) = block else { return div().into_any_element() };
         let key = self.keys.borrow_mut().of(id);
         self.drawn.borrow_mut().insert(ix, (key, id));
-        let node = self.node(block);
         let hint = self.hint(block);
+        let node = self.node(block, hint);
         // Spacing depends on what comes before, so build that too.
         let before = ix
             .checked_sub(1)
             .and_then(|at| self.order.get(at))
             .and_then(|id| self.doc.get(*id))
-            .map(|block| self.node(block));
+            .map(|block| self.node(block, self.hint(block)));
         let last = ix + 1 == self.order.len();
         let flow = match &before {
             Some(before) => FlowPosition::at(&[before, &node], 1, last),

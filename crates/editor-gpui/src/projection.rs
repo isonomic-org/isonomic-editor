@@ -10,7 +10,8 @@
 //! are the same. The rows are reused whole while no block was added,
 //! removed or moved since they were listed; otherwise they are listed
 //! again, reusing the rows under every block whose revision is the
-//! same.
+//! same. A change from outside the state, or a full read of the
+//! store, starts both again.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -50,13 +51,12 @@ pub(crate) struct Projection {
     /// The registry and the store's count of full reads the cache was
     /// made under. A full read makes a new document whose revisions
     /// start again, so nothing kept from before it can be trusted.
-    /// A store swapped in whole through `EditorState::store_mut` is
-    /// told apart only by its registry; swap the state instead.
-    lineage: Option<(usize, usize)>,
+    /// The state's count of changes made from outside it is part of
+    /// it too: such a change may have swapped in another store whose
+    /// revisions happen to match these.
+    lineage: Option<(usize, usize, u64)>,
     /// The document revision the rows were last checked at.
     revision: u64,
-    /// The state's count of changes made from outside it, as of then.
-    outside: u64,
     collapsed: HashSet<BlockId>,
     order: Option<Rc<Vec<BlockId>>>,
     /// The rows under a block with children, itself first, and the
@@ -75,7 +75,8 @@ impl Projection {
     /// inside a collapsed toggle. The same as
     /// [`EditorState::visible_order`].
     pub(crate) fn order(&mut self, doc: &Document, state: &EditorState) -> Rc<Vec<BlockId>> {
-        let lineage = (Arc::as_ptr(doc.registry()) as *const () as usize, state.store.full_reads());
+        let registry = Arc::as_ptr(doc.registry()) as *const () as usize;
+        let lineage = (registry, state.store.full_reads(), state.outside);
         if self.lineage != Some(lineage) || doc.revision() < self.revision {
             *self = Self { lineage: Some(lineage), counts: self.counts, ..Self::default() };
         }
@@ -84,8 +85,8 @@ impl Projection {
             self.subtrees.clear();
             self.order = None;
         }
-        let moved = state.outside != self.outside || state.shape_at > self.revision;
-        (self.revision, self.outside) = (doc.revision(), state.outside);
+        let moved = state.shape_at > self.revision;
+        self.revision = doc.revision();
         match &self.order {
             Some(order) if !moved => order.clone(),
             _ => {
