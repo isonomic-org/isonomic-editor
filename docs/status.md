@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-07: undo keeps the document valid, offsets stay on graphemes
+
+- Undo and redo end with the normalization pass, as a transaction and an import do; the repairs are no undo step. Undoing a new document's first block leaves a block to type in, and an undo or redo after a merge no longer puts a block under a parent that refuses it; it is lifted out (issue #52). What a new, read or previewed document starts with is applied with `Store::apply_unrecorded`, so undo no longer empties it.
+- Fixed: after an import that needed no repair, the next local change was not its own undo step, and undo took back the step before it. The repair origin is now set only when a repair is committed.
+- Text operations refuse a range with an end inside a grapheme (a letter and its combining mark, an emoji sequence, a flag, CR LF), and `Store::anchor` gives no anchor there (issue #48). `editor_model::is_grapheme_boundary` and `grapheme_floor` are new. A caret that a change leaves inside a grapheme, as when a combining mark arrives after it from another replica, or past the end of its text, moves back to the boundary before it instead of to the start of the document.
+- Replacing puts the caret past a grapheme the replacement joins with the text after it into (issue #54), and in a code block counts no atom placeholders, which plain text drops (issue #55). An input rule that turns a to-do into another list item clears its `checked` property in the same undo step (issue #44).
+- Frames start the projection again after any change from outside the state, so a store swapped in whole through `store_mut` whose revisions happen to match is not drawn from kept nodes.
+- New tests: `editor-blocks/tests/undo.rs`, `editor-store/tests/mid_grapheme.rs`, new cases in `editor-blocks/tests/{replace,editing}.rs`, `editor-gpui/tests/{open,cursor}.rs`, and in `editor-gpui/tests/projection.rs` blocks moved by dragging (in the seeded sequence and between parents) and a swapped store. The specification (B5, B8, offsets) now says undo and redo normalize, starting content is no undo step, and what happens to an offset inside a grapheme.
+
+**Not fixed yet:** the other open defects in the store (#50, #51), find (#53), inline text (#57) and the formats (#43, #45 to #47, #49, #59, #61, #63, #64, #67, #68, #70, #71). **Not built yet:** scrolling while a block drag is held. **Not checked:** on macOS.
+
 ## 2026-12-07: frames keep rows and block nodes
 
 - A frame no longer lists every block from the document, nor builds again the node of each row it draws (`editor-gpui/src/projection.rs`). Each block's node is kept by its ID and revision, with its leaf key, its number in a run, its hint and the highlight colors; the rows in document order are reused while no change made here added, removed or moved a block, and after one are listed again reusing the rows under every block whose revision is unchanged. A change from outside the state, or a toggle collapsing or opening, lists the rows again; a full re-read of the store empties both. What is drawn does not change.
