@@ -19,14 +19,19 @@ use ui::{AppContext as _, Bounds, HeadlessAppContext, WindowBounds, WindowOption
 
 const FRAMES: usize = 200;
 
-/// Sections of a heading and nine items, each item holding a nested one.
+/// Sections of a heading and items, each item holding a nested one.
 fn document(blocks: usize) -> String {
     let mut out = String::new();
-    for index in 0..blocks / 2 {
-        match index % 10 {
-            0 => out.push_str(&format!("## Section {}\n\n- start\n  - nested\n\n", index / 10)),
-            _ => out.push_str(&format!("- item {index} with **bold**\n  - nested {index}\n")),
+    let (mut made, mut index) = (0, 0);
+    while made < blocks {
+        if index % 10 == 0 || made + 1 == blocks {
+            out.push_str(&format!("## Section {index}\n\n"));
+            made += 1;
+        } else {
+            out.push_str(&format!("- item {index} with **bold**\n  - nested {index}\n\n"));
+            made += 2;
         }
+        index += 1;
     }
     out
 }
