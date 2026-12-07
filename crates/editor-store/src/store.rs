@@ -218,13 +218,17 @@ impl Store {
         if staged.is_empty() {
             return Ok(staged.into_changes());
         }
+        let version = self.doc.oplog_vv();
         let changes = match self.write(staged) {
             Ok(changes) => changes,
             Err(error) => {
                 // The replication library refused a write part of the
-                // way through: take back what it did accept.
+                // way through: take back what it did accept, and only
+                // that, so the last step stays when nothing was written.
                 self.doc.commit();
-                let _ = self.undo.undo();
+                if self.doc.oplog_vv() != version {
+                    let _ = self.undo.undo();
+                }
                 self.undone.clear();
                 self.rebuild();
                 return Err(error);

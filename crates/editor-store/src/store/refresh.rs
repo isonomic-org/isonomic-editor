@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use editor_model::Changes;
+use editor_model::{Changes, ModelError};
 use loro::event::{Diff, DiffEvent};
 use loro::{Index, TreeDiffItem, TreeID};
 
@@ -114,8 +114,12 @@ impl Store {
             };
             let (kind, props, tunes, text) =
                 read::block_of(self.handles.get(&id)?, &self.registry)?;
-            if self.snapshot.refresh(id, kind, props, tunes, text).ok()? {
-                changes.changed(id);
+            match self.snapshot.refresh(id, kind, props, tunes, text) {
+                Ok(true) => changes.changed(id),
+                Ok(false) => {}
+                // Past a limit, the block keeps what it had.
+                Err(ModelError::Limit(_)) => {}
+                Err(_) => return None,
             }
         }
         Some(changes.into_changes())
@@ -125,7 +129,7 @@ impl Store {
     /// the previous snapshot.
     pub(super) fn rebuild(&mut self) -> Changes {
         let (snapshot, handles, exact) =
-            read::materialize(&self.tree, &self.registry, &self.limits);
+            read::materialize(&self.tree, &self.registry, &self.limits, Some(&self.snapshot));
         let changes = read::diff(&self.snapshot, &snapshot);
         for id in &changes.added {
             self.ids.observe(*id);

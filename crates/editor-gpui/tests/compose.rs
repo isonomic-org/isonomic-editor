@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Text the platform is composing is not final: input rules wait for
-//! it. And the keys that move a block move every selected block.
+//! it, and so does the insert menu. And the keys that move a block move every selected block.
 
 extern crate ui as gpui;
 
@@ -43,6 +43,25 @@ fn input_rules_wait_for_the_end_of_a_composition(cx: &mut TestAppContext) {
     });
     settle(cx);
     assert_eq!(markdown(&view, cx), "ab\n\n\u{3042}\n\n- item\n");
+}
+
+#[ui::test]
+fn a_composed_slash_opens_no_menu_until_it_is_final(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "ab");
+    keys(cx, "document-end enter");
+    let menu = |view: &ui::Entity<EditorView>, cx: &mut ui::VisualTestContext| {
+        view.read_with(cx, |view, cx| view.state().read(cx).insert_menu().is_some())
+    };
+    view.update_in(cx, |view: &mut EditorView, window, cx| {
+        view.replace_and_mark_text_in_range(None, "/", None, window, cx);
+    });
+    settle(cx);
+    assert!(!menu(&view, cx));
+    view.update_in(cx, |view: &mut EditorView, window, cx| {
+        view.replace_text_in_range(None, "/", window, cx);
+    });
+    settle(cx);
+    assert!(menu(&view, cx));
 }
 
 #[ui::test]

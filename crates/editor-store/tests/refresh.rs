@@ -155,8 +155,12 @@ fn remote_text_past_a_limit_degrades() {
     big.apply(&tx(vec![replace(a, 5..5, &"x".repeat(40))]), None).unwrap();
     small.import(&big.export_since(&small.version()).unwrap()).unwrap();
     let doc = small.snapshot();
-    assert!(doc.get(a).is_none_or(|block| block.content.text().len() <= 16));
+    // The change is refused: the block stays where it was, with the
+    // text it had.
+    assert_eq!(doc.flat(), vec![a, b]);
+    assert_eq!(doc.get(a).unwrap().content.text(), "short");
     assert_eq!(doc.get(b).unwrap().content.text(), "keeper");
+    let reads = small.full_reads();
 
     // Too many runs of marks, and too many properties.
     let marks = (0..6).map(|at| Op::AddMark { id: b, range: at..at + 1, mark: Mark::Bold });
@@ -182,6 +186,7 @@ fn remote_text_past_a_limit_degrades() {
     let c = add(&mut big, None, 2, "after");
     small.import(&big.export_since(&small.version()).unwrap()).unwrap();
     assert_eq!(text(&small, c), "after");
+    assert_eq!(small.full_reads(), reads, "a refused change costs no whole-document read");
     small.apply(&tx(vec![replace(c, 5..5, "!")]), None).unwrap();
     assert_eq!(text(&small, c), "after!");
 }

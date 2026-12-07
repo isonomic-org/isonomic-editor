@@ -88,7 +88,8 @@ pub fn node_of(
 
 /// Reads the whole tree. Nodes that are malformed, duplicated or past
 /// a limit are skipped with everything under them; nothing panics.
-/// The flag returned tells whether every node became a block.
+/// A block past a limit that `previous` holds keeps what it had there
+/// instead. The flag returned tells whether every node became a block.
 ///
 /// The library keeps each block's two objects compressed, in the order
 /// of their identifiers, and decodes one the first time it is read. A
@@ -100,6 +101,7 @@ pub fn materialize(
     tree: &LoroTree,
     registry: &Arc<Registry>,
     limits: &Limits,
+    previous: Option<&Document>,
 ) -> (Document, HashMap<BlockId, Handles>, bool) {
     // Document order: each node with the place of its parent in the list.
     let mut nodes: Vec<(Option<usize>, TreeID)> = Vec::new();
@@ -149,7 +151,18 @@ pub fn materialize(
         let draft = BlockDraft { id, kind: BlockKind::new(&kind), props, tunes, text: inline };
         let index = doc.children(parent).len();
         if doc.apply(&Op::InsertBlock { parent, index, block: draft }).is_err() {
-            continue;
+            // A block the previous snapshot had keeps what it had there.
+            let Some(old) = previous.and_then(|previous| previous.get(id)) else { continue };
+            let draft = BlockDraft {
+                id,
+                kind: old.kind.clone(),
+                props: old.props.clone(),
+                tunes: old.tunes.clone(),
+                text: old.content.to_inline(),
+            };
+            if doc.apply(&Op::InsertBlock { parent, index, block: draft }).is_err() {
+                continue;
+            }
         }
         placed[place] = Some(id);
         handles.insert(id, Handles { node: *node, meta, text });
