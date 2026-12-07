@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-07: store correctness
+
+- Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.
+- A transaction the store refuses (over a limit, or failing to apply) leaves nothing in the replica's history: it is staged and only committed once it is accepted, so undo, export and sync never see it.
+- Limits now hold on a remote change that only edits text: a remote change that would take a block's text, runs of marks or properties past a limit is not taken in and the block keeps what it had, and the replica goes on taking later changes.
+- The move-up and move-down keys move every selected block, keeping their order, as one undo step. A block at the edge stays, and so does one held back by a selected neighbour that stayed. They used to move only the first.
+- Input rules wait while the platform is composing text: a composition that looks like `- ` or `# ` does not turn the block into a list or heading; the text committed at the end does fire a rule. The specification now says so (view, IME).
+- The benchmark (`cargo run --release -p editor-blocks --example bench -- 10000`) times undo and redo of a move, importing a remote split, deleting every block and its undo, and prints how many whole-document reads those steps needed (none). At 10,000 blocks on the Linux machine: undo a move 0.8 ms, import a remote split 32 ms, delete every block 157 ms, undo it 534 ms.
+- New tests: `editor-store/tests/refresh.rs` (block-by-block undo, redo and import, refused transactions, limits on remote text), a case in `editor-blocks/tests/block_selection.rs`, and `editor-gpui/tests/compose.rs` (composition and the move keys).
+
 ## 2026-12-06: tests for normalization
 
 - New tests, no behavior or format changes, and no milestone changes state. `editor-commands/tests/normalize.rs` runs the pass on hand-built documents: an empty document, a valid one (no repairs and no ID taken), a document that ends without text, illegal children lifted in order with what they hold, a lift through several parents, unknown types, changes that name missing blocks, a document at its block limit, the deepest allowed block, and 200 seeded trees that must be valid after one pass and unchanged by a second.
