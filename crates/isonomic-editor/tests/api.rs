@@ -100,6 +100,52 @@ fn commands_edit_undo_and_report(cx: &mut TestAppContext) {
     assert_eq!(md(&a, cx), "**hello**\n\nworl\n");
 }
 
+#[ui::test]
+fn replace_text_keeps_the_caret_on_its_text(cx: &mut TestAppContext) {
+    setup(cx);
+    let a = cx.update(|cx| Editor::from_markdown("world\n", Options::new(1), cx));
+    let id = cx.read(|cx| a.document(cx)).flat()[0];
+    let (heard, _s) = listen(&a, cx);
+    cx.update(|cx| {
+        a.select(Selection::caret(id, 3), cx);
+        a.run(Command::ReplaceText { block: id, range: 0..0, with: "hello ".into() }, cx);
+    });
+    assert_eq!(md(&a, cx), "hello world\n");
+    assert_eq!(cx.read(|cx| a.selection(cx)), Selection::caret(id, 9), "still after \"wor\"");
+    assert_eq!(heard.borrow().last(), Some(&Change::Edited));
+    // A person typing at the caret goes on where they were.
+    cx.update(|cx| a.run(Command::InsertText("-".into()), cx));
+    assert_eq!(md(&a, cx), "hello wor-ld\n");
+    cx.update(|cx| a.run(Command::Undo, cx));
+    cx.update(|cx| a.run(Command::Undo, cx));
+    assert_eq!(md(&a, cx), "world\n", "the replacement was one undo step");
+
+    // Ranges off the text or inside a character do nothing.
+    let a = cx.update(|cx| Editor::from_markdown("é\n", Options::new(1), cx));
+    let id = cx.read(|cx| a.document(cx)).flat()[0];
+    let (heard, _s) = listen(&a, cx);
+    cx.update(|cx| {
+        // The last range ends before it starts.
+        for range in [1..1, 0..9, std::ops::Range { start: 2, end: 1 }] {
+            a.run(Command::ReplaceText { block: id, range, with: "x".into() }, cx);
+        }
+        a.run(Command::ReplaceText { block: id, range: 0..0, with: String::new() }, cx);
+        // Over the text limit of a block, the store refuses it.
+        let with = "x".repeat((1 << 20) + 1);
+        a.run(Command::ReplaceText { block: id, range: 0..0, with }, cx);
+    });
+    assert_eq!(md(&a, cx), "é\n");
+    assert!(heard.borrow().is_empty());
+    assert!(!cx.read(|cx| a.can_undo(cx)));
+
+    // A read-only editor refuses it.
+    cx.update(|cx| {
+        a.set_read_only(true, cx);
+        a.run(Command::ReplaceText { block: id, range: 0..2, with: "e".into() }, cx);
+    });
+    assert_eq!(md(&a, cx), "é\n");
+}
+
 /// Two replicas, each forwarding what it edits to the other.
 fn pair(cx: &mut TestAppContext) -> (Editor, Editor, Vec<Subscription>) {
     let a = cx.update(|cx| Editor::from_markdown("shared\n", Options::new(1), cx));

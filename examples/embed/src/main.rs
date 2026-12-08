@@ -14,6 +14,13 @@ use isonomic_editor::ui::{
     self, AppContext as _, Bounds, WindowBounds, WindowOptions, assets::Assets, px, size,
 };
 
+/// The window's size when it opens, in logical pixels. This is the
+/// host's choice of a window, which the person then resizes, not a
+/// size the view draws with, so it is no theme token; what the editor
+/// draws takes its sizes from the theme.
+const START_WIDTH: f32 = 1200.;
+const START_HEIGHT: f32 = 760.;
+
 fn main() {
     let path = std::env::args_os()
         .nth(1)
@@ -22,7 +29,7 @@ fn main() {
     ui::application().with_assets(Assets).run(move |cx| {
         isonomic_editor::init(cx);
         cx.activate(true);
-        let bounds = Bounds::centered(None, size(px(1200.), px(760.)), cx);
+        let bounds = Bounds::centered(None, size(px(START_WIDTH), px(START_HEIGHT)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             ..Default::default()

@@ -1,7 +1,12 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use editor_model::{BlockId, MarkKind};
+use std::ops::Range;
+
+use editor_model::{
+    ATOM_CHAR, BlockId, Document, InlineText, Intent, MarkKind, Op, Transaction,
+    is_grapheme_boundary,
+};
 
 /// A mark [`Command::ToggleMark`] sets or clears on the selection, or
 /// on the next characters typed at a caret.
@@ -50,7 +55,39 @@ pub enum Command {
     ToggleMark(Mark),
     /// Checks or unchecks a to-do.
     ToggleTodo(BlockId),
+    /// Replaces `range` of a block's text, in UTF-8 bytes, with plain
+    /// `with`, as an app filling in text would; an empty range inserts.
+    /// The selection stays on the text it was on: text put in before
+    /// the caret, or right at it, moves it on. Nothing happens when the
+    /// block holds no text, or an end of the range is past the text or
+    /// inside a character.
+    ReplaceText {
+        block: BlockId,
+        range: Range<usize>,
+        with: String,
+    },
     Undo,
     Redo,
     SelectAll,
+}
+
+/// The transaction [`Command::ReplaceText`] applies, or `None` when it
+/// would do nothing.
+pub(crate) fn replace_text(
+    doc: &Document,
+    block: BlockId,
+    range: Range<usize>,
+    with: &str,
+) -> Option<Transaction> {
+    let text = doc.get(block).filter(|block| block.content.has_text())?.content.text();
+    let fits = range.start <= range.end
+        && is_grapheme_boundary(text, range.start)
+        && is_grapheme_boundary(text, range.end);
+    // Atoms are not text an app can type; plain text keeps none.
+    let with: String = with.chars().filter(|ch| *ch != ATOM_CHAR).collect();
+    if !fits || (range.is_empty() && with.is_empty()) {
+        return None;
+    }
+    let op = Op::ReplaceText { id: block, range, with: InlineText::plain(&with) };
+    Some(Transaction::new(Intent::Command).op(op))
 }

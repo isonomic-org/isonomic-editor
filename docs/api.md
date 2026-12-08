@@ -141,7 +141,7 @@ Undo is local: undoing in one replica takes back only that replica's edits, and 
 | Change | When |
 |---|---|
 | `Edited` | The document changed here: typing, a command, undo or redo. Forward this one. |
-| `Merged` | `apply_update` merged updates from another replica. |
+| `Merged` | `apply_update` merged updates from another replica. Sent also when the updates held nothing new, so compare `version` before and after if a redraw or save costs much. |
 | `Loaded` | `load` put another document in place. |
 | `Selection` | Only the selection moved. |
 | `Submitted` | Enter in a `Mode::Compact` editor; the document did not change. |
@@ -200,7 +200,24 @@ fn undo_button(editor: &Editor, cx: &mut App) {
 # fn main() {}
 ```
 
-The commands are `InsertText`, `Newline`, `Backspace`, `Delete`, `Indent`, `Outdent`, `ToggleMark` (bold, italic, underline, strike, code, highlight), `ToggleTodo`, `Undo`, `Redo` and `SelectAll`. A mark toggled at a caret applies to the next characters typed. Keys, typing shortcuts and pointer gestures are in `docs/keys.md`.
+`ReplaceText` puts plain text into a block without going through the selection, for text the app fills in: a template, a mention, a correction. Its range is in UTF-8 bytes; an empty range inserts. The selection stays on the text it was on, so a person typing elsewhere in the block keeps their place; text put in right at the caret goes before it. A range past the text or inside a character, or a block that holds no text, does nothing.
+
+```rust
+use isonomic_editor::ui::App;
+use isonomic_editor::{Command, Editor};
+
+/// Puts `prefix` at the start of the first block.
+fn prefix_first_block(editor: &Editor, prefix: &str, cx: &mut App) {
+    let doc = editor.document(cx);
+    if let Some(&block) = doc.root().first() {
+        let with = prefix.to_owned();
+        editor.run(Command::ReplaceText { block, range: 0..0, with }, cx);
+    }
+}
+# fn main() {}
+```
+
+The commands are `InsertText`, `Newline`, `Backspace`, `Delete`, `Indent`, `Outdent`, `ToggleMark` (bold, italic, underline, strike, code, highlight), `ToggleTodo`, `ReplaceText`, `Undo`, `Redo` and `SelectAll`. A mark toggled at a caret applies to the next characters typed. Keys, typing shortcuts and pointer gestures are in `docs/keys.md`.
 
 ## Selection
 

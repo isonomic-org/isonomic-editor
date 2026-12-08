@@ -242,10 +242,24 @@ impl EditorState {
 
     /// Applies a command's transaction. `false` when it did not apply.
     pub(crate) fn run(&mut self, tx: Option<Transaction>, cx: &mut Context<Self>) -> bool {
+        self.run_mapped(tx, false, cx)
+    }
+
+    /// Runs a transaction. With `map`, a text selection the transaction
+    /// does not replace follows the text it was on.
+    pub(crate) fn run_mapped(
+        &mut self,
+        tx: Option<Transaction>,
+        map: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(tx) = tx.filter(|_| !self.is_read_only()) else { return false };
+        let kept = if map && tx.selection.is_none() { self.anchored() } else { None };
         let Ok(changes) = self.store.apply(&tx, Some(&self.selection)) else { return false };
         self.reshaped(&changes);
         if let Some(selection) = tx.selection {
+            self.selection = selection;
+        } else if let Some(selection) = kept.and_then(|kept| self.resolved(&kept)) {
             self.selection = selection;
         }
         self.settle();

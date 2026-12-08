@@ -7,11 +7,13 @@
 //! Two editors show replicas of one document side by side. Each
 //! forwards its edits to the other, so typing on either side shows on
 //! both. Save writes the document to a file and Load reads it back into
-//! both; the right-hand replica can be made read-only, and the theme
-//! switched between light and dark.
+//! both; Tick line puts a tick before the line with the caret, an edit
+//! the app makes itself; the right-hand replica can be made read-only,
+//! and the theme switched between light and dark.
 
 use std::path::PathBuf;
 
+use isonomic_editor::model::Selection;
 use isonomic_editor::theme::{self, Appearance};
 use isonomic_editor::ui::component::button::Button;
 use isonomic_editor::ui::component::{h_flex, v_flex};
@@ -20,6 +22,9 @@ use isonomic_editor::ui::{
     StatefulInteractiveElement as _, Styled as _, Subscription, Window, div,
 };
 use isonomic_editor::{Change, Command, Editor, Mark, Options};
+
+/// What [`Demo::tick`] puts at the start of a line.
+pub const TICK: &str = "\u{2714} ";
 
 /// What a new document holds.
 pub const SAMPLE: &str = "# Shared notes\n\nType on either side; the other side follows.\n\n- [ ] Save, then change something, then Load\n- [ ] Make the right side read-only\n";
@@ -108,6 +113,21 @@ impl Demo {
         cx.notify();
     }
 
+    /// Puts a tick at the start of the left replica's line with the
+    /// caret, through the app's own edit: the caret stays on its text,
+    /// so typing goes on where it was.
+    pub fn tick(&mut self, cx: &mut Context<Self>) {
+        let doc = self.left.document(cx);
+        let block = match self.left.selection(cx) {
+            Selection::Text { head, .. } => Some(head.block),
+            _ => doc.flat().first().copied(),
+        };
+        if let Some(block) = block {
+            let with = TICK.to_owned();
+            self.left.run(Command::ReplaceText { block, range: 0..0, with }, cx);
+        }
+    }
+
     pub fn toggle_read_only(&mut self, cx: &mut Context<Self>) {
         let read_only = !self.right.is_read_only(cx);
         self.right.set_read_only(read_only, cx);
@@ -162,6 +182,7 @@ impl Render for Demo {
             }))
             .child(button("undo", "Undo", cx, |demo, cx| demo.left.run(Command::Undo, cx)))
             .child(button("redo", "Redo", cx, |demo, cx| demo.left.run(Command::Redo, cx)))
+            .child(button("tick", "Tick line", cx, Demo::tick))
             .child(button("save", "Save", cx, Demo::save))
             .child(button("load", "Load", cx, Demo::load))
             .child(button("read-only", "Read-only", cx, Demo::toggle_read_only))

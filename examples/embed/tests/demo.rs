@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use embed::{Demo, SAMPLE};
+use embed::{Demo, SAMPLE, TICK};
 use isonomic_editor::ui::{self, Entity, TestAppContext, VisualTestContext};
 use isonomic_editor::{Command, Editor};
 
@@ -158,4 +158,28 @@ fn read_only_and_dark(cx: &mut TestAppContext) {
     assert!(dark(cx));
     demo.update(cx, |demo, cx| demo.toggle_dark(cx));
     assert!(!dark(cx));
+}
+
+#[ui::test]
+fn tick_line_keeps_the_caret_where_typing_was(cx: &mut TestAppContext) {
+    let (demo, cx) = open(cx, scratch("tick"));
+    let (left, right) = sides(&demo, cx);
+    cx.simulate_input("My ");
+    draw(cx);
+    demo.update(cx, |demo, cx| demo.tick(cx));
+    draw(cx);
+    cx.simulate_input("own ");
+    draw(cx);
+    let expected = format!("# {TICK}My own Shared notes\n");
+    assert!(md(&left, cx).starts_with(&expected), "{}", md(&left, cx));
+    assert_eq!(md(&right, cx), md(&left, cx), "the tick reached the other replica");
+
+    // The tick is one undo step of its own.
+    cx.update(|_, cx| {
+        left.run(Command::Undo, cx);
+        left.run(Command::Undo, cx);
+    });
+    draw(cx);
+    assert!(md(&left, cx).starts_with("# My Shared notes\n"), "{}", md(&left, cx));
+    assert_eq!(md(&right, cx), md(&left, cx));
 }

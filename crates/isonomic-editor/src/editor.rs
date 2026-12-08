@@ -6,7 +6,7 @@ use editor_model::{Document, Selection};
 use ui::{AnyView, App, AppContext as _, Entity, Focusable as _, Subscription, Window};
 
 use crate::change::Change;
-use crate::command::Command;
+use crate::command::{Command, replace_text};
 use crate::error::Error;
 use crate::inner::Inner;
 
@@ -165,9 +165,11 @@ impl Editor {
     }
 
     /// Merges updates from another replica and sends
-    /// [`Change::Merged`]. Updates already merged change nothing, and
-    /// so does any order of arrival: replicas that have merged the same
-    /// updates show the same document. Allowed in a read-only editor.
+    /// [`Change::Merged`], also when the updates held nothing new:
+    /// compare [`Editor::version`] before and after to tell. Updates
+    /// already merged change nothing, and so does any order of
+    /// arrival: replicas that have merged the same updates show the
+    /// same document. Allowed in a read-only editor.
     /// Updates are not checked against the document they came from:
     /// another document's bytes merge its blocks into this one.
     pub fn apply_update(&self, updates: &[u8], cx: &mut App) -> Result<(), Error> {
@@ -202,6 +204,12 @@ impl Editor {
             Command::Outdent => state.outdent(cx),
             Command::ToggleMark(mark) => state.toggle_mark(mark.kind(), cx),
             Command::ToggleTodo(id) => state.toggle_todo(id, cx),
+            Command::ReplaceText { block, range, with } => {
+                let doc = state.snapshot();
+                if let Some(tx) = replace_text(&doc, block, range, &with) {
+                    state.apply(tx, cx);
+                }
+            }
             Command::Undo => state.undo(cx),
             Command::Redo => state.redo(cx),
             Command::SelectAll => state.select_all(cx),
