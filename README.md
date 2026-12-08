@@ -29,7 +29,7 @@ The view crates need the component library's system dependencies to build; the h
 
 ## Embed
 
-An app uses the `isonomic-editor` crate only; `docs/api.md` is the guide.
+An app uses the `isonomic-editor` crate only; `docs/api.md` is the guide and `docs/integration.md` the checklist, with the limits and known issues.
 
 ```rust
 let editor = Editor::from_markdown("# Notes\n", Options::new(replica), cx);
