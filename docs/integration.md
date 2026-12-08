@@ -73,7 +73,6 @@ Found by the stress, integration and end-to-end tests. None of them panics or co
 | Editing | Copying or duplicating a block selection that holds both a block and one of its children does nothing. | #93 |
 | Editing | A nested paste that would go past the depth limit is dropped whole rather than flattened. | #94 |
 | Sync | When another replica splits the block the caret is in, before the caret, the caret stays in the first half instead of following its text into the new block; the next keystroke goes at the end of the first half. A remote insert before the caret moves it on correctly. *data* | #96 |
-| Find | While the first match of a search is selected, the format toolbar opens over the search field. | #95 |
 | Undo | A transaction applied by the app that changes nothing records an undo step, so the next undo takes back one step too many; a refused transaction applied after such an operation can take back the last edit. Commands from `Command` do not produce these. *data* | #87, #88 |
 | IDs | A replica that reopens its own saved bytes may hand out the ID of a block it deleted earlier. Links that name a deleted block can then point at a new one. *data* | #86 |
 | Limits | An edit from another replica can grow a block's text past the local text limit. Property values have no size limit of their own. A Markdown or plain-text paragraph over the text limit is dropped instead of cut. | #50, #91, #92 |
