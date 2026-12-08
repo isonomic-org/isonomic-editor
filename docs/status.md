@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-08: known issues of 1.0.0-rc.1 tracked as issues
+
+- Each known issue of 1.0.0-rc.1 now has a public issue, and the known-issues table in `docs/integration.md` names it, so an app can follow a fix: #84 to #98, with #50 for remote edits past the text limit. The release is tagged `v1.0.0-rc.1` on its merge commit.
+- `CHANGELOG.md` says the undo issue as `docs/integration.md` does: a transaction that changes nothing makes the next undo take back one step too many.
+
 ## 2026-12-08: an end-to-end UI suite
 
 - New, behind `editor-gpui`'s `e2e` feature, so nothing the editor does changes: a scenario is a document, one editor or two replicas side by side, and the steps a person takes, each sent as a window event (keys through the bindings and the input handler, the pointer through hit testing, input-method marked text and commits through the view's input handler), with checks on the document, the selection, the chrome and the clipboard. `TestWindow` plays one headless with the real text system and saves screenshots where a renderer starts (`EDITOR_E2E_SHOTS`); `examples/e2e_window.rs` plays it in an ordinary window, a frame after every input, for watching or recording.
@@ -15,7 +20,7 @@ Newest first.
 
 - New `docs/integration.md`: how an app takes the editor in, from the dependency line to sync, commands, events and theming, with the limits in force (the defaults; this crate does not let an app change them yet) and the known issues of this release, each said in terms of what an app or a person sees. `CHANGELOG.md`, the README and the guide point to it.
 - Checked for the release: `cargo test -p embed` builds the demo and drives it in a headless window; the demo binary also runs on Linux in a virtual display, where typing on the left shows on the right.
-- Checked against the end-to-end scenarios of the open defect logs: through `Editor::apply_update`, a remote insert before the caret moves the caret on, and a composition while a remote edit arrives replaces only its marked text. A remote split before the caret still leaves the caret in the first half; the toolbar over the search field and blocks pasted at the start of a block landing after it are still open. These are listed as known issues.
+- Checked against the end-to-end scenarios of the bugs logged in `docs/qa/bugs.md` and `docs/qa/ui-bugs.md` (issues #95, #96, #97): through `Editor::apply_update`, a remote insert before the caret moves the caret on, and a composition while a remote edit arrives replaces only its marked text. A remote split before the caret still leaves the caret in the first half; the toolbar over the search field and blocks pasted at the start of a block landing after it are still open. These are listed as known issues.
 - Versions were already 1.0.0-rc.1. The tag `v1.0.0-rc.1` goes on main once this is merged.
 
 ## 2026-12-08: one crate for apps to embed the editor, 1.0.0-rc.1

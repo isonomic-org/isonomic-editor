@@ -21,4 +21,4 @@ First release candidate of the embedding surface.
 
 ### Known issues
 
-- Listed in `docs/integration.md`. The ones that put text in an unexpected place: a caret does not follow its text when another replica splits its block before it; blocks cut and pasted at the start of a block go in after it; a transaction applied by the app that changes nothing throws undo one step out; a replica reopening its own saved bytes may give out the ID of a block it deleted.
+- Listed in `docs/integration.md`. The ones that put text in an unexpected place: a caret does not follow its text when another replica splits its block before it; blocks cut and pasted at the start of a block go in after it; a transaction applied by the app that changes nothing makes the next undo take back one step too many; a replica reopening its own saved bytes may give out the ID of a block it deleted.
