@@ -379,14 +379,11 @@ impl Store {
         changes
     }
 
-    /// An anchor at a position, or `None` when the block is gone, has
-    /// no text, or the offset is not on a grapheme boundary.
+    /// An anchor at a position, or `None` when the block is gone or
+    /// has no text.
     pub fn anchor(&self, at: Position) -> Option<Anchor> {
         let block = self.snapshot.get(at.block)?;
         let text = block.content.text();
-        if !editor_model::is_grapheme_boundary(text, at.offset) {
-            return None;
-        }
         let chars = text.get(..at.offset)?.chars().count();
         let cursor = self.handles.get(&at.block)?.text.get_cursor(chars, Side::Middle);
         Some(Anchor { block: at.block, cursor, affinity: at.affinity })

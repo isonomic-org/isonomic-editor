@@ -535,8 +535,9 @@ fn check_range(content: &Content, start: usize, end: usize) -> Result<(), ModelE
         other => other.text(),
     };
     let ok = start <= end
-        && crate::is_grapheme_boundary(text, start)
-        && crate::is_grapheme_boundary(text, end);
+        && end <= text.len()
+        && text.is_char_boundary(start)
+        && text.is_char_boundary(end);
     if ok { Ok(()) } else { Err(ModelError::BadRange) }
 }
 

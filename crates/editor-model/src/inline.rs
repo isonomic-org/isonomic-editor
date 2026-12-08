@@ -252,16 +252,6 @@ pub fn is_grapheme_boundary(text: &str, offset: usize) -> bool {
     GraphemeCursor::new(offset, text.len(), true).is_boundary(text, 0).unwrap_or(false)
 }
 
-/// `offset` itself when it is a grapheme boundary in `text`, else the
-/// boundary before it; past the end, the end.
-pub fn grapheme_floor(text: &str, offset: usize) -> usize {
-    let offset = floor_boundary(text, offset.min(text.len()));
-    match is_grapheme_boundary(text, offset) {
-        true => offset,
-        false => prev_grapheme(text, offset),
-    }
-}
-
 /// The grapheme boundary before `offset`, or 0.
 pub fn prev_grapheme(text: &str, offset: usize) -> usize {
     let offset = floor_boundary(text, offset.min(text.len()));
