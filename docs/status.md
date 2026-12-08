@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-08: an end-to-end UI suite
+
+- New, behind `editor-gpui`'s `e2e` feature, so nothing the editor does changes: a scenario is a document, one editor or two replicas side by side, and the steps a person takes, each sent as a window event (keys through the bindings and the input handler, the pointer through hit testing, input-method marked text and commits through the view's input handler), with checks on the document, the selection, the chrome and the clipboard. `TestWindow` plays one headless with the real text system and saves screenshots where a renderer starts (`EDITOR_E2E_SHOTS`); `examples/e2e_window.rs` plays it in an ordinary window, a frame after every input, for watching or recording.
+- 92 scenarios in `editor-gpui/src/e2e/catalogue/`, by the sections of `docs/FEATURES.md`: every built feature with something to do in the window is played, and the rest are listed with the reason; a test fails if a feature is neither. Two-editor scenarios type, split, compose, drag and undo on one replica while the other changes.
+- `qa/e2e/run.sh` runs the suite on one machine (Linux, macOS, Windows under bash) into `runs/editor/<os>-<arch>/`: a status table, one log per step, the screenshots, and with `EDITOR_E2E_WINDOW=1` every scenario again in an ordinary window. `.github/workflows/editor-e2e.yml` runs it on the three systems by hand.
+- Run on Linux aarch64: 88 scenarios pass headless and 87 in an ordinary window under a virtual display; five show bugs, logged in `docs/qa/ui-bugs.md` and ignored by number: a remote insert or split before the caret leaves the caret at its old offset (UI-01, UI-03), a composition while a remote change arrives writes over the wrong text (UI-05), the format toolbar covers the search field (UI-02), and blocks pasted at the start of a block land after it (UI-04). Seven manual-judgment items are listed there too.
+
+**Not run yet:** on macOS and on Windows. **Not covered:** a real input method and the platforms' own key events; the suite sends the events a platform would.
+
 ## 2026-12-08: a swapped store is drawn anew
 
 - The store names its snapshot's generation (`Store::generation`): new for each store and after each full read, unique in the process. The view's kept rows and nodes hold only within one generation, so a store swapped in through `EditorState::store_mut` is drawn from scratch even when it has the same registry, the same block IDs and a higher revision; before, such a swap drew the old blocks' nodes. A change merged from another replica keeps the generation, so a remote keystroke still projects only its block. The specification's projection cache now says so.

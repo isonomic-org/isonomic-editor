@@ -16,7 +16,9 @@
 
 extern crate ui as gpui;
 
+use std::cell::Cell;
 use std::process::exit;
+use std::rc::Rc;
 use std::time::Duration;
 
 use editor_gpui::e2e::{Host, Outcome, Player, catalogue, entry};
@@ -93,6 +95,23 @@ fn main() {
                         break 1;
                     }
                 };
+                // Checks read the last frame, so let the platform draw
+                // the input before the next one: two frame callbacks
+                // mean one whole frame came between.
+                for _ in 0..2 {
+                    let drawn = Rc::new(Cell::new(false));
+                    let set = drawn.clone();
+                    let _ = handle.update(cx, |_, window, _| {
+                        window.on_next_frame(move |_, _| set.set(true));
+                        window.refresh();
+                    });
+                    for _ in 0..400 {
+                        if drawn.get() {
+                            break;
+                        }
+                        cx.background_executor().timer(Duration::from_millis(5)).await;
+                    }
+                }
                 cx.background_executor().timer(Duration::from_millis(wait)).await;
             };
             // Hold the last frame, so a recording shows where it ended.

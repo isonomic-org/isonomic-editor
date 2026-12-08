@@ -8,4 +8,4 @@
 | M3 Rich blocks | Not started. |
 | M4 Extension API | Not started. |
 | M5 Agents and collaboration | Not started. Sync by version and anchors exist in the store. |
-| M6 Hardening | Not started. |
+| M6 Hardening | Started: an end-to-end UI suite (`docs/qa/e2e.md`) plays 92 scenarios through window events, headless and in an ordinary window, and covers every built feature of `docs/FEATURES.md` that has something to do in the window. It found five bugs (`docs/qa/ui-bugs.md`: two high, three medium), whose scenarios are ignored until they are fixed. Run on Linux; the macOS and Windows runs are scripted and not yet run. |
