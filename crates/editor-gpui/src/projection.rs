@@ -14,7 +14,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
-use std::sync::Arc;
 
 use editor_model::{Block, BlockId, Document, kinds};
 use ui::base::text::editor_host::BlockNode;
@@ -47,12 +46,13 @@ struct Made {
 
 #[derive(Default)]
 pub(crate) struct Projection {
-    /// The registry and the store's count of full reads the cache was
-    /// made under. A full read makes a new document whose revisions
-    /// start again, so nothing kept from before it can be trusted.
-    /// A store swapped in whole through `EditorState::store_mut` is
-    /// told apart only by its registry; swap the state instead.
-    lineage: Option<(usize, usize)>,
+    /// The store generation the cache was made under. A store swapped
+    /// in through `EditorState::store_mut`, or a full read of the same
+    /// store, starts a new generation whose revisions start again, so
+    /// nothing kept from before it can be trusted. A change merged
+    /// from another replica keeps the generation, and with it every
+    /// node whose block it did not touch.
+    generation: Option<u64>,
     /// The document revision the rows were last checked at.
     revision: u64,
     /// The state's count of changes made from outside it, as of then.
@@ -75,9 +75,9 @@ impl Projection {
     /// inside a collapsed toggle. The same as
     /// [`EditorState::visible_order`].
     pub(crate) fn order(&mut self, doc: &Document, state: &EditorState) -> Rc<Vec<BlockId>> {
-        let lineage = (Arc::as_ptr(doc.registry()) as *const () as usize, state.store.full_reads());
-        if self.lineage != Some(lineage) || doc.revision() < self.revision {
-            *self = Self { lineage: Some(lineage), counts: self.counts, ..Self::default() };
+        let generation = state.store.generation();
+        if self.generation != Some(generation) || doc.revision() < self.revision {
+            *self = Self { generation: Some(generation), counts: self.counts, ..Self::default() };
         }
         if state.collapsed != self.collapsed {
             self.collapsed = state.collapsed.clone();

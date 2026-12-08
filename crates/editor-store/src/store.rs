@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use editor_model::{
     ATOM_CHAR, BlockId, Changes, Content, Document, InlineText, Intent, Limits, ModelError,
@@ -92,6 +92,7 @@ pub struct Store {
     _subscription: Subscription,
     by_node: HashMap<TreeID, BlockId>,
     full_reads: usize,
+    generation: u64,
     doc: LoroDoc,
     tree: LoroTree,
     undo: UndoManager,
@@ -166,6 +167,7 @@ impl Store {
             _subscription: subscription,
             by_node: HashMap::new(),
             full_reads: 0,
+            generation: next_generation(),
             ids: SeqIds::new(doc.peer_id()),
             doc,
             tree,
@@ -229,6 +231,24 @@ impl Store {
         tx: &Transaction,
         before: Option<&Selection>,
     ) -> Result<Changes, StoreError> {
+        self.apply_recorded(tx, before, true)
+    }
+
+    /// Applies a transaction as [`Store::apply`] does, but as no undo
+    /// step, whatever was recorded before it: undo passes over it to
+    /// the step before. For what a new or loaded document starts
+    /// with, which undo must not take away. The redo history is
+    /// cleared.
+    pub fn apply_unrecorded(&mut self, tx: &Transaction) -> Result<Changes, StoreError> {
+        self.apply_recorded(tx, None, false)
+    }
+
+    fn apply_recorded(
+        &mut self,
+        tx: &Transaction,
+        before: Option<&Selection>,
+        record: bool,
+    ) -> Result<Changes, StoreError> {
         let join = std::mem::take(&mut self.join_next);
         let mut changes = Changes::default();
         let mut dirty = false;
@@ -248,8 +268,16 @@ impl Store {
         if !dirty {
             return Ok(changes);
         }
+        if !record {
+            // An excluded origin keeps the commit out of the undo
+            // manager, so undo skips it at any point in the history.
+            self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
+        }
         self.doc.commit();
         self.undone.clear();
+        if !record {
+            return Ok(changes);
+        }
         let after = tx.selection.clone();
         match self.steps.last_mut() {
             Some(last)
@@ -290,6 +318,7 @@ impl Store {
         let changes = self.observe(|store| {
             (0..step.commits).fold(false, |any, _| store.undo.undo().unwrap_or(false) || any)
         });
+        let changes = self.repair(changes);
         let selection = step.before.clone();
         self.undone.push(step);
         Some(Undone { changes, selection })
@@ -300,6 +329,7 @@ impl Store {
         let changes = self.observe(|store| {
             (0..step.commits).fold(false, |any, _| store.undo.redo().unwrap_or(false) || any)
         });
+        let changes = self.repair(changes);
         let selection = step.after.clone();
         self.steps.push(step);
         Some(Undone { changes, selection })
@@ -324,25 +354,31 @@ impl Store {
     /// Merges bytes from another replica and reports what changed.
     pub fn import(&mut self, bytes: &[u8]) -> Result<Changes, StoreError> {
         let mut imported = Ok(());
-        let mut changes = self.observe(|store| {
+        let changes = self.observe(|store| {
             let before = store.doc.oplog_frontiers();
             imported = store.doc.import(bytes).map(|_| ()).map_err(replication);
             before != store.doc.oplog_frontiers()
         });
         imported?;
+        Ok(self.repair(changes))
+    }
+
+    /// Runs the normalization pass after a change made outside a
+    /// transaction (undo, redo, import), as a commit that is no undo
+    /// step, and adds its repairs to `changes`.
+    fn repair(&mut self, mut changes: Changes) -> Changes {
         let mut dirty = false;
         let repaired = self.normalize(&mut changes, &mut dirty);
         if dirty {
-            // Set only when there are repairs to commit: left set, the
-            // origin would go to this replica's next edit, which undo
-            // then skips.
+            // Set only when there is a commit to make: an origin left
+            // set would mark the next local change as no undo step.
             self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
             self.doc.commit();
         }
         if repaired.is_err() {
             self.rebuild();
         }
-        Ok(changes)
+        changes
     }
 
     /// An anchor at a position, or `None` when the block is gone or
@@ -451,6 +487,13 @@ impl Store {
         self.full_reads
     }
 
+    /// Names the snapshot's lineage, unique in this process: it is new
+    /// for each store and after each full read, when block revisions
+    /// start again. Caches keyed on revisions are kept while it holds.
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
     /// Runs `act`, which changes the replicated document from outside
     /// a transaction, and brings the snapshot up to date. `act`
     /// returns whether it changed anything.
@@ -496,6 +539,13 @@ impl Store {
         self.by_node = handles.iter().map(|(id, block)| (block.node, *id)).collect();
         self.handles = handles;
         self.full_reads += 1;
+        self.generation = next_generation();
         changes
     }
+}
+
+/// A generation no store in this process has had.
+fn next_generation() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }

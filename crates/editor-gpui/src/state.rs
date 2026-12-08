@@ -82,7 +82,7 @@ impl EditorState {
         store.set_normalizer(normalizer());
         let block = BlockDraft::new(store.ids().next_id(), kinds::PARAGRAPH);
         let first = Op::InsertBlock { parent: None, index: 0, block };
-        let _ = store.apply(&Transaction::new(Intent::Command).op(first), None);
+        let _ = store.apply_unrecorded(&Transaction::new(Intent::Command).op(first));
         Self::over(store)
     }
 
@@ -93,7 +93,7 @@ impl EditorState {
         store.set_normalizer(normalizer());
         let doc = editor_formats::from_markdown(markdown, registry, store.ids());
         let tx = Transaction { ops: doc.insert_ops(), selection: None, intent: Intent::Command };
-        let _ = store.apply(&tx, None);
+        let _ = store.apply_unrecorded(&tx);
         Self::over(store)
     }
 

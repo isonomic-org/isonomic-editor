@@ -49,3 +49,23 @@ async fn bytes_that_are_not_a_document_are_refused(cx: &mut TestAppContext) {
         assert!(loading.await.is_err());
     }
 }
+
+#[ui::test]
+async fn undo_does_not_take_away_what_a_document_starts_with(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        let empty = cx.new(|cx| EditorState::new(1, cx));
+        let read = cx.new(|cx| EditorState::from_markdown(TEXT, 2, cx));
+        for state in [empty, read] {
+            let before = state.read(cx).markdown();
+            assert!(!state.read(cx).can_undo());
+            state.update(cx, |state, cx| state.undo(cx));
+            assert_eq!(state.read(cx).markdown(), before);
+            // An edit undoes back to the start and no further.
+            state.update(cx, |state, cx| state.insert_text("x", cx));
+            state.update(cx, |state, cx| state.undo(cx));
+            assert_eq!(state.read(cx).markdown(), before);
+            assert!(!state.read(cx).can_undo());
+            assert_eq!(state.read(cx).snapshot().len(), state.read(cx).snapshot().flat().len());
+        }
+    });
+}

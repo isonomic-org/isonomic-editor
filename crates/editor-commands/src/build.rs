@@ -6,7 +6,8 @@
 use std::ops::Range;
 
 use editor_model::{
-    BlockDraft, BlockId, Content, Document, IdSource, InlineText, Op, Position, Selection, kinds,
+    BlockDraft, BlockId, Content, Document, IdSource, InlineText, Op, Position, Props, Selection,
+    kinds,
 };
 
 /// Builds a list of operations against a scratch copy of the
@@ -170,4 +171,40 @@ pub fn delete_range(build: &mut Builder, start: Position, end: Position) -> Opti
         }
     }
     Some(())
+}
+
+/// Gives a block whose type changes exactly the properties `props`: an
+/// old property not among them is cleared, as none carries over to
+/// another type. Converting a block and input rules both go through
+/// here, so a property that should survive a type change is kept in
+/// one place only.
+pub(crate) fn retype_props(build: &mut Builder, id: BlockId, props: &Props) -> Option<()> {
+    let old = build.doc.get(id)?.props.clone();
+    for key in old.keys().filter(|key| !props.contains_key(*key)) {
+        build.push(Op::SetProp { id, key: key.clone(), value: None })?;
+    }
+    for (key, value) in props {
+        if old.get(key) != Some(value) {
+            build.push(Op::SetProp { id, key: key.clone(), value: Some(value.clone()) })?;
+        }
+    }
+    Some(())
+}
+
+/// `offset`, or the end of the grapheme it falls inside: text put in
+/// before a caret can join with the text after it into one grapheme,
+/// and the caret then goes past all of it.
+pub(crate) fn past_grapheme(text: &str, offset: usize) -> usize {
+    match editor_model::is_grapheme_boundary(text, offset) {
+        true => offset,
+        false => editor_model::next_grapheme(text, offset),
+    }
+}
+
+/// Where the caret goes once text was put in at `at` in `id`, whose
+/// text was `old_len` bytes long before: past what was put in, on a
+/// grapheme boundary.
+pub(crate) fn caret_after_insert(doc: &Document, id: BlockId, at: usize, old_len: usize) -> usize {
+    let text = content(doc, id).map_or("", Content::text);
+    past_grapheme(text, (at + text.len()).saturating_sub(old_len))
 }

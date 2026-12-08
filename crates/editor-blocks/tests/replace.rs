@@ -154,3 +154,41 @@ fn replaceable_matches_are_the_ones_replaced() {
     assert!(s.run(cmd::replace_matches(&doc, &matches, "X")));
     assert_eq!(s.markdown(), "X cat and X X\n\nabc\n");
 }
+
+fn one(text: &str) -> Session {
+    let mut s = Session::new(1);
+    let doc = s.doc();
+    s.run(cmd::insert_text(&doc, &s.selection, text, None));
+    s
+}
+
+#[test]
+fn the_caret_after_a_replacement_is_past_a_grapheme_it_joins() {
+    // A joiner joins the replacement to the person after it; a regional
+    // indicator joins it to the one after it into a flag.
+    for (text, with) in [("x👩", "👨\u{200d}"), ("x🇷", "🇫")] {
+        let mut s = one(text);
+        let doc = s.doc();
+        let matches = cmd::find_text(&doc, "x");
+        assert!(s.run(cmd::replace_matches(&doc, &matches, with)));
+        let text = s.text(0);
+        assert_eq!(s.selection, Selection::caret(s.block(0), text.len()), "{text:?}");
+        assert!(s.store.anchor(s.selection.head().unwrap()).is_some());
+    }
+}
+
+#[test]
+fn the_caret_after_a_replacement_in_code_counts_no_atoms() {
+    let mut s = one("x = x");
+    let id = s.block(0);
+    let doc = s.doc();
+    assert!(s.run(cmd::convert_block(&doc, &s.selection.clone(), kinds::CODE, &Props::new())));
+    let doc = s.doc();
+    let matches = cmd::find_text(&doc, "x");
+    let with = format!("{ATOM_CHAR}y");
+    assert!(s.run(cmd::replace_matches(&doc, &matches, &with)));
+    assert_eq!(s.text(0), "y = y");
+    assert_eq!(s.selection, Selection::caret(id, 5));
+    s.type_text("!");
+    assert_eq!(s.text(0), "y = y!", "typing goes on where the caret is");
+}
