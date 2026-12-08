@@ -5,7 +5,7 @@
 
 use std::ops::Range;
 
-use editor_model::{BlockId, Position, Selection, is_grapheme_boundary};
+use editor_model::{BlockId, Position, Selection};
 use ui::{
     App, Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, Window, px, size,
 };
@@ -35,27 +35,8 @@ impl EditorView {
                 .map(|range| from_utf16(&current, range.start)..from_utf16(&current, range.end))
                 .or(composing);
             if let Some(range) = range {
-                // A range with an end inside a grapheme (a composition
-                // that joined the text next to it) cannot be replaced
-                // without splitting that grapheme: no update of it is
-                // applied until it ends, so the text is kept as it was
-                // first composed and nothing goes in twice.
-                let (from, to) = (range.start.min(range.end), range.start.max(range.end));
-                if !is_grapheme_boundary(&current, from) || !is_grapheme_boundary(&current, to) {
-                    state.store.join_next(false);
-                    return None;
-                }
                 state.select(Selection::range(head.block, range.start, range.end), cx);
             }
-            // Where the text goes in: typed text can join with the text
-            // after it into one grapheme, which puts the caret further on
-            // than its length.
-            let from = match state.selection() {
-                Selection::Text { anchor, head } if anchor.block == head.block => {
-                    Some(Position::new(head.block, anchor.offset.min(head.offset)))
-                }
-                _ => None,
-            };
             if !text.is_empty() {
                 state.insert_text(text, cx);
             } else if !state.selection().is_caret() {
@@ -63,11 +44,7 @@ impl EditorView {
             }
             state.store.join_next(false);
             let caret = state.head()?;
-            let mut start = caret.offset.saturating_sub(text.len());
-            if let Some(from) = from.filter(|from| from.block == caret.block) {
-                start = start.min(from.offset);
-            }
-            Some((caret.block, start))
+            Some((caret.block, caret.offset.saturating_sub(text.len())))
         })
     }
 

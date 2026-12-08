@@ -145,8 +145,8 @@ pub fn replace_matches(
 /// of the ones before stay put. A replacement can join with the start of
 /// the one after it into a single grapheme, which leaves the end of the
 /// match before it inside that grapheme: such a match goes in one op with
-/// the one after it. If the ranges would still be refused, the whole span
-/// from the first match to the last goes in as one op.
+/// the one after it. Every match starts and ends on a grapheme boundary
+/// of the block's text, as [`replaceable_matches`] keeps no other.
 fn grouped(
     content: &Content,
     kept: &[Range<usize>],
@@ -166,18 +166,6 @@ fn grouped(
             _ => groups.push(vec![range.clone()]),
         }
         text.replace_range(range.clone(), with);
-    }
-    // Check the ops as the document will: each against the text the
-    // ones after it leave.
-    let mut text = content.text().to_owned();
-    let valid = groups.iter().all(|group| {
-        let span = group[0].start..group[group.len() - 1].end;
-        let ok = fits(&span, &text);
-        text.replace_range(span, &with.repeat(group.len()));
-        ok
-    });
-    if !valid {
-        groups = vec![kept.to_vec()];
     }
     groups.iter().map(|group| span_text(content, group, with)).collect()
 }
@@ -231,20 +219,6 @@ mod tests {
         let ops = grouped(&text, &[0..1, 1..2, 3..4], "\u{301}");
         assert_eq!(ranges(&ops), [3..4, 0..2]);
         assert_eq!(ops[1].1.text(), "\u{301}\u{301}");
-    }
-
-    #[test]
-    fn ranges_still_refused_after_grouping_go_in_as_one_span() {
-        // Ranges off grapheme boundaries (each a mark of "e\u{301}"
-        // and "x\u{301}") fit no grouping: they go in as one op from
-        // the first to the last, with the text between kept.
-        let text = inline("e\u{301}x\u{301}");
-        let ops = grouped(&text, &[1..3, 4..6], "y");
-        assert_eq!(ops.len(), 1);
-        assert_eq!(ops[0].0, 1..6);
-        assert_eq!(ops[0].1.text(), "yxy");
-        // Ranges that fit keep their own ops.
-        assert_eq!(ranges(&grouped(&text, &[0..3, 3..6], "y")), [3..6, 0..3]);
     }
 
     #[test]
