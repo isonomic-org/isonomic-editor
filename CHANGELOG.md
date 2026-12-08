@@ -2,6 +2,13 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Fixed
+
+- A transaction applied by the app that changes nothing no longer records an undo step, and a refused transaction no longer takes back part of the edit before it (#87, #88).
+- A replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86).
+
 ## 1.0.0-rc.1, 2026-12-08
 
 First release candidate of the embedding surface.
