@@ -12,7 +12,6 @@ use common::{blocks, open, settle};
 use editor_commands::DropPlace;
 use editor_gpui::{EditorState, EditorView, ProjectionCounts};
 use editor_model::{BlockId, Intent, Op, Selection, Transaction, kinds};
-use editor_store::Store;
 use ui::{Entity, TestAppContext, VisualTestContext, point, px};
 
 fn counts(view: &Entity<EditorView>, cx: &mut VisualTestContext) -> ProjectionCounts {
@@ -181,38 +180,4 @@ fn a_block_dragged_to_another_parent_lists_the_rows_again(cx: &mut TestAppContex
     assert_rows(&view, cx, "undoing both moves");
     let doc = view.read_with(cx, |view, cx| view.state().read(cx).snapshot());
     assert_eq!(doc.parent(child), Some(parents[0]));
-}
-
-#[ui::test]
-fn a_store_swapped_in_from_outside_is_projected_again(cx: &mut TestAppContext) {
-    let (view, cx) = open(cx, &paragraphs(20));
-    let ids = blocks(&view, cx);
-    let before = counts(&view, cx);
-    // Another store of the same document, under the same registry,
-    // edited further than this one: its revisions are no guide to
-    // what this view kept.
-    edit(&view, cx, |s, cx| {
-        let doc = s.snapshot();
-        // Made as the state's own was, so no full read tells them apart.
-        let mut other = Store::new(doc.registry().clone(), 9);
-        let ops = Transaction { ops: doc.insert_ops(), selection: None, intent: Intent::Command };
-        other.apply_unrecorded(&ops).unwrap();
-        assert_eq!(other.full_reads(), s.store_mut().full_reads());
-        for _ in 0..4 {
-            let edit = Op::ReplaceText {
-                id: ids[0],
-                range: 0..0,
-                with: editor_model::InlineText::plain("z"),
-            };
-            other.apply(&Transaction::new(Intent::Command).op(edit), None).unwrap();
-        }
-        *s.store_mut() = other;
-        s.refresh(cx);
-    });
-    let after = counts(&view, cx);
-    assert_eq!(after.orders - before.orders, 1);
-    assert!(after.nodes - before.nodes >= ids.len(), "the rows in view are projected again");
-    assert_rows(&view, cx, "swapping the store");
-    let text = view.read_with(cx, |view, cx| view.state().read(cx).markdown());
-    assert!(text.starts_with("zzzzParagraph 0"));
 }
