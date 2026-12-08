@@ -20,23 +20,41 @@ fn level(session: &Session) -> Option<PropValue> {
 }
 
 /// A change that changes nothing (a property set to the value it has)
-/// must not leave an undo step that takes back the step before it.
+/// records no undo step, so each undo takes back one real step and the
+/// history ends where the real steps end.
 #[test]
-#[ignore = "BUG-04"]
 fn a_change_that_changes_nothing_keeps_undo_in_step() {
     let mut session = Session::new(1);
     session.type_text("hello");
     assert!(set_level(&mut session, 2));
     assert!(set_level(&mut session, 2));
-    // The first undo takes back the step that changed nothing, or
-    // there is no such step; either way the property is still 2 or the
-    // typing is still there after one undo of the no-op.
-    session.store.undo();
-    assert_eq!(
-        level(&session),
-        Some(PropValue::Int(2)),
-        "undo of a no-op step took back the step before it"
-    );
+    let id = session.doc().root()[0];
+    assert!(session.undo());
+    assert_eq!(level(&session), None, "the first undo takes back the real change");
+    assert_eq!(session.doc().get(id).unwrap().content.text(), "hello");
+    assert!(session.undo());
+    assert_eq!(session.doc().get(id).unwrap().content.text(), "");
+    assert!(!session.store.can_undo(), "a step was left over for the change that changed nothing");
+    assert!(session.redo());
+    assert!(session.redo());
+    assert_eq!(level(&session), Some(PropValue::Int(2)));
+    assert!(!session.store.can_redo());
+}
+
+/// A change that changes nothing keeps the redo history: there was no
+/// edit to make it stale.
+#[test]
+fn a_change_that_changes_nothing_keeps_redo() {
+    let mut session = Session::new(1);
+    session.type_text("hello");
+    assert!(set_level(&mut session, 2));
+    assert!(set_level(&mut session, 3));
+    assert!(session.undo());
+    assert_eq!(level(&session), Some(PropValue::Int(2)));
+    assert!(set_level(&mut session, 2));
+    assert!(session.store.can_redo(), "a change that changed nothing cleared the redo history");
+    assert!(session.redo());
+    assert_eq!(level(&session), Some(PropValue::Int(3)));
 }
 
 /// Typing, a no-op change, then undo all and redo all ends where it
@@ -74,7 +92,6 @@ fn a_refused_transaction_rolls_back_only_itself() {
 /// document as nothing (a property set to its own value) must not undo
 /// the step before it.
 #[test]
-#[ignore = "BUG-05"]
 fn a_refused_transaction_after_a_no_op_keeps_the_step_before() {
     let mut session = Session::new(1);
     assert!(set_level(&mut session, 3));

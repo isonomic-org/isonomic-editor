@@ -24,6 +24,8 @@ mod colors;
 mod compose;
 mod contents;
 mod drag;
+#[cfg(feature = "e2e")]
+pub mod e2e;
 mod find;
 mod input;
 mod keys;

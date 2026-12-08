@@ -76,11 +76,14 @@ Opens the editor in a window. `cargo run --release -p editor-gpui --example fram
 
 Keys, typing shortcuts and pointer gestures are listed in `docs/keys.md`.
 
+`docs/qa/e2e.md` describes the end-to-end UI suite and `qa/e2e/run.sh`, which runs it on one machine; `docs/qa/ui-bugs.md` logs what it found.
+
 ## Develop
 
 ```sh
 cargo test            # headless crates; no GPU needed
 cargo test --workspace  # adds the view crate, in a headless window
+cargo test -p editor-gpui --features e2e --test e2e  # the end-to-end UI suite
 cargo clippy --all-targets -- -D warnings
 cargo xtask deps      # headless crates stay headless
 cargo xtask sizes     # every file under 20 KB

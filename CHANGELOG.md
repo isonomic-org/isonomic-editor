@@ -6,7 +6,9 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
-- Replace-all with thousands of matches in one block, many mark changes in one transaction, and commands on a selection of tens of thousands of blocks take time about linear in their size instead of seconds. Replace-all still makes one edit per match, so edits another replica makes between matches at the same time are kept.
+- A transaction applied by the app that changes nothing no longer records an undo step, and a refused transaction no longer takes back part of the edit before it (#87, #88).
+- A replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86).
+- Replace-all with thousands of matches in one block, many mark changes in one transaction, and commands on a selection of tens of thousands of blocks take time about linear in their size instead of seconds (#84, #85). Replace-all still makes one edit per match, so edits another replica makes between matches at the same time are kept.
 
 ## 1.0.0-rc.1, 2026-12-08
 
@@ -27,4 +29,4 @@ First release candidate of the embedding surface.
 
 ### Known issues
 
-- Listed in `docs/integration.md`. The ones that put text in an unexpected place: a caret does not follow its text when another replica splits its block before it; blocks cut and pasted at the start of a block go in after it; a transaction applied by the app that changes nothing throws undo one step out; a replica reopening its own saved bytes may give out the ID of a block it deleted.
+- Listed in `docs/integration.md`. The ones that put text in an unexpected place: a caret does not follow its text when another replica splits its block before it; blocks cut and pasted at the start of a block go in after it; a transaction applied by the app that changes nothing makes the next undo take back one step too many; a replica reopening its own saved bytes may give out the ID of a block it deleted.
