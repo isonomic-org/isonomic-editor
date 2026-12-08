@@ -471,3 +471,26 @@ fn a_list_rule_leaves_no_property_of_the_old_kind() {
         assert!(block.props.contains_key("checked"));
     }
 }
+
+#[test]
+fn a_list_rule_drops_every_old_property_as_convert_does() {
+    // Not only `checked`: a list rule keeps none of the old block's
+    // properties, as converting the block to that kind does.
+    let mut s = Session::new(1);
+    s.type_text("[x] ");
+    let id = s.block(0);
+    let note = Op::SetProp { id, key: "note".into(), value: Some(PropValue::from("kept?")) };
+    assert!(s.run(Some(Transaction::new(Intent::Command).op(note))));
+    let converted = s.doc();
+    assert!(converted.get(id).unwrap().props.contains_key("note"));
+    let tx =
+        cmd::convert_block(&converted, &Selection::caret(id, 0), kinds::BULLETED, &Props::new());
+    let mut other = Session::join(&s, 2);
+    assert!(other.run(tx));
+    s.type_text("- ");
+    let doc = s.doc();
+    let block = doc.get(id).unwrap();
+    assert!(block.kind.is(kinds::BULLETED));
+    assert!(block.props.is_empty(), "left: {:?}", block.props);
+    assert_eq!(block.props, other.doc().get(id).unwrap().props);
+}

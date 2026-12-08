@@ -59,3 +59,34 @@ fn a_combining_mark_from_outside_moves_the_caret_off_its_grapheme(cx: &mut TestA
     state.update(cx, |s, cx| s.insert_text("x", cx));
     assert_eq!(state.read_with(cx, |s, _| s.markdown()), "cafxe\u{301}\n");
 }
+
+#[ui::test]
+fn a_selection_whose_ends_land_inside_graphemes_after_an_import_moves_off_them(
+    cx: &mut TestAppContext,
+) {
+    use editor_model::{InlineText, Intent, Op, Selection, Transaction};
+    use editor_store::Store;
+    let (view, cx) = open(cx, "ab\n\ncd\n");
+    let ids = blocks(&view, cx);
+    let state = view.read_with(cx, |view, _| view.state().clone());
+    let at = Position::new;
+    let range = Selection::Text { anchor: at(ids[0], 1), head: at(ids[1], 1) };
+    state.update(cx, |s, cx| s.select(range, cx));
+    // Another replica adds an accent after the first letter of each
+    // block; the import puts both ends of the selection inside one.
+    state.update(cx, |s, cx| {
+        let bytes = s.store_mut().export_snapshot().unwrap();
+        let mut other = Store::open(s.snapshot().registry().clone(), 9, &bytes).unwrap();
+        let version = other.version();
+        let accent = |id| Op::ReplaceText { id, range: 1..1, with: InlineText::plain("\u{301}") };
+        let tx = Transaction::new(Intent::Command).op(accent(ids[0])).op(accent(ids[1]));
+        other.apply(&tx, None).unwrap();
+        let update = other.export_since(&version).unwrap();
+        s.store_mut().import(&update).unwrap();
+        s.refresh(cx);
+    });
+    settle(cx);
+    let expected = Selection::Text { anchor: at(ids[0], 0), head: at(ids[1], 0) };
+    assert_eq!(state.read_with(cx, |s, _| s.selection().clone()), expected);
+    assert_eq!(state.read_with(cx, |s, _| s.markdown()), "a\u{301}b\n\nc\u{301}d\n");
+}
