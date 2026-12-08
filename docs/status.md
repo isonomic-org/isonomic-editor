@@ -5,10 +5,10 @@ Newest first.
 ## 2026-12-08: replacements and typed text that join the text next to them
 
 - Replace-all works when matches touch and a replacement joins the start of the next one into one grapheme (a combining mark, a joiner, a regional indicator). Before, the earlier match's end fell inside that grapheme and the whole replace was refused. Matches that touch go in as one change only where they must; every other match is still its own change.
-- Text typed, pasted or composed that joins with the text after it puts the caret past the joined grapheme, so Enter and further typing work there. A composition whose range starts or ends inside a grapheme replaces that whole grapheme and puts back the part outside the composition, so composing never doubles text.
+- Text typed, pasted or composed that joins with the text after it puts the caret past the joined grapheme, so Enter and further typing work there. A composition whose range starts or ends inside a grapheme (it joined the text before or after it) has no further update applied until it ends: the text stays as first composed, nothing goes in twice, and the marks and atoms next to it are kept. Letting such a composition change after all is left for later.
 - Converting a block and input rules share one rule for the properties a type change keeps (`retype_props`): none of the old ones.
 - The 4 December entries move to `status-2026-12-04.md`, as this file reached its size limit.
-- New tests: `editor-blocks/tests/{replace_graphemes,joining}.rs` (matches that touch, combining marks, emoji, flags, CJK and Hangul, marks, a remote edit between matches, undo and redo), unit tests in `editor-commands/src/find.rs`, `editor-gpui/tests/compose.rs` (compositions that join the text before or after them), and in `editor-blocks/tests/undo.rs` a repair after undo that keeps the redo, with redo, undo and redo again.
+- New tests: `editor-blocks/tests/{replace_graphemes,joining}.rs` (matches that touch, combining marks, emoji, flags, CJK and Hangul, marks, a remote edit between matches, undo and redo), unit tests in `editor-commands/src/find.rs` (including ranges that fit no grouping), `editor-gpui/tests/compose.rs` (compositions that join the text before or after them, next to bold text and after an atom, and Hangul on grapheme boundaries), and in `editor-blocks/tests/undo.rs` a repair after undo that keeps the redo, with redo, undo and redo again.
 
 ## 2026-12-07: undo keeps the document valid, offsets stay on graphemes
 

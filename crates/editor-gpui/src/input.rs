@@ -5,9 +5,7 @@
 
 use std::ops::Range;
 
-use editor_model::{
-    BlockId, Position, Selection, grapheme_floor, is_grapheme_boundary, next_grapheme,
-};
+use editor_model::{BlockId, Position, Selection, is_grapheme_boundary};
 use ui::{
     App, Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, Window, px, size,
 };
@@ -36,28 +34,18 @@ impl EditorView {
             let range = range_utf16
                 .map(|range| from_utf16(&current, range.start)..from_utf16(&current, range.end))
                 .or(composing);
-            // A composition can join with the text around it into one
-            // grapheme, so its range can start or end inside one. The
-            // range then covers the whole grapheme, and the part outside
-            // the composition goes in again with the new text.
-            let mut text = text.to_owned();
-            let mut lead = 0;
             if let Some(range) = range {
-                // A stale range is clamped to the text and to characters.
-                let char_floor = |at: usize| {
-                    let at = at.min(current.len());
-                    (0..=at).rev().find(|at| current.is_char_boundary(*at)).unwrap_or(0)
-                };
-                let (from, to) = (char_floor(range.start), char_floor(range.end));
-                let (from, to) = (from.min(to), from.max(to));
-                let start = grapheme_floor(&current, from);
-                let end = match is_grapheme_boundary(&current, to) {
-                    true => to,
-                    false => next_grapheme(&current, to),
-                };
-                lead = from - start;
-                text = format!("{}{text}{}", &current[start..from], &current[to..end]);
-                state.select(Selection::range(head.block, start, end), cx);
+                // A range with an end inside a grapheme (a composition
+                // that joined the text next to it) cannot be replaced
+                // without splitting that grapheme: no update of it is
+                // applied until it ends, so the text is kept as it was
+                // first composed and nothing goes in twice.
+                let (from, to) = (range.start.min(range.end), range.start.max(range.end));
+                if !is_grapheme_boundary(&current, from) || !is_grapheme_boundary(&current, to) {
+                    state.store.join_next(false);
+                    return None;
+                }
+                state.select(Selection::range(head.block, range.start, range.end), cx);
             }
             // Where the text goes in: typed text can join with the text
             // after it into one grapheme, which puts the caret further on
@@ -69,7 +57,7 @@ impl EditorView {
                 _ => None,
             };
             if !text.is_empty() {
-                state.insert_text(&text, cx);
+                state.insert_text(text, cx);
             } else if !state.selection().is_caret() {
                 state.backspace(false, cx);
             }
@@ -79,7 +67,6 @@ impl EditorView {
             if let Some(from) = from.filter(|from| from.block == caret.block) {
                 start = start.min(from.offset);
             }
-            let start = start + lead;
             Some((caret.block, start))
         })
     }
