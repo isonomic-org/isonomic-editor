@@ -60,6 +60,12 @@ pub struct EditorState {
     pub(crate) language_picker: Option<BlockId>,
     /// Blocks picked up by a handle, while its button is held.
     pub(crate) block_drag: Option<crate::drag::BlockDrag>,
+    /// The document's revision after the last change made here that
+    /// added, removed or moved blocks.
+    pub(crate) shape_at: u64,
+    /// Grows each time the store may have been changed from outside,
+    /// after which nothing is known about what changed.
+    pub(crate) outside: u64,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -104,6 +110,8 @@ impl EditorState {
             preset: Preset::Document,
             language_picker: None,
             block_drag: None,
+            shape_at: 0,
+            outside: 0,
         };
         state.settle();
         state
@@ -128,11 +136,13 @@ impl EditorState {
     /// The store, for sync and for agents. After changing it from
     /// outside, call [`EditorState::refresh`].
     pub fn store_mut(&mut self) -> &mut Store {
+        self.outside += 1;
         &mut self.store
     }
 
     /// Call after the store changed from outside this state.
     pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.outside += 1;
         self.settle();
         self.edited(cx);
     }
@@ -192,6 +202,14 @@ impl EditorState {
         cx.notify();
     }
 
+    /// Notes a change that added, removed or moved blocks, after which
+    /// the view lists its rows again.
+    fn reshaped(&mut self, changes: &editor_model::Changes) {
+        if !(changes.added.is_empty() && changes.removed.is_empty() && changes.moved.is_empty()) {
+            self.shape_at = self.store.snapshot().revision();
+        }
+    }
+
     /// Moves the selection without editing.
     pub fn select(&mut self, selection: Selection, cx: &mut Context<Self>) {
         if self.selection != selection {
@@ -217,9 +235,8 @@ impl EditorState {
     /// Applies a command's transaction. `false` when it did not apply.
     pub(crate) fn run(&mut self, tx: Option<Transaction>, cx: &mut Context<Self>) -> bool {
         let Some(tx) = tx.filter(|_| !self.is_read_only()) else { return false };
-        if self.store.apply(&tx, Some(&self.selection)).is_err() {
-            return false;
-        }
+        let Ok(changes) = self.store.apply(&tx, Some(&self.selection)) else { return false };
+        self.reshaped(&changes);
         if let Some(selection) = tx.selection {
             self.selection = selection;
         }
@@ -326,6 +343,7 @@ impl EditorState {
             return;
         }
         if let Some(undone) = self.store.undo() {
+            self.reshaped(&undone.changes);
             self.selection = undone.selection.unwrap_or_else(|| self.selection.clone());
             self.settle();
             self.edited(cx);
@@ -337,6 +355,7 @@ impl EditorState {
             return;
         }
         if let Some(redone) = self.store.redo() {
+            self.reshaped(&redone.changes);
             self.selection = redone.selection.unwrap_or_else(|| self.selection.clone());
             self.settle();
             self.edited(cx);

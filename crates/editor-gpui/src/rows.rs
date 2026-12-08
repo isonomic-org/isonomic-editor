@@ -9,8 +9,8 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
-use editor_model::{BlockId, Document, kinds};
-use ui::base::text::editor_host::{FlowPosition, RenderContext};
+use editor_model::{Block, BlockId, Document, kinds};
+use ui::base::text::editor_host::{BlockNode, FlowPosition, RenderContext};
 use ui::{
     AnyElement, App, Entity, FocusHandle, Hsla, IntoElement as _, ParentElement as _, Styled as _,
     Window, div,
@@ -20,7 +20,8 @@ use crate::block_menu::{handle, row_with_handle};
 use crate::code::code_block;
 use crate::colors::Highlights;
 use crate::contents::{callout, table_of_contents};
-use crate::nodes::{hint_for, node_for};
+use crate::nodes::hint_for;
+use crate::projection::Projection;
 use crate::state::EditorState;
 use crate::surface::SharedFrame;
 use crate::toggle::disclosure;
@@ -75,6 +76,8 @@ pub struct Rows {
     pub menu_for: Option<BlockId>,
     /// The editor's focus, which a press on a handle takes.
     pub focus: FocusHandle,
+    /// The nodes kept from earlier frames.
+    pub projection: Rc<RefCell<Projection>>,
 }
 
 impl Rows {
@@ -111,26 +114,38 @@ impl Rows {
         numbers.get(&id).copied().unwrap_or(1)
     }
 
+    /// The node for a block, from earlier frames when nothing it is
+    /// made from changed.
+    fn node(&self, block: &Block) -> Rc<BlockNode> {
+        let key = self.keys.borrow_mut().of(block.id);
+        let (number, hint) = (self.number(block.id), self.hint(block));
+        self.projection.borrow_mut().node(&self.doc, block, key, number, self.highlight, hint)
+    }
+
+    /// An empty block of text with the caret in it says what can be
+    /// typed there.
+    fn hint(&self, block: &Block) -> Option<&'static str> {
+        (self.caret_in == Some(block.id)
+            && block.content.is_empty()
+            && self.doc.registry().is_known(&block.kind))
+        .then(|| hint_for(block))
+        .flatten()
+    }
+
     /// The element for the row at `ix`.
     pub fn row(&self, ix: usize, window: &mut Window, cx: &mut App) -> AnyElement {
         let block = self.order.get(ix).and_then(|id| Some((*id, self.doc.get(*id)?)));
         let Some((id, block)) = block else { return div().into_any_element() };
         let key = self.keys.borrow_mut().of(id);
         self.drawn.borrow_mut().insert(ix, (key, id));
-        // An empty block of text with the caret in it says what can be
-        // typed there.
-        let hint = (self.caret_in == Some(id)
-            && block.content.is_empty()
-            && self.doc.registry().is_known(&block.kind))
-        .then(|| hint_for(block))
-        .flatten();
-        let node = node_for(&self.doc, block, key, self.number(id), self.highlight, hint);
+        let node = self.node(block);
+        let hint = self.hint(block);
         // Spacing depends on what comes before, so build that too.
         let before = ix
             .checked_sub(1)
             .and_then(|at| self.order.get(at))
             .and_then(|id| self.doc.get(*id))
-            .map(|block| node_for(&self.doc, block, 0, 0, self.highlight, None));
+            .map(|block| self.node(block));
         let last = ix + 1 == self.order.len();
         let flow = match &before {
             Some(before) => FlowPosition::at(&[before, &node], 1, last),

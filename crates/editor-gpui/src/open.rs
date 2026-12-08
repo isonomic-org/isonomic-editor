@@ -102,6 +102,7 @@ impl EditorView {
         });
         self._observe = Self::watch(&state, cx);
         self.state = state;
+        self.projection.take();
         self.upstream = None;
         self.linking = None;
         cx.notify();
