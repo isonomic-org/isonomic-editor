@@ -7,8 +7,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use editor_model::{
-    BlockId, Changes, Document, Intent, Limits, Normalizer, Position, Registry, Selection,
-    SeqIds, Transaction,
+    BlockId, Changes, Document, Intent, Limits, Normalizer, Position, Registry, Selection, SeqIds,
+    Transaction,
 };
 use loro::cursor::Side;
 use loro::event::Diff;
