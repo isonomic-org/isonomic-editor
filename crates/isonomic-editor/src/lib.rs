@@ -55,8 +55,8 @@ pub mod model {
     };
 }
 
-/// Sets up the editor. Call once at start-up, before making an
-/// editor. It initializes the component library too, unless the app
+/// Sets up the editor. Call once at start-up, before any other call
+/// of this crate. It initializes the component library too, unless the app
 /// already has.
 pub fn init(cx: &mut ui::App) {
     if !cx.has_global::<theme::Theme>() {

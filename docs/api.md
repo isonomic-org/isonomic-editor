@@ -104,6 +104,8 @@ Replicas exchange two kinds of opaque bytes: a `Version`, which says what a repl
 2. The sending side answers with `editor.updates_since(&version, cx)`.
 3. The receiving side merges them with `editor.apply_update(&updates, cx)`.
 
+Updates are not checked against the document they came from: updates or saved bytes of another document merge that document's blocks in. Keep each document's bytes apart, keyed by the app's own document ID.
+
 Forward on `Change::Edited` only. `apply_update` sends `Change::Merged` instead, so two replicas that forward each other's edits never echo them back and forth. Two editors in one window keep in step like this:
 
 ```rust
@@ -288,7 +290,7 @@ fn rounder_corners(cx: &mut App) {
 
 ## Errors and limits
 
-Every fallible call returns `Result<_, isonomic_editor::Error>`, and nothing changes when it fails: `Error::Open` for bytes that are not a saved document, `Error::Save` when the document cannot be written out, and `Error::Update` for updates or a version that are not this document's. No input panics: documents, pastes and updates from other people are held to the editor's limits (blocks per document, text per block, nesting depth and others), and one that goes past a limit is cut down or refused rather than crashing the app.
+Every fallible call returns `Result<_, isonomic_editor::Error>`, and nothing changes when it fails: `Error::Open` for bytes that are not a saved document, `Error::Save` when the document cannot be written out, and `Error::Update` for bytes that are not updates or a version. No input panics: documents, pastes and updates from other people are held to the editor's limits (blocks per document, text per block, nesting depth and others), and one that goes past a limit is cut down or refused rather than crashing the app.
 
 ## What is stable
 

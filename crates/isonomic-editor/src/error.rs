@@ -12,8 +12,7 @@ pub enum Error {
     Open(String),
     /// The document could not be written out.
     Save(String),
-    /// The bytes are not updates of this document, or a version is not
-    /// one this document can read.
+    /// The bytes are not updates, or not a version.
     Update(String),
 }
 

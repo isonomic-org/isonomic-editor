@@ -11,7 +11,7 @@ Newest first.
 - Every crate is at 1.0.0-rc.1; `CHANGELOG.md` is new. The layout table of the specification lists the new crate and the example.
 - New tests: `isonomic-editor/tests/api.rs` (save and open, refused bytes, commands with undo, two replicas in step both ways with undo, updates in any order and twice, read-only that still merges, load keeping subscribers, a compact editor submitting, the theme hooks) and `examples/embed/tests/demo.rs`.
 
-**Not built yet:** opening a long document in the background through the new crate (the view already can), the host interface, custom block types, presence. **Not checked:** the demo by hand, or on macOS.
+**Not built yet:** opening a long document in the background through the new crate (the view already can), the host interface, custom block types, presence. Run on Linux in a virtual display: typing on the left shows on the right, Save writes the file, and the light or dark switch redraws both. **Not checked:** on macOS.
 
 ## 2026-12-07: frames keep rows and block nodes
 

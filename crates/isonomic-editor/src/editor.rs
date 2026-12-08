@@ -168,6 +168,8 @@ impl Editor {
     /// [`Change::Merged`]. Updates already merged change nothing, and
     /// so does any order of arrival: replicas that have merged the same
     /// updates show the same document. Allowed in a read-only editor.
+    /// Updates are not checked against the document they came from:
+    /// another document's bytes merge its blocks into this one.
     pub fn apply_update(&self, updates: &[u8], cx: &mut App) -> Result<(), Error> {
         let state = self.state(cx);
         state
