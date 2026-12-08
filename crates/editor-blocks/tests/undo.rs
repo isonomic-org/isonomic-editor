@@ -179,3 +179,34 @@ fn a_change_after_a_repairing_undo_undoes_alone() {
     assert_eq!(s.markdown(), repaired);
     assert_eq!(violations(&s.doc()), NONE);
 }
+
+#[test]
+fn a_repair_after_undo_keeps_the_redo_and_redo_undo_redo_holds() {
+    let mut a = Session::new(1);
+    let parent = a.block(0);
+    let child = add(&mut a, Some(parent), kinds::PARAGRAPH);
+    add(&mut a, None, kinds::PARAGRAPH);
+    let mut b = Session::join(&a, 2);
+    a.store.apply(&tx(vec![Op::MoveBlock { id: child, parent: None, index: 1 }]), None).unwrap();
+    settle(&mut a, &mut b);
+    b.store.apply(&tx(vec![set_kind(parent, kinds::HEADING)]), None).unwrap();
+    settle(&mut a, &mut b);
+    let merged = a.markdown();
+    // This undo needs a repair; the repair is no step of its own and
+    // takes nothing from the redo.
+    assert!(a.undo());
+    assert!(a.store.can_redo(), "the repair keeps the redo");
+    for _ in 0..2 {
+        assert!(a.redo());
+        assert_eq!(a.markdown(), merged, "redo gives back the merged document");
+        assert_eq!(a.doc().parent(child), None);
+        assert!(a.undo());
+        assert_eq!(violations(&a.doc()), NONE);
+        assert!(a.doc().contains(child));
+        assert!(a.store.can_redo());
+    }
+    assert!(a.redo());
+    settle(&mut a, &mut b);
+    assert_eq!(a.markdown(), b.markdown());
+    assert_eq!(violations(&b.doc()), NONE);
+}

@@ -6,7 +6,9 @@ use editor_model::{
     next_grapheme, next_word, prev_grapheme, prev_word,
 };
 
-use crate::build::{Builder, content, delete_range, ordered, targets};
+use crate::build::{
+    Builder, caret_after_insert, content, delete_range, ordered, past_grapheme, targets,
+};
 use crate::structure::{join_backward, join_forward};
 
 /// How much a delete key removes.
@@ -35,20 +37,29 @@ pub fn insert_text(
         }
         _ => InlineText::plain(text),
     };
-    let caret = Selection::caret(start.block, start.offset + text.len());
-    let mut tx = Transaction::new(Intent::Typing).select(caret);
     if start.block == end.block {
         // The hot path: one operation, no scratch document.
         let with = styled(doc);
-        tx.ops.push(Op::ReplaceText { id: start.block, range: start.offset..end.offset, with });
-        return Some(tx);
+        let old = content(doc, start.block)?.text();
+        let mut offset = start.offset + with.len();
+        // Only text after the caret can join with what was typed.
+        if end.offset < old.len() {
+            let mut after = old.to_owned();
+            after.replace_range(start.offset..end.offset, with.text());
+            offset = past_grapheme(&after, offset);
+        }
+        let range = start.offset..end.offset;
+        let tx = Transaction::new(Intent::Typing).select(Selection::caret(start.block, offset));
+        return Some(tx.op(Op::ReplaceText { id: start.block, range, with }));
     }
     let mut build = Builder::new(doc);
     delete_range(&mut build, start, end)?;
     let with = styled(&build.doc);
+    let old_len = content(&build.doc, start.block).map_or(0, Content::len);
     build.push(Op::ReplaceText { id: start.block, range: start.offset..start.offset, with })?;
-    tx.ops = build.ops;
-    Some(tx)
+    let offset = caret_after_insert(&build.doc, start.block, start.offset, old_len);
+    let caret = Selection::caret(start.block, offset);
+    Some(Transaction { ops: build.ops, selection: Some(caret), intent: Intent::Typing })
 }
 
 /// Deletes the selected text or the selected blocks.

@@ -190,3 +190,21 @@ pub(crate) fn retype_props(build: &mut Builder, id: BlockId, props: &Props) -> O
     }
     Some(())
 }
+
+/// `offset`, or the end of the grapheme it falls inside: text put in
+/// before a caret can join with the text after it into one grapheme,
+/// and the caret then goes past all of it.
+pub(crate) fn past_grapheme(text: &str, offset: usize) -> usize {
+    match editor_model::is_grapheme_boundary(text, offset) {
+        true => offset,
+        false => editor_model::next_grapheme(text, offset),
+    }
+}
+
+/// Where the caret goes once text was put in at `at` in `id`, whose
+/// text was `old_len` bytes long before: past what was put in, on a
+/// grapheme boundary.
+pub(crate) fn caret_after_insert(doc: &Document, id: BlockId, at: usize, old_len: usize) -> usize {
+    let text = content(doc, id).map_or("", Content::text);
+    past_grapheme(text, (at + text.len()).saturating_sub(old_len))
+}

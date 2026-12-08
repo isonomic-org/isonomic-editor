@@ -52,7 +52,10 @@ fn matches_that_touch_take_emoji_that_join() {
     assert_eq!(replace_all("xx\u{1f469}", "x", zwj), format!("{zwj}{zwj}\u{1f469}"));
     // Two regional indicators make a flag across the two replacements.
     assert_eq!(replace_all("xxxx", "x", "\u{1f1eb}"), "\u{1f1eb}".repeat(4));
-    assert_eq!(replace_all("\u{1f1eb}\u{1f1f7}\u{1f1eb}\u{1f1f7}", "\u{1f1eb}\u{1f1f7}", "ok"), "okok");
+    assert_eq!(
+        replace_all("\u{1f1eb}\u{1f1f7}\u{1f1eb}\u{1f1f7}", "\u{1f1eb}\u{1f1f7}", "ok"),
+        "okok"
+    );
     assert_eq!(replace_all("👍🏽👍🏽", "👍🏽", "\u{200d}"), "\u{200d}\u{200d}");
 }
 
@@ -67,16 +70,17 @@ fn cjk_matches_are_replaced_side_by_side() {
 #[test]
 fn every_pairing_of_text_and_replacement_applies() {
     let texts = ["aa", "a a", "aaa", "ae\u{301}a", "字a字", "👩a👩a", "🇫🇷a🇫🇷", "a\u{200d}a"];
-    let withs = ["", "\u{301}", "\u{200d}", "\u{1f468}\u{200d}", "\u{1f1eb}", "字", "\u{1160}", "a"];
+    let withs =
+        ["", "\u{301}", "\u{200d}", "\u{1f468}\u{200d}", "\u{1f1eb}", "字", "\u{1160}", "a"];
     for text in texts {
         for with in withs {
-            let expected = cmd::find_text(&one(text).doc(), "a")
-                .iter()
-                .rev()
-                .fold(text.to_owned(), |mut out, (_, range)| {
+            let expected = cmd::find_text(&one(text).doc(), "a").iter().rev().fold(
+                text.to_owned(),
+                |mut out, (_, range)| {
                     out.replace_range(range.clone(), with);
                     out
-                });
+                },
+            );
             assert_eq!(replace_all(text, "a", with), expected, "{text:?} {with:?}");
         }
     }

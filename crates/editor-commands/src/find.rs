@@ -7,8 +7,10 @@ use std::ops::Range;
 
 use editor_model::{
     ATOM_CHAR, BlockId, Content, Document, InlineText, Intent, Op, Selection, Transaction,
-    is_grapheme_boundary, next_grapheme,
+    is_grapheme_boundary,
 };
+
+use crate::build::past_grapheme;
 
 /// Every place `query` occurs, in document order, ignoring case. A
 /// match lies inside one block and never overlaps the one before it.
@@ -129,10 +131,7 @@ pub fn replace_matches(
         for range in kept.iter().rev() {
             after.replace_range(range.clone(), with);
         }
-        let end = match is_grapheme_boundary(&after, end) {
-            true => end,
-            false => next_grapheme(&after, end),
-        };
+        let end = past_grapheme(&after, end);
         caret = Some(Selection::caret(id, end));
         for (range, replacement) in grouped(&block.content, &kept, with) {
             tx.ops.push(Op::ReplaceText { id, range, with: replacement });
@@ -148,7 +147,11 @@ pub fn replace_matches(
 /// match before it inside that grapheme: such a match goes in one op with
 /// the one after it. If the ranges would still be refused, the whole span
 /// from the first match to the last goes in as one op.
-fn grouped(content: &Content, kept: &[Range<usize>], with: &str) -> Vec<(Range<usize>, InlineText)> {
+fn grouped(
+    content: &Content,
+    kept: &[Range<usize>],
+    with: &str,
+) -> Vec<(Range<usize>, InlineText)> {
     let fits = |range: &Range<usize>, text: &str| {
         is_grapheme_boundary(text, range.start) && is_grapheme_boundary(text, range.end)
     };
