@@ -107,3 +107,26 @@ fn compositions_on_grapheme_boundaries_still_replace_themselves(cx: &mut TestApp
     assert_eq!(markdown(&view, cx), "\u{ac00}\u{d55c}\n");
     assert_eq!(selection(&view, cx), Selection::caret(id, 6));
 }
+
+#[ui::test]
+fn a_composition_that_joins_the_letter_before_takes_its_committed_text(cx: &mut TestAppContext) {
+    // The composed mark joins the "e" into one grapheme. Every update
+    // still replaces the composition alone: the "e" is kept, nothing
+    // goes in twice, and the committed text wins over the first.
+    let (view, cx) = open(cx, "e");
+    let id = blocks(&view, cx)[0];
+    keys(cx, "right");
+    view.update_in(cx, |view, window, cx| {
+        view.replace_and_mark_text_in_range(None, "\u{301}", None, window, cx);
+        assert_eq!(view.marked_text_range(window, cx), Some(1..2));
+        view.replace_and_mark_text_in_range(None, "\u{300}\u{301}", None, window, cx);
+        assert_eq!(view.marked_text_range(window, cx), Some(1..3));
+        view.replace_text_in_range(None, "\u{308}", window, cx);
+        assert_eq!(view.marked_text_range(window, cx), None);
+    });
+    settle(cx);
+    assert_eq!(markdown(&view, cx), "e\u{308}\n");
+    assert_eq!(selection(&view, cx), Selection::caret(id, 3));
+    keys(cx, "x");
+    assert_eq!(markdown(&view, cx), "e\u{308}x\n");
+}

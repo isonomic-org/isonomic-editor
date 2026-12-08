@@ -6,7 +6,7 @@ Newest first.
 
 - Taken out again, so these behave as before: a range end inside a grapheme is accepted by text operations and `Store::anchor` as it was, and a selection end is not moved back to a grapheme boundary (issue #48 stays open); typed and composed text put the caret straight after themselves; input handling is as before; and a frame's projection is told apart only by the registry and the count of full reads, as before. Together the first three made a composition that joined the letter before it replace that letter, so they come out together.
 - Replace-all no longer has a fallback that put a whole run of matches in as one change; it could only be reached with matches off grapheme boundaries, which are never kept.
-- New test: in `editor-store/tests/unrecorded.rs`, a change applied as no undo step after an undo clears the redo, and undo then still takes back the step before.
+- New tests: in `editor-store/tests/unrecorded.rs`, a change applied as no undo step after an undo clears the redo, and undo then still takes back the step before; in `editor-gpui/tests/compose.rs`, a composition that joins the letter before it keeps that letter and ends with the text it commits, even when that differs from what it first composed.
 
 ## 2026-12-08: replacements and typed text that join the text next to them
 
