@@ -6,7 +6,8 @@
 use std::ops::Range;
 
 use editor_model::{
-    BlockDraft, BlockId, Content, Document, IdSource, InlineText, Op, Position, Selection, kinds,
+    BlockDraft, BlockId, Content, Document, IdSource, InlineText, Op, Position, Props, Selection,
+    kinds,
 };
 
 /// Builds a list of operations against a scratch copy of the
@@ -167,6 +168,24 @@ pub fn delete_range(build: &mut Builder, start: Position, end: Position) -> Opti
     for id in doomed {
         if build.doc.contains(id) {
             build.push(Op::RemoveBlock { id })?;
+        }
+    }
+    Some(())
+}
+
+/// Gives a block whose type changes exactly the properties `props`: an
+/// old property not among them is cleared, as none carries over to
+/// another type. Converting a block and input rules both go through
+/// here, so a property that should survive a type change is kept in
+/// one place only.
+pub(crate) fn retype_props(build: &mut Builder, id: BlockId, props: &Props) -> Option<()> {
+    let old = build.doc.get(id)?.props.clone();
+    for key in old.keys().filter(|key| !props.contains_key(*key)) {
+        build.push(Op::SetProp { id, key: key.clone(), value: None })?;
+    }
+    for (key, value) in props {
+        if old.get(key) != Some(value) {
+            build.push(Op::SetProp { id, key: key.clone(), value: Some(value.clone()) })?;
         }
     }
     Some(())

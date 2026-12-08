@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use editor_model::{
-    Document, IdSource, InlineText, Intent, Op, PropValue, Selection, Transaction, kinds,
+    Document, IdSource, InlineText, Intent, Op, PropValue, Props, Selection, Transaction, kinds,
 };
 
-use crate::build::Builder;
+use crate::build::{Builder, retype_props};
 
 /// A typed prefix, the block it turns a paragraph into, and a property
 /// to set on it.
@@ -63,13 +63,9 @@ pub fn input_rule(
         build.push(Op::SetKind { id, kind: editor_model::BlockKind::new(kind) })?;
         // The old type's properties go, as when a block is converted:
         // a to-do turned into a bulleted item keeps no `checked`.
-        let keep = prop.as_ref().map(|(key, _)| *key);
-        for key in block.props.keys().filter(|key| Some(key.as_str()) != keep) {
-            build.push(Op::SetProp { id, key: key.clone(), value: None })?;
-        }
-        if let Some((key, value)) = prop {
-            build.push(Op::SetProp { id, key: (*key).into(), value: Some(value.clone()) })?;
-        }
+        let props: Props =
+            prop.iter().map(|(key, value)| ((*key).to_owned(), value.clone())).collect();
+        retype_props(&mut build, id, &props)?;
     }
     Some(Transaction { ops: build.ops, selection: Some(caret), intent: Intent::InputRule })
 }
