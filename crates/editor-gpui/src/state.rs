@@ -32,6 +32,10 @@ pub enum EditorEvent {
     /// Enter was pressed under [`SubmitPolicy::Submit`]; the document
     /// did not change.
     Submitted,
+    /// Updates from another replica were merged by
+    /// [`EditorState::merge`]. Sent in place of [`EditorEvent::Edited`],
+    /// so a host that forwards its edits does not send them back.
+    Merged,
 }
 
 /// One document being edited: its store, its selection and the marks
@@ -172,7 +176,7 @@ impl EditorState {
 
     /// Puts the selection back on existing text if a change removed
     /// what it pointed at.
-    fn settle(&mut self) {
+    pub(crate) fn settle(&mut self) {
         let doc = self.snapshot();
         let ok = match &self.selection {
             Selection::Text { anchor, head } => {
@@ -195,10 +199,14 @@ impl EditorState {
     }
 
     fn edited(&mut self, cx: &mut Context<Self>) {
+        self.edited_as(EditorEvent::Edited, cx);
+    }
+
+    pub(crate) fn edited_as(&mut self, event: EditorEvent, cx: &mut Context<Self>) {
         self.prune_collapsed();
         self.follow_menu();
         self.refind();
-        cx.emit(EditorEvent::Edited);
+        cx.emit(event);
         cx.notify();
     }
 

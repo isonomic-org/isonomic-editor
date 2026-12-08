@@ -38,6 +38,7 @@ mod projection;
 mod rows;
 mod state;
 mod surface;
+mod sync;
 mod toggle;
 mod toolbar;
 mod units;
