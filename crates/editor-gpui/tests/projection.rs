@@ -9,9 +9,10 @@ extern crate ui as gpui;
 mod common;
 
 use common::{blocks, open, settle};
+use editor_commands::DropPlace;
 use editor_gpui::{EditorState, EditorView, ProjectionCounts};
 use editor_model::{BlockId, Intent, Op, Selection, Transaction, kinds};
-use ui::{Entity, TestAppContext, VisualTestContext};
+use ui::{Entity, TestAppContext, VisualTestContext, point, px};
 
 fn counts(view: &Entity<EditorView>, cx: &mut VisualTestContext) -> ProjectionCounts {
     view.read_with(cx, |view, _| view.projection_counts())
@@ -34,6 +35,25 @@ fn assert_rows(view: &Entity<EditorView>, cx: &mut VisualTestContext, step: &str
         (view.listed_rows(), state.visible_order(&state.snapshot()))
     });
     assert_eq!(listed, visible, "rows after {step}");
+}
+
+/// Picks `id` up by its handle and lets it go at `place`.
+fn drag(s: &mut EditorState, id: BlockId, place: DropPlace, cx: &mut ui::Context<EditorState>) {
+    s.press_handle(id, point(px(0.), px(0.)), cx);
+    s.drag_blocks_to(Some(place), cx);
+    s.release_handle(cx);
+}
+
+/// Three items, each holding `children` nested items.
+fn nested(children: usize) -> String {
+    let mut markdown = String::new();
+    for parent in 0..3 {
+        markdown.push_str(&format!("- parent {parent}\n"));
+        for child in 0..children {
+            markdown.push_str(&format!("  - child {parent}.{child}\n"));
+        }
+    }
+    markdown
 }
 
 fn paragraphs(count: usize) -> String {
@@ -63,15 +83,7 @@ fn typing_projects_only_the_block_typed_in(cx: &mut TestAppContext) {
 
 #[ui::test]
 fn a_new_block_lists_again_only_its_parent(cx: &mut TestAppContext) {
-    // Three items, each holding forty nested items.
-    let mut markdown = String::new();
-    for parent in 0..3 {
-        markdown.push_str(&format!("- parent {parent}\n"));
-        for child in 0..40 {
-            markdown.push_str(&format!("  - child {parent}.{child}\n"));
-        }
-    }
-    let (view, cx) = open(cx, &markdown);
+    let (view, cx) = open(cx, &nested(40));
     let doc = view.read_with(cx, |view, cx| view.state().read(cx).snapshot());
     let parents: Vec<BlockId> = doc.root().to_vec();
     assert_eq!(parents.len(), 3);
@@ -101,7 +113,13 @@ fn rows_follow_every_kind_of_change(cx: &mut TestAppContext) {
     for step in 0..120 {
         let ids = blocks(&view, cx);
         let id = ids[next(ids.len())];
-        let choice = next(9);
+        let choice = next(10);
+        let other = ids[next(ids.len())];
+        let place = match next(3) {
+            0 => DropPlace::Before(other),
+            1 => DropPlace::After(other),
+            _ => DropPlace::Into(other),
+        };
         edit(&view, cx, |s, cx| s.select(Selection::caret(id, 0), cx));
         edit(&view, cx, |s, cx| match choice {
             0 => s.insert_text("y", cx),
@@ -111,6 +129,7 @@ fn rows_follow_every_kind_of_change(cx: &mut TestAppContext) {
             4 => s.outdent(cx),
             5 => s.undo(cx),
             6 => s.redo(cx),
+            9 => drag(s, id, place, cx),
             7 => {
                 let collapsed = s.is_collapsed(id);
                 s.set_collapsed(id, !collapsed, cx);
@@ -129,4 +148,36 @@ fn rows_follow_every_kind_of_change(cx: &mut TestAppContext) {
         });
         assert_rows(&view, cx, &format!("step {step} ({choice})"));
     }
+}
+
+#[ui::test]
+fn a_block_dragged_to_another_parent_lists_the_rows_again(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, &nested(4));
+    let doc = view.read_with(cx, |view, cx| view.state().read(cx).snapshot());
+    let parents: Vec<BlockId> = doc.root().to_vec();
+    let child = doc.children(Some(parents[0]))[1];
+    let before = counts(&view, cx);
+    edit(&view, cx, |s, cx| drag(s, child, DropPlace::Into(parents[2]), cx));
+    let after = counts(&view, cx);
+    assert_eq!(after.orders - before.orders, 1, "a move lists the rows again");
+    assert_eq!(after.subtrees - before.subtrees, 2, "under the two parents it moved between");
+    assert_rows(&view, cx, "a move into another parent");
+    let rows = view.read_with(cx, |view, _| view.listed_rows());
+    let at = |id| rows.iter().position(|row| *row == id).unwrap();
+    assert_eq!(at(child), at(parents[2]) + 1, "it is drawn as the first child");
+
+    // Back out to the top level, after the last parent's children.
+    let last = *doc.children(Some(parents[2])).last().unwrap();
+    edit(&view, cx, |s, cx| drag(s, child, DropPlace::After(parents[2]), cx));
+    assert_rows(&view, cx, "a move to the top level");
+    let rows = view.read_with(cx, |view, _| view.listed_rows());
+    assert_eq!(rows.last(), Some(&child));
+    assert!(rows.contains(&last));
+
+    // Undo puts it back, and the rows follow.
+    edit(&view, cx, |s, cx| s.undo(cx));
+    edit(&view, cx, |s, cx| s.undo(cx));
+    assert_rows(&view, cx, "undoing both moves");
+    let doc = view.read_with(cx, |view, cx| view.state().read(cx).snapshot());
+    assert_eq!(doc.parent(child), Some(parents[0]));
 }

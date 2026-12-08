@@ -22,7 +22,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 10 | Snapshots with a revision per block | done | |
 | 11 | Transactions: atomic, normalized, one change summary | done | |
 | 12 | Origins and actors on every transaction | partial | Intent recorded; actors beyond the local replica not yet |
-| 13 | Undo and redo, coalesced by intent | done | |
+| 13 | Undo and redo, coalesced by intent | done | Undo and redo end with the normalization pass; a document's starting content is no undo step |
 | 14 | Per-actor undo | missing | Needs agent actors (M5) |
 | 15 | Anchors resolved through the store | done | |
 | 16 | Sync by version: export since, import | done | |
@@ -49,7 +49,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 32 | Select all in steps: text, block, document | done | |
 | 33 | Duplicate blocks | done | |
 | 34 | Paste a fragment as text or blocks | done | |
-| 35 | Normalization: deterministic, idempotent, no-op on a valid document | done | |
+| 35 | Normalization: deterministic, idempotent, no-op on a valid document | done | Runs after every transaction, import, undo and redo |
 | 36 | Leaving containers with Enter or Backspace | done | |
 | 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Escape lifts text to its blocks, Up and Down step, Shift moves the far end from an anchor, so it grows and shrinks back (`lift_selection`, `step_blocks`, `BlockRange`); a selection whose first block is hidden steps from its first block drawn. Tested in headless windows, not yet checked on macOS |
 | 38 | Cell selection inside tables | missing | M3 |
