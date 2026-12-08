@@ -2,15 +2,15 @@
 
 Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run them with `cargo test -p editor-qa --test stress --test integration --no-fail-fast -- --ignored`, a run that fails while the defects stand. The large-document checks are a separate target that shows no defect and passes: `cargo test -p editor-qa --test scale -- --ignored`. Costs come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000` and are given as growth with size, or as a ratio to a comparable operation, because absolute times depend on the machine.
 
-Entries are sorted by severity: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so.
+Entries are sorted by severity: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-03, BUG-04 and BUG-05; their tests run with the others and are no longer ignored. Open: 16 (2 high, 6 medium, 8 low).
 
 | ID | Severity | Title |
 |---|---|---|
 | BUG-01 | high | Many text or mark operations on one block take quadratic time (replace-all, bulk marks) |
 | BUG-02 | high | Commands on a large block selection take quadratic time (`targets`) |
-| BUG-03 | high | A replica that reopens its saved document hands out IDs of blocks it deleted |
-| BUG-04 | high | A transaction that changes nothing records an undo step that undoes the step before it |
-| BUG-05 | high | A refused transaction can roll back part of the user's previous edit |
+| BUG-03 | high | A replica that reopens its saved document hands out IDs of blocks it deleted (fixed) |
+| BUG-04 | high | A transaction that changes nothing records an undo step that undoes the step before it (fixed) |
+| BUG-05 | high | A refused transaction can roll back part of the user's previous edit (fixed) |
 | BUG-06 | medium | Undo and redo of any structural change re-read the whole document |
 | BUG-07 | medium | Each remote edit to a block left out for a limit re-reads the whole document |
 | BUG-08 | medium | A remote edit can grow a block's text past the local limit (issue #50) |
@@ -51,6 +51,7 @@ Entries are sorted by severity: 0 critical, 5 high, 6 medium, 8 low. Where an en
 - **Expected:** a new ID never used before (rule 2: block IDs are stable and never reused).
 - **Actual:** it gets 5:2 again. The ID source starts at the highest live ID it sees on open; blocks deleted earlier are not live, so their IDs are handed out again. Links, comments or presence that still name the old block now point at the new one.
 - **Suggested fix:** keep the replica's next sequence number in the replicated document (a per-replica counter in a map) or derive it from every block ever created in the history, not only live ones.
+- **Fixed:** opening saved bytes reads the IDs of every block the tree ever held, deleted ones included, and the ID source starts past the highest of this replica's; an import that brings back this replica's own earlier edits does the same. Test also: `integration::ids::importing_own_bytes_does_not_reuse_a_deleted_blocks_id`.
 
 ### BUG-04: A transaction that changes nothing records an undo step that undoes the step before it
 
@@ -59,6 +60,7 @@ Entries are sorted by severity: 0 critical, 5 high, 6 medium, 8 low. Where an en
 - **Expected:** the property is still 2 (the undo took back the step that changed nothing, or there was no such step).
 - **Actual:** the property is gone. The second change writes nothing to the replicated document, so no undo entry exists for it, yet the store pushes a step of one commit; the undo then pops the previous real commit, and every later undo is one step off. Commands avoid such no-op operations, but `Store::apply` takes any transaction, so an embedder or an agent can produce one.
 - **Suggested fix:** compare the document's version before and after the commit and record no step when it did not move.
+- **Fixed:** the store compares the document's version before and after the commit; a transaction that wrote nothing records no undo step and leaves the redo history as it was. The test now checks that one undo takes back the real change, the second the typing, and that no step is left over (with no step, a single undo cannot leave the property at 2, as the test first asked). Test also: `integration::history::a_change_that_changes_nothing_keeps_redo`.
 
 ### BUG-05: A refused transaction can roll back part of the user's previous edit
 
@@ -67,6 +69,7 @@ Entries are sorted by severity: 0 critical, 5 high, 6 medium, 8 low. Where an en
 - **Expected:** the transaction is refused and the document is as it was.
 - **Actual:** the text is "kep". The rollback commits and calls the undo manager's undo once whenever an earlier operation was accepted; the accepted operation made no change in the replicated document, so the undo takes back the last typed character instead. The step list still counts that character, so later undos are off as well.
 - **Suggested fix:** roll back only when the commit changed the version (as for BUG-04), or keep the transaction uncommitted and revert it from the operations applied, without the undo manager.
+- **Fixed:** a refused transaction is rolled back with the undo manager only when its commit moved the document's version, so a refusal after operations that wrote nothing undoes nothing.
 
 ## Medium
 

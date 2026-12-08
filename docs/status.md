@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-08: block IDs and undo steps (BUG-03, BUG-04, BUG-05)
+
+- A replica that opens its saved bytes, or imports bytes that hold its own earlier edits, no longer hands out the ID of a block it deleted: the ID source skips every ID the tree ever held, deleted blocks included.
+- A transaction that writes nothing to the replicated document (a property set to the value it has) records no undo step and keeps the redo history, so undo stays in step with the edits. A refused transaction is rolled back only when it wrote something, so it no longer undoes part of the edit before it.
+- The test for BUG-04 asked for the property to stay after one undo, which no fix that records no step can give; it now checks that each undo takes back one real step and none is left over. New tests: reusing a deleted ID through an import, and the redo history kept after a change that changes nothing (`tests/integration/`).
+- `StoreError` moved to its own file in `editor-store`, to keep `store.rs` under the size limit.
+
 ## 2026-12-08: release candidate 1.0.0-rc.1
 
 - New `docs/integration.md`: how an app takes the editor in, from the dependency line to sync, commands, events and theming, with the limits in force (the defaults; this crate does not let an app change them yet) and the known issues of this release, each said in terms of what an app or a person sees. `CHANGELOG.md`, the README and the guide point to it.

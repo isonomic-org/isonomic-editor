@@ -65,6 +65,19 @@ fn fields(meta: &LoroMap) -> Option<Fields> {
     Some((id?, kind, props, tunes))
 }
 
+/// The IDs of every block the tree has held, deleted ones included,
+/// so that an ID source can skip them all.
+pub fn every_id(tree: &LoroTree) -> Vec<BlockId> {
+    let id_of = |node| {
+        let LoroValue::String(text) = tree.get_meta(node).ok()?.get("id")?.into_value().ok()?
+        else {
+            return None;
+        };
+        text.parse::<BlockId>().ok()
+    };
+    tree.nodes().into_iter().filter_map(id_of).collect()
+}
+
 /// One block's current type, properties, tunes and text.
 pub fn block_of(
     handles: &Handles,
