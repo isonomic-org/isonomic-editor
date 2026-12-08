@@ -2,24 +2,29 @@
 
 Newest first.
 
+## 2026-12-08: what ships in this change, narrowed
+
+- Taken out again, so these behave as before: a range end inside a grapheme is accepted by text operations and `Store::anchor` as it was, and a selection end is not moved back to a grapheme boundary (issue #48 stays open); typed and composed text put the caret straight after themselves; input handling is as before; and a frame's projection is told apart only by the registry and the count of full reads, as before. Together the first three made a composition that joined the letter before it replace that letter, so they come out together.
+- Replace-all no longer has a fallback that put a whole run of matches in as one change; it could only be reached with matches off grapheme boundaries, which are never kept.
+- New test: in `editor-store/tests/unrecorded.rs`, a change applied as no undo step after an undo clears the redo, and undo then still takes back the step before.
+
 ## 2026-12-08: replacements and typed text that join the text next to them
 
-- Replace-all works when matches touch and a replacement joins the start of the next one into one grapheme (a combining mark, a joiner, a regional indicator). Before, the earlier match's end fell inside that grapheme and the whole replace was refused. Matches that touch go in as one change only where they must; every other match is still its own change.
-- Text typed, pasted or composed that joins with the text after it puts the caret past the joined grapheme, so Enter and further typing work there. A composition whose range starts or ends inside a grapheme (it joined the text before or after it) has no further update applied until it ends: the text stays as first composed, nothing goes in twice, and the marks and atoms next to it are kept. Letting such a composition change after all is left for later.
+- Replace-all works when matches touch and a replacement joins the start of the next one into one grapheme (a combining mark, a joiner, a regional indicator). Matches that touch go in as one change only where they must; every other match is still its own change.
+- Pasted text that joins with the text after it puts the caret past the joined grapheme, so Enter and further typing work there.
 - Converting a block and input rules share one rule for the properties a type change keeps (`retype_props`): none of the old ones.
 - The 4 December entries move to `status-2026-12-04.md`, as this file reached its size limit.
-- New tests: `editor-blocks/tests/{replace_graphemes,joining}.rs` (matches that touch, combining marks, emoji, flags, CJK and Hangul, marks, a remote edit between matches, undo and redo), unit tests in `editor-commands/src/find.rs` (including ranges that fit no grouping), `editor-gpui/tests/compose.rs` (compositions that join the text before or after them, next to bold text and after an atom, a platform range that splits a grapheme, and Hangul on grapheme boundaries), and in `editor-blocks/tests/undo.rs` a repair after undo that keeps the redo, with redo, undo and redo again.
+- New tests: `editor-blocks/tests/{replace_graphemes,joining}.rs` (matches that touch, combining marks, emoji, flags, CJK and Hangul, marks, a remote edit between matches, undo and redo), unit tests in `editor-commands/src/find.rs`, `editor-gpui/tests/compose.rs` (a composition next to bold text and after an atom, and Hangul on grapheme boundaries), and in `editor-blocks/tests/undo.rs` a repair after undo that keeps the redo, with redo, undo and redo again.
 
-## 2026-12-07: undo keeps the document valid, offsets stay on graphemes
+## 2026-12-07: undo keeps the document valid
 
 - Undo and redo end with the normalization pass, as a transaction and an import do; the repairs are no undo step. Undoing a new document's first block leaves a block to type in, and an undo or redo after a merge no longer puts a block under a parent that refuses it; it is lifted out (issue #52). What a new, read or previewed document starts with is applied with `Store::apply_unrecorded`, so undo no longer empties it. Such a change stays out of the undo history wherever it comes: run after recorded steps, the next undo still takes back the user's last step.
 - Fixed: after an import that needed no repair, the next local change was not its own undo step, and undo took back the step before it. The repair origin is now set only when a repair is committed.
-- Text operations refuse a range with an end inside a grapheme (a letter and its combining mark, an emoji sequence, a flag, CR LF), and `Store::anchor` gives no anchor there (issue #48). `editor_model::is_grapheme_boundary` and `grapheme_floor` are new. A caret that a change leaves inside a grapheme, as when a combining mark arrives after it from another replica, or past the end of its text, moves back to the boundary before it instead of to the start of the document.
+- `editor_model::is_grapheme_boundary` is new.
 - Replacing puts the caret past a grapheme the replacement joins with the text after it into (issue #54), and in a code block counts no atom placeholders, which plain text drops (issue #55). An input rule that turns a to-do into another list item clears its `checked` property in the same undo step (issue #44); like converting the block, it keeps none of the old block's properties, which the new kind would not read.
-- A text selection whose two ends a change leaves inside graphemes moves both back to their boundaries.
-- New tests: `editor-blocks/tests/undo.rs`, `editor-store/tests/{mid_grapheme,unrecorded}.rs`, new cases in `editor-blocks/tests/{replace,editing}.rs`, `editor-gpui/tests/{open,cursor}.rs`, and in `editor-gpui/tests/projection.rs` blocks moved by dragging (in the seeded sequence and between parents). The specification (B5, B8, offsets) now says undo and redo normalize, starting content is no undo step, and what happens to an offset inside a grapheme.
+- New tests: `editor-blocks/tests/undo.rs`, `editor-store/tests/unrecorded.rs`, new cases in `editor-blocks/tests/{replace,editing}.rs`, `editor-gpui/tests/open.rs`, and in `editor-gpui/tests/projection.rs` blocks moved by dragging (in the seeded sequence and between parents). The specification (B5, B8, offsets) now says undo and redo normalize, and starting content is no undo step.
 
-**Not fixed yet:** the other open defects in the store (#50, #51), find (#53), inline text (#57) and the formats (#43, #45 to #47, #49, #59, #61, #63, #64, #67, #68, #70, #71). **Not built yet:** scrolling while a block drag is held. **Not checked:** on macOS.
+**Not fixed yet:** the other open defects in the store (#48, #50, #51), find (#53), inline text (#57) and the formats (#43, #45 to #47, #49, #59, #61, #63, #64, #67, #68, #70, #71). **Not built yet:** scrolling while a block drag is held. **Not checked:** on macOS.
 
 ## 2026-12-07: frames keep rows and block nodes
 

@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Typed or pasted text that joins with the text after it into one
-//! grapheme puts the caret past that grapheme, where editing goes on.
+//! grapheme leaves a caret where editing goes on; pasted text puts it
+//! past that grapheme.
 
 mod common;
 
