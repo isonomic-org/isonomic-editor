@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-08: replacements and typed text that join the text next to them
+
+- Replace-all works when matches touch and a replacement joins the start of the next one into one grapheme (a combining mark, a joiner, a regional indicator). Before, the earlier match's end fell inside that grapheme and the whole replace was refused. Matches that touch go in as one change only where they must; every other match is still its own change.
+- Text typed, pasted or composed that joins with the text after it puts the caret past the joined grapheme, so Enter and further typing work there. A composition whose range starts or ends inside a grapheme replaces that whole grapheme and puts back the part outside the composition, so composing never doubles text.
+- Converting a block and input rules share one rule for the properties a type change keeps (`retype_props`): none of the old ones.
+- New tests: `editor-blocks/tests/{replace_graphemes,joining}.rs` (matches that touch, combining marks, emoji, flags, CJK and Hangul, marks, a remote edit between matches, undo and redo), unit tests in `editor-commands/src/find.rs`, two compositions in `editor-gpui/tests/view.rs`, and in `editor-blocks/tests/undo.rs` a repair after undo that keeps the redo, with redo, undo and redo again.
+
 ## 2026-12-07: undo keeps the document valid, offsets stay on graphemes
 
 - Undo and redo end with the normalization pass, as a transaction and an import do; the repairs are no undo step. Undoing a new document's first block leaves a block to type in, and an undo or redo after a merge no longer puts a block under a parent that refuses it; it is lifted out (issue #52). What a new, read or previewed document starts with is applied with `Store::apply_unrecorded`, so undo no longer empties it. Such a change stays out of the undo history wherever it comes: run after recorded steps, the next undo still takes back the user's last step.
