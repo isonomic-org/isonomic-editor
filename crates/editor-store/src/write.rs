@@ -7,10 +7,11 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use editor_model::{BlockId, InlineText, Mark, MarkKind, Op, PropValue};
-use loro::{LoroMap, LoroResult, LoroText, LoroTree, TreeParentId};
+use loro::cursor::PosType;
+use loro::{LoroError, LoroMap, LoroResult, LoroText, LoroTree, TreeParentId};
 
 use crate::convert::{self, ATOM_KEY};
-use crate::read::{Handles, PROP, TUNE, text_of};
+use crate::read::{Handles, PROP, TUNE, slice_of, text_of};
 
 fn parent_of(handles: &HashMap<BlockId, Handles>, parent: Option<BlockId>) -> TreeParentId {
     match parent.and_then(|id| handles.get(&id)) {
@@ -37,9 +38,15 @@ fn mark(text: &LoroText, range: Range<usize>, mark: &Mark) -> LoroResult<()> {
 
 /// Mark removal takes character indices; ours are bytes.
 fn unmark(text: &LoroText, range: Range<usize>, key: &str) -> LoroResult<()> {
-    let content = text.to_string();
-    let chars = |byte: usize| content.get(..byte).map_or(0, |head| head.chars().count());
-    text.unmark(chars(range.start)..chars(range.end), key)
+    let chars = |byte: usize| text.convert_pos(byte, PosType::Bytes, PosType::Unicode);
+    match (chars(range.start), chars(range.end)) {
+        (Some(start), Some(end)) => text.unmark(start..end, key),
+        _ => Err(LoroError::OutOfBound {
+            pos: range.end,
+            len: text.len_utf8(),
+            info: "unmark".into(),
+        }),
+    }
 }
 
 /// Inserts rich text at `at` and makes its marks exactly `with`'s,
@@ -49,7 +56,7 @@ fn insert_rich(text: &LoroText, at: usize, with: &InlineText) -> LoroResult<()> 
         return Ok(());
     }
     text.insert_utf8(at, with.text())?;
-    let inherited = text_of(text).slice(at..at + with.len());
+    let inherited = slice_of(text, at..at + with.len())?;
     for (span, run) in with.spans() {
         let range = at + span.start..at + span.end;
         let had = inherited.slice(span.clone());

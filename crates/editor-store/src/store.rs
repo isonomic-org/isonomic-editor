@@ -8,8 +8,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use editor_model::{
-    ATOM_CHAR, BlockId, Changes, Content, Document, InlineText, Intent, Limits, ModelError,
-    Normalizer, Op, Position, Registry, Selection, SeqIds, Transaction,
+    BlockId, Changes, Document, Intent, Limits, ModelError, Normalizer, Position, Registry,
+    Selection, SeqIds, Transaction,
 };
 use loro::cursor::Side;
 use loro::event::Diff;
@@ -21,12 +21,13 @@ use loro::{
 use crate::anchor::Anchor;
 use crate::convert::ATOM_KEY;
 use crate::read::{self, Handles};
-use crate::write;
 
 const TREE: &str = "blocks";
 const SYSTEM_ORIGIN: &str = "sys:normalize";
 const MAX_UNDO_COMMITS: usize = 100_000;
 const NORMALIZE_PASSES: usize = 4;
+
+mod apply;
 
 #[derive(Debug)]
 pub enum StoreError {
@@ -401,63 +402,6 @@ impl Store {
         };
         let offset = text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte);
         Some(Position { block: anchor.block, offset, affinity: anchor.affinity })
-    }
-
-    fn apply_ops(
-        &mut self,
-        ops: &[Op],
-        changes: &mut Changes,
-        dirty: &mut bool,
-    ) -> Result<(), StoreError> {
-        for op in ops {
-            let doomed = match op {
-                Op::RemoveBlock { id } if self.snapshot.contains(*id) => self.snapshot.subtree(*id),
-                _ => Vec::new(),
-            };
-            let doomed_nodes: Vec<TreeID> = doomed
-                .iter()
-                .filter_map(|id| self.handles.get(id))
-                .map(|block| block.node)
-                .collect();
-            self.snapshot.apply(op)?;
-            let id = op.target();
-            let content = self.snapshot.get(id).map(|block| block.content.clone());
-            let kept = content.as_ref().map(Content::to_inline);
-            let plain;
-            let written = match (op, &content) {
-                (Op::ReplaceText { range, with, .. }, Some(Content::Plain(_))) => {
-                    let text: String = with.text().chars().filter(|ch| *ch != ATOM_CHAR).collect();
-                    plain = Op::ReplaceText {
-                        id,
-                        range: range.clone(),
-                        with: InlineText::plain(&text),
-                    };
-                    &plain
-                }
-                _ => op,
-            };
-            *dirty = true;
-            write::apply(&self.tree, &mut self.handles, written, kept).map_err(replication)?;
-            for gone in doomed {
-                self.handles.remove(&gone);
-            }
-            for node in doomed_nodes {
-                self.by_node.remove(&node);
-            }
-            if let (Op::InsertBlock { .. }, Some(block)) = (op, self.handles.get(&id)) {
-                self.by_node.insert(block.node, id);
-            }
-            if matches!(op, Op::ReplaceText { .. } | Op::AddMark { .. } | Op::RemoveMark { .. })
-                && let (Some(handles), Some(content)) = (self.handles.get(&id), &content)
-            {
-                let stored = read::text_of(&handles.text);
-                if content.has_text() && stored != content.to_inline() {
-                    self.snapshot.set_text(id, stored)?;
-                }
-            }
-            changes.record(op);
-        }
-        Ok(())
     }
 
     fn normalize(&mut self, changes: &mut Changes, dirty: &mut bool) -> Result<(), StoreError> {

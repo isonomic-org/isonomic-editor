@@ -109,19 +109,29 @@ impl InlineText {
     }
 
     pub fn append(&mut self, other: &InlineText) {
+        let from = self.runs.len();
         self.text.push_str(&other.text);
         self.runs.extend(other.runs.iter().cloned());
-        self.normalize();
+        self.normalize_near(from, self.runs.len());
     }
 
     /// A copy of the given byte range. Out-of-range input is clamped.
     pub fn slice(&self, range: Range<usize>) -> InlineText {
         let end = floor_boundary(&self.text, range.end.min(self.text.len()));
         let start = floor_boundary(&self.text, range.start.min(end));
-        let mut copy = self.clone();
-        let from = copy.split_at(start);
-        let to = copy.split_at(end);
-        InlineText { text: self.text[start..end].to_owned(), runs: copy.runs[from..to].to_vec() }
+        // Only the runs that overlap the range are copied, so a short
+        // slice of a long text costs the runs, not the text.
+        let mut runs = Vec::new();
+        for (span, run) in self.spans() {
+            if span.start >= end {
+                break;
+            }
+            let len = span.end.min(end).saturating_sub(span.start.max(start));
+            if len > 0 {
+                runs.push(Run { len, ..run.clone() });
+            }
+        }
+        InlineText { text: self.text[start..end].to_owned(), runs }
     }
 
     /// Replaces a byte range with other rich text.
@@ -131,7 +141,7 @@ impl InlineText {
         let to = self.split_at(range.end);
         self.runs.splice(from..to, with.runs.iter().cloned());
         self.text.replace_range(range, &with.text);
-        self.normalize();
+        self.normalize_near(from, from + with.runs.len());
         Ok(())
     }
 
@@ -156,6 +166,13 @@ impl InlineText {
             }
         }
         Marks::default()
+    }
+
+    /// How many runs overlap a byte range.
+    pub(crate) fn runs_over(&self, range: Range<usize>) -> usize {
+        let overlaps =
+            |(span, _): &(Range<usize>, &Run)| span.start < range.end && span.end > range.start;
+        self.spans().take_while(|(span, _)| span.start < range.end).filter(overlaps).count()
     }
 
     /// Whether every character in a non-empty range has the mark.
@@ -191,7 +208,7 @@ impl InlineText {
         for run in &mut self.runs[from..to] {
             edit(&mut run.marks);
         }
-        self.normalize();
+        self.normalize_near(from, to);
         Ok(())
     }
 
@@ -216,6 +233,29 @@ impl InlineText {
         self.runs.len()
     }
 
+    /// Normalizes the runs in `from..to` and where they meet their
+    /// neighbours, the rest being normal already: an edit then costs
+    /// the runs it touched, not all of them.
+    fn normalize_near(&mut self, from: usize, to: usize) {
+        let end = to.saturating_add(1).min(self.runs.len());
+        let start = from.saturating_sub(1).min(end);
+        // Compacts the window in place; what is left past `kept` is
+        // spent and removed in one go.
+        let mut kept = start;
+        for at in start..end {
+            if self.runs[at].len == 0 {
+                continue;
+            }
+            if kept > start && joins(&self.runs[kept - 1], &self.runs[at]) {
+                self.runs[kept - 1].len += self.runs[at].len;
+                continue;
+            }
+            self.runs.swap(kept, at);
+            kept += 1;
+        }
+        self.runs.drain(kept..end);
+    }
+
     fn normalize(&mut self) {
         let mut out: Vec<Run> = Vec::with_capacity(self.runs.len());
         for run in self.runs.drain(..) {
@@ -223,9 +263,7 @@ impl InlineText {
                 continue;
             }
             if let Some(last) = out.last_mut()
-                && last.atom.is_none()
-                && run.atom.is_none()
-                && last.marks == run.marks
+                && joins(last, &run)
             {
                 last.len += run.len;
                 continue;
@@ -234,6 +272,11 @@ impl InlineText {
         }
         self.runs = out;
     }
+}
+
+/// Whether two neighbouring runs make one: same marks, and no atom.
+fn joins(left: &Run, right: &Run) -> bool {
+    left.atom.is_none() && right.atom.is_none() && left.marks == right.marks
 }
 
 fn floor_boundary(text: &str, mut offset: usize) -> usize {
