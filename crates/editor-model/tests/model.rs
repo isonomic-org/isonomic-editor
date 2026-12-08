@@ -181,9 +181,9 @@ fn insert_ops_rebuild_the_document() {
 
 #[test]
 fn content_past_a_limit_is_taken_from_a_store_and_only_shrinks() {
-    let limits = Limits { text_bytes: 8, props: 1, ..Limits::default() };
+    let limits = Limits { text_bytes: 12, props: 1, ..Limits::default() };
     let mut doc = Document::with_limits(registry(), limits);
-    let long = para(1, "0123456789ab").prop("a", 1).prop("b", 2);
+    let long = para(1, "0123456789abc").prop("a", 1).prop("b", 2);
     let op = Op::InsertBlock { parent: None, index: 0, block: long };
     assert_eq!(doc.apply(&op), Err(ModelError::Limit("text per block")));
     doc.adopt(&op).unwrap();
@@ -193,7 +193,7 @@ fn content_past_a_limit_is_taken_from_a_store_and_only_shrinks() {
     let replace = |range, with: &str| Op::ReplaceText { id, range, with: InlineText::plain(with) };
     assert_eq!(doc.apply(&replace(3..3, "x")), Err(ModelError::Limit("text per block")));
     doc.apply(&replace(3..4, "x")).unwrap();
-    doc.apply(&replace(4..12, "")).unwrap();
+    doc.apply(&replace(4..13, "")).unwrap();
     assert_eq!(doc.get(id).unwrap().content.text(), "012x");
     assert_eq!(doc.over_limit(id), Some("props per block"));
 
@@ -207,6 +207,12 @@ fn content_past_a_limit_is_taken_from_a_store_and_only_shrinks() {
     doc.apply(&set("b", None)).unwrap();
     assert_eq!(doc.over_limit(id), None);
     assert_eq!(doc.apply(&set("c", Some(3))), Err(ModelError::Limit("props per block")));
+    // Property bytes count too: "a" and a 4-byte text take 5 of 12.
+    let text = |value: &str| Op::SetProp { id, key: "a".into(), value: Some(value.into()) };
+    doc.apply(&text("0123")).unwrap();
+    doc.apply(&text("0123456789a")).unwrap();
+    assert_eq!(doc.apply(&text("0123456789ab")), Err(ModelError::Limit("props per block")));
+    assert_eq!(doc.get(id).unwrap().props["a"], PropValue::from("0123456789a"));
 }
 
 #[test]

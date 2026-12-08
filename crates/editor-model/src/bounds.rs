@@ -6,11 +6,17 @@
 //! past one is held as it arrived and may shrink but not grow, up to a
 //! ceiling ([`crate::Limits::ceiling`]) past which it is not taken in.
 
-use crate::{BlockId, Content, Document, InlineText, ModelError, Op, Props, props_size};
+use crate::{BlockId, Content, Document, InlineText, ModelError, Op, PropValue, Props, props_size};
 
 const TEXT: &str = "text per block";
 const RUNS: &str = "marks per block";
 const PROPS: &str = "props per block";
+
+/// The bytes a block's properties and tunes hold together. They may
+/// hold as many as its text.
+fn held_bytes(props: &Props, tunes: &Props) -> usize {
+    props_size(props).saturating_add(props_size(tunes))
+}
 
 fn runs(content: &Content) -> usize {
     match content {
@@ -30,7 +36,9 @@ impl Document {
             Some(TEXT)
         } else if runs(&block.content) > limits.runs {
             Some(RUNS)
-        } else if block.props.len().max(block.tunes.len()) > limits.props {
+        } else if block.props.len().max(block.tunes.len()) > limits.props
+            || held_bytes(&block.props, &block.tunes) > limits.text_bytes
+        {
             Some(PROPS)
         } else {
             None
@@ -43,8 +51,22 @@ impl Document {
     pub(crate) fn bounds(&self, op: &Op) -> Result<(), ModelError> {
         let limits = self.limits();
         let block = |id: &BlockId| self.get(*id).ok_or(ModelError::UnknownBlock(*id));
-        let room = |held: &Props, key: &String, adds: bool| {
-            if adds && !held.contains_key(key) && held.len() >= limits.props {
+        // Refuses a property that would be one too many, or that would
+        // take the bytes of the block's properties and tunes past the
+        // limit and make them larger.
+        let room = |id: &BlockId, tune: bool, key: &String, value: &Option<PropValue>| {
+            let block = block(id)?;
+            let held = if tune { &block.tunes } else { &block.props };
+            if value.is_some() && !held.contains_key(key) && held.len() >= limits.props {
+                return Err(ModelError::Limit(PROPS));
+            }
+            let entry = |value: Option<&PropValue>| {
+                value.map_or(0, |value| key.len().saturating_add(value.size()))
+            };
+            let old = held_bytes(&block.props, &block.tunes);
+            let new =
+                old.saturating_sub(entry(held.get(key))).saturating_add(entry(value.as_ref()));
+            if new > limits.text_bytes && new > old {
                 Err(ModelError::Limit(PROPS))
             } else {
                 Ok(())
@@ -56,14 +78,16 @@ impl Document {
                     Err(ModelError::Limit(TEXT))
                 } else if block.text.runs().len() > limits.runs {
                     Err(ModelError::Limit(RUNS))
-                } else if block.props.len().max(block.tunes.len()) > limits.props {
+                } else if block.props.len().max(block.tunes.len()) > limits.props
+                    || held_bytes(&block.props, &block.tunes) > limits.text_bytes
+                {
                     Err(ModelError::Limit(PROPS))
                 } else {
                     Ok(())
                 }
             }
-            Op::SetProp { id, key, value } => room(&block(id)?.props, key, value.is_some()),
-            Op::SetTune { id, key, value } => room(&block(id)?.tunes, key, value.is_some()),
+            Op::SetProp { id, key, value } => room(id, false, key, value),
+            Op::SetTune { id, key, value } => room(id, true, key, value),
             Op::ReplaceText { id, range, with } => {
                 let content = &block(id)?.content;
                 let old = content.len();
@@ -106,7 +130,7 @@ impl Document {
         } else if runs(content) > limits.held_runs() {
             Err(ModelError::Limit(RUNS))
         } else if props.len().max(tunes.len()) > limits.held_props()
-            || props_size(props).saturating_add(props_size(tunes)) > limits.held_text_bytes()
+            || held_bytes(props, tunes) > limits.held_text_bytes()
         {
             Err(ModelError::Limit(PROPS))
         } else {

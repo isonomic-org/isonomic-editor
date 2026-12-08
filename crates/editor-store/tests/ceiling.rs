@@ -10,7 +10,7 @@ mod common;
 
 use common::*;
 use editor_model::*;
-use editor_store::Store;
+use editor_store::{Store, StoreError};
 
 /// Content limits of 16 bytes, 4 runs and 2 properties; the ceiling is
 /// four times those: 64 bytes, 16 runs and 8 properties.
@@ -107,6 +107,16 @@ fn a_remote_block_past_the_ceiling_is_left_out_and_comes_back_whole() {
 #[test]
 fn a_new_remote_block_past_the_ceiling_is_never_taken_in() {
     let (mut big, mut small, [_, b, _]) = trio();
+    // A new block past the ceiling on property bytes is left out
+    // without a full read.
+    let reads = small.full_reads();
+    let p = big.ids().next_id();
+    let block = para(p, "p").prop("k", "v".repeat(64).as_str());
+    big.apply(&tx(vec![Op::InsertBlock { parent: None, index: 2, block }]), None).unwrap();
+    push(&big, &mut small);
+    assert!(!small.snapshot().contains(p));
+    assert_eq!(small.full_reads(), reads);
+    assert_as_loaded(&small);
     let d = add(&mut big, None, 0, &"w".repeat(65));
     let e = add(&mut big, Some(d), 0, "under");
     let changes = push(&big, &mut small);
@@ -255,7 +265,11 @@ fn a_property_holding_more_than_the_ceiling_leaves_the_block_out() {
     let (mut big, mut small, [_, b, _]) = trio();
     let set =
         |value: &str| Op::SetProp { id: b, key: "k".into(), value: Some(PropValue::from(value)) };
-    // 64 bytes of properties and tunes together are allowed, not more.
+    // Here a block's properties and tunes may hold 16 bytes; the
+    // larger replica may give it more. Taken in, they may hold 64
+    // bytes together, not more.
+    let refused = small.apply(&tx(vec![set(&"v".repeat(16))]), None);
+    assert!(matches!(refused, Err(StoreError::Model(ModelError::Limit("props per block")))));
     big.apply(&tx(vec![set(&"v".repeat(63))]), None).unwrap();
     push(&big, &mut small);
     assert!(small.snapshot().contains(b));
@@ -270,4 +284,40 @@ fn a_property_holding_more_than_the_ceiling_leaves_the_block_out() {
     big.apply(&tx(vec![set("small")]), None).unwrap();
     push(&big, &mut small);
     assert_eq!(small.snapshot().get(b), big.snapshot().get(b));
+}
+
+#[test]
+fn a_local_edit_never_takes_property_bytes_past_the_limit() {
+    let mut one = Store::with_limits(registry(), 1, LIMITS);
+    let mut two = Store::with_limits(registry(), 2, LIMITS);
+    let b = add(&mut one, None, 0, "block");
+    let value = |len: usize| Some(PropValue::from("v".repeat(len).as_str()));
+    let prop = |len| Op::SetProp { id: b, key: "k".into(), value: value(len) };
+    let tune = |len| Op::SetTune { id: b, key: "t".into(), value: value(len) };
+    // "k" and 15 bytes take all 16; a tune on top is one byte too many.
+    one.apply(&tx(vec![prop(15)]), None).unwrap();
+    let version = one.version();
+    assert!(one.apply(&tx(vec![tune(0)]), None).is_err());
+    assert!(one.apply(&tx(vec![prop(16)]), None).is_err());
+    assert!(one.apply(&tx(vec![prop(4), tune(64)]), None).is_err());
+    assert_eq!(one.version(), version);
+    assert_eq!(one.snapshot().over_limit(b), None);
+    // A smaller value makes room again.
+    one.apply(&tx(vec![prop(4), tune(9)]), None).unwrap();
+    sync(&mut one, &mut two);
+    assert_eq!(two.snapshot().get(b), one.snapshot().get(b));
+    assert_as_loaded(&one);
+    assert_as_loaded(&two);
+
+    // With the default limits the same holds at a mebibyte, so no
+    // replica can make a block that a load of its own bytes leaves out.
+    let mut big = Store::new(registry(), 3);
+    let c = add(&mut big, None, 0, "block");
+    let at = |len: usize| Op::SetProp { id: c, key: "k".into(), value: value(len) };
+    let limit = Limits::default().text_bytes;
+    assert!(big.apply(&tx(vec![at(limit)]), None).is_err());
+    big.apply(&tx(vec![at(limit - 1)]), None).unwrap();
+    let mut fresh = Store::new(registry(), 4);
+    fresh.import(&big.export_snapshot().unwrap()).unwrap();
+    assert_eq!(fresh.snapshot().get(c), big.snapshot().get(c));
 }

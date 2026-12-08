@@ -74,7 +74,7 @@ Documents can come from other people. Each limit is enforced on load, paste, imp
 | Blocks per document | 50,000 (a cold open measured 463 ms at this size; documents this large should be split into pages) |
 | Nesting depth | 32 |
 | Text per block | 1 MiB |
-| Props per block | 256 properties, and as many tunes |
+| Props per block | 256 properties, and as many tunes; together they hold no more bytes than a block's text may (1 MiB) |
 | Marks per block | 10,000 |
 | Ceiling on what a block from elsewhere holds | Four times each of the three limits above; its properties and tunes together hold no more bytes than its text may (4 MiB) |
 | Table size | 10,000 rows, 200 columns |

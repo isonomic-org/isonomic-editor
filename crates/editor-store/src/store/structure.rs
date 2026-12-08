@@ -131,7 +131,8 @@ impl Store {
     }
 
     /// Puts one block of the tree where the tree has it: `Some(false)`
-    /// when its parent is not in the snapshot yet.
+    /// when its parent is not in the snapshot yet. A new block past
+    /// the ceiling, or under one, counts as put: it stays out.
     fn settle(
         &mut self,
         node: TreeID,
@@ -144,6 +145,10 @@ impl Store {
             TreeParentId::Root => None,
             TreeParentId::Node(at) => match self.by_node.get(&at) {
                 Some(id) => Some(*id),
+                None if self.held_out(node) => {
+                    self.exact = false;
+                    return Some(true);
+                }
                 None => return Some(false),
             },
             _ => return None,
@@ -156,8 +161,14 @@ impl Store {
             None => {
                 let meta = self.tree.get_meta(node).ok()?;
                 let (id, kind, props, tunes, text) = read::node_of(&meta, &self.registry)?;
-                if self.snapshot.contains(id) || text.len_utf8() > self.limits.held_text_bytes() {
+                if self.snapshot.contains(id) {
                     return None;
+                }
+                if read::past_ceiling(&meta, &self.registry, &self.limits) {
+                    // Left out: places in the tree and the snapshot
+                    // now differ.
+                    self.exact = false;
+                    return Some(true);
                 }
                 let block = BlockDraft { id, kind, props, tunes, text: read::text_of(&text) };
                 self.handles.insert(id, Handles { node, meta, text });
@@ -199,8 +210,15 @@ impl Store {
             _ => return Some(()),
         };
         let theirs = self.tree.children(parent).unwrap_or_default();
-        let theirs: Vec<BlockId> =
-            theirs.iter().map(|node| self.by_node.get(node).copied()).collect::<Option<_>>()?;
+        // Blocks left out past the ceiling have no place here.
+        let theirs: Vec<BlockId> = theirs
+            .iter()
+            .filter_map(|node| match self.by_node.get(node) {
+                Some(id) => Some(Some(*id)),
+                None if self.held_out(*node) => None,
+                None => Some(None),
+            })
+            .collect::<Option<_>>()?;
         if self.snapshot.children(block) == theirs {
             return Some(());
         }

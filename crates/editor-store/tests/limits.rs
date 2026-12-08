@@ -190,22 +190,22 @@ fn marks_and_properties_past_a_limit_can_shrink_but_not_grow() {
     let props = (0..5).map(|at| Op::SetProp {
         id: b,
         key: format!("k{at}"),
-        value: Some(PropValue::Int(at)),
+        value: Some(PropValue::Bool(at % 2 == 0)),
     });
     big.apply(&tx(props.collect()), None).unwrap();
     small.import(&big.export_since(&small.version()).unwrap()).unwrap();
     assert_eq!(small.snapshot().over_limit(b), Some("props per block"));
     assert_eq!(small.snapshot().get(b).unwrap().props.len(), 5);
-    let set = |key: &str, value: Option<i64>| {
-        tx(vec![Op::SetProp { id: b, key: key.to_owned(), value: value.map(PropValue::Int) }])
+    let set = |key: &str, value: Option<bool>| {
+        tx(vec![Op::SetProp { id: b, key: key.to_owned(), value: value.map(PropValue::Bool) }])
     };
-    assert!(small.apply(&set("new", Some(1)), None).is_err());
-    small.apply(&set("k0", Some(7)), None).unwrap();
+    assert!(small.apply(&set("new", Some(true)), None).is_err());
+    small.apply(&set("k0", Some(false)), None).unwrap();
     for key in ["k1", "k2", "k3"] {
         small.apply(&set(key, None), None).unwrap();
     }
     assert_eq!(small.snapshot().over_limit(b), None);
-    assert!(small.apply(&set("new", Some(1)), None).is_err(), "at the limit");
+    assert!(small.apply(&set("new", Some(true)), None).is_err(), "at the limit");
     assert_eq!(small.full_reads(), reads, "no whole-document read was needed");
     assert_in_line(&mut big, &mut small);
 }

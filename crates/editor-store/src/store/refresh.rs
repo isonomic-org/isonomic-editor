@@ -137,7 +137,7 @@ impl Store {
     /// or a parent the snapshot does not have either, is past the
     /// ceiling. Changes to such a block need no full read, so
     /// another replica typing in it costs this one nothing.
-    fn held_out(&self, node: TreeID) -> bool {
+    pub(super) fn held_out(&self, node: TreeID) -> bool {
         let mut at = node;
         for _ in 0..=self.limits.depth {
             if self
