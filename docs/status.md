@@ -9,11 +9,25 @@ Newest first.
 - The test for BUG-04 asked for the property to stay after one undo, which no fix that records no step can give; it now checks that each undo takes back one real step and none is left over. New tests: reusing a deleted ID through an import, and the redo history kept after a change that changes nothing (`tests/integration/`).
 - `StoreError` moved to its own file in `editor-store`, to keep `store.rs` under the size limit.
 
+## 2026-12-08: known issues of 1.0.0-rc.1 tracked as issues
+
+- Each known issue of 1.0.0-rc.1 now has a public issue, and the known-issues table in `docs/integration.md` names it, so an app can follow a fix: #84 to #98, with #50 for remote edits past the text limit. The release is tagged `v1.0.0-rc.1` on its merge commit.
+- `CHANGELOG.md` says the undo issue as `docs/integration.md` does: a transaction that changes nothing makes the next undo take back one step too many.
+
+## 2026-12-08: an end-to-end UI suite
+
+- New, behind `editor-gpui`'s `e2e` feature, so nothing the editor does changes: a scenario is a document, one editor or two replicas side by side, and the steps a person takes, each sent as a window event (keys through the bindings and the input handler, the pointer through hit testing, input-method marked text and commits through the view's input handler), with checks on the document, the selection, the chrome and the clipboard. `TestWindow` plays one headless with the real text system and saves screenshots where a renderer starts (`EDITOR_E2E_SHOTS`); `examples/e2e_window.rs` plays it in an ordinary window, a frame after every input, for watching or recording.
+- 92 scenarios in `editor-gpui/src/e2e/catalogue/`, by the sections of `docs/FEATURES.md`: every built feature with something to do in the window is played, and the rest are listed with the reason; a test fails if a feature is neither. Two-editor scenarios type, split, compose, drag and undo on one replica while the other changes.
+- `qa/e2e/run.sh` runs the suite on one machine (Linux, macOS, Windows under bash) into `runs/editor/<os>-<arch>/`: a status table, one log per step, the screenshots, and with `EDITOR_E2E_WINDOW=1` every scenario again in an ordinary window. `.github/workflows/editor-e2e.yml` runs it on the three systems by hand.
+- Run on Linux aarch64: 89 scenarios pass headless (92 scenarios, three ignored); three show bugs, logged in `docs/qa/ui-bugs.md` and ignored by number (a remote insert before the caret, UI-01, and a composition during a remote change, UI-05, were fixed by `EditorState::merge`, which the suite's exchange now uses): a remote split before the caret sends the caret to the start of the block (UI-03), the format toolbar covers the search field (UI-02), and blocks pasted at the start of a block land after it (UI-04). Seven manual-judgment items are listed there too.
+
+**Not run yet:** on macOS and on Windows. **Not covered:** a real input method and the platforms' own key events; the suite sends the events a platform would.
+
 ## 2026-12-08: release candidate 1.0.0-rc.1
 
 - New `docs/integration.md`: how an app takes the editor in, from the dependency line to sync, commands, events and theming, with the limits in force (the defaults; this crate does not let an app change them yet) and the known issues of this release, each said in terms of what an app or a person sees. `CHANGELOG.md`, the README and the guide point to it.
 - Checked for the release: `cargo test -p embed` builds the demo and drives it in a headless window; the demo binary also runs on Linux in a virtual display, where typing on the left shows on the right.
-- Checked against the end-to-end scenarios of the open defect logs: through `Editor::apply_update`, a remote insert before the caret moves the caret on, and a composition while a remote edit arrives replaces only its marked text. A remote split before the caret still leaves the caret in the first half; the toolbar over the search field and blocks pasted at the start of a block landing after it are still open. These are listed as known issues.
+- Checked against the end-to-end scenarios of the bugs logged in `docs/qa/bugs.md` and `docs/qa/ui-bugs.md` (issues #95, #96, #97): through `Editor::apply_update`, a remote insert before the caret moves the caret on, and a composition while a remote edit arrives replaces only its marked text. A remote split before the caret still leaves the caret in the first half; the toolbar over the search field and blocks pasted at the start of a block landing after it are still open. These are listed as known issues.
 - Versions were already 1.0.0-rc.1. The tag `v1.0.0-rc.1` goes on main once this is merged.
 
 ## 2026-12-08: one crate for apps to embed the editor, 1.0.0-rc.1

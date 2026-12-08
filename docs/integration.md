@@ -1,6 +1,6 @@
 # Integrating the editor
 
-How an app takes the editor in, end to end, as of version 1.0.0-rc.1. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in under 300 lines.
+How an app takes the editor in, end to end, as of version 1.0.0-rc.1. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
 
 ## 1. Setup
 
@@ -67,18 +67,18 @@ A document past 50,000 blocks opens with the blocks past the limit left out of t
 
 Found by the stress, integration and end-to-end tests. None of them panics or corrupts saved bytes; the ones marked *data* put or leave text in an unexpected place.
 
-| Area | Issue |
-|---|---|
-| Editing | Blocks cut and pasted with the caret at the start of a block go in after that block instead of before it. *data* |
-| Editing | Copying or duplicating a block selection that holds both a block and one of its children does nothing. |
-| Editing | A nested paste that would go past the depth limit is dropped whole rather than flattened. |
-| Sync | When another replica splits the block the caret is in, before the caret, the caret stays in the first half instead of following its text into the new block; the next keystroke goes at the end of the first half. A remote insert before the caret moves it on correctly. *data* |
-| Find | While the first match of a search is selected, the format toolbar opens over the search field. |
-| Limits | An edit from another replica can grow a block's text past the local text limit. Property values have no size limit of their own. A Markdown or plain-text paragraph over the text limit is dropped instead of cut. |
-| Speed | Replace-all with thousands of matches in one large block, and commands on a selection of tens of thousands of blocks, take seconds. Undo of a structural change, and remote edits to blocks left out for the block limit, read the whole document again (tens to hundreds of milliseconds at 10,000 to 100,000 blocks). |
-| Platforms | The crate and the demo are tested on Linux, headless and in a virtual display; the view underneath also renders on macOS. The crate has not been checked on macOS or Windows, and input methods have been tested only with simulated compositions. |
+| Area | Issue | Tracked in |
+|---|---|---|
+| Editing | Blocks cut and pasted with the caret at the start of a block go in after that block instead of before it. *data* | #97 |
+| Editing | Copying or duplicating a block selection that holds both a block and one of its children does nothing. | #93 |
+| Editing | A nested paste that would go past the depth limit is dropped whole rather than flattened. | #94 |
+| Sync | When another replica splits the block the caret is in, before the caret, the caret stays in the first half instead of following its text into the new block; the next keystroke goes at the end of the first half. A remote insert before the caret moves it on correctly. *data* | #96 |
+| Find | While the first match of a search is selected, the format toolbar opens over the search field. | #95 |
+| Limits | An edit from another replica can grow a block's text past the local text limit. Property values have no size limit of their own. A Markdown or plain-text paragraph over the text limit is dropped instead of cut. | #50, #91, #92 |
+| Speed | Replace-all with thousands of matches in one large block, and commands on a selection of tens of thousands of blocks, take seconds. Undo of a structural change, and remote edits to blocks left out for the block limit, read the whole document again (tens to hundreds of milliseconds at 10,000 to 100,000 blocks). | #84, #85, #89, #90 |
+| Platforms | The crate and the demo are tested on Linux, headless and in a virtual display; the view underneath also renders on macOS. The crate has not been checked on macOS or Windows, and input methods have been tested only with simulated compositions. | #98 |
 
-Fixed since 1.0.0-rc.1: a transaction applied by the app that changes nothing no longer records an undo step, a refused transaction no longer takes back part of the edit before it, and a replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted.
+Fixed since 1.0.0-rc.1: a transaction applied by the app that changes nothing no longer records an undo step, a refused transaction no longer takes back part of the edit before it, and a replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86, #87, #88).
 
 Not in 1.0: opening a long document in the background through this crate, the host interface (images, files, mentions and links handled by the app), custom block types, presence and remote carets, and configurable limits.
 
