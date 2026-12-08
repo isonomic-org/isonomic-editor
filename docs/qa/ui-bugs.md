@@ -23,7 +23,7 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 - **Repro:** two editors on replicas of `hello world`. In the first, click before `world` (offset 6). In the second, click at the start and type `big `. Exchange changes. In the first, type `x`.
 - **Expected:** the caret moves with the text to before `world` (offset 10), and `x` goes in there: `big hello xworld`. The specification holds selection ends as anchors so remote edits move them.
 - **Actual:** the caret stays at byte offset 6, now inside `hello`, and the text becomes `big hexllo world`.
-- **Cause, as far as it shows:** `EditorState::refresh` after `Store::import` only checks that the selection is still valid; it is a raw offset, not an anchor resolved through the store.
+- **Cause (before the fix):** `EditorState::refresh` after `Store::import` only checked that the selection was still valid; it was a raw offset, not an anchor. `EditorState::merge` now keeps the selection as an anchor through an import.
 
 ## UI-02: The format toolbar covers the search field
 
@@ -39,7 +39,7 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 - **Scenario:** `a_remote_split_before_the_caret`. **Clip:** `UI-03-a_remote_split_before_the_caret.mp4`.
 - **Repro:** two editors on replicas of `alpha beta`. In the first, click at the end. In the second, click after `alpha` and press Enter. Exchange changes. In the first, type `!`.
 - **Expected:** the caret follows its text into the new block, so `!` goes after `beta`: `alpha` / ` beta!`.
-- **Actual:** the caret's offset no longer fits the shortened first block, and the `!` goes at its start: `!alpha` / ` beta`. Same root as UI-01.
+- **Actual:** the caret's offset no longer fits the shortened first block, and the `!` goes at its start: `!alpha` / ` beta`. Not covered by the `merge` fix that closed UI-01: that fix moves the caret for text put in before it, but a split changes the block the caret's text is in, and the offset is then read against the shortened first block.
 
 ## UI-04: Blocks pasted at the start of a block land after it
 

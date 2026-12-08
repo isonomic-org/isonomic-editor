@@ -23,13 +23,14 @@ The frames above are the real renderer, run offscreen: `cargo run -p editor-gpui
 | `editor-gpui` | The view: state, the rows in view drawn through the text seam, pointer, keyboard, platform text input, the insert menu. |
 | `isonomic-editor` | The one crate an app embeds: an `Editor` over a document and its view, with saving, sync, changes, commands, selection, modes and theme hooks. |
 | `examples/embed` | A small app that embeds the editor: two replicas side by side, saved and loaded. |
+| `editor-qa` (`tests/`) | Stress, integration and scale tests; defects found are logged in `docs/qa/bugs.md`. |
 | `xtask` | Repository checks. |
 
 The view crates need the component library's system dependencies to build; the headless crates do not. See `docs/status.md` for where things stand.
 
 ## Embed
 
-An app uses the `isonomic-editor` crate only; `docs/api.md` is the guide.
+An app uses the `isonomic-editor` crate only; `docs/api.md` is the guide and `docs/integration.md` the checklist, with the limits and known issues.
 
 ```rust
 let editor = Editor::from_markdown("# Notes\n", Options::new(replica), cx);
