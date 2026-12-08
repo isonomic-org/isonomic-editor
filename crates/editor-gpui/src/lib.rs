@@ -21,6 +21,7 @@ mod blocks;
 mod clipboard;
 mod code;
 mod colors;
+mod compose;
 mod contents;
 mod drag;
 #[cfg(feature = "e2e")]

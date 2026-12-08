@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::collections::HashSet;
-use std::ops::Range;
 use std::sync::Arc;
 
 use editor_blocks::{normalizer, standard_registry};
@@ -40,8 +39,8 @@ pub struct EditorState {
     pub(crate) store: Store,
     pub(crate) selection: Selection,
     pub(crate) pending: Option<Marks>,
-    /// Text the platform is still composing: block and byte range.
-    composing: Option<(BlockId, Range<usize>)>,
+    /// Text the platform is still composing.
+    pub(crate) composing: Option<crate::compose::Composing>,
     pub(crate) menu: Option<InsertMenu>,
     pub(crate) block_menu: Option<BlockMenu>,
     pub(crate) find: Option<Find>,
@@ -147,14 +146,6 @@ impl EditorState {
         self.edited(cx);
     }
 
-    pub(crate) fn composing(&self) -> Option<&(BlockId, Range<usize>)> {
-        self.composing.as_ref()
-    }
-
-    pub(crate) fn set_composing(&mut self, composing: Option<(BlockId, Range<usize>)>) {
-        self.composing = composing;
-    }
-
     /// The caret or the moving end of the selection.
     pub fn head(&self) -> Option<Position> {
         self.selection.head()
@@ -249,13 +240,9 @@ impl EditorState {
     pub fn insert_text(&mut self, text: &str, cx: &mut Context<Self>) {
         let doc = self.snapshot();
         let marks = self.pending.take();
-        if !self.run(cmd::insert_text(&doc, &self.selection, text, marks), cx) {
-            return;
+        if self.run(cmd::insert_text(&doc, &self.selection, text, marks), cx) {
+            self.typed(text, cx);
         }
-        let doc = self.snapshot();
-        let rule = cmd::input_rule(&doc, &self.selection, self.store.ids());
-        self.run(rule.filter(|tx| self.offers_tx(tx)), cx);
-        self.open_menu_if_triggered(text, cx);
     }
 
     pub fn backspace(&mut self, word: bool, cx: &mut Context<Self>) {
