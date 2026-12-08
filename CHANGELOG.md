@@ -2,6 +2,12 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Fixed
+
+- When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96).
+
 ## 1.0.0-rc.1, 2026-12-08
 
 First release candidate of the embedding surface.

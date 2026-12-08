@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-08: the caret follows its text through a remote split
+
+- When another replica splits the block the caret is in before the caret, the caret now follows its text into the new block instead of staying behind in the first half (UI-03, #96). The same holds for both ends of a text selection, for a composition's start and for every other anchor, also through several splits and with text put in before the split point. An anchor keeps its block's text and the block after it as they were when it was taken; `Store::resolve` looks for that text in the new blocks that now follow, and leaves the anchor where its cursor is when the text was edited as well.
+- `Store::anchor` and `Store::resolve` moved from `store.rs` to `anchor.rs`. New tests in `editor-store/tests/anchors.rs`; the end-to-end scenario `a_remote_split_before_the_caret` is no longer ignored.
+
 ## 2026-12-08: known issues of 1.0.0-rc.1 tracked as issues
 
 - Each known issue of 1.0.0-rc.1 now has a public issue, and the known-issues table in `docs/integration.md` names it, so an app can follow a fix: #84 to #98, with #50 for remote edits past the text limit. The release is tagged `v1.0.0-rc.1` on its merge commit.
