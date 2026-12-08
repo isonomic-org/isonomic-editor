@@ -169,7 +169,9 @@ impl Editor {
     /// compare [`Editor::version`] before and after to tell. Updates
     /// already merged change nothing, and so does any order of
     /// arrival: replicas that have merged the same updates show the
-    /// same document. Allowed in a read-only editor.
+    /// same document. Allowed in a read-only editor. A text selection
+    /// stays on its text: text put in before the caret, or right at
+    /// it, moves the caret on.
     /// Updates are not checked against the document they came from:
     /// another document's bytes merge its blocks into this one.
     pub fn apply_update(&self, updates: &[u8], cx: &mut App) -> Result<(), Error> {
@@ -192,9 +194,15 @@ impl Editor {
         })
     }
 
-    /// Does what a [`Command`] says.
-    pub fn run(&self, command: Command, cx: &mut App) {
+    /// Does what a [`Command`] says. `true` when that changed the
+    /// document; `false` when it changed nothing: the editor is
+    /// read-only, the edit was refused (a range off the text, or text
+    /// over the document's limits), there was nothing to undo or redo,
+    /// or the command only moves the selection or arms a mark for the
+    /// next typed text.
+    pub fn run(&self, command: Command, cx: &mut App) -> bool {
         let state = self.state(cx);
+        let before = state.read(cx).store().version();
         state.update(cx, |state, cx| match command {
             Command::InsertText(text) => state.insert_text(&text, cx),
             Command::Newline => state.newline(cx),
@@ -214,6 +222,7 @@ impl Editor {
             Command::Redo => state.redo(cx),
             Command::SelectAll => state.select_all(cx),
         });
+        state.read(cx).store().version() != before
     }
 
     pub fn can_undo(&self, cx: &App) -> bool {

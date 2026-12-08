@@ -106,7 +106,7 @@ Replicas exchange two kinds of opaque bytes: a `Version`, which says what a repl
 
 Updates are not checked against the document they came from: updates or saved bytes of another document merge that document's blocks in. Keep each document's bytes apart, keyed by the app's own document ID.
 
-Forward on `Change::Edited` only. `apply_update` sends `Change::Merged` instead, so two replicas that forward each other's edits never echo them back and forth. Two editors in one window keep in step like this:
+Merged text keeps the local selection on its text: text another replica put in before the caret, or right at it, moves the caret on. Forward on `Change::Edited` only. `apply_update` sends `Change::Merged` instead, so two replicas that forward each other's edits never echo them back and forth. Two editors in one window keep in step like this:
 
 ```rust
 use isonomic_editor::ui::{App, Subscription};
@@ -177,7 +177,7 @@ fn send_on_enter(composer: &Editor, cx: &mut App) -> Subscription {
 
 ## Commands
 
-Everything a person does at the keyboard goes through the editor already. `run` does the same from the app, for its own buttons and menus. Each edit is one undo step, and in a read-only editor edits, undo and redo do nothing.
+Everything a person does at the keyboard goes through the editor already. `run` does the same from the app, for its own buttons and menus. Each edit is one undo step, and in a read-only editor edits, undo and redo do nothing. `run` returns `true` when the command changed the document and `false` when it changed nothing: the editor is read-only, the edit was refused, there was nothing to undo or redo, or the command only moves the selection or arms a mark.
 
 ```rust
 use isonomic_editor::ui::App;
@@ -192,15 +192,13 @@ fn insert_signature(editor: &Editor, cx: &mut App) {
     editor.run(Command::InsertText("Sent from my notes".into()), cx);
 }
 
-fn undo_button(editor: &Editor, cx: &mut App) {
-    if editor.can_undo(cx) {
-        editor.run(Command::Undo, cx);
-    }
+fn undo_button(editor: &Editor, cx: &mut App) -> bool {
+    editor.can_undo(cx) && editor.run(Command::Undo, cx)
 }
 # fn main() {}
 ```
 
-`ReplaceText` puts plain text into a block without going through the selection, for text the app fills in: a template, a mention, a correction. Its range is in UTF-8 bytes; an empty range inserts. The selection stays on the text it was on, so a person typing elsewhere in the block keeps their place; text put in right at the caret goes before it. A range past the text or inside a character, or a block that holds no text, does nothing.
+`ReplaceText` puts plain text into a block without going through the selection, for text the app fills in: a template, a mention, a correction. Its range is in UTF-8 bytes; an empty range inserts. The selection stays on the text it was on, so a person typing elsewhere in the block keeps their place; text put in right at the caret goes before it. A range past the text or inside a character, a block that holds no text, or text over the document's limits does nothing, and `run` returns `false`.
 
 ```rust
 use isonomic_editor::ui::App;

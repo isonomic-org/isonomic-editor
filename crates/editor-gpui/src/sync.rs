@@ -26,12 +26,19 @@ impl EditorState {
 
     /// Merges updates exported by another replica of this document.
     /// Merging is allowed in a read-only editor: what is read-only is
-    /// this editor, not the document. Sends [`EditorEvent::Merged`],
+    /// this editor, not the document. A text selection follows the
+    /// text it was on, as with [`EditorState::apply`]: text another
+    /// replica put in before an end, or right at it, moves that end
+    /// on. Sends [`EditorEvent::Merged`],
     /// also when the updates held nothing new; bytes that are not
     /// updates change nothing and give the store's error.
     pub fn merge(&mut self, updates: &[u8], cx: &mut Context<Self>) -> Result<Changes, StoreError> {
+        let kept = self.anchored();
         let changes = self.store.import(updates)?;
         self.outside += 1;
+        if let Some(selection) = kept.and_then(|kept| self.resolved(&kept)) {
+            self.selection = selection;
+        }
         self.settle();
         self.edited_as(EditorEvent::Merged, cx);
         Ok(changes)

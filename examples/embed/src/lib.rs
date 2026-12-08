@@ -178,10 +178,14 @@ impl Render for Demo {
         let toolbar = h_flex()
             .gap_2()
             .child(button("bold", "Bold", cx, |demo, cx| {
-                demo.left.run(Command::ToggleMark(Mark::Bold), cx)
+                demo.left.run(Command::ToggleMark(Mark::Bold), cx);
             }))
-            .child(button("undo", "Undo", cx, |demo, cx| demo.left.run(Command::Undo, cx)))
-            .child(button("redo", "Redo", cx, |demo, cx| demo.left.run(Command::Redo, cx)))
+            .child(button("undo", "Undo", cx, |demo, cx| {
+                demo.left.run(Command::Undo, cx);
+            }))
+            .child(button("redo", "Redo", cx, |demo, cx| {
+                demo.left.run(Command::Redo, cx);
+            }))
             .child(button("tick", "Tick line", cx, Demo::tick))
             .child(button("save", "Save", cx, Demo::save))
             .child(button("load", "Load", cx, Demo::load))

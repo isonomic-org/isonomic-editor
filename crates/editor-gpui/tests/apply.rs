@@ -273,3 +273,66 @@ fn merging_sends_merged_and_a_refused_merge_sends_nothing(cx: &mut ui::TestAppCo
 fn blocks_of(state: &EditorState) -> Vec<BlockId> {
     state.snapshot().flat()
 }
+
+/// A second replica of the state's document, as its own state.
+fn replica(state: &Entity<EditorState>, cx: &mut VisualTestContext) -> Entity<EditorState> {
+    let bytes = state.read_with(cx, |state, _| state.store().export_snapshot()).expect("saves");
+    let registry = std::sync::Arc::new(editor_blocks::standard_registry());
+    let store = editor_store::Store::open(registry, 2, &bytes).expect("opens");
+    cx.update(|_, cx| cx.new(|_| EditorState::over(store)))
+}
+
+/// Types `text` at `offset` of the first block on `other`, then merges
+/// that edit into `state`.
+fn type_elsewhere(
+    state: &Entity<EditorState>,
+    other: &Entity<EditorState>,
+    offset: usize,
+    text: &str,
+    cx: &mut VisualTestContext,
+) {
+    let version = state.read_with(cx, |state, _| state.store().version());
+    other.update(cx, |other, cx| {
+        other.select(Selection::caret(blocks_of(other)[0], offset), cx);
+        other.insert_text(text, cx);
+    });
+    let updates =
+        other.read_with(cx, |other, _| other.store().export_since(&version)).expect("exports");
+    state.update(cx, |state, cx| state.merge(&updates, cx)).expect("merges");
+}
+
+#[ui::test]
+fn a_merge_keeps_the_selection_on_its_text(cx: &mut ui::TestAppContext) {
+    let (view, cx) = open(cx, "hello world\n");
+    let state = state_of(&view, cx);
+    let first = blocks(&view, cx)[0];
+    let other = replica(&state, cx);
+
+    // Text put in before the caret moves it on.
+    select(&state, Selection::caret(first, 6), cx);
+    type_elsewhere(&state, &other, 0, "oh, ", cx);
+    assert_eq!(markdown(&view, cx), "oh, hello world\n");
+    assert_eq!(selection(&state, cx), Selection::caret(first, 10), "still before \"world\"");
+
+    // Text put in right at the caret goes before it, as with `apply`.
+    type_elsewhere(&state, &other, 10, "big ", cx);
+    assert_eq!(markdown(&view, cx), "oh, hello big world\n");
+    assert_eq!(selection(&state, cx), Selection::caret(first, 14));
+
+    // Text put in after the caret leaves it where it is.
+    type_elsewhere(&state, &other, 19, "!", cx);
+    assert_eq!(markdown(&view, cx), "oh, hello big world!\n");
+    assert_eq!(selection(&state, cx), Selection::caret(first, 14));
+
+    // A range keeps covering its text: "big" here.
+    select(&state, text(first, 10, 13), cx);
+    type_elsewhere(&state, &other, 4, "well, ", cx);
+    assert_eq!(markdown(&view, cx), "oh, well, hello big world!\n");
+    assert_eq!(selection(&state, cx), text(first, 16, 19));
+
+    // A caret at the end of the text stays at the end.
+    select(&state, Selection::caret(first, 26), cx);
+    type_elsewhere(&state, &other, 0, "so ", cx);
+    assert_eq!(markdown(&view, cx), "so oh, well, hello big world!\n");
+    assert_eq!(selection(&state, cx), Selection::caret(first, 29));
+}

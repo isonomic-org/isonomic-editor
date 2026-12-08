@@ -108,17 +108,19 @@ fn replace_text_keeps_the_caret_on_its_text(cx: &mut TestAppContext) {
     let (heard, _s) = listen(&a, cx);
     cx.update(|cx| {
         a.select(Selection::caret(id, 3), cx);
-        a.run(Command::ReplaceText { block: id, range: 0..0, with: "hello ".into() }, cx);
+        assert!(a.run(Command::ReplaceText { block: id, range: 0..0, with: "hello ".into() }, cx));
     });
     assert_eq!(md(&a, cx), "hello world\n");
     assert_eq!(cx.read(|cx| a.selection(cx)), Selection::caret(id, 9), "still after \"wor\"");
     assert_eq!(heard.borrow().last(), Some(&Change::Edited));
     // A person typing at the caret goes on where they were.
-    cx.update(|cx| a.run(Command::InsertText("-".into()), cx));
+    assert!(cx.update(|cx| a.run(Command::InsertText("-".into()), cx)));
     assert_eq!(md(&a, cx), "hello wor-ld\n");
-    cx.update(|cx| a.run(Command::Undo, cx));
-    cx.update(|cx| a.run(Command::Undo, cx));
+    assert!(cx.update(|cx| a.run(Command::Undo, cx)));
+    assert!(cx.update(|cx| a.run(Command::Undo, cx)));
     assert_eq!(md(&a, cx), "world\n", "the replacement was one undo step");
+    assert!(!cx.update(|cx| a.run(Command::Undo, cx)), "nothing left to undo");
+    assert!(!cx.update(|cx| a.run(Command::SelectAll, cx)), "the document is the same");
 
     // Ranges off the text or inside a character do nothing.
     let a = cx.update(|cx| Editor::from_markdown("é\n", Options::new(1), cx));
@@ -127,12 +129,12 @@ fn replace_text_keeps_the_caret_on_its_text(cx: &mut TestAppContext) {
     cx.update(|cx| {
         // The last range ends before it starts.
         for range in [1..1, 0..9, std::ops::Range { start: 2, end: 1 }] {
-            a.run(Command::ReplaceText { block: id, range, with: "x".into() }, cx);
+            assert!(!a.run(Command::ReplaceText { block: id, range, with: "x".into() }, cx));
         }
-        a.run(Command::ReplaceText { block: id, range: 0..0, with: String::new() }, cx);
+        assert!(!a.run(Command::ReplaceText { block: id, range: 0..0, with: String::new() }, cx));
         // Over the text limit of a block, the store refuses it.
         let with = "x".repeat((1 << 20) + 1);
-        a.run(Command::ReplaceText { block: id, range: 0..0, with }, cx);
+        assert!(!a.run(Command::ReplaceText { block: id, range: 0..0, with }, cx), "refused");
     });
     assert_eq!(md(&a, cx), "é\n");
     assert!(heard.borrow().is_empty());
@@ -141,7 +143,7 @@ fn replace_text_keeps_the_caret_on_its_text(cx: &mut TestAppContext) {
     // A read-only editor refuses it.
     cx.update(|cx| {
         a.set_read_only(true, cx);
-        a.run(Command::ReplaceText { block: id, range: 0..2, with: "e".into() }, cx);
+        assert!(!a.run(Command::ReplaceText { block: id, range: 0..2, with: "e".into() }, cx));
     });
     assert_eq!(md(&a, cx), "é\n");
 }
