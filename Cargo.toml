@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*", "xtask"]
+members = ["crates/*", "examples/*", "xtask"]
 default-members = [
     "crates/editor-model",
     "crates/editor-store",
