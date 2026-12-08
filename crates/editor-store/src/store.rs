@@ -331,9 +331,12 @@ impl Store {
         });
         imported?;
         let mut dirty = false;
-        self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
         let repaired = self.normalize(&mut changes, &mut dirty);
         if dirty {
+            // Set only when there are repairs to commit: left set, the
+            // origin would go to this replica's next edit, which undo
+            // then skips.
+            self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
             self.doc.commit();
         }
         if repaired.is_err() {
