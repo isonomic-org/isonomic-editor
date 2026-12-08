@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- A host that adds the editor without the editor's lock file resolves replication crates that build: `editor-store` pins their versions. `docs/integration.md` says how an app that takes the component library by path links one copy of it.
 - A transaction applied by the app that changes nothing no longer records an undo step, and a refused transaction no longer takes back part of the edit before it (#87, #88).
 - A replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86).
 

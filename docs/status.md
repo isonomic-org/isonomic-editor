@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-08: hosts that link the component library by path
+
+- `editor-store` pins the parts of the replication crate (`loro-common`, `loro-delta`, `loro-internal`, `loro-kv-store`) at the versions the editor is tested with. The crate names them with open ranges, and a host resolving afresh got newer parts that do not build with it; such a host now resolves a working set with no lock pins of its own.
+- `docs/integration.md` setup gains a step for an app that takes the component library from a local copy: the patch that makes the editor use the same copy, and the oldest commit of it the editor builds with.
+
 ## 2026-12-08: block IDs and undo steps (BUG-03, BUG-04, BUG-05)
 
 - A replica that opens its saved bytes, or imports bytes that hold its own earlier edits, no longer hands out the ID of a block it deleted: the ID source skips every ID the tree ever held, deleted blocks included.
