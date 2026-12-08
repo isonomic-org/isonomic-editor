@@ -42,7 +42,6 @@ scenarios! {
     a_paste_is_one_transaction,
     undo_takes_back_only_local_changes,
     typing_coalesces_into_one_undo_step,
-    #[ignore = "UI-01"]
     the_caret_holds_through_a_remote_insert,
     two_editors_converge,
     // Commands and normalization.
@@ -116,7 +115,6 @@ scenarios! {
     both_type_in_one_block_at_once,
     a_remote_delete_of_the_block_with_the_caret,
     undo_after_a_remote_edit_in_the_same_block,
-    #[ignore = "UI-05"]
     a_composition_while_a_remote_edit_arrives,
     a_dragged_block_reaches_the_other_editor,
     #[ignore = "UI-03"]

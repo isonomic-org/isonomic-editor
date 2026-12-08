@@ -8,13 +8,15 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 
 | Bug | Title | Severity | Status |
 |---|---|---|---|
-| UI-01 | A remote insert before the caret leaves the caret at its old offset | high | open |
+| UI-01 | A remote insert before the caret leaves the caret at its old offset | high | fixed |
 | UI-02 | The format toolbar covers the search field | medium | open |
 | UI-03 | A remote split before the caret sends the caret to the start of the block | medium | open |
 | UI-04 | Blocks pasted at the start of a block land after it | medium | open |
-| UI-05 | A composition while a remote change arrives writes over the wrong text | high | open |
+| UI-05 | A composition while a remote change arrives writes over the wrong text | high | fixed |
 
 ## UI-01: A remote insert before the caret leaves the caret at its old offset
+
+- **Status:** fixed. `EditorState::merge` keeps the selection as an anchor through an import, and the suite's two-editor exchange now goes through it. The scenario is no longer ignored.
 
 - **Severity:** high. **Platform:** Linux aarch64, headless window and an ordinary window; the cause is in the state, so every platform.
 - **Scenario:** `the_caret_holds_through_a_remote_insert`. **Clip:** `UI-01-the_caret_holds_through_a_remote_insert.mp4`.
@@ -48,6 +50,8 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 - **Actual:** they go in after `c`: `c`, `a`, `b`.
 
 ## UI-05: A composition while a remote change arrives writes over the wrong text
+
+- **Status:** fixed by the same change as UI-01; the scenario passes and is no longer ignored.
 
 - **Severity:** high. **Platform:** Linux aarch64, headless window and an ordinary window; every platform with an input method.
 - **Scenario:** `a_composition_while_a_remote_edit_arrives`. **Clip:** `UI-05-a_composition_while_a_remote_edit_arrives.mp4`.

@@ -328,9 +328,7 @@ fn sync(editors: &[Entity<EditorView>], cx: &mut App) -> Result<(), String> {
             .update(cx, |s, _| s.store_mut().export_since(&version))
             .map_err(|error| format!("export: {error:?}"))?;
         states[to].update(cx, |s, cx| {
-            let imported = s.store_mut().import(&bytes).map(|_| ());
-            s.refresh(cx);
-            imported.map_err(|error| format!("import: {error:?}"))
+            s.merge(&bytes, cx).map(|_| ()).map_err(|error| format!("import: {error:?}"))
         })?;
     }
     Ok(())

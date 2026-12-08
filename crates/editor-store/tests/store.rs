@@ -287,3 +287,20 @@ fn text_changes_from_outside_refresh_only_their_blocks() {
     assert_matches_bytes(&one);
     assert_matches_bytes(&two);
 }
+
+/// An import with nothing to repair used to leave the repair origin
+/// set, so the next local edit was not undoable.
+#[test]
+fn an_edit_after_an_import_undoes() {
+    let mut one = Store::new(registry(), 1);
+    let a = add(&mut one, None, 0, "shared");
+    let mut two = Store::open(registry(), 2, &one.export_snapshot().unwrap()).unwrap();
+    one.apply(&tx(vec![replace(a, 0..0, "All ")]), None).unwrap();
+    two.import(&one.export_since(&two.version()).unwrap()).unwrap();
+    two.apply(&tx(vec![replace(a, 0..0, "X")]), None).unwrap();
+    assert_eq!(text(&two, a), "XAll shared");
+    two.undo().unwrap();
+    assert_eq!(text(&two, a), "All shared");
+    two.redo().unwrap();
+    assert_eq!(text(&two, a), "XAll shared");
+}

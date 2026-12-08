@@ -1,0 +1,71 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The editor for apps to embed.
+//!
+//! This crate is the one entry an app needs. An [`Editor`] is a cheap
+//! handle over one document and the view that draws it: create one
+//! empty, from Markdown or from saved bytes; put [`Editor::element`]
+//! in a window; save with [`Editor::save`]; keep replicas in step
+//! with [`Editor::version`], [`Editor::updates_since`] and
+//! [`Editor::apply_update`]; hear about changes with
+//! [`Editor::subscribe`]; drive it with [`Command`]s; and theme it
+//! through [`theme`].
+//!
+//! ```no_run
+//! use isonomic_editor::{Editor, Options};
+//!
+//! isonomic_editor::ui::application().run(|cx| {
+//!     isonomic_editor::init(cx);
+//!     let editor = Editor::from_markdown("# Notes\n", Options::new(1), cx);
+//!     let bytes = editor.save(cx).expect("a document always saves");
+//!     # let _ = bytes;
+//! });
+//! ```
+//!
+//! What this crate names is the stable surface. The crates it is built
+//! from are not, and an app should not depend on them directly.
+//! `docs/api.md` has the whole guide with examples.
+
+// Derives and attributes from the component library expand to paths
+// under this name.
+extern crate ui as gpui;
+
+mod change;
+mod command;
+mod editor;
+mod error;
+mod inner;
+pub mod theme;
+
+pub use change::Change;
+pub use command::{Command, Mark};
+pub use editor::{Editor, Mode, Options, Version};
+pub use error::Error;
+
+/// The UI framework the editor is built with, so an app links the
+/// same version.
+pub use ui;
+
+/// The document's vocabulary: what a selection, a position and a
+/// block are.
+pub mod model {
+    pub use editor_model::{
+        Affinity, Block, BlockId, Content, Document, InlineText, Position, Selection, kinds,
+    };
+}
+
+/// Sets up the editor. Call once at start-up, before any other call
+/// of this crate. It initializes the component library too, unless the app
+/// already has.
+pub fn init(cx: &mut ui::App) {
+    if !cx.has_global::<theme::Theme>() {
+        ui::init(cx);
+    }
+    editor_gpui::init(cx);
+}
+
+/// The guide's examples, compiled as tests.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/api.md")]
+pub struct Guide;

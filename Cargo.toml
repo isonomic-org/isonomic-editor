@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*", "xtask"]
+members = ["crates/*", "examples/*", "xtask"]
 default-members = [
     "crates/editor-model",
     "crates/editor-store",
@@ -11,7 +11,7 @@ default-members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0-rc.1"
 edition = "2024"
 publish = false
 license = "GPL-3.0-or-later"
