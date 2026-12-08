@@ -132,7 +132,8 @@ fn commands_on_every_block_at_scale() {
 fn replace_all_and_many_marks_in_a_mebibyte() {
     let mut session = Session::new(1);
     let id = session.doc().root()[0];
-    let text = "ab cd ".repeat((1 << 20) / 6 - 10);
+    // A match every 120 bytes: about 8,700 in the block.
+    let text = format!("ab cd {}", "w".repeat(114)).repeat((1 << 20) / 120 - 10);
     let tx = Transaction::new(Intent::Command).op(Op::ReplaceText {
         id,
         range: 0..0,

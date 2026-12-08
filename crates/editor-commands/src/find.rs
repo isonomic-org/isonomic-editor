@@ -3,7 +3,7 @@
 
 //! Finding text in a document, and replacing what was found.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 
 use editor_model::{
@@ -143,7 +143,9 @@ pub fn replace_matches(
         after.push_str(&text[at..]);
         let end = past_grapheme(&after, end);
         caret = Some(Selection::caret(id, end));
-        for (range, replacement) in grouped(&block.content, &kept, with) {
+        let mut ops = grouped(&block.content, &kept, with);
+        ops.reverse();
+        for (range, replacement) in spread(ops) {
             tx.ops.push(Op::ReplaceText { id, range, with: replacement });
         }
     }
@@ -151,20 +153,15 @@ pub fn replace_matches(
     (!tx.ops.is_empty()).then_some(tx)
 }
 
-/// Matches closer together than this go in one operation, with the
-/// text between them put back as it was. The replicated text takes an
-/// edit in time that grows with the unbroken stretch of text it falls
-/// in, so one edit per match costs the square of their number; this
-/// way a block takes at most its length over this many edits.
-const JOIN_GAP: usize = 4096;
-
-/// The ops' ranges and texts for one block, last first so the offsets
-/// of the ones before stay put. Matches less than [`JOIN_GAP`] apart go
-/// in one op. Matches that touch always do: a replacement can join with
-/// the start of the one after it into a single grapheme, which would
-/// leave the end of the match before it inside that grapheme. So each
-/// op starts and ends in text that no other op changes, on a grapheme
-/// boundary, as [`replaceable_matches`] keeps no match off one.
+/// The ops' ranges and texts for one block, last first, each range in
+/// the block's text as it was. Matches that touch go in one op: a
+/// replacement can join with the start of the one after it into a
+/// single grapheme, which would leave the end of the match before it
+/// inside that grapheme. Other matches keep an op each, so text between
+/// matches is never taken out and put back, and edits another replica
+/// makes to it at the same time, and anchors in it, stay. Each op then
+/// starts and ends in text no other op changes, on a grapheme boundary,
+/// as [`replaceable_matches`] keeps no match off one.
 fn grouped(
     content: &Content,
     kept: &[Range<usize>],
@@ -174,7 +171,7 @@ fn grouped(
     let mut groups: Vec<Vec<Range<usize>>> = Vec::new();
     for range in kept.iter().rev() {
         match groups.last_mut() {
-            Some(group) if group.last().is_some_and(|next| next.start - range.end < JOIN_GAP) => {
+            Some(group) if group.last().is_some_and(|next| next.start == range.end) => {
                 group.push(range.clone())
             }
             _ => groups.push(vec![range.clone()]),
@@ -187,6 +184,50 @@ fn grouped(
             span_text(content, &group, with)
         })
         .collect()
+}
+
+/// The ops of one block, given first to last with ranges in the
+/// block's text as it was, in the order they are applied: middle first,
+/// then the middles of the halves on either side, and so on, each range
+/// moved by what the ops before it in the text grew it. The replicated
+/// text takes an edit in time that grows with the unbroken stretch of
+/// text it falls in, so edits from one end cost the square of their
+/// count, and in this order about the count times its logarithm. The
+/// ops do not overlap, so any order gives the same text.
+fn spread(ops: Vec<(Range<usize>, InlineText)>) -> Vec<(Range<usize>, InlineText)> {
+    let mut order = Vec::with_capacity(ops.len());
+    let mut halves = VecDeque::from([(0, ops.len())]);
+    while let Some((low, high)) = halves.pop_front() {
+        if low < high {
+            let middle = low + (high - low) / 2;
+            order.push(middle);
+            halves.push_back((low, middle));
+            halves.push_back((middle + 1, high));
+        }
+    }
+    // What the ops applied so far grew the text by, summed by place in
+    // a Fenwick tree, so each shift costs a logarithm.
+    let mut grown = vec![0isize; ops.len() + 1];
+    let mut slots: Vec<Option<(Range<usize>, InlineText)>> = ops.into_iter().map(Some).collect();
+    let mut out = Vec::with_capacity(slots.len());
+    for at in order {
+        let Some((range, with)) = slots[at].take() else { continue };
+        let mut shift = 0isize;
+        let mut i = at;
+        while i > 0 {
+            shift += grown[i];
+            i &= i - 1;
+        }
+        let delta = with.len() as isize - range.len() as isize;
+        let mut i = at + 1;
+        while i < grown.len() {
+            grown[i] += delta;
+            i += 1 << i.trailing_zeros();
+        }
+        let start = range.start.saturating_add_signed(shift);
+        out.push((start..start + range.len(), with));
+    }
+    out
 }
 
 /// The span a group covers and what goes in its place: each match's
@@ -274,13 +315,24 @@ mod tests {
     }
 
     #[test]
-    fn near_matches_share_an_op_and_far_ones_do_not() {
-        let far = 3 + JOIN_GAP;
-        let text = inline(&format!("a a{}a", " ".repeat(JOIN_GAP)));
-        let ops = grouped(&text, &[0..1, 2..3, far..far + 1], "xy");
-        assert_eq!(ranges(&ops), [far..far + 1, 0..3]);
-        assert_eq!(ops[0].1.text(), "xy");
-        assert_eq!(ops[1].1.text(), "xy xy");
+    fn matches_apart_keep_an_op_each() {
+        let ops = grouped(&inline("a a"), &[0..1, 2..3], "xy");
+        assert_eq!(ranges(&ops), [2..3, 0..1]);
+    }
+
+    #[test]
+    fn spread_ops_apply_to_the_same_text() {
+        let text = "ab cd ".repeat(50);
+        let kept: Vec<Range<usize>> = (0..50).map(|at| at * 6 + 3..at * 6 + 5).collect();
+        let mut ops = grouped(&inline(&text), &kept, "XYZ");
+        ops.reverse();
+        let ops = spread(ops);
+        assert_ne!(ops[0].0, 3..5, "middle first");
+        let mut out = InlineText::plain(&text);
+        for (range, with) in &ops {
+            out.replace(range.clone(), with).unwrap();
+        }
+        assert_eq!(out.text(), text.replace("cd", "XYZ"));
     }
 
     #[test]

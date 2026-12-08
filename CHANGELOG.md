@@ -6,7 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
-- Replace-all with thousands of matches in one block, many mark changes in one transaction, and commands on a selection of tens of thousands of blocks take time about linear in their size instead of seconds. Replace-all puts matches less than 4 KiB apart in one edit; the document comes out the same.
+- Replace-all with thousands of matches in one block, many mark changes in one transaction, and commands on a selection of tens of thousands of blocks take time about linear in their size instead of seconds. Replace-all still makes one edit per match, so edits another replica makes between matches at the same time are kept.
 
 ## 1.0.0-rc.1, 2026-12-08
 

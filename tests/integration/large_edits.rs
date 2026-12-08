@@ -11,7 +11,7 @@ use editor_model::{
     BlockDraft, BlockId, IdSource as _, InlineText, Intent, Mark, MarkKind, Op, Selection,
     Transaction, kinds,
 };
-use editor_qa::{Session, assert_valid, fingerprint, reopened};
+use editor_qa::{Session, assert_valid, fingerprint, reopened, sync};
 
 fn long_block(session: &mut Session, text: &str) -> BlockId {
     let id = session.doc().root()[0];
@@ -45,8 +45,8 @@ fn replace_all_in_a_long_block_is_a_few_edits_and_exact() {
     let found = cmd::find_text(&doc, "cd");
     assert_eq!(found.len(), 4_000);
     let tx = cmd::replace_matches(&doc, &found, "XYZ").expect("replace");
-    // Matches this close share an edit: a handful, not one per match.
-    assert!(tx.ops.len() <= original.len() / 4096 + 1, "{} edits", tx.ops.len());
+    // One edit per match, so text between matches is never put back.
+    assert_eq!(tx.ops.len(), 4_000);
     assert!(session.run(Some(tx)));
     assert_eq!(text_of(&session, id), original.replace("cd", "XYZ"));
     let doc = session.doc();
@@ -79,6 +79,33 @@ fn far_apart_matches_keep_an_edit_each() {
     assert!(session.run(Some(tx)));
     assert_eq!(text_of(&session, id), original.replace("one", "two"));
     assert_eq!(session.selection, Selection::caret(id, original.len()));
+}
+
+#[test]
+fn replace_all_keeps_concurrent_edits_and_anchors_between_matches() {
+    let mut a = Session::new(1);
+    let id = long_block(&mut a, "X bcd X");
+    let mut b = a.join(2);
+    let anchor = a.store.anchor(editor_model::Position::new(id, 4)).expect("anchor");
+    // While one replica replaces both X, the other edits the text
+    // between them.
+    let doc = a.doc();
+    let found = cmd::find_text(&doc, "X");
+    assert!(a.run(cmd::replace_matches(&doc, &found, "YY")));
+    let edit = Transaction::new(Intent::Command)
+        .op(Op::ReplaceText { id, range: 3..4, with: InlineText::new() })
+        .op(Op::AddMark { id, range: 2..3, mark: Mark::new(MarkKind::Bold, None) });
+    b.store.apply(&edit, None).expect("edit");
+    sync(&mut a, &mut b);
+    assert_eq!(fingerprint(&a.doc()), fingerprint(&b.doc()));
+    assert_eq!(text_of(&a, id), "YY bd YY");
+    let doc = a.doc();
+    let editor_model::Content::Inline(inline) = &doc.get(id).unwrap().content else {
+        panic!("not rich text")
+    };
+    assert!(inline.range_has(3..4, MarkKind::Bold));
+    // The anchor on "d" stays on it.
+    assert_eq!(a.store.resolve(&anchor).map(|at| at.offset), Some(4));
 }
 
 #[test]
