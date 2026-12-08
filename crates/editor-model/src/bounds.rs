@@ -3,7 +3,8 @@
 
 //! The limits on what one block holds: its text, its runs of marks and
 //! its properties. They bind edits made here. A block that arrives
-//! past one is held as it arrived and may shrink but not grow.
+//! past one is held as it arrived and may shrink but not grow, up to a
+//! ceiling ([`crate::Limits::ceiling`]) past which it is not taken in.
 
 use crate::{BlockId, Content, Document, InlineText, ModelError, Op, Props};
 
@@ -66,7 +67,8 @@ impl Document {
             Op::ReplaceText { id, range, with } => {
                 let content = &block(id)?.content;
                 let old = content.len();
-                let new = old - (range.end - range.start) + with.len();
+                let removed = range.end.saturating_sub(range.start);
+                let new = old.saturating_sub(removed).saturating_add(with.len());
                 if new > limits.text_bytes && new > old {
                     return Err(ModelError::Limit(TEXT));
                 }
@@ -86,6 +88,26 @@ impl Document {
                 self.runs_after(content, most, |inline| inline.remove_mark(range.clone(), *kind))
             }
             Op::RemoveBlock { .. } | Op::MoveBlock { .. } | Op::SetKind { .. } => Ok(()),
+        }
+    }
+
+    /// Refuses content past the ceiling on what a block taken in from
+    /// another replica or from loaded bytes may hold.
+    pub(crate) fn ceiling(
+        &self,
+        content: &Content,
+        props: &Props,
+        tunes: &Props,
+    ) -> Result<(), ModelError> {
+        let limits = self.limits();
+        if content.len() > limits.held_text_bytes() {
+            Err(ModelError::Limit(TEXT))
+        } else if runs(content) > limits.held_runs() {
+            Err(ModelError::Limit(RUNS))
+        } else if props.len().max(tunes.len()) > limits.held_props() {
+            Err(ModelError::Limit(PROPS))
+        } else {
+            Ok(())
         }
     }
 

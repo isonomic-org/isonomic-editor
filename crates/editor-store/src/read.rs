@@ -41,6 +41,19 @@ fn child_text(meta: &LoroMap) -> Option<LoroText> {
     }
 }
 
+/// Whether a tree node is past the ceiling on what a block may hold.
+/// Text past it is not decoded; text under it, at most four times the
+/// text limit by default, is decoded to count its runs.
+pub fn past_ceiling(meta: &LoroMap, limits: &Limits) -> bool {
+    let Some(text) = child_text(meta) else { return false };
+    if text.len_utf8() > limits.held_text_bytes() {
+        return true;
+    }
+    let Some((_, _, props, tunes)) = fields(meta) else { return false };
+    props.len().max(tunes.len()) > limits.held_props()
+        || text_of(&text).runs().len() > limits.held_runs()
+}
+
 type Fields = (BlockId, Option<String>, Props, Props);
 
 /// A block's ID, type, properties and tunes, from its map's values.
@@ -91,11 +104,12 @@ pub fn node_of(
     Some((id, kind, props, tunes, child_text(meta)?))
 }
 
-/// Reads the whole tree. Nodes that are malformed, duplicated or past
-/// the limit on blocks or depth are skipped with everything under
-/// them; nothing panics. A block's content is taken as the replica
-/// holds it, past a content limit or not, so the snapshot never
-/// differs from the replica in a block it has. The flag returned tells
+/// Reads the whole tree. Nodes that are malformed, duplicated, past
+/// the limit on blocks or depth, or past the ceiling on what a block
+/// may hold ([`Limits::ceiling`]) are skipped with everything under
+/// them; nothing panics. A block's content is otherwise taken as the
+/// replica holds it, past a content limit or not, so the snapshot
+/// never differs from the replica in a block it has. The flag returned tells
 /// whether every node became a block.
 ///
 /// The library keeps each block's two objects compressed, in the order
@@ -132,7 +146,11 @@ pub fn materialize(
     let mut texts: Vec<Option<InlineText>> = Vec::new();
     texts.resize_with(nodes.len(), || None);
     for place in in_store_order(&read, |(_, text)| text.id().to_bytes()) {
-        texts[place] = read[place].as_ref().map(|(_, text)| text_of(text));
+        // Text past the ceiling is not decoded: the block is left out.
+        texts[place] = read[place]
+            .as_ref()
+            .filter(|(_, text)| text.len_utf8() <= limits.held_text_bytes())
+            .map(|(_, text)| text_of(text));
     }
 
     let mut doc = Document::with_limits(registry.clone(), limits.clone());

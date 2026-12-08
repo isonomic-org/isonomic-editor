@@ -62,10 +62,11 @@ Agent edits carry the agent's actor identity, so they are attributed and undone 
 
 ## B19. Limits
 
-Documents can come from other people. Each limit is enforced on load, paste, import and remote update. Exceeding one degrades and never panics.
+Documents can come from other people. Each limit is enforced on load, paste, import and remote update, as below. Exceeding one degrades and never panics.
 
 - **Blocks and depth.** A block past either is left out of the document, with what is under it. It stays in the replica.
 - **What one block holds** (text, marks, properties). These bind edits made on this replica: an edit, a paste or an import that would leave a block past one and larger than it was is refused. A block that another replica or loaded bytes took past one is held exactly as the replica holds it, so that offsets mean the same in both, and is flagged; it can be changed in place, cut down or removed, not grown. The view may draw less of it than it holds.
+- **Ceiling on what one block holds.** On load and remote update, a block past four times any content limit is left out of the document, with what is under it, as for blocks and depth. It stays in the replica and comes back once another replica cuts it down. The document never holds a block truncated, so no offset differs from the replica's.
 - **Paste or import size.** Larger input is refused whole.
 
 | Limit | Default |
@@ -75,6 +76,7 @@ Documents can come from other people. Each limit is enforced on load, paste, imp
 | Text per block | 1 MiB |
 | Props per block | 64 KiB |
 | Marks per block | 10,000 |
+| Ceiling on what a block from elsewhere holds | Four times each of the three limits above |
 | Table size | 10,000 rows, 200 columns |
 | Third-party view per block | The views engine's own limits on nodes, depth and render time |
 | Paste or import size | 16 MiB |

@@ -10,6 +10,10 @@ pub struct Limits {
     pub runs: usize,
     pub props: usize,
     pub paste_bytes: usize,
+    /// How many times its content limits a block that another replica
+    /// or loaded bytes took past one may hold. A block past that is
+    /// left out of the document, with what is under it.
+    pub ceiling: usize,
 }
 
 impl Default for Limits {
@@ -21,6 +25,25 @@ impl Default for Limits {
             runs: 10_000,
             props: 256,
             paste_bytes: 16 << 20,
+            ceiling: 4,
         }
+    }
+}
+
+impl Limits {
+    /// The most text a block taken in from elsewhere may hold.
+    pub fn held_text_bytes(&self) -> usize {
+        self.text_bytes.saturating_mul(self.ceiling.max(1))
+    }
+
+    /// The most runs of marks a block taken in from elsewhere may hold.
+    pub fn held_runs(&self) -> usize {
+        self.runs.saturating_mul(self.ceiling.max(1))
+    }
+
+    /// The most properties, or tunes, a block taken in from elsewhere
+    /// may hold.
+    pub fn held_props(&self) -> usize {
+        self.props.saturating_mul(self.ceiling.max(1))
     }
 }

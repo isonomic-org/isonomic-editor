@@ -156,7 +156,7 @@ impl Store {
             None => {
                 let meta = self.tree.get_meta(node).ok()?;
                 let (id, kind, props, tunes, text) = read::node_of(&meta, &self.registry)?;
-                if self.snapshot.contains(id) {
+                if self.snapshot.contains(id) || text.len_utf8() > self.limits.held_text_bytes() {
                     return None;
                 }
                 let block = BlockDraft { id, kind, props, tunes, text: read::text_of(&text) };
@@ -166,8 +166,9 @@ impl Store {
                 Op::InsertBlock { parent, index, block }
             }
         };
-        // Refused past the limit on blocks or depth, among other
-        // reasons; what a block holds is taken as the replica has it.
+        // Refused past the limit on blocks or depth or the ceiling on
+        // what a block holds, among other reasons; below the ceiling
+        // what a block holds is taken as the replica has it.
         self.snapshot.adopt(&op).ok()?;
         changes.record(&op);
         touched.insert(above);

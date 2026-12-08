@@ -21,7 +21,7 @@
 11. **Names.** No other product, repository or account name anywhere in the repository except `THIRD_PARTY_NOTICES.md`.
 12. **A block's replicated sub-objects are created with the block,** in the same operation. Where creation is lazy by nature (table cells), the object is created as a mergeable one. Nothing else is created lazily.
 13. **Third-party code never runs natively.** A third-party block is data plus a view.
-14. **Every limit in B19 is enforced** on load, paste, import and remote update.
+14. **Every limit in B19 is enforced** on load, paste, import and remote update, in the way B19 gives for each.
 16. **Opening, saving and searching a document never run on the main thread.**
 
 ## B3. Repository layout

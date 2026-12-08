@@ -222,10 +222,20 @@ impl Document {
     }
 
     /// Takes in one operation a store read back from its replica: what
-    /// a block holds is taken as it is, past a content limit or not.
-    /// Meant for stores; editing goes through [`Document::apply`].
+    /// a new block holds is taken as it is, past a content limit or
+    /// not, up to the ceiling ([`Limits::ceiling`]). Meant for stores;
+    /// editing goes through [`Document::apply`].
     pub fn adopt(&mut self, op: &Op) -> Result<(), ModelError> {
         self.check(op)?;
+        match op {
+            Op::InsertBlock { block, .. } => {
+                let content = shape(&self.inner.registry, &block.kind, block.text.clone());
+                self.ceiling(&content, &block.props, &block.tunes)?;
+            }
+            Op::RemoveBlock { .. } | Op::MoveBlock { .. } | Op::SetKind { .. } => {}
+            // Edits of content are bound as edits made here.
+            _ => self.bounds(op)?,
+        }
         self.perform(op)
     }
 
@@ -335,9 +345,10 @@ impl Document {
 
     /// Replaces a block's type, properties, tunes and text with what a
     /// store read back, and reports whether anything differed. The
-    /// block holds what the store holds, past a content limit or not;
-    /// [`Document::over_limit`] tells. Meant for stores; editing goes
-    /// through [`Document::apply`].
+    /// block holds what the store holds, past a content limit or not
+    /// ([`Document::over_limit`] tells), and is refused, unchanged,
+    /// past the ceiling ([`Limits::ceiling`]). Meant for stores;
+    /// editing goes through [`Document::apply`].
     pub fn refresh(
         &mut self,
         id: BlockId,
@@ -348,6 +359,7 @@ impl Document {
     ) -> Result<bool, ModelError> {
         let old = self.get(id).ok_or(ModelError::UnknownBlock(id))?;
         let content = shape(&self.inner.registry, &kind, text);
+        self.ceiling(&content, &props, &tunes)?;
         if old.kind == kind && old.props == props && old.tunes == tunes && old.content == content {
             return Ok(false);
         }

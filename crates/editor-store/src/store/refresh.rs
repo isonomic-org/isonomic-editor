@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use editor_model::Changes;
 use loro::event::{Diff, DiffEvent};
-use loro::{Index, TreeDiffItem, TreeID};
+use loro::{Index, TreeDiffItem, TreeID, TreeParentId};
 
 use super::Store;
 use super::tally::Tally;
@@ -111,20 +111,44 @@ impl Store {
             let Some(id) = self.by_node.get(node).copied() else {
                 // A change to a block that is no longer in the tree.
                 let absent = gone.contains(node) || self.tree.is_node_deleted(node).ok()?;
-                if absent {
+                if absent || self.held_out(*node) {
                     continue;
                 }
                 return None;
             };
-            let (kind, props, tunes, text) =
-                read::block_of(id, self.handles.get(&id)?, &self.registry)?;
+            let handles = self.handles.get(&id)?;
+            if handles.text.len_utf8() > self.limits.held_text_bytes() {
+                // Past the ceiling: a full read leaves the block out.
+                return None;
+            }
+            let (kind, props, tunes, text) = read::block_of(id, handles, &self.registry)?;
             // The block holds what the replica holds, past a content
-            // limit or not, so offsets in one are offsets in the other.
+            // limit or not, so offsets in one are offsets in the other;
+            // past the ceiling it is refused and a full read leaves it
+            // out.
             if self.snapshot.refresh(id, kind, props, tunes, text).ok()? {
                 changes.changed(id);
             }
         }
         Some(changes.into_changes())
+    }
+
+    /// Whether a node the snapshot does not have stays out because it,
+    /// or a parent the snapshot does not have either, is past the
+    /// ceiling. Changes to such a block need no full read, so
+    /// another replica typing in it costs this one nothing.
+    fn held_out(&self, node: TreeID) -> bool {
+        let mut at = node;
+        for _ in 0..=self.limits.depth {
+            if self.tree.get_meta(at).is_ok_and(|meta| read::past_ceiling(&meta, &self.limits)) {
+                return true;
+            }
+            match self.tree.parent(at) {
+                Some(TreeParentId::Node(up)) if !self.by_node.contains_key(&up) => at = up,
+                _ => return false,
+            }
+        }
+        false
     }
 
     /// Re-reads the replicated document and reports what differs from
