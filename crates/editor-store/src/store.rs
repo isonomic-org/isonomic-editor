@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use editor_model::{
     ATOM_CHAR, BlockId, Changes, Content, Document, InlineText, Intent, Limits, ModelError,
@@ -92,6 +92,7 @@ pub struct Store {
     _subscription: Subscription,
     by_node: HashMap<TreeID, BlockId>,
     full_reads: usize,
+    generation: u64,
     doc: LoroDoc,
     tree: LoroTree,
     undo: UndoManager,
@@ -166,6 +167,7 @@ impl Store {
             _subscription: subscription,
             by_node: HashMap::new(),
             full_reads: 0,
+            generation: next_generation(),
             ids: SeqIds::new(doc.peer_id()),
             doc,
             tree,
@@ -485,6 +487,13 @@ impl Store {
         self.full_reads
     }
 
+    /// Names the snapshot's lineage, unique in this process: it is new
+    /// for each store and after each full read, when block revisions
+    /// start again. Caches keyed on revisions are kept while it holds.
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
     /// Runs `act`, which changes the replicated document from outside
     /// a transaction, and brings the snapshot up to date. `act`
     /// returns whether it changed anything.
@@ -530,6 +539,13 @@ impl Store {
         self.by_node = handles.iter().map(|(id, block)| (block.node, *id)).collect();
         self.handles = handles;
         self.full_reads += 1;
+        self.generation = next_generation();
         changes
     }
+}
+
+/// A generation no store in this process has had.
+fn next_generation() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
