@@ -233,8 +233,10 @@ impl Store {
     }
 
     /// Applies a transaction as [`Store::apply`] does, but as no undo
-    /// step: what a new or loaded document starts with, which undo
-    /// must not take away. The redo history is cleared.
+    /// step, whatever was recorded before it: undo passes over it to
+    /// the step before. For what a new or loaded document starts
+    /// with, which undo must not take away. The redo history is
+    /// cleared.
     pub fn apply_unrecorded(&mut self, tx: &Transaction) -> Result<Changes, StoreError> {
         self.apply_recorded(tx, None, false)
     }
@@ -264,11 +266,14 @@ impl Store {
         if !dirty {
             return Ok(changes);
         }
+        if !record {
+            // An excluded origin keeps the commit out of the undo
+            // manager, so undo skips it at any point in the history.
+            self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
+        }
         self.doc.commit();
         self.undone.clear();
         if !record {
-            // The commit stays in the replication library's history,
-            // under every step recorded after it, and is never undone.
             return Ok(changes);
         }
         let after = tx.selection.clone();
