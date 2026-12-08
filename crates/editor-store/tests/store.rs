@@ -243,6 +243,9 @@ fn text_changes_from_outside_refresh_only_their_blocks() {
     let b = add(&mut one, None, 1, "beta");
     let mut two = Store::open(registry(), 2, &one.export_snapshot().unwrap()).unwrap();
     let base = (one.full_reads(), two.full_reads());
+    let generations = (one.generation(), two.generation());
+    assert_ne!(generations.0, generations.1, "each store has its own generation");
+    assert_ne!(Store::new(registry(), 1).generation(), generations.0);
 
     // Undo and redo of text, marks and properties.
     let edit = tx(vec![
@@ -270,12 +273,14 @@ fn text_changes_from_outside_refresh_only_their_blocks() {
     let (x, y) = (one.snapshot(), two.snapshot());
     assert_eq!((x.get(a), x.get(b)), (y.get(a), y.get(b)));
     assert_eq!((one.full_reads(), two.full_reads()), base, "no whole-document read was needed");
+    assert_eq!((one.generation(), two.generation()), generations, "nor a new generation");
 
     // A change to the tree's shape still re-reads everything.
     let c = add(&mut one, Some(a), 0, "child");
     one.undo().unwrap();
     assert!(!one.snapshot().contains(c));
     assert!(one.full_reads() > base.0);
+    assert_ne!(one.generation(), generations.0, "a full read starts a new generation");
     one.redo().unwrap();
     let changes = two.import(&one.export_since(&two.version()).unwrap()).unwrap();
     assert_eq!(changes.added, [c]);
