@@ -13,7 +13,7 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.1. The calls 
 
    The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
 2. Use the UI framework through `isonomic_editor::ui`, not as a dependency of its own, so the app and the editor link one copy. An app that uses the framework's derive macros or test attribute adds `use isonomic_editor::ui as gpui;` at its crate root.
-3. Build needs the framework's system packages: on Linux the windowing, font and Vulkan development packages; on macOS the Xcode command-line tools. The toolchain is the one `rust-toolchain.toml` names.
+3. Build needs the framework's system packages: on Linux the windowing, font and Vulkan development packages; on macOS, Xcode (its Metal shader compiler is used). The toolchain is the one `rust-toolchain.toml` names.
 4. Call `isonomic_editor::init(cx)` once, before the first editor is made. It registers the key bindings and sets up the component library unless the app already did.
 5. Make an `Editor` (`new`, `from_markdown` or `open`), put `editor.element(cx)` in a view inside a container that scrolls, and `focus` it.
 
