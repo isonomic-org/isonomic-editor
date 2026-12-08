@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2026-12-08: one crate for apps to embed the editor, 1.0.0-rc.1
+
+- New crate `isonomic-editor`, the stable surface for apps. An `Editor` handle is made empty, from Markdown or from saved bytes, and gives the element to put in a window. It saves and loads bytes (`load` keeps the element and every subscription), exchanges a `Version` and updates with other replicas, sends `Change`s (`Edited`, `Merged`, `Loaded`, `Selection`, `Submitted`), runs `Command`s, reads and moves the selection, switches `Mode::Document` and `Mode::Compact` and read-only, and gives Markdown, plain text, HTML and canonical JSON. `theme` switches light and dark and edits the theme. Fallible calls return `isonomic_editor::Error`. The guide is `docs/api.md`; its examples are compiled as doctests.
+- `examples/embed` (`cargo run -p embed`): two replicas of one document side by side, each forwarding its edits to the other, Save and Load through a file, a read-only switch and a light or dark switch. Its tests build the app and drive it in a headless window.
+- In the view, `EditorState::merge` merges updates and sends the new `EditorEvent::Merged` in place of `Edited`, so a host forwarding edits does not echo merges back; `EditorState::store`, `can_redo` and `apply` are new.
+- **Fixed:** a local edit made right after merging updates that needed no repair could not be undone. The store set the repair origin before knowing there were repairs, and the next local commit took it; undo skips that origin. It is now set only when repairs are committed (`editor-store/tests/store.rs`).
+- Every crate is at 1.0.0-rc.1; `CHANGELOG.md` is new. The layout table of the specification lists the new crate and the example.
+- New tests: `isonomic-editor/tests/api.rs` (save and open, refused bytes, commands with undo, two replicas in step both ways with undo, updates in any order and twice, read-only that still merges, load keeping subscribers, a compact editor submitting, the theme hooks) and `examples/embed/tests/demo.rs`.
+
+**Not built yet:** opening a long document in the background through the new crate (the view already can), the host interface, custom block types, presence. **Not checked:** the demo by hand, or on macOS.
+
 ## 2026-12-07: frames keep rows and block nodes
 
 - A frame no longer lists every block from the document, nor builds again the node of each row it draws (`editor-gpui/src/projection.rs`). Each block's node is kept by its ID and revision, with its leaf key, its number in a run, its hint and the highlight colors; the rows in document order are reused while no change made here added, removed or moved a block, and after one are listed again reusing the rows under every block whose revision is unchanged. A change from outside the state, or a toggle collapsing or opening, lists the rows again; a full re-read of the store empties both. What is drawn does not change.
