@@ -140,7 +140,11 @@ impl Store {
     fn held_out(&self, node: TreeID) -> bool {
         let mut at = node;
         for _ in 0..=self.limits.depth {
-            if self.tree.get_meta(at).is_ok_and(|meta| read::past_ceiling(&meta, &self.limits)) {
+            if self
+                .tree
+                .get_meta(at)
+                .is_ok_and(|meta| read::past_ceiling(&meta, &self.registry, &self.limits))
+            {
                 return true;
             }
             match self.tree.parent(at) {

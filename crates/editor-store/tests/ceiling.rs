@@ -151,7 +151,7 @@ fn marks_and_properties_past_the_ceiling_leave_the_block_out() {
     let props = (0..9).map(|at| Op::SetProp {
         id: f,
         key: format!("k{at}"),
-        value: Some(PropValue::Int(at)),
+        value: Some(PropValue::Bool(at % 2 == 0)),
     });
     big.apply(&tx(props.collect()), None).unwrap();
     push(&big, &mut small);
@@ -222,4 +222,52 @@ fn loaded_bytes_with_a_block_past_the_ceiling_load_without_it() {
     huge.apply(&tx(vec![replace(g, 0..0, &"g".repeat(limit + 1))]), None).unwrap();
     let opened = Store::open(registry(), 6, &huge.export_snapshot().unwrap()).unwrap();
     assert_eq!(opened.snapshot().flat(), [h]);
+}
+
+#[test]
+fn a_left_out_block_whose_type_drops_its_marks_comes_back_as_a_load_has_it() {
+    let (big, mut small, [_, b, _]) = trio();
+    let marks =
+        (0..20).step_by(2).map(|at| Op::AddMark { id: b, range: at..at + 1, mark: Mark::Bold });
+    let mut big = big;
+    big.apply(&tx(vec![replace(b, 6..6, "abcdefghijklmn")]), None).unwrap();
+    big.apply(&tx(marks.collect()), None).unwrap();
+    push(&big, &mut small);
+    assert!(!small.snapshot().contains(b));
+    // Another replica changes only the type, to one without marks,
+    // leaving the runs in its text: a code block counts none.
+    let doc = loro::LoroDoc::new();
+    doc.set_peer_id(77).unwrap();
+    doc.import(&big.export_snapshot().unwrap()).unwrap();
+    let version = doc.oplog_vv();
+    let tree = doc.get_tree("blocks");
+    let node = tree.children(loro::TreeParentId::Root).unwrap()[1];
+    tree.get_meta(node).unwrap().insert("kind", kinds::CODE).unwrap();
+    doc.commit();
+    small.import(&doc.export(loro::ExportMode::updates(&version)).unwrap()).unwrap();
+    assert!(small.snapshot().contains(b));
+    assert_eq!(small.snapshot().get(b).unwrap().kind, BlockKind::new(kinds::CODE));
+    assert_as_loaded(&small);
+}
+
+#[test]
+fn a_property_holding_more_than_the_ceiling_leaves_the_block_out() {
+    let (mut big, mut small, [_, b, _]) = trio();
+    let set =
+        |value: &str| Op::SetProp { id: b, key: "k".into(), value: Some(PropValue::from(value)) };
+    // 64 bytes of properties and tunes together are allowed, not more.
+    big.apply(&tx(vec![set(&"v".repeat(63))]), None).unwrap();
+    push(&big, &mut small);
+    assert!(small.snapshot().contains(b));
+    big.apply(&tx(vec![set(&"v".repeat(64))]), None).unwrap();
+    push(&big, &mut small);
+    assert!(!small.snapshot().contains(b));
+    assert_as_loaded(&small);
+    let reads = small.full_reads();
+    big.apply(&tx(vec![replace(b, 0..1, "K")]), None).unwrap();
+    push(&big, &mut small);
+    assert_eq!(small.full_reads(), reads);
+    big.apply(&tx(vec![set("small")]), None).unwrap();
+    push(&big, &mut small);
+    assert_eq!(small.snapshot().get(b), big.snapshot().get(b));
 }

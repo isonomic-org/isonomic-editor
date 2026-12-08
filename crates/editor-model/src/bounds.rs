@@ -6,7 +6,7 @@
 //! past one is held as it arrived and may shrink but not grow, up to a
 //! ceiling ([`crate::Limits::ceiling`]) past which it is not taken in.
 
-use crate::{BlockId, Content, Document, InlineText, ModelError, Op, Props};
+use crate::{BlockId, Content, Document, InlineText, ModelError, Op, Props, props_size};
 
 const TEXT: &str = "text per block";
 const RUNS: &str = "marks per block";
@@ -92,7 +92,8 @@ impl Document {
     }
 
     /// Refuses content past the ceiling on what a block taken in from
-    /// another replica or from loaded bytes may hold.
+    /// another replica or from loaded bytes may hold. Its properties
+    /// and tunes together may hold as many bytes as its text.
     pub(crate) fn ceiling(
         &self,
         content: &Content,
@@ -104,7 +105,9 @@ impl Document {
             Err(ModelError::Limit(TEXT))
         } else if runs(content) > limits.held_runs() {
             Err(ModelError::Limit(RUNS))
-        } else if props.len().max(tunes.len()) > limits.held_props() {
+        } else if props.len().max(tunes.len()) > limits.held_props()
+            || props_size(props).saturating_add(props_size(tunes)) > limits.held_text_bytes()
+        {
             Err(ModelError::Limit(PROPS))
         } else {
             Ok(())

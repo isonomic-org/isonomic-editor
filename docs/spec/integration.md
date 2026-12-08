@@ -66,7 +66,7 @@ Documents can come from other people. Each limit is enforced on load, paste, imp
 
 - **Blocks and depth.** A block past either is left out of the document, with what is under it. It stays in the replica.
 - **What one block holds** (text, marks, properties). These bind edits made on this replica: an edit, a paste or an import that would leave a block past one and larger than it was is refused. A block that another replica or loaded bytes took past one is held exactly as the replica holds it, so that offsets mean the same in both, and is flagged; it can be changed in place, cut down or removed, not grown. The view may draw less of it than it holds.
-- **Ceiling on what one block holds.** On load and remote update, a block past four times any content limit is left out of the document, with what is under it, as for blocks and depth. It stays in the replica and comes back once another replica cuts it down. The document never holds a block truncated, so no offset differs from the replica's.
+- **Ceiling on what one block holds.** On load and remote update, a block past four times any content limit, or whose properties and tunes hold more bytes than that much text, is left out of the document, with what is under it, as for blocks and depth. It stays in the replica and comes back once another replica cuts it down. The document never holds a block truncated, so no offset differs from the replica's.
 - **Paste or import size.** Larger input is refused whole.
 
 | Limit | Default |
@@ -74,9 +74,9 @@ Documents can come from other people. Each limit is enforced on load, paste, imp
 | Blocks per document | 50,000 (a cold open measured 463 ms at this size; documents this large should be split into pages) |
 | Nesting depth | 32 |
 | Text per block | 1 MiB |
-| Props per block | 64 KiB |
+| Props per block | 256 properties, and as many tunes |
 | Marks per block | 10,000 |
-| Ceiling on what a block from elsewhere holds | Four times each of the three limits above |
+| Ceiling on what a block from elsewhere holds | Four times each of the three limits above; its properties and tunes together hold no more bytes than its text may (4 MiB) |
 | Table size | 10,000 rows, 200 columns |
 | Third-party view per block | The views engine's own limits on nodes, depth and render time |
 | Paste or import size | 16 MiB |

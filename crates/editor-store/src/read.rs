@@ -7,7 +7,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use editor_model::{
-    BlockDraft, BlockId, BlockKind, Changes, Document, InlineText, Limits, Op, Props, Registry,
+    BlockDraft, BlockId, BlockKind, Changes, ContentKind, Document, InlineText, Limits, Op, Props,
+    Registry, props_size,
 };
 use loro::{
     Container, ContainerTrait as _, LoroMap, LoroText, LoroTree, LoroValue, TreeID, TreeParentId,
@@ -41,17 +42,21 @@ fn child_text(meta: &LoroMap) -> Option<LoroText> {
     }
 }
 
-/// Whether a tree node is past the ceiling on what a block may hold.
-/// Text past it is not decoded; text under it, at most four times the
-/// text limit by default, is decoded to count its runs.
-pub fn past_ceiling(meta: &LoroMap, limits: &Limits) -> bool {
+/// Whether a tree node is past the ceiling on what a block may hold,
+/// measured as [`materialize`] and the snapshot measure it: text in the
+/// replica past it is not decoded; text under it is decoded to count
+/// its runs only when the block's type takes marks.
+pub fn past_ceiling(meta: &LoroMap, registry: &Registry, limits: &Limits) -> bool {
     let Some(text) = child_text(meta) else { return false };
     if text.len_utf8() > limits.held_text_bytes() {
         return true;
     }
-    let Some((_, _, props, tunes)) = fields(meta) else { return false };
+    let Some((_, kind, props, tunes)) = fields(meta) else { return false };
+    let kind = kind.map_or_else(|| registry.default_kind(), |kind| BlockKind::new(&kind));
     props.len().max(tunes.len()) > limits.held_props()
-        || text_of(&text).runs().len() > limits.held_runs()
+        || props_size(&props).saturating_add(props_size(&tunes)) > limits.held_text_bytes()
+        || (registry.content(&kind) == ContentKind::Inline
+            && text_of(&text).runs().len() > limits.held_runs())
 }
 
 type Fields = (BlockId, Option<String>, Props, Props);
