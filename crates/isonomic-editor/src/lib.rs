@@ -64,3 +64,8 @@ pub fn init(cx: &mut ui::App) {
     }
     editor_gpui::init(cx);
 }
+
+/// The guide's examples, compiled as tests.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/api.md")]
+pub struct Guide;
