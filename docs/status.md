@@ -2,16 +2,18 @@
 
 Newest first.
 
-## 2026-12-07: store correctness
+## 2026-12-08: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.
 - A transaction the store refuses (over a limit, or failing to apply) leaves nothing in the replica's history: it is staged and only committed once it is accepted, so undo, export and sync never see it.
-- Limits now hold on a remote change that only edits text: a remote change that would take a block's text, runs of marks or properties past a limit is not taken in: the block stays in place with what it had, later structural changes are still followed block by block, and the replica goes on taking later changes. A whole-document read keeps such a block's old content too.
+- The snapshot always holds a block as the replica holds it. The limits on what one block holds (text, runs of marks, properties) bind edits made on this replica, not what other replicas send: a remote change, an undo or loaded bytes that leave a block past one are taken in as they are, `Document::over_limit` names the limit, and the block stays where it is. Edits made here to such a block land at the offsets they were made at; one that would leave it past the limit and larger than it was is refused, so the block can be changed in place, cut down and removed, and takes typing again once it is back under the limit. The limits on blocks and on depth still leave out what is past them. The view does not mark such a block yet. The specification (B19) now says this; it used to allow refusing the remote change, which left the snapshot and the replica with different text.
+- The order of the blocks reported after an undo, a redo or an import is the same on every run.
+- When the repairs an import calls for are refused, the import is still taken in, nothing is written for them, `Store::repair_error` gives the reason, and the next import tries again.
 - When the replica refuses the very first write of a transaction, the store no longer undoes the previous step while taking back what was written.
 - The move-up and move-down keys move every selected block, keeping their order, as one undo step. A block at the edge stays, and so does one held back by a selected neighbour that stayed. They used to move only the first.
 - Input rules wait while the platform is composing text: a composition that looks like `- ` or `# ` does not turn the block into a list or heading; the text committed at the end does fire a rule. A composed `/` opens the insert menu only once it is committed. The specification now says so (view, IME).
 - The benchmark (`cargo run --release -p editor-blocks --example bench -- 10000`) times undo and redo of a move, importing a remote split, deleting every block and its undo, and prints how many whole-document reads those steps needed (none). At 10,000 blocks on the Linux machine: undo a move 0.8 ms, import a remote split 32 ms, delete every block 157 ms, undo it 534 ms.
-- New tests: `editor-store/tests/refresh.rs` (block-by-block undo, redo and import, refused transactions, limits on remote text), a case in `editor-blocks/tests/block_selection.rs`, and `editor-gpui/tests/compose.rs` (composition and the move keys).
+- New tests: `editor-store/tests/refresh.rs` (block-by-block undo, redo and import, refused transactions, the order of reports, refused repairs), `editor-store/tests/limits.rs` (a block taken past a limit by another replica: edits at several offsets, undo, redo, sync, marks, properties, loading), a case in `editor-blocks/tests/block_selection.rs`, and `editor-gpui/tests/compose.rs` (composition and the move keys).
 
 ## 2026-12-06: tests for normalization
 

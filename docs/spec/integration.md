@@ -62,7 +62,11 @@ Agent edits carry the agent's actor identity, so they are attributed and undone 
 
 ## B19. Limits
 
-Documents can come from other people. Each limit is enforced on load, paste, import and remote update. Exceeding one degrades (truncate, placeholder, or refuse the update) and never panics.
+Documents can come from other people. Each limit is enforced on load, paste, import and remote update. Exceeding one degrades and never panics.
+
+- **Blocks and depth.** A block past either is left out of the document, with what is under it. It stays in the replica.
+- **What one block holds** (text, marks, properties). These bind edits made on this replica: an edit, a paste or an import that would leave a block past one and larger than it was is refused. A block that another replica or loaded bytes took past one is held exactly as the replica holds it, so that offsets mean the same in both, and is flagged; it can be changed in place, cut down or removed, not grown. The view may draw less of it than it holds.
+- **Paste or import size.** Larger input is refused whole.
 
 | Limit | Default |
 |---|---|

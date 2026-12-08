@@ -21,9 +21,10 @@ use loro::{
 };
 
 use self::refresh::Watch;
+use self::tally::Tally;
 use crate::anchor::Anchor;
 use crate::convert::ATOM_KEY;
-use crate::read::Handles;
+use crate::read::{self, Handles};
 
 const TREE: &str = "blocks";
 const SYSTEM_ORIGIN: &str = "sys:normalize";
@@ -96,6 +97,8 @@ pub struct Store {
     /// The next change joins the last undo step.
     join_next: bool,
     normalizer: Option<Normalizer>,
+    /// Why the last import's repairs were not made.
+    unrepaired: Option<StoreError>,
 }
 
 impl Store {
@@ -152,6 +155,7 @@ impl Store {
             undone: Vec::new(),
             join_next: false,
             normalizer: None,
+            unrepaired: None,
         }
     }
 
@@ -317,21 +321,41 @@ impl Store {
         });
         imported?;
         // Repairs are this replica's own writes, kept out of its undo
-        // history. Ones the model refuses are not made at all.
-        if let Ok(staged) = self.stage(&[], changes.clone())
-            && !staged.is_empty()
-        {
-            self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
-            let written = self.write(staged);
-            self.doc.commit();
-            match written {
-                Ok(repaired) => changes = repaired,
-                Err(_) => {
-                    self.rebuild();
+        // history. Ones the model refuses are not made at all: the
+        // snapshot still matches the replica, and the refusal is kept
+        // for the caller to see.
+        self.unrepaired = None;
+        match self.stage(&[], changes.clone()) {
+            Ok(staged) if staged.is_empty() => {}
+            Ok(staged) => {
+                self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
+                let written = self.write(staged);
+                self.doc.commit();
+                match written {
+                    Ok(repaired) => changes = repaired,
+                    Err(error) => {
+                        self.unrepaired = Some(error);
+                        let before = self.snapshot.clone();
+                        self.rebuild();
+                        // What the import and the part of the repairs
+                        // that was written changed, together.
+                        let since = read::diff(&before, &self.snapshot);
+                        let mut all = Tally::from(changes);
+                        all.merge(since);
+                        changes = all.into_changes();
+                    }
                 }
             }
+            Err(error) => self.unrepaired = Some(error),
         }
         Ok(changes)
+    }
+
+    /// Why the repairs the last import called for were not made, if
+    /// they were not: the document is then as the other replica sent
+    /// it, and the next import tries again.
+    pub fn repair_error(&self) -> Option<&StoreError> {
+        self.unrepaired.as_ref()
     }
 
     /// An anchor at a position, or `None` when the block is gone or

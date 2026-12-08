@@ -19,6 +19,22 @@ use crate::read::{self, Handles};
 /// ones whose parent comes later in the report.
 const PASSES: usize = 8;
 
+/// The parents whose order is checked, each once, in the order they
+/// came up, so the changes are reported in the same order every time.
+#[derive(Default)]
+struct Parents {
+    order: Vec<TreeParentId>,
+    listed: HashSet<TreeParentId>,
+}
+
+impl Parents {
+    fn insert(&mut self, parent: TreeParentId) {
+        if self.listed.insert(parent) {
+            self.order.push(parent);
+        }
+    }
+}
+
 impl Store {
     fn alive(&self, node: &TreeID) -> bool {
         !self.tree.is_node_deleted(node).unwrap_or(true)
@@ -34,7 +50,7 @@ impl Store {
         changes: &mut Tally,
         gone: &mut HashSet<TreeID>,
     ) -> Option<()> {
-        let mut touched: HashSet<TreeParentId> = HashSet::new();
+        let mut touched = Parents::default();
         let mut hints: HashMap<TreeID, usize> = HashMap::new();
         let mut targets: Vec<TreeID> = Vec::new();
         let mut listed: HashSet<TreeID> = HashSet::new();
@@ -48,7 +64,8 @@ impl Store {
                     hints.insert(step.target, *index);
                 }
                 TreeExternalDiff::Move { parent, index, old_parent, .. } => {
-                    touched.extend([*parent, *old_parent]);
+                    touched.insert(*parent);
+                    touched.insert(*old_parent);
                     hints.insert(step.target, *index);
                 }
                 TreeExternalDiff::Delete { old_parent, .. } => {
@@ -107,7 +124,7 @@ impl Store {
             changes.record(&op);
         }
 
-        for parent in touched {
+        for parent in touched.order {
             self.reorder(parent, changes)?;
         }
         Some(())
@@ -120,7 +137,7 @@ impl Store {
         node: TreeID,
         hint: Option<usize>,
         changes: &mut Tally,
-        touched: &mut HashSet<TreeParentId>,
+        touched: &mut Parents,
     ) -> Option<bool> {
         let above = self.tree.parent(node)?;
         let parent = match above {
@@ -149,8 +166,9 @@ impl Store {
                 Op::InsertBlock { parent, index, block }
             }
         };
-        // Refused past a limit, among other reasons.
-        self.snapshot.apply(&op).ok()?;
+        // Refused past the limit on blocks or depth, among other
+        // reasons; what a block holds is taken as the replica has it.
+        self.snapshot.adopt(&op).ok()?;
         changes.record(&op);
         touched.insert(above);
         Some(true)

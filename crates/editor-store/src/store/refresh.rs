@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use editor_model::{Changes, ModelError};
+use editor_model::Changes;
 use loro::event::{Diff, DiffEvent};
 use loro::{Index, TreeDiffItem, TreeID};
 
@@ -24,8 +24,10 @@ struct Seen {
     unknown: bool,
     /// Blocks created, moved and removed, in the order reported.
     tree: Vec<TreeDiffItem>,
-    /// Blocks whose type, properties, tunes or text changed.
-    nodes: HashSet<TreeID>,
+    /// Blocks whose type, properties, tunes or text changed, each once,
+    /// in the order reported.
+    nodes: Vec<TreeID>,
+    listed: HashSet<TreeID>,
 }
 
 #[derive(Default)]
@@ -52,7 +54,9 @@ impl Watch {
                     (Diff::Tree(tree), None) => seen.tree.extend(tree.diff.iter().cloned()),
                     (Diff::Tree(_), Some(_)) | (_, None) => seen.unknown = true,
                     (_, Some(node)) => {
-                        seen.nodes.insert(node);
+                        if seen.listed.insert(node) {
+                            seen.nodes.push(node);
+                        }
                     }
                 }
             }
@@ -83,9 +87,9 @@ impl Store {
         match self.follow(&seen) {
             Some(changes) => changes,
             None => {
-                // The report did not fit the snapshot, or led past a
-                // limit: read everything, and report the difference
-                // from where the snapshot stood.
+                // The report did not fit the snapshot, or led past the
+                // limit on blocks or depth: read everything, and report
+                // the difference from where the snapshot stood.
                 self.snapshot = before;
                 self.rebuild()
             }
@@ -114,12 +118,10 @@ impl Store {
             };
             let (kind, props, tunes, text) =
                 read::block_of(self.handles.get(&id)?, &self.registry)?;
-            match self.snapshot.refresh(id, kind, props, tunes, text) {
-                Ok(true) => changes.changed(id),
-                Ok(false) => {}
-                // Past a limit, the block keeps what it had.
-                Err(ModelError::Limit(_)) => {}
-                Err(_) => return None,
+            // The block holds what the replica holds, past a content
+            // limit or not, so offsets in one are offsets in the other.
+            if self.snapshot.refresh(id, kind, props, tunes, text).ok()? {
+                changes.changed(id);
             }
         }
         Some(changes.into_changes())
@@ -129,7 +131,7 @@ impl Store {
     /// the previous snapshot.
     pub(super) fn rebuild(&mut self) -> Changes {
         let (snapshot, handles, exact) =
-            read::materialize(&self.tree, &self.registry, &self.limits, Some(&self.snapshot));
+            read::materialize(&self.tree, &self.registry, &self.limits);
         let changes = read::diff(&self.snapshot, &snapshot);
         for id in &changes.added {
             self.ids.observe(*id);

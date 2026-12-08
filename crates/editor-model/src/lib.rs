@@ -9,6 +9,7 @@
 //! a [`ModelError`].
 
 mod block;
+mod bounds;
 mod doc;
 mod error;
 mod ids;

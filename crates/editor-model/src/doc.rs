@@ -217,6 +217,19 @@ impl Document {
     /// Applies one operation. On error the document is unchanged.
     pub fn apply(&mut self, op: &Op) -> Result<(), ModelError> {
         self.check(op)?;
+        self.bounds(op)?;
+        self.perform(op)
+    }
+
+    /// Takes in one operation a store read back from its replica: what
+    /// a block holds is taken as it is, past a content limit or not.
+    /// Meant for stores; editing goes through [`Document::apply`].
+    pub fn adopt(&mut self, op: &Op) -> Result<(), ModelError> {
+        self.check(op)?;
+        self.perform(op)
+    }
+
+    fn perform(&mut self, op: &Op) -> Result<(), ModelError> {
         let inner = Arc::make_mut(&mut self.inner);
         inner.revision += 1;
         match op {
@@ -321,9 +334,10 @@ impl Document {
     }
 
     /// Replaces a block's type, properties, tunes and text with what a
-    /// store read back, and reports whether anything differed. What is
-    /// past a limit is refused and the block is left as it was. Meant
-    /// for stores; editing goes through [`Document::apply`].
+    /// store read back, and reports whether anything differed. The
+    /// block holds what the store holds, past a content limit or not;
+    /// [`Document::over_limit`] tells. Meant for stores; editing goes
+    /// through [`Document::apply`].
     pub fn refresh(
         &mut self,
         id: BlockId,
@@ -333,8 +347,6 @@ impl Document {
         text: InlineText,
     ) -> Result<bool, ModelError> {
         let old = self.get(id).ok_or(ModelError::UnknownBlock(id))?;
-        self.check_text(text.len(), text.runs().len())?;
-        self.check_props(props.len().max(tunes.len()))?;
         let content = shape(&self.inner.registry, &kind, text);
         if old.kind == kind && old.props == props && old.tunes == tunes && old.content == content {
             return Ok(false);
@@ -369,8 +381,7 @@ impl Document {
                 if parent.map_or(0, |parent| self.depth(parent)) + 1 > limits.depth {
                     return Err(ModelError::Limit("depth"));
                 }
-                self.check_text(block.text.len(), block.text.runs().len())?;
-                self.check_props(block.props.len().max(block.tunes.len()))
+                Ok(())
             }
             Op::RemoveBlock { id } => known(*id),
             Op::MoveBlock { id, parent, index } => {
@@ -394,44 +405,18 @@ impl Document {
                 Ok(())
             }
             Op::SetKind { id, .. } => known(*id),
-            Op::SetProp { id, value, .. } | Op::SetTune { id, value, .. } => {
-                known(*id)?;
-                let block = self.get(*id).ok_or(ModelError::UnknownBlock(*id))?;
-                let grows = usize::from(value.is_some());
-                self.check_props(block.props.len().max(block.tunes.len()) + grows)
-            }
-            Op::ReplaceText { id, range, with } => {
+            Op::SetProp { id, .. } | Op::SetTune { id, .. } => known(*id),
+            Op::ReplaceText { id, range, .. } => {
                 let content = &self.get(*id).ok_or(ModelError::UnknownBlock(*id))?.content;
-                check_range(content, range.start, range.end)?;
-                let runs = content.to_inline().runs().len() + with.runs().len() + 1;
-                self.check_text(content.len() - (range.end - range.start) + with.len(), runs)
+                check_range(content, range.start, range.end)
             }
             Op::AddMark { id, range, .. } | Op::RemoveMark { id, range, .. } => {
                 let content = &self.get(*id).ok_or(ModelError::UnknownBlock(*id))?.content;
                 if !matches!(content, Content::Inline(_)) {
                     return Err(ModelError::NoText);
                 }
-                check_range(content, range.start, range.end)?;
-                self.check_text(content.len(), content.to_inline().runs().len() + 2)
+                check_range(content, range.start, range.end)
             }
-        }
-    }
-
-    fn check_text(&self, bytes: usize, runs: usize) -> Result<(), ModelError> {
-        if bytes > self.inner.limits.text_bytes {
-            return Err(ModelError::Limit("text per block"));
-        }
-        if runs > self.inner.limits.runs {
-            return Err(ModelError::Limit("marks per block"));
-        }
-        Ok(())
-    }
-
-    fn check_props(&self, count: usize) -> Result<(), ModelError> {
-        if count > self.inner.limits.props {
-            Err(ModelError::Limit("props per block"))
-        } else {
-            Ok(())
         }
     }
 }

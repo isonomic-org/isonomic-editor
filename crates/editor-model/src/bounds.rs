@@ -1,0 +1,113 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The limits on what one block holds: its text, its runs of marks and
+//! its properties. They bind edits made here. A block that arrives
+//! past one is held as it arrived and may shrink but not grow.
+
+use crate::{BlockId, Content, Document, InlineText, ModelError, Op, Props};
+
+const TEXT: &str = "text per block";
+const RUNS: &str = "marks per block";
+const PROPS: &str = "props per block";
+
+fn runs(content: &Content) -> usize {
+    match content {
+        Content::Inline(inline) => inline.runs().len(),
+        _ => 0,
+    }
+}
+
+impl Document {
+    /// The content limit a block is past, if any. Such a block came
+    /// from another replica or from loaded bytes; edits here cannot
+    /// make it larger.
+    pub fn over_limit(&self, id: BlockId) -> Option<&'static str> {
+        let block = self.get(id)?;
+        let limits = self.limits();
+        if block.content.len() > limits.text_bytes {
+            Some(TEXT)
+        } else if runs(&block.content) > limits.runs {
+            Some(RUNS)
+        } else if block.props.len().max(block.tunes.len()) > limits.props {
+            Some(PROPS)
+        } else {
+            None
+        }
+    }
+
+    /// Refuses an edit that would leave a block past a content limit
+    /// and larger than it is. The operation has passed the checks of
+    /// its blocks and ranges.
+    pub(crate) fn bounds(&self, op: &Op) -> Result<(), ModelError> {
+        let limits = self.limits();
+        let block = |id: &BlockId| self.get(*id).ok_or(ModelError::UnknownBlock(*id));
+        let room = |held: &Props, key: &String, adds: bool| {
+            if adds && !held.contains_key(key) && held.len() >= limits.props {
+                Err(ModelError::Limit(PROPS))
+            } else {
+                Ok(())
+            }
+        };
+        match op {
+            Op::InsertBlock { block, .. } => {
+                if block.text.len() > limits.text_bytes {
+                    Err(ModelError::Limit(TEXT))
+                } else if block.text.runs().len() > limits.runs {
+                    Err(ModelError::Limit(RUNS))
+                } else if block.props.len().max(block.tunes.len()) > limits.props {
+                    Err(ModelError::Limit(PROPS))
+                } else {
+                    Ok(())
+                }
+            }
+            Op::SetProp { id, key, value } => room(&block(id)?.props, key, value.is_some()),
+            Op::SetTune { id, key, value } => room(&block(id)?.tunes, key, value.is_some()),
+            Op::ReplaceText { id, range, with } => {
+                let content = &block(id)?.content;
+                let old = content.len();
+                let new = old - (range.end - range.start) + with.len();
+                if new > limits.text_bytes && new > old {
+                    return Err(ModelError::Limit(TEXT));
+                }
+                // At most this many runs; counted only when that is
+                // too many.
+                let most = runs(content) + with.runs().len() + 1;
+                self.runs_after(content, most, |inline| inline.replace(range.clone(), with))
+            }
+            Op::AddMark { id, range, mark } => {
+                let content = &block(id)?.content;
+                let most = runs(content) + 2;
+                self.runs_after(content, most, |inline| inline.add_mark(range.clone(), mark))
+            }
+            Op::RemoveMark { id, range, kind } => {
+                let content = &block(id)?.content;
+                let most = runs(content) + 2;
+                self.runs_after(content, most, |inline| inline.remove_mark(range.clone(), *kind))
+            }
+            Op::RemoveBlock { .. } | Op::MoveBlock { .. } | Op::SetKind { .. } => Ok(()),
+        }
+    }
+
+    /// Makes the edit on a copy when it could take the text past the
+    /// limit on runs, and refuses it when it does and adds runs.
+    fn runs_after(
+        &self,
+        content: &Content,
+        most: usize,
+        edit: impl FnOnce(&mut InlineText) -> Result<(), ModelError>,
+    ) -> Result<(), ModelError> {
+        let limit = self.limits().runs;
+        let Content::Inline(inline) = content else { return Ok(()) };
+        if most <= limit {
+            return Ok(());
+        }
+        let mut after = inline.clone();
+        edit(&mut after)?;
+        if after.runs().len() > limit && after.runs().len() > inline.runs().len() {
+            Err(ModelError::Limit(RUNS))
+        } else {
+            Ok(())
+        }
+    }
+}

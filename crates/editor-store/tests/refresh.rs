@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Undo, redo and imports are followed block by block, a refused
-//! transaction leaves no trace, and limits hold on every path.
+//! Undo, redo and imports are followed block by block, and a refused
+//! transaction leaves no trace.
 
 mod common;
 
@@ -142,51 +142,53 @@ fn a_refused_repair_refuses_the_whole_transaction() {
 }
 
 #[test]
-fn remote_text_past_a_limit_degrades() {
-    let mut big = Store::new(registry(), 1);
-    let a = add(&mut big, None, 0, "short");
-    let b = add(&mut big, None, 1, "keeper");
-    let limits = Limits { text_bytes: 16, runs: 4, props: 2, ..Limits::default() };
-    let mut small = Store::with_limits(registry(), 2, limits);
-    small.import(&big.export_snapshot().unwrap()).unwrap();
-    assert_eq!(small.snapshot().len(), 2);
-
-    // Text that grows past the limit, as a text-only change.
-    big.apply(&tx(vec![replace(a, 5..5, &"x".repeat(40))]), None).unwrap();
-    small.import(&big.export_since(&small.version()).unwrap()).unwrap();
-    let doc = small.snapshot();
-    // The change is refused: the block stays where it was, with the
-    // text it had.
-    assert_eq!(doc.flat(), vec![a, b]);
-    assert_eq!(doc.get(a).unwrap().content.text(), "short");
-    assert_eq!(doc.get(b).unwrap().content.text(), "keeper");
-    let reads = small.full_reads();
-
-    // Too many runs of marks, and too many properties.
-    let marks = (0..6).map(|at| Op::AddMark { id: b, range: at..at + 1, mark: Mark::Bold });
-    let marks: Vec<Op> = marks.step_by(2).collect();
-    big.apply(&tx(marks), None).unwrap();
-    let props = (0..5).map(|at| Op::SetProp {
-        id: b,
-        key: format!("k{at}"),
-        value: Some(PropValue::Int(at)),
-    });
-    big.apply(&tx(props.collect()), None).unwrap();
-    small.import(&big.export_since(&small.version()).unwrap()).unwrap();
-    let doc = small.snapshot();
-    for id in doc.flat() {
-        let block = doc.get(id).unwrap();
-        assert!(block.content.text().len() <= 16 && block.props.len() <= 2);
-        if let Content::Inline(inline) = &block.content {
-            assert!(inline.runs().len() <= 4);
+fn the_same_import_reports_its_changes_in_the_same_order() {
+    let run = || {
+        let mut one = Store::new(registry(), 1);
+        let ids: Vec<BlockId> = (0..24).map(|at| add(&mut one, None, at, "text")).collect();
+        let mut two = Store::open(registry(), 2, &one.export_snapshot().unwrap()).unwrap();
+        let mut ops: Vec<Op> = ids.iter().rev().map(|id| replace(*id, 0..0, "+")).collect();
+        for (at, id) in ids.iter().enumerate().skip(1).step_by(3) {
+            ops.push(Op::MoveBlock { id: *id, parent: Some(ids[at - 1]), index: 0 });
         }
+        one.apply(&tx(ops), None).unwrap();
+        let imported = two.import(&one.export_since(&two.version()).unwrap()).unwrap();
+        (imported, one.undo().unwrap().changes, one.redo().unwrap().changes)
+    };
+    let first = run();
+    for _ in 0..8 {
+        assert_eq!(run(), first);
     }
+}
 
-    // The replica still takes later changes and still edits.
-    let c = add(&mut big, None, 2, "after");
-    small.import(&big.export_since(&small.version()).unwrap()).unwrap();
-    assert_eq!(text(&small, c), "after");
-    assert_eq!(small.full_reads(), reads, "a refused change costs no whole-document read");
-    small.apply(&tx(vec![replace(c, 5..5, "!")]), None).unwrap();
-    assert_eq!(text(&small, c), "after!");
+#[test]
+fn repairs_refused_after_an_import_are_reported_and_tried_again() {
+    let mut one = Store::new(registry(), 1);
+    let a = add(&mut one, None, 0, "alpha");
+    let mut two = Store::open(registry(), 2, &one.export_snapshot().unwrap()).unwrap();
+    assert!(two.repair_error().is_none());
+
+    // A repair the model refuses: the import is taken in, nothing is
+    // written for the repair, and the refusal can be read.
+    two.set_normalizer(Box::new(|_, _, _| vec![Op::RemoveBlock { id: BlockId(42) }]));
+    one.apply(&tx(vec![replace(a, 5..5, "!")]), None).unwrap();
+    let changes = two.import(&one.export_since(&two.version()).unwrap()).unwrap();
+    assert_eq!(changes.changed, [a]);
+    assert_eq!(text(&two, a), "alpha!");
+    assert!(two.repair_error().is_some());
+    assert_eq!(two.version(), one.version(), "no repair was written");
+    assert_matches_bytes(&two);
+
+    // The next import calls for repairs again; these are made.
+    two.set_normalizer(Box::new(|doc, _, _| {
+        let id = doc.flat()[0];
+        let done = doc.get(id).is_some_and(|block| block.content.text().starts_with('#'));
+        if done { Vec::new() } else { vec![replace(id, 0..0, "#")] }
+    }));
+    one.apply(&tx(vec![replace(a, 6..6, "?")]), None).unwrap();
+    two.import(&one.export_since(&two.version()).unwrap()).unwrap();
+    assert!(two.repair_error().is_none());
+    assert_eq!(text(&two, a), "#alpha!?");
+    assert_matches_bytes(&two);
+    assert!(!two.can_undo(), "repairs are not this replica's undo steps");
 }

@@ -55,6 +55,24 @@ impl Tally {
         }
     }
 
+    /// Adds what another round changed.
+    pub fn merge(&mut self, more: Changes) {
+        let Changes { added, removed, moved, changed } = more;
+        let lists = [
+            (List::Added, added, &mut self.changes.added),
+            (List::Removed, removed, &mut self.changes.removed),
+            (List::Moved, moved, &mut self.changes.moved),
+            (List::Changed, changed, &mut self.changes.changed),
+        ];
+        for (list, ids, into) in lists {
+            for id in ids {
+                if self.seen.insert((list, id)) {
+                    into.push(id);
+                }
+            }
+        }
+    }
+
     pub fn changes(&self) -> &Changes {
         &self.changes
     }
