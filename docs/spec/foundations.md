@@ -36,6 +36,7 @@
 | `editor-gpui` | `EditorState` entity, `EditorView` element, IME, keymap, chrome, drag and drop, virtualization, block views. | all above, ui |
 | `ui` | Re-export of Isonomic UI. | isonomic-ui |
 | `editor-playground` | Demo app and stories. | editor-gpui |
+| `editor-qa` (in `tests/`) | Stress, integration and scale tests across the headless crates; no library code. | model, store, commands, formats, blocks |
 | `xtask` | deps check, screenshots, performance report, fixture checks. | |
 
-`default-members` are the headless crates and `xtask`, so `cargo test` on Linux needs no GPU. `corpus/` holds fixture documents with golden outputs.
+`default-members` are the headless crates, `editor-qa` and `xtask`, so `cargo test` on Linux needs no GPU. `corpus/` holds fixture documents with golden outputs.

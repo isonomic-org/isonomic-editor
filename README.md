@@ -21,6 +21,7 @@ The frames above are the real renderer, run offscreen: `cargo run -p editor-gpui
 | `editor-blocks` | Specs for the standard blocks and the insert menu. |
 | `ui` | The component library, re-exported at one pinned revision. |
 | `editor-gpui` | The view: state, the rows in view drawn through the text seam, pointer, keyboard, platform text input, the insert menu. |
+| `editor-qa` (`tests/`) | Stress, integration and scale tests; defects found are logged in `docs/qa/bugs.md`. |
 | `xtask` | Repository checks. |
 
 The view crates need the component library's system dependencies to build; the headless crates do not. See `docs/status.md` for where things stand.

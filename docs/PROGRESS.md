@@ -8,4 +8,4 @@
 | M3 Rich blocks | Not started. |
 | M4 Extension API | Not started. |
 | M5 Agents and collaboration | Not started. Sync by version and anchors exist in the store. |
-| M6 Hardening | Not started. |
+| M6 Hardening | Started: seeded stress, convergence, round-trip, damaged-input and scale tests in `tests/` (crate `editor-qa`), a scale timing example, and a defect log in `docs/qa/bugs.md` (19 open: 5 high, 6 medium, 8 low). |

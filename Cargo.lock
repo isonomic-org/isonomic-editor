@@ -1655,6 +1655,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "editor-qa"
+version = "0.1.0"
+dependencies = [
+ "editor-blocks",
+ "editor-commands",
+ "editor-formats",
+ "editor-model",
+ "editor-store",
+]
+
+[[package]]
 name = "editor-store"
 version = "0.1.0"
 dependencies = [

@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-08: stress, integration and scale tests, and a defect log
+
+- A new test crate, `editor-qa` (`tests/`), runs with `cargo test`. `tests/stress/` holds seeded property tests: random primitive operations on the model; random edit sequences with combining marks, joined emoji, flags, CJK, Hangul and right-to-left text, checked after every step (tree, inline runs, limits, normalization rules, and that normalization is a no-op); undo of every step and redo of every step; two and three replicas with random syncs and long partitions converging; saved bytes reopening to the same document; damaged snapshots, updates and version markers; 10,000-block documents, a 1 MiB block and content past each limit. `tests/integration/` covers anchors across remote edits, history, IDs, paste, formats and concurrent repairs. `cargo run --release -p editor-qa --example scale -- 10000 50000 100000` times typing, Enter, paste, undo, redo, remote sync, convert and delete at scale.
+- `docs/qa/bugs.md` lists 19 defects found (5 high, 6 medium, 8 low), each with a repro; the tests that show one are ignored under its ID and run with `cargo test -p editor-qa -- --ignored`. The worst: replace-all and bulk marks on one block take quadratic time (4,000 matches in 24 KiB take 4.6 s); commands on a large block selection take quadratic time (select-all then Delete at 10,000 blocks takes 2.6 s); a reopened replica hands out IDs of blocks it deleted; a transaction that changes nothing puts undo one step off; a refused transaction can take back part of the edit before it. No engine code changes here.
+
 ## 2026-12-08: a swapped store is drawn anew
 
 - The store names its snapshot's generation (`Store::generation`): new for each store and after each full read, unique in the process. The view's kept rows and nodes hold only within one generation, so a store swapped in through `EditorState::store_mut` is drawn from scratch even when it has the same registry, the same block IDs and a higher revision; before, such a swap drew the old blocks' nodes. A change merged from another replica keeps the generation, so a remote keystroke still projects only its block. The specification's projection cache now says so.
