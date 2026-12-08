@@ -99,6 +99,9 @@ pub struct Store {
     normalizer: Option<Normalizer>,
     /// Why the last import's repairs were not made.
     unrepaired: Option<StoreError>,
+    /// What the imports whose repairs were not made changed. The next
+    /// import's normalizing pass looks at these blocks too.
+    pending: Changes,
 }
 
 impl Store {
@@ -156,6 +159,7 @@ impl Store {
             join_next: false,
             normalizer: None,
             unrepaired: None,
+            pending: Changes::default(),
         }
     }
 
@@ -218,7 +222,7 @@ impl Store {
         // The model refuses a transaction before anything is written,
         // so one that fails leaves nothing in the history that other
         // replicas receive.
-        let staged = self.stage(&tx.ops, Changes::default())?;
+        let staged = self.stage(&tx.ops, Changes::default(), &Changes::default())?;
         if staged.is_empty() {
             return Ok(staged.into_changes());
         }
@@ -322,10 +326,17 @@ impl Store {
         imported?;
         // Repairs are this replica's own writes, kept out of its undo
         // history. Ones the model refuses are not made at all: the
-        // snapshot still matches the replica, and the refusal is kept
-        // for the caller to see.
+        // snapshot still matches the replica, the refusal is kept for
+        // the caller to see, and what called for them is looked at
+        // again by the next import's repairs.
         self.unrepaired = None;
-        match self.stage(&[], changes.clone()) {
+        let pending = std::mem::take(&mut self.pending);
+        let refused = |changes: &Changes| {
+            let mut wanted = Tally::from(pending.clone());
+            wanted.merge(changes.clone());
+            wanted.into_changes()
+        };
+        match self.stage(&[], changes.clone(), &pending) {
             Ok(staged) if staged.is_empty() => {}
             Ok(staged) => {
                 self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
@@ -335,6 +346,7 @@ impl Store {
                     Ok(repaired) => changes = repaired,
                     Err(error) => {
                         self.unrepaired = Some(error);
+                        self.pending = refused(&changes);
                         let before = self.snapshot.clone();
                         self.rebuild();
                         // What the import and the part of the repairs
@@ -346,14 +358,18 @@ impl Store {
                     }
                 }
             }
-            Err(error) => self.unrepaired = Some(error),
+            Err(error) => {
+                self.unrepaired = Some(error);
+                self.pending = refused(&changes);
+            }
         }
         Ok(changes)
     }
 
     /// Why the repairs the last import called for were not made, if
     /// they were not: the document is then as the other replica sent
-    /// it, and the next import tries again.
+    /// it. The next import tries them again, whichever blocks it
+    /// touches itself.
     pub fn repair_error(&self) -> Option<&StoreError> {
         self.unrepaired.as_ref()
     }

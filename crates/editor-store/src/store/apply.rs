@@ -71,7 +71,16 @@ impl Store {
     /// the snapshot. `changes` is what has changed already. Nothing of
     /// the store changes, whatever the outcome, except that block IDs
     /// the repairs drew are spent.
-    pub(super) fn stage(&mut self, ops: &[Op], changes: Changes) -> Result<Staged, StoreError> {
+    ///
+    /// The normalizer is shown `also` as changed too, without its being
+    /// reported: what earlier imports changed when their repairs were
+    /// refused.
+    pub(super) fn stage(
+        &mut self,
+        ops: &[Op],
+        changes: Changes,
+        also: &Changes,
+    ) -> Result<Staged, StoreError> {
         let changes = Tally::from(changes);
         let mut staged = Staged { draft: self.snapshot.clone(), steps: Vec::new(), changes };
         for op in ops {
@@ -82,7 +91,13 @@ impl Store {
         };
         let mut result = Ok(());
         'passes: for _ in 0..NORMALIZE_PASSES {
-            let repairs = normalizer(&staged.draft, staged.changes.changes(), &mut self.ids);
+            let repairs = if also.is_empty() {
+                normalizer(&staged.draft, staged.changes.changes(), &mut self.ids)
+            } else {
+                let mut seen = Tally::from(also.clone());
+                seen.merge(staged.changes.changes().clone());
+                normalizer(&staged.draft, seen.changes(), &mut self.ids)
+            };
             if repairs.is_empty() {
                 break;
             }

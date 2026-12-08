@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Text the platform is composing is not final: input rules wait for
-//! it, and so does the insert menu. And the keys that move a block move every selected block.
+//! it, and so does the insert menu.
+//!
+//! Also here: the keys that move a block move every selected block.
 
 extern crate ui as gpui;
 

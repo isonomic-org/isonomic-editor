@@ -321,3 +321,69 @@ fn an_update_from_a_replica_that_does_not_repair_is_repaired_on_arrival() {
     assert_eq!(b.snapshot().flat(), doc.flat());
     assert_eq!(b.version(), a.store.version());
 }
+
+/// A store that makes no repairs of its own, to send a document that
+/// needs them.
+fn plain(kind: &str, parent: Option<BlockId>, store: &mut Store) -> BlockId {
+    let id = store.ids().next_id();
+    let index = store.snapshot().children(parent).len();
+    let block = BlockDraft::new(id, kind);
+    store.apply(&tx(vec![Op::InsertBlock { parent, index, block }]), None).unwrap();
+    id
+}
+
+#[test]
+fn a_refused_repair_is_made_by_a_later_import_that_touches_other_blocks() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let registry = Arc::new(standard_registry());
+    let mut a = Store::new(registry.clone(), 1);
+    let parent = plain(kinds::PARAGRAPH, None, &mut a);
+    let child = plain(kinds::PARAGRAPH, Some(parent), &mut a);
+    let tail = plain(kinds::PARAGRAPH, None, &mut a);
+    let mut b = Store::open(registry, 2, &a.export_snapshot().unwrap()).unwrap();
+    // The real repairs, refused by the model while `refuse` is set.
+    let refuse = Arc::new(AtomicBool::new(true));
+    let mut inner = normalizer();
+    let flag = refuse.clone();
+    b.set_normalizer(Box::new(move |doc, changes, ids| {
+        let mut repairs = inner(doc, changes, ids);
+        if flag.load(Ordering::SeqCst) && !repairs.is_empty() {
+            repairs.push(Op::RemoveBlock { id: BlockId(u128::MAX) });
+        }
+        repairs
+    }));
+
+    a.apply(&tx(vec![set_kind(parent, kinds::HEADING)]), None).unwrap();
+    b.import(&a.export_since(&b.version()).unwrap()).unwrap();
+    assert!(b.repair_error().is_some());
+    assert_eq!(b.snapshot().children(Some(parent)), [child]);
+    // Nothing is retried while the repair is still refused.
+    let edit = |a: &mut Store, at: usize| {
+        let op = Op::ReplaceText { id: tail, range: at..at, with: InlineText::plain("x") };
+        a.apply(&tx(vec![op]), None).unwrap();
+    };
+    edit(&mut a, 0);
+    b.import(&a.export_since(&b.version()).unwrap()).unwrap();
+    assert!(b.repair_error().is_some());
+
+    // The next import touches only `tail`; the repair is made anyway,
+    // and reported once.
+    refuse.store(false, Ordering::SeqCst);
+    edit(&mut a, 1);
+    let changes = b.import(&a.export_since(&b.version()).unwrap()).unwrap();
+    assert!(b.repair_error().is_none());
+    assert_eq!(violations(&b.snapshot()), [] as [String; 0]);
+    assert_eq!(b.snapshot().root(), [parent, child, tail]);
+    assert_eq!(changes.moved, [child]);
+    assert_eq!(changes.changed, [tail]);
+    assert!(changes.added.is_empty() && changes.removed.is_empty());
+    // Settled: a further import repairs nothing.
+    edit(&mut a, 2);
+    let changes = b.import(&a.export_since(&b.version()).unwrap()).unwrap();
+    assert_eq!(changes.changed, [tail]);
+    assert!(changes.moved.is_empty() && b.repair_error().is_none());
+    // The other replica takes the repair as it was made.
+    a.import(&b.export_since(&a.version()).unwrap()).unwrap();
+    assert_eq!(a.version(), b.version());
+    assert_eq!(a.snapshot().root(), [parent, child, tail]);
+}
