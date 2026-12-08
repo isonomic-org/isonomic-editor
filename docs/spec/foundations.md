@@ -34,8 +34,10 @@
 | `editor-formats` | Canonical JSON, Markdown, HTML, plain text, clipboard payloads, importers. | model |
 | `editor-blocks` | Headless specs for the standard block set. | model, commands, formats |
 | `editor-gpui` | `EditorState` entity, `EditorView` element, IME, keymap, chrome, drag and drop, virtualization, block views. | all above, ui |
+| `isonomic-editor` | The stable surface for apps that embed the editor: an `Editor` handle over a document and its view, bytes in and out, sync, changes, commands, selection, modes, theme hooks (`docs/api.md`). | editor-gpui, model, formats, ui |
 | `ui` | Re-export of Isonomic UI. | isonomic-ui |
-| `editor-playground` | Demo app and stories. | editor-gpui |
+| `examples/embed` | A small app that embeds the editor through `isonomic-editor` only. | isonomic-editor |
+| `editor-playground` | Demo app and stories (today the examples of `editor-gpui`). | editor-gpui |
 | `editor-qa` (in `tests/`) | Stress, integration and scale tests across the headless crates; no library code. | model, store, commands, formats, blocks |
 | `xtask` | deps check, screenshots, performance report, fixture checks. | |
 

@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2026-12-08: one crate for apps to embed the editor, 1.0.0-rc.1
+
+- `EditorState::merge` (and so `Editor::apply_update`) keeps a text selection on its text the same way: text another replica put in before the caret, or right at it, moves the caret on, so two people typing in one block keep their places. `Editor::run` now returns whether the command changed the document; `false` tells an app that an edit was refused (read-only, a range off the text, text over the limits) or had nothing to do. New tests: a merge that puts text before, at and after the caret, before a range and before a caret at the end (`editor-gpui/tests/apply.rs`); `run`'s result for applied, refused and no-op commands (`isonomic-editor/tests/api.rs`).
+- `EditorState::apply` keeps a text selection on its text when the transaction names no selection: it anchors both ends before the change and resolves them after, moved back to a grapheme boundary if the new text joined the one before. Text put in right at an end goes before it. It is one undo step, refused in a read-only editor (no event then), and nothing when the store refuses the transaction. The crate uses it for the new `Command::ReplaceText`, which puts plain text into a range of a block; the demo's Tick line button uses that.
+- `Editor::apply_update` and the guide now say that `Change::Merged` is sent also when the updates held nothing new. The demo's window size is named as the host's starting size, not a view size.
+- New tests: `editor-gpui/tests/apply.rs` (read-only refusal, a refused transaction, one undo and redo step, the selection where the transaction says, a selection following text put in and taken out, a caret whose block goes, a caret after a joining mark, `merge` sending `Merged` and not `Edited`, a refused merge sending nothing, merging while read-only); `ReplaceText` in `isonomic-editor/tests/api.rs`; Tick line in `examples/embed/tests/demo.rs`.
+
+- New crate `isonomic-editor`, the stable surface for apps. An `Editor` handle is made empty, from Markdown or from saved bytes, and gives the element to put in a window. It saves and loads bytes (`load` keeps the element and every subscription), exchanges a `Version` and updates with other replicas, sends `Change`s (`Edited`, `Merged`, `Loaded`, `Selection`, `Submitted`), runs `Command`s, reads and moves the selection, switches `Mode::Document` and `Mode::Compact` and read-only, and gives Markdown, plain text, HTML and canonical JSON. `theme` switches light and dark and edits the theme. Fallible calls return `isonomic_editor::Error`. The guide is `docs/api.md`; its examples are compiled as doctests.
+- `examples/embed` (`cargo run -p embed`): two replicas of one document side by side, each forwarding its edits to the other, Save and Load through a file, a read-only switch and a light or dark switch. Its tests build the app and drive it in a headless window.
+- In the view, `EditorState::merge` merges updates and sends the new `EditorEvent::Merged` in place of `Edited`, so a host forwarding edits does not echo merges back; `EditorState::store`, `can_redo` and `apply` are new.
+- Every crate is at 1.0.0-rc.1; `CHANGELOG.md` is new. The layout table of the specification lists the new crate and the example.
+- New tests: `isonomic-editor/tests/api.rs` (save and open, refused bytes, commands with undo, two replicas in step both ways with undo, updates in any order and twice, read-only that still merges, load keeping subscribers, a compact editor submitting, the theme hooks) and `examples/embed/tests/demo.rs`.
+
+**Not built yet:** opening a long document in the background through the new crate (the view already can), the host interface, custom block types, presence. Run on Linux in a virtual display: typing on the left shows on the right, Save writes the file, and the light or dark switch redraws both. **Not checked:** on macOS.
+
 ## 2026-12-08: marked text
 
 - Text an input method is still composing no longer fires input rules or opens the insert menu: typing `-` and composing a space leaves a paragraph until the space is committed, and only then becomes a list item. Unmarking keeps the marked text and counts it as typed.
