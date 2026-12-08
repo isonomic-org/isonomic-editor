@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-08: release candidate 1.0.0-rc.1
+
+- New `docs/integration.md`: how an app takes the editor in, from the dependency line to sync, commands, events and theming, with the limits in force (the defaults; this crate does not let an app change them yet) and the known issues of this release, each said in terms of what an app or a person sees. `CHANGELOG.md`, the README and the guide point to it.
+- Checked for the release: `cargo test -p embed` builds the demo and drives it in a headless window; the demo binary also runs on Linux in a virtual display, where typing on the left shows on the right.
+- Checked against the end-to-end scenarios of the open defect logs: through `Editor::apply_update`, a remote insert before the caret moves the caret on, and a composition while a remote edit arrives replaces only its marked text. A remote split before the caret still leaves the caret in the first half; the toolbar over the search field and blocks pasted at the start of a block landing after it are still open. These are listed as known issues.
+- Versions were already 1.0.0-rc.1. The tag `v1.0.0-rc.1` goes on main once this is merged.
+
 ## 2026-12-08: one crate for apps to embed the editor, 1.0.0-rc.1
 
 - `EditorState::merge` (and so `Editor::apply_update`) keeps a text selection on its text the same way: text another replica put in before the caret, or right at it, moves the caret on, so two people typing in one block keep their places. `Editor::run` now returns whether the command changed the document; `false` tells an app that an edit was refused (read-only, a range off the text, text over the limits) or had nothing to do. New tests: a merge that puts text before, at and after the caret, before a range and before a caret at the end (`editor-gpui/tests/apply.rs`); `run`'s result for applied, refused and no-op commands (`isonomic-editor/tests/api.rs`).
