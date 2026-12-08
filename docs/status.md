@@ -16,6 +16,14 @@ Newest first.
 
 **Not built yet:** opening a long document in the background through the new crate (the view already can), the host interface, custom block types, presence. Run on Linux in a virtual display: typing on the left shows on the right, Save writes the file, and the light or dark switch redraws both. **Not checked:** on macOS.
 
+## 2026-12-08: marked text
+
+- Text an input method is still composing no longer fires input rules or opens the insert menu: typing `-` and composing a space leaves a paragraph until the space is committed, and only then becomes a list item. Unmarking keeps the marked text and counts it as typed.
+- The marked text follows edits from another replica: text put in before it moves it along, and the next update and the commit replace only the marked text. When the marked text itself was changed elsewhere, or undo took it back, nothing is marked any more, so a commit replaces nothing else.
+- Bold or another mark armed before a composition holds for every update and the commit; before, it was lost after the first update.
+- New `editor-gpui/src/compose.rs` holds the marked text and the two ways text goes in (marked, or typed with its rules). The view specification (B10, IME) says all of this.
+- New tests: `editor-gpui/tests/marked_text.rs` (marked text with a caret inside it, a range named by the platform, rules and the menu held back until the commit, unmarking, a keycap and a skin-tone emoji, Hangul with undo and redo after the commit, undo while composing, edits from another replica before and inside the marked text), and in `editor-gpui/tests/compose.rs` compositions that start or end inside a grapheme next to bold text and an atom, and armed bold.
+
 ## 2026-12-08: a swapped store is drawn anew
 
 - The store names its snapshot's generation (`Store::generation`): new for each store and after each full read, unique in the process. The view's kept rows and nodes hold only within one generation, so a store swapped in through `EditorState::store_mut` is drawn from scratch even when it has the same registry, the same block IDs and a higher revision; before, such a swap drew the old blocks' nodes. A change merged from another replica keeps the generation, so a remote keystroke still projects only its block. The specification's projection cache now says so.

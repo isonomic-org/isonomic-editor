@@ -130,3 +130,66 @@ fn a_composition_that_joins_the_letter_before_takes_its_committed_text(cx: &mut 
     keys(cx, "x");
     assert_eq!(markdown(&view, cx), "e\u{308}x\n");
 }
+
+#[ui::test]
+fn a_composition_that_starts_inside_a_bold_grapheme_keeps_the_bold(cx: &mut TestAppContext) {
+    // The input method names a range that starts between a bold
+    // letter and its accent: the letter and the plain text after it
+    // keep their marks, and the composition replaces itself.
+    let (view, cx) = open(cx, "**e\u{301}**a");
+    keys(cx, "right");
+    view.update_in(cx, |view, window, cx| {
+        view.replace_and_mark_text_in_range(Some(1..2), "\u{300}", None, window, cx);
+        view.replace_and_mark_text_in_range(None, "\u{302}", None, window, cx);
+        view.replace_text_in_range(None, "\u{303}", window, cx);
+    });
+    settle(cx);
+    let marks = bold(&view, cx);
+    assert_eq!(marks.iter().map(|(c, _)| *c).collect::<String>(), "e\u{303}a");
+    assert_eq!(marks[0], ('e', true));
+    assert_eq!(marks.last(), Some(&('a', false)));
+}
+
+#[ui::test]
+fn a_composition_that_ends_inside_a_grapheme_before_an_atom_keeps_it(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "a");
+    let id = blocks(&view, cx)[0];
+    view.update_in(cx, |view, _, cx| {
+        view.state().update(cx, |s, cx| {
+            let atom = Atom { kind: "mention".into(), attrs: Props::default() };
+            let mut with = InlineText::plain("e\u{301}");
+            with.append(&InlineText::atom(atom, Marks::default()));
+            let op = Op::ReplaceText { id, range: 1..1, with };
+            s.store_mut().apply(&Transaction::new(Intent::Command).op(op), None).unwrap();
+            s.refresh(cx);
+            s.select(Selection::caret(id, 1), cx);
+        });
+    });
+    settle(cx);
+    // "e" alone is replaced, which ends the range inside "e" and its
+    // accent, right before the atom.
+    view.update_in(cx, |view, window, cx| {
+        view.replace_and_mark_text_in_range(Some(1..2), "\u{3048}", None, window, cx);
+        view.replace_and_mark_text_in_range(None, "\u{6c5f}", None, window, cx);
+        view.replace_text_in_range(None, "\u{6c5f}", window, cx);
+    });
+    settle(cx);
+    let inline = inline(&view, cx);
+    assert_eq!(inline.runs().iter().filter(|r| r.atom.is_some()).count(), 1, "atom kept");
+    assert_eq!(inline.text(), format!("a\u{6c5f}\u{301}{ATOM_CHAR}"));
+}
+
+#[ui::test]
+fn marks_armed_before_a_composition_hold_for_every_update(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "a");
+    keys(cx, "right secondary-b");
+    view.update_in(cx, |view, window, cx| {
+        view.replace_and_mark_text_in_range(None, "\u{3131}", None, window, cx);
+        view.replace_and_mark_text_in_range(None, "\u{ac00}", None, window, cx);
+        view.replace_text_in_range(None, "\u{ac01}", window, cx);
+    });
+    settle(cx);
+    assert_eq!(bold(&view, cx), vec![('a', false), ('\u{ac01}', true)]);
+    keys(cx, "x");
+    assert_eq!(bold(&view, cx).last(), Some(&('x', true)), "typing goes on in bold");
+}
