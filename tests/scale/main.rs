@@ -1,7 +1,10 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Large documents stay correct. Timings are in the `scale` example.
+//! Large documents stay correct. These tests are slow in a debug build,
+//! so each is ignored and the target runs them alone:
+//! `cargo test -p editor-qa --test scale -- --ignored`. None of them shows
+//! a known defect, so that run passes. Timings are in the `scale` example.
 
 use editor_commands as cmd;
 use editor_model::{Selection, kinds};
@@ -17,7 +20,7 @@ fn big_session() -> Session {
 }
 
 #[test]
-#[ignore = "large: 10,000 blocks; run with --ignored"]
+#[ignore = "large: 10,000 blocks; run with --test scale -- --ignored"]
 fn ten_thousand_blocks_round_trip_and_sync() {
     let mut a = big_session();
     assert_eq!(a.doc().len(), BLOCKS + 1);
@@ -44,7 +47,7 @@ fn ten_thousand_blocks_round_trip_and_sync() {
 }
 
 #[test]
-#[ignore = "large: 10,000 blocks; run with --ignored"]
+#[ignore = "large: 10,000 blocks; run with --test scale -- --ignored"]
 fn select_all_delete_and_undo_at_scale() {
     let mut session = big_session();
     let before = fingerprint(&session.doc());
@@ -64,7 +67,7 @@ fn select_all_delete_and_undo_at_scale() {
 }
 
 #[test]
-#[ignore = "large: 10,000 blocks; run with --ignored"]
+#[ignore = "large: 10,000 blocks; run with --test scale -- --ignored"]
 fn paste_thousands_of_blocks() {
     let mut session = big_session();
     let doc = session.doc();
@@ -80,7 +83,7 @@ fn paste_thousands_of_blocks() {
 }
 
 #[test]
-#[ignore = "large: 10,000 blocks; run with --ignored"]
+#[ignore = "large: 1 MiB of text; run with --test scale -- --ignored"]
 fn a_mebibyte_of_text_in_one_block() {
     let mut session = Session::new(1);
     let id = session.doc().root()[0];

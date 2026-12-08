@@ -24,6 +24,10 @@ path = "stress/main.rs"
 name = "integration"
 path = "integration/main.rs"
 
+[[test]]
+name = "scale"
+path = "scale/main.rs"
+
 [[example]]
 name = "scale"
 path = "bench/scale.rs"
