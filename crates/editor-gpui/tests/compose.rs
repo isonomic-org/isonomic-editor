@@ -146,3 +146,16 @@ fn compositions_on_grapheme_boundaries_still_replace_themselves(cx: &mut TestApp
     assert_eq!(markdown(&view, cx), "\u{ac00}\u{d55c}\n");
     assert_eq!(selection(&view, cx), Selection::caret(id, 6));
 }
+
+#[ui::test]
+fn a_range_from_the_platform_that_splits_a_grapheme_changes_nothing(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "e\u{301}a");
+    view.update_in(cx, |view, window, cx| {
+        view.replace_text_in_range(Some(1..2), "x", window, cx);
+        view.replace_and_mark_text_in_range(Some(0..1), "y", None, window, cx);
+        assert_eq!(view.marked_text_range(window, cx), None);
+        view.replace_text_in_range(Some(1..40), "z", window, cx);
+    });
+    settle(cx);
+    assert_eq!(markdown(&view, cx), "e\u{301}a\n");
+}
