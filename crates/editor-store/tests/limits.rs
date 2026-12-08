@@ -232,3 +232,46 @@ fn a_loaded_block_past_a_limit_is_kept_and_structure_is_still_followed() {
     );
     assert_in_line(&mut big, &mut small);
 }
+
+/// Appends `!` to every touched block that does not end with one.
+fn bang() -> Normalizer {
+    Box::new(|doc: &Document, changes: &Changes, _: &mut dyn IdSource| {
+        let mut ops = Vec::new();
+        for id in changes.touched() {
+            if let Some(text) = doc.get(id).map(|block| block.content.text().to_owned())
+                && !text.ends_with('!')
+            {
+                ops.push(replace(id, text.len()..text.len(), "!"));
+            }
+        }
+        ops
+    })
+}
+
+#[test]
+fn a_repair_that_stays_refused_holds_back_no_other_repairs() {
+    let mut big = Store::new(registry(), 1);
+    let a = add(&mut big, None, 0, "short!");
+    let b = add(&mut big, None, 1, "keeper!");
+    let mut small = Store::with_limits(registry(), 2, LIMITS);
+    small.import(&big.export_snapshot().unwrap()).unwrap();
+    small.set_normalizer(bang());
+    // `a` goes past the text limit, so its repair is refused.
+    big.apply(&tx(vec![replace(a, 0..6, &"x".repeat(40))]), None).unwrap();
+    small.import(&big.export_since(&small.version()).unwrap()).unwrap();
+    assert!(small.repair_error().is_some());
+    // A later import that touches only `b` repairs `b`, and still
+    // reports the repair of `a` as not made.
+    big.apply(&tx(vec![replace(b, 0..7, "kept")]), None).unwrap();
+    let changes = small.import(&big.export_since(&small.version()).unwrap()).unwrap();
+    assert_eq!(text(&small, b), "kept!");
+    assert_eq!(changes.changed, [b]);
+    assert!(small.repair_error().is_some());
+    assert_matches_bytes(&small);
+    // Once `a` is cut down, its repair is made too.
+    big.apply(&tx(vec![replace(a, 0..40, "ok")]), None).unwrap();
+    small.import(&big.export_since(&small.version()).unwrap()).unwrap();
+    assert_eq!(text(&small, a), "ok!");
+    assert!(small.repair_error().is_none());
+    assert_matches_bytes(&small);
+}

@@ -42,7 +42,9 @@ impl Tally {
             Op::MoveBlock { .. } => (List::Moved, &mut self.changes.moved),
             _ => (List::Changed, &mut self.changes.changed),
         };
-        if self.seen.insert((list, id)) {
+        // A block added in the same change is reported as added only.
+        let fresh = list == List::Moved && self.seen.contains(&(List::Added, id));
+        if !fresh && self.seen.insert((list, id)) {
             into.push(id);
         }
     }

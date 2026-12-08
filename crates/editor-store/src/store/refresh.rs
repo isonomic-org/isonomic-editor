@@ -117,7 +117,7 @@ impl Store {
                 return None;
             };
             let (kind, props, tunes, text) =
-                read::block_of(self.handles.get(&id)?, &self.registry)?;
+                read::block_of(id, self.handles.get(&id)?, &self.registry)?;
             // The block holds what the replica holds, past a content
             // limit or not, so offsets in one are offsets in the other.
             if self.snapshot.refresh(id, kind, props, tunes, text).ok()? {

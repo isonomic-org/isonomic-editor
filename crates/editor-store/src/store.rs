@@ -336,7 +336,18 @@ impl Store {
             wanted.merge(changes.clone());
             wanted.into_changes()
         };
-        match self.stage(&[], changes.clone(), &pending) {
+        let mut staged = self.stage(&[], changes.clone(), &pending);
+        if staged.is_err() && !pending.is_empty() {
+            // The earlier repairs may never be accepted: they must not
+            // hold back the ones this import calls for.
+            let alone = self.stage(&[], changes.clone(), &Changes::default());
+            if let (Ok(_), Err(error)) = (&alone, staged) {
+                self.unrepaired = Some(error);
+                self.pending = pending.clone();
+            }
+            staged = alone;
+        }
+        match staged {
             Ok(staged) if staged.is_empty() => {}
             Ok(staged) => {
                 self.doc.set_next_commit_origin(SYSTEM_ORIGIN);

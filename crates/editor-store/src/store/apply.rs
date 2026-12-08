@@ -13,6 +13,7 @@ use super::tally::Tally;
 use super::{NORMALIZE_PASSES, Store, StoreError, replication};
 use crate::read;
 use crate::write;
+use loro::{TreeID, TreeParentId};
 
 /// One operation the model accepted, with what writing it needs.
 struct Step {
@@ -112,6 +113,42 @@ impl Store {
         result.map(|()| staged)
     }
 
+    /// `op` with its index turned into a place in the replicated tree,
+    /// when the tree holds nodes the snapshot left out: the block goes
+    /// before the block it is put before in the snapshot, or after the
+    /// last one. `None` for an operation that names no place.
+    fn placed(&self, op: &Op) -> Option<Op> {
+        let (parent, index, moving) = match op {
+            Op::InsertBlock { parent, index, .. } => (*parent, *index, None),
+            Op::MoveBlock { id, parent, index } => {
+                (*parent, *index, Some(self.handles.get(id)?.node))
+            }
+            _ => return None,
+        };
+        let under = match parent {
+            Some(id) => TreeParentId::Node(self.handles.get(&id)?.node),
+            None => TreeParentId::Root,
+        };
+        let all: Vec<TreeID> = self
+            .tree
+            .children(under)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|node| Some(*node) != moving)
+            .collect();
+        let known: Vec<usize> =
+            (0..all.len()).filter(|at| self.by_node.contains_key(&all[*at])).collect();
+        let at = match known.get(index) {
+            Some(at) => *at,
+            None => known.last().map_or(all.len(), |at| at + 1),
+        };
+        let mut op = op.clone();
+        if let Op::InsertBlock { index, .. } | Op::MoveBlock { index, .. } = &mut op {
+            *index = at;
+        }
+        Some(op)
+    }
+
     /// Writes what was staged and makes it the snapshot. On an error
     /// the replicated document holds part of it and the snapshot none;
     /// the caller puts the two back in line.
@@ -126,7 +163,9 @@ impl Store {
                     self.by_node.remove(&block.node);
                 }
             }
-            write::apply(&self.tree, &mut self.handles, &op, kept).map_err(replication)?;
+            let placed = if self.exact { None } else { self.placed(&op) };
+            write::apply(&self.tree, &mut self.handles, placed.as_ref().unwrap_or(&op), kept)
+                .map_err(replication)?;
             for gone in doomed {
                 self.handles.remove(&gone);
             }

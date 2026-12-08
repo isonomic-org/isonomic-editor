@@ -65,14 +65,19 @@ fn fields(meta: &LoroMap) -> Option<Fields> {
     Some((id?, kind, props, tunes))
 }
 
-/// One block's current type, properties, tunes and text.
+/// One block's current type, properties, tunes and text. `None` when
+/// its map no longer names `id`, or no longer holds the text object the
+/// block was read with: only a full read can say what it is then.
 pub fn block_of(
+    id: BlockId,
     handles: &Handles,
     registry: &Registry,
 ) -> Option<(BlockKind, Props, Props, InlineText)> {
-    let (_, kind, props, tunes) = fields(&handles.meta)?;
-    let kind = kind.map_or_else(|| registry.default_kind(), |kind| BlockKind::new(&kind));
-    Some((kind, props, tunes, text_of(&handles.text)))
+    let (held, kind, props, tunes, text) = node_of(&handles.meta, registry)?;
+    if held != id || text.id() != handles.text.id() {
+        return None;
+    }
+    Some((kind, props, tunes, text_of(&text)))
 }
 
 /// A block as its tree node holds it now: its ID, type, properties and

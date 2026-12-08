@@ -192,3 +192,30 @@ fn repairs_refused_after_an_import_are_reported_and_tried_again() {
     assert_matches_bytes(&two);
     assert!(!two.can_undo(), "repairs are not this replica's undo steps");
 }
+
+#[test]
+fn a_block_added_and_moved_in_one_change_is_reported_as_added_only() {
+    let mut one = Store::new(registry(), 1);
+    let a = add(&mut one, None, 0, "a");
+    let b = add(&mut one, None, 1, "b");
+    let mut two = Store::open(registry(), 2, &one.export_snapshot().unwrap()).unwrap();
+    let (x, y) = (one.ids().next_id(), one.ids().next_id());
+    let ops = vec![
+        Op::InsertBlock { parent: None, index: 2, block: para(x, "x") },
+        Op::MoveBlock { id: b, parent: None, index: 0 },
+        Op::InsertBlock { parent: Some(a), index: 0, block: para(y, "y") },
+        Op::MoveBlock { id: y, parent: None, index: 1 },
+    ];
+    let local = one.apply(&tx(ops), None).unwrap();
+    let imported = two.import(&one.export_since(&two.version()).unwrap()).unwrap();
+    one.undo().unwrap();
+    let redone = one.redo().unwrap().changes;
+    for changes in [&local, &imported, &redone] {
+        let mut added = changes.added.clone();
+        added.sort();
+        assert_eq!(added, [x, y]);
+        assert!(!changes.moved.contains(&x) && !changes.moved.contains(&y), "{changes:?}");
+    }
+    assert_matches_bytes(&two);
+    assert_matches_bytes(&one);
+}
