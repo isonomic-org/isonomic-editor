@@ -10,6 +10,11 @@ Newest first.
 - New `editor-gpui/src/compose.rs` holds the marked text and the two ways text goes in (marked, or typed with its rules). The view specification (B10, IME) says all of this.
 - New tests: `editor-gpui/tests/marked_text.rs` (marked text with a caret inside it, a range named by the platform, rules and the menu held back until the commit, unmarking, a keycap and a skin-tone emoji, Hangul with undo and redo after the commit, undo while composing, edits from another replica before and inside the marked text), and in `editor-gpui/tests/compose.rs` compositions that start or end inside a grapheme next to bold text and an atom, and armed bold.
 
+## 2026-12-08: a swapped store is drawn anew
+
+- The store names its snapshot's generation (`Store::generation`): new for each store and after each full read, unique in the process. The view's kept rows and nodes hold only within one generation, so a store swapped in through `EditorState::store_mut` is drawn from scratch even when it has the same registry, the same block IDs and a higher revision; before, such a swap drew the old blocks' nodes. A change merged from another replica keeps the generation, so a remote keystroke still projects only its block. The specification's projection cache now says so.
+- New tests: `editor-gpui/tests/projection_sync.rs` (a swap with the same registry and a higher revision; remote keystrokes with emoji and CJK text, then a local edit and its undo; blocks and a block selection dragged among their siblings, undone, and moved by another replica), and generation checks in `editor-store/tests/store.rs`.
+
 ## 2026-12-08: what ships in this change, narrowed
 
 - Taken out again, so these behave as before: a range end inside a grapheme is accepted by text operations and `Store::anchor` as it was, and a selection end is not moved back to a grapheme boundary (issue #48 stays open); typed and composed text put the caret straight after themselves; input handling is as before; and a frame's projection is told apart only by the registry and the count of full reads, as before. Together the first three made a composition that joined the letter before it replace that letter, so they come out together.
