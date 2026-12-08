@@ -68,3 +68,28 @@ fn a_recorded_step_after_an_unrecorded_one_is_its_own_step() {
     assert!(store.snapshot().is_empty());
     assert!(!store.can_undo());
 }
+
+#[test]
+fn an_unrecorded_change_after_an_undo_clears_the_redo() {
+    let mut store = Store::new(registry(), 1);
+    let a = store.ids().next_id();
+    let block = BlockDraft::new(a, kinds::PARAGRAPH).text(InlineText::plain("one"));
+    store.apply_unrecorded(&tx(vec![Op::InsertBlock { parent: None, index: 0, block }])).unwrap();
+    store.apply(&tx(vec![replace(a, 3..3, " two")]), None).unwrap();
+    store.apply(&tx(vec![replace(a, 7..7, " three")]), None).unwrap();
+    store.undo().unwrap();
+    assert!(store.can_redo());
+
+    store.apply_unrecorded(&tx(vec![replace(a, 0..0, ">")])).unwrap();
+    assert!(!store.can_redo(), "the redo history is cleared");
+    assert!(store.redo().is_none());
+    assert_eq!(text(&store, a), ">one two");
+
+    // Undo still takes back the user's step before it, and keeps the
+    // unrecorded change.
+    store.undo().unwrap();
+    assert_eq!(text(&store, a), ">one");
+    assert!(!store.can_undo());
+    store.redo().unwrap();
+    assert_eq!(text(&store, a), ">one two");
+}
