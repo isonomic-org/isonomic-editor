@@ -240,7 +240,8 @@ mod tests {
         // the first to the last, with the text between kept.
         let text = inline("e\u{301}x\u{301}");
         let ops = grouped(&text, &[1..3, 4..6], "y");
-        assert_eq!(ranges(&ops), [1..6]);
+        assert_eq!(ops.len(), 1);
+        assert_eq!(ops[0].0, 1..6);
         assert_eq!(ops[0].1.text(), "yxy");
         // Ranges that fit keep their own ops.
         assert_eq!(ranges(&grouped(&text, &[0..3, 3..6], "y")), [3..6, 0..3]);
