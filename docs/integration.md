@@ -69,7 +69,6 @@ Found by the stress, integration and end-to-end tests. None of them panics or co
 
 | Area | Issue | Tracked in |
 |---|---|---|
-| Editing | Blocks cut and pasted with the caret at the start of a block go in after that block instead of before it. *data* | #97 |
 | Editing | Copying or duplicating a block selection that holds both a block and one of its children does nothing. | #93 |
 | Editing | A nested paste that would go past the depth limit is dropped whole rather than flattened. | #94 |
 | Sync | When another replica splits the block the caret is in, before the caret, the caret stays in the first half instead of following its text into the new block; the next keystroke goes at the end of the first half. A remote insert before the caret moves it on correctly. *data* | #96 |

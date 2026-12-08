@@ -11,7 +11,7 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 | UI-01 | A remote insert before the caret leaves the caret at its old offset | high | fixed |
 | UI-02 | The format toolbar covers the search field | medium | open |
 | UI-03 | A remote split before the caret sends the caret to the start of the block | medium | open |
-| UI-04 | Blocks pasted at the start of a block land after it | medium | open |
+| UI-04 | Blocks pasted at the start of a block land after it | medium | fixed |
 | UI-05 | A composition while a remote change arrives writes over the wrong text | high | fixed |
 
 ## UI-01: A remote insert before the caret leaves the caret at its old offset
@@ -42,6 +42,8 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 - **Actual:** the caret's offset no longer fits the shortened first block, and the `!` goes at its start: `!alpha` / ` beta`. Not covered by the `merge` fix that closed UI-01: that fix moves the caret for text put in before it, but a split changes the block the caret's text is in, and the offset is then read against the shortened first block.
 
 ## UI-04: Blocks pasted at the start of a block land after it
+
+- **Status:** fixed. `editor_commands::insert_fragment` puts blocks pasted with the caret at the start of a block's text before that block; the scenario is no longer ignored.
 
 - **Severity:** medium. **Platform:** Linux aarch64, headless window and an ordinary window.
 - **Scenario:** `cut_and_paste_whole_blocks`. **Clip:** `UI-04-cut_and_paste_whole_blocks.mp4`.

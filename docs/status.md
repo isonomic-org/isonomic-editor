@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-08: blocks pasted at the start of a block go before it (UI-04, #97)
+
+- `editor_commands::insert_fragment` puts pasted blocks before the block the caret is in when the caret is at the start of its text, and after it when the caret is further on, as before. An empty paragraph is still replaced by them. So cutting blocks and pasting them at the start of the block that follows puts back what was cut. The caret ends at the end of the last pasted block with text.
+- New tests: `editor-blocks/tests/paste_place.rs` (a cut and paste back, the start, the middle and the end of a block, an empty paragraph, a selection from the start of a block). The end-to-end scenario `cut_and_paste_whole_blocks` is no longer ignored. The specification now says where pasted blocks go (`docs/spec/view.md`, Clipboard).
+
 ## 2026-12-08: known issues of 1.0.0-rc.1 tracked as issues
 
 - Each known issue of 1.0.0-rc.1 now has a public issue, and the known-issues table in `docs/integration.md` names it, so an app can follow a fix: #84 to #98, with #50 for remote edits past the text limit. The release is tagged `v1.0.0-rc.1` on its merge commit.
