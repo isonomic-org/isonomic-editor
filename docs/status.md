@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-08: large edits in about linear time
+
+- Replace-all, many mark operations in one transaction, and commands on a large block selection no longer take time growing with the square of their size (BUG-01, BUG-02 in `docs/qa/bugs.md`, now marked fixed, and the speed line of the known issues in `docs/integration.md`).
+- Replace-all puts matches less than 4 KiB apart in one edit, with the text between them kept as it was, marks and atoms included; matches further apart keep an edit each. The document comes out the same as before. 4,000 matches in a 24 KiB block now take under 1 ms instead of 4.4 s.
+- The store reads back only the text an operation wrote, and copies a block's text only when that stretch differs from the model; the model checks limits and edits runs without copying the block's text. 4,000 bold ranges on a 1 MiB block in one transaction take about 55 ms instead of 9 s.
+- Commands on a block selection find the blocks to act on in one walk of the document instead of comparing each block with every other; deleting them removes the last first. Converting or deleting every one of 10,000 blocks takes milliseconds for the command instead of 2.6 s, and applying it grows about linearly.
+- New tests: `tests/integration/large_edits.rs`; `scale::commands_on_every_block_at_scale` and `scale::replace_all_and_many_marks_in_a_mebibyte`; unit tests for which matches share an edit.
+- Still open: indenting tens of thousands of siblings at once (about 1 s at 80,000), and undoing thousands of marks in one block (most of a second).
+
 ## 2026-12-08: release candidate 1.0.0-rc.1
 
 - New `docs/integration.md`: how an app takes the editor in, from the dependency line to sync, commands, events and theming, with the limits in force (the defaults; this crate does not let an app change them yet) and the known issues of this release, each said in terms of what an app or a person sees. `CHANGELOG.md`, the README and the guide point to it.

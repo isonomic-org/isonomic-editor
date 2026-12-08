@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use editor_model::{BlockId, InlineText, Mark, MarkKind, Op, PropValue};
+use editor_model::{BlockId, InlineText, Mark, MarkKind, Op, PropValue, Run};
 use loro::cursor::PosType;
 use loro::{LoroError, LoroMap, LoroResult, LoroText, LoroTree, TreeParentId};
 
@@ -57,12 +57,22 @@ fn insert_rich(text: &LoroText, at: usize, with: &InlineText) -> LoroResult<()> 
     }
     text.insert_utf8(at, with.text())?;
     let inherited = slice_of(text, at..at + with.len())?;
+    // The inherited runs each run of `with` overlaps, found in one pass.
+    let inherited: Vec<(Range<usize>, &Run)> = inherited.spans().collect();
+    let mut first = 0;
     for (span, run) in with.spans() {
         let range = at + span.start..at + span.end;
-        let had = inherited.slice(span.clone());
+        while inherited.get(first).is_some_and(|(had, _)| had.end <= span.start) {
+            first += 1;
+        }
+        let mut last = first;
+        while inherited.get(last).is_some_and(|(had, _)| had.start < span.end) {
+            last += 1;
+        }
+        let had: Vec<&Run> = inherited[first..last].iter().map(|(_, run)| *run).collect();
         for kind in MarkKind::ALL {
             let want = run.marks.get(kind);
-            let differs = had.runs().iter().any(|run| run.marks.get(kind) != want);
+            let differs = had.iter().any(|run| run.marks.get(kind) != want);
             match want {
                 Some(want) if differs => mark(text, range.clone(), &want)?,
                 None if differs => unmark(text, range.clone(), kind.key())?,
@@ -71,7 +81,7 @@ fn insert_rich(text: &LoroText, at: usize, with: &InlineText) -> LoroResult<()> 
         }
         match &run.atom {
             Some(atom) => text.mark_utf8(range, ATOM_KEY, convert::atom_value(atom))?,
-            None if had.runs().iter().any(|run| run.atom.is_some()) => {
+            None if had.iter().any(|run| run.atom.is_some()) => {
                 unmark(text, range, ATOM_KEY)?;
             }
             None => {}

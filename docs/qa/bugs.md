@@ -2,12 +2,12 @@
 
 Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run them with `cargo test -p editor-qa --test stress --test integration --no-fail-fast -- --ignored`, a run that fails while the defects stand. The large-document checks are a separate target that shows no defect and passes: `cargo test -p editor-qa --test scale -- --ignored`. Costs come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000` and are given as growth with size, or as a ratio to a comparable operation, because absolute times depend on the machine.
 
-Entries are sorted by severity: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so.
+Entries are sorted by severity: 0 critical, 5 high, 6 medium, 8 low; of them BUG-01 and BUG-02 are fixed, which leaves 17 open (3 high). A fixed entry keeps its report and says what changed. Where an entry repeats an issue already filed it says so.
 
 | ID | Severity | Title |
 |---|---|---|
-| BUG-01 | high | Many text or mark operations on one block take quadratic time (replace-all, bulk marks) |
-| BUG-02 | high | Commands on a large block selection take quadratic time (`targets`) |
+| BUG-01 | high | Fixed: Many text or mark operations on one block take quadratic time (replace-all, bulk marks) |
+| BUG-02 | high | Fixed: Commands on a large block selection take quadratic time (`targets`) |
 | BUG-03 | high | A replica that reopens its saved document hands out IDs of blocks it deleted |
 | BUG-04 | high | A transaction that changes nothing records an undo step that undoes the step before it |
 | BUG-05 | high | A refused transaction can roll back part of the user's previous edit |
@@ -35,6 +35,7 @@ Entries are sorted by severity: 0 critical, 5 high, 6 medium, 8 low. Where an en
 - **Expected:** replace-all of 4,000 matches in a 24 KiB block well under a frame or two.
 - **Actual:** several seconds for 4,000 matches in 24 KiB; five times the matches in five times the text costs about 25 times as much; adding 4,000 bold ranges in one transaction to a 1 MiB block is about twice as slow again. Each operation clones the block's whole text several times (`content.clone()`, `to_inline()` in `apply_ops` and in `Document::check`) and reads the whole replicated text back twice (`text_of` in `insert_rich` and after the operation), so cost per operation is linear in the block and the transaction is quadratic.
 - **Suggested fix:** read back only the edited span (slice the delta or track the run boundaries next to the range), skip the read-back when the inserted text is plain and the neighbours lend no marks, and make `check` count runs without cloning. For replace-all, one `ReplaceText` per block built from the replaced text would also do.
+- **Fixed:** applying an operation reads back from the replicated text only the stretch it wrote, and copies the block's text only when that stretch differs from the model; `check` counts runs without copying, and counts the runs a replaced range takes away; `InlineText` slices, appends and edits without copying or re-normalizing the whole text. The replicated text takes an edit in time that grows with the unbroken stretch of text the edit falls in, so one edit per match stays quadratic whatever the store does: replace-all now puts matches less than 4 KiB apart in one `ReplaceText`, with the text between them kept as it was, so a block takes at most about its length over 4 KiB edits. Replace-all of the 4,000 matches in 24 KiB now takes under 1 ms (was 4.4 s) and 144,000 matches in 864 KiB about 50 ms; 4,000 bold ranges on 1 MiB in one transaction about 55 ms (was 9 s). Tests: `integration::large_edits` (few edits and an exact result, marks kept, the replica equal to the snapshot, undo) and `scale::replace_all_and_many_marks_in_a_mebibyte`. Still open: many mark operations on one block grow somewhat faster than linear, inside the runs limit (10,000 runs a block); undoing 4,000 marks takes about 0.9 s.
 
 ### BUG-02: Commands on a large block selection take quadratic time
 
@@ -43,6 +44,7 @@ Entries are sorted by severity: 0 critical, 5 high, 6 medium, 8 low. Where an en
 - **Expected:** the command returns in milliseconds; select-all then Delete is an ordinary action.
 - **Actual:** the command alone takes seconds at 10,000 blocks, and the cost grows as the square of the count: about 4 times as long at 20,000, 26 times at 50,000 and 100 times at 100,000. `targets` sorts by `doc.path` (each a linear `index_in_parent`) and then checks every block against every other with `is_ancestor`.
 - **Suggested fix:** order the blocks by one walk of `flat()` (or a position map built once), and drop descendants with a `HashSet` of the selected IDs while walking up each block's ancestors.
+- **Fixed:** `targets` drops a block whose ancestor is selected by walking up its ancestors against a set of the selected IDs, and orders more than 16 blocks by one walk of the document. Deleting a block selection removes the blocks last first, the model finds a child in its parent's list from both ends, and `Changes` are recorded in linear time, so applying the delete grows linearly as well. At 10,000 blocks converting every block takes about 20 ms for the command (was 2.6 s) and deleting every block about 3 ms (was 2.6 s); both grow about linearly to 100,000 blocks. Tests: `integration::large_edits` (outermost blocks once, in order, on both the short and the long path; convert, indent, delete and undo with every block selected) and `scale::commands_on_every_block_at_scale`. Still open: indenting tens of thousands of siblings at once shifts the parent's list for each block (about 35 ms at 10,000 blocks, about 1 s at 80,000); undo of the delete is BUG-06.
 
 ### BUG-03: A replica that reopens its saved document hands out IDs of blocks it deleted
 

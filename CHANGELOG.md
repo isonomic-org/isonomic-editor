@@ -2,6 +2,12 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Fixed
+
+- Replace-all with thousands of matches in one block, many mark changes in one transaction, and commands on a selection of tens of thousands of blocks take time about linear in their size instead of seconds. Replace-all puts matches less than 4 KiB apart in one edit; the document comes out the same.
+
 ## 1.0.0-rc.1, 2026-12-08
 
 First release candidate of the embedding surface.
