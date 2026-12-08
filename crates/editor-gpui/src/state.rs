@@ -31,6 +31,10 @@ pub enum EditorEvent {
     /// Enter was pressed under [`SubmitPolicy::Submit`]; the document
     /// did not change.
     Submitted,
+    /// Updates from another replica were merged by
+    /// [`EditorState::merge`]. Sent in place of [`EditorEvent::Edited`],
+    /// so a host that forwards its edits does not send them back.
+    Merged,
 }
 
 /// One document being edited: its store, its selection and the marks
@@ -163,7 +167,7 @@ impl EditorState {
 
     /// Puts the selection back on existing text if a change removed
     /// what it pointed at.
-    fn settle(&mut self) {
+    pub(crate) fn settle(&mut self) {
         let doc = self.snapshot();
         let ok = match &self.selection {
             Selection::Text { anchor, head } => {
@@ -186,10 +190,14 @@ impl EditorState {
     }
 
     fn edited(&mut self, cx: &mut Context<Self>) {
+        self.edited_as(EditorEvent::Edited, cx);
+    }
+
+    pub(crate) fn edited_as(&mut self, event: EditorEvent, cx: &mut Context<Self>) {
         self.prune_collapsed();
         self.follow_menu();
         self.refind();
-        cx.emit(EditorEvent::Edited);
+        cx.emit(event);
         cx.notify();
     }
 
@@ -225,10 +233,24 @@ impl EditorState {
 
     /// Applies a command's transaction. `false` when it did not apply.
     pub(crate) fn run(&mut self, tx: Option<Transaction>, cx: &mut Context<Self>) -> bool {
+        self.run_mapped(tx, false, cx)
+    }
+
+    /// Runs a transaction. With `map`, a text selection the transaction
+    /// does not replace follows the text it was on.
+    pub(crate) fn run_mapped(
+        &mut self,
+        tx: Option<Transaction>,
+        map: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(tx) = tx.filter(|_| !self.is_read_only()) else { return false };
+        let kept = if map && tx.selection.is_none() { self.anchored() } else { None };
         let Ok(changes) = self.store.apply(&tx, Some(&self.selection)) else { return false };
         self.reshaped(&changes);
         if let Some(selection) = tx.selection {
+            self.selection = selection;
+        } else if let Some(selection) = kept.and_then(|kept| self.resolved(&kept)) {
             self.selection = selection;
         }
         self.settle();

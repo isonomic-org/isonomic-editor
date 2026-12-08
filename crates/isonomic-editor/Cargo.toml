@@ -1,0 +1,26 @@
+[package]
+name = "isonomic-editor"
+description = "The editor for apps to embed: one entry over the document, its view, sync and theme."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+# Lets a host's tests drive an editor in a headless window.
+test-support = ["ui/test-support"]
+# Builds on the component library's optional faster backend.
+# A host turns this on for the whole build or not at all.
+fast = ["editor-gpui/fast"]
+
+[dependencies]
+editor-model.workspace = true
+editor-formats.workspace = true
+editor-gpui = { path = "../editor-gpui" }
+ui = { path = "../ui" }
+
+[dev-dependencies]
+ui = { path = "../ui", features = ["test-support"] }
+
+[lints]
+workspace = true
