@@ -1,0 +1,67 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What an [`crate::Editor`] handle points at: the state and the view,
+//! and the one subscription that turns the state's events into
+//! [`Change`]s. It outlives the state, so subscribers stay subscribed
+//! when [`crate::Editor::load`] puts another document in place.
+
+use editor_gpui::{EditorEvent, EditorState, EditorView, Preset};
+use ui::{AppContext as _, Context, Entity, EventEmitter, Subscription};
+
+use crate::change::Change;
+use crate::editor::Mode;
+
+pub(crate) struct Inner {
+    pub(crate) state: Entity<EditorState>,
+    pub(crate) view: Entity<EditorView>,
+    pub(crate) mode: Mode,
+    pub(crate) read_only: bool,
+    events: Subscription,
+}
+
+impl EventEmitter<Change> for Inner {}
+
+impl Inner {
+    pub(crate) fn new(
+        state: Entity<EditorState>,
+        mode: Mode,
+        read_only: bool,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let view = cx.new(|cx| EditorView::new(state.clone(), cx));
+        let events = Self::forward(&state, cx);
+        let inner = Self { state, view, mode, read_only, events };
+        inner.sync_preset(cx);
+        inner
+    }
+
+    fn forward(state: &Entity<EditorState>, cx: &mut Context<Self>) -> Subscription {
+        cx.subscribe(state, |_, _, event: &EditorEvent, cx| cx.emit(Change::of(event)))
+    }
+
+    /// Gives the state the preset that the mode and read-only say.
+    pub(crate) fn sync_preset(&self, cx: &mut Context<Self>) {
+        let preset = match (self.read_only, self.mode) {
+            (true, _) => Preset::ReadOnly,
+            (false, Mode::Document) => Preset::Document,
+            (false, Mode::Compact) => Preset::Compact,
+        };
+        self.state.update(cx, |state, cx| {
+            if state.preset() != preset {
+                state.set_preset(preset, cx);
+            }
+        });
+    }
+
+    /// Shows another document in place of this one.
+    pub(crate) fn replace(&mut self, state: EditorState, cx: &mut Context<Self>) {
+        let state = cx.new(|_| state);
+        self.view.update(cx, |view, cx| view.set_state(state.clone(), cx));
+        self.events = Self::forward(&state, cx);
+        self.state = state;
+        self.sync_preset(cx);
+        cx.emit(Change::Loaded);
+        cx.notify();
+    }
+}

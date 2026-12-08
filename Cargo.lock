@@ -3909,6 +3909,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "isonomic-editor"
+version = "0.1.0"
+dependencies = [
+ "editor-formats",
+ "editor-gpui",
+ "editor-model",
+ "ui",
+]
+
+[[package]]
 name = "isonomic-ui"
 version = "0.1.0"
 source = "git+https://github.com/isonomic-org/isonomic-ui?rev=60d38669c466ad70391013f1c4eb1f81ba008536#60d38669c466ad70391013f1c4eb1f81ba008536"
