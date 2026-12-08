@@ -21,11 +21,29 @@ The frames above are the real renderer, run offscreen: `cargo run -p editor-gpui
 | `editor-blocks` | Specs for the standard blocks and the insert menu. |
 | `ui` | The component library, re-exported at one pinned revision. |
 | `editor-gpui` | The view: state, the rows in view drawn through the text seam, pointer, keyboard, platform text input, the insert menu. |
+| `isonomic-editor` | The one crate an app embeds: an `Editor` over a document and its view, with saving, sync, changes, commands, selection, modes and theme hooks. |
+| `examples/embed` | A small app that embeds the editor: two replicas side by side, saved and loaded. |
+| `editor-qa` (`tests/`) | Stress, integration and scale tests; defects found are logged in `docs/qa/bugs.md`. |
 | `xtask` | Repository checks. |
 
 The view crates need the component library's system dependencies to build; the headless crates do not. See `docs/status.md` for where things stand.
 
-## Use
+## Embed
+
+An app uses the `isonomic-editor` crate only; `docs/api.md` is the guide and `docs/integration.md` the checklist, with the limits and known issues.
+
+```rust
+let editor = Editor::from_markdown("# Notes\n", Options::new(replica), cx);
+let bytes = editor.save(cx)?;                       // keep anywhere
+let updates = editor.updates_since(&their_version, cx)?;
+other.apply_update(&updates, cx)?;                  // any transport
+```
+
+```sh
+cargo run -p embed    # two editors of one document, kept in step
+```
+
+## Use the engine directly
 
 ```rust
 use std::sync::Arc;
@@ -58,11 +76,14 @@ Opens the editor in a window. `cargo run --release -p editor-gpui --example fram
 
 Keys, typing shortcuts and pointer gestures are listed in `docs/keys.md`.
 
+`docs/qa/e2e.md` describes the end-to-end UI suite and `qa/e2e/run.sh`, which runs it on one machine; `docs/qa/ui-bugs.md` logs what it found.
+
 ## Develop
 
 ```sh
 cargo test            # headless crates; no GPU needed
 cargo test --workspace  # adds the view crate, in a headless window
+cargo test -p editor-gpui --features e2e --test e2e  # the end-to-end UI suite
 cargo clippy --all-targets -- -D warnings
 cargo xtask deps      # headless crates stay headless
 cargo xtask sizes     # every file under 20 KB

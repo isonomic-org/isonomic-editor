@@ -1,0 +1,85 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Reading the store, merging other replicas' updates and applying a
+//! command's transaction from outside the view.
+
+use editor_model::{
+    Changes, Position, Selection, Transaction, is_grapheme_boundary, prev_grapheme,
+};
+use editor_store::{Anchor, Store, StoreError};
+use ui::Context;
+
+use crate::state::{EditorEvent, EditorState};
+
+impl EditorState {
+    /// The store, to read: its version, and the updates another
+    /// replica has not seen.
+    pub fn store(&self) -> &Store {
+        &self.store
+    }
+
+    /// Whether there is an undone step to redo.
+    pub fn can_redo(&self) -> bool {
+        self.store.can_redo()
+    }
+
+    /// Merges updates exported by another replica of this document.
+    /// Merging is allowed in a read-only editor: what is read-only is
+    /// this editor, not the document. A text selection follows the
+    /// text it was on, as with [`EditorState::apply`]: text another
+    /// replica put in before an end, or right at it, moves that end
+    /// on. Sends [`EditorEvent::Merged`],
+    /// also when the updates held nothing new; bytes that are not
+    /// updates change nothing and give the store's error.
+    pub fn merge(&mut self, updates: &[u8], cx: &mut Context<Self>) -> Result<Changes, StoreError> {
+        let kept = self.anchored();
+        let changes = self.store.import(updates)?;
+        self.outside += 1;
+        if let Some(selection) = kept.and_then(|kept| self.resolved(&kept)) {
+            self.selection = selection;
+        }
+        self.settle();
+        self.edited_as(EditorEvent::Merged, cx);
+        Ok(changes)
+    }
+
+    /// Applies a transaction built by a command, as one undo step.
+    /// The selection goes where the transaction says; when it says
+    /// nothing, a text selection follows the text it was on: text put
+    /// in before an end, or right at it, moves that end on, and text
+    /// taken out before it pulls it back. `false` when the editor is
+    /// read-only or the store refused the transaction; nothing changed
+    /// then and no event is sent.
+    pub fn apply(&mut self, tx: Transaction, cx: &mut Context<Self>) -> bool {
+        self.run_mapped(Some(tx), true, cx)
+    }
+
+    /// The ends of a text selection as anchors that follow edits.
+    pub(crate) fn anchored(&self) -> Option<(Anchor, Anchor)> {
+        match &self.selection {
+            Selection::Text { anchor, head } => {
+                Some((self.store.anchor(*anchor)?, self.store.anchor(*head)?))
+            }
+            _ => None,
+        }
+    }
+
+    /// Where anchored ends are now, as a text selection. `None` when an
+    /// end's block is gone, which [`EditorState::settle`] then mends.
+    pub(crate) fn resolved(&self, (anchor, head): &(Anchor, Anchor)) -> Option<Selection> {
+        let anchor = self.on_grapheme(self.store.resolve(anchor)?);
+        let head = self.on_grapheme(self.store.resolve(head)?);
+        Some(Selection::Text { anchor, head })
+    }
+
+    /// The position, moved back to a grapheme boundary when text put
+    /// in next to it joined the grapheme it was after.
+    fn on_grapheme(&self, mut at: Position) -> Position {
+        let text = self.text_of(at.block);
+        if !is_grapheme_boundary(&text, at.offset) {
+            at.offset = prev_grapheme(&text, at.offset);
+        }
+        at
+    }
+}

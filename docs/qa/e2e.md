@@ -1,0 +1,42 @@
+# End-to-end UI tests
+
+The suite drives the editor's view the way a person does and checks what results. It lives behind the `e2e` feature of `editor-gpui`, so it changes nothing the editor does and builds only when asked for (and in the shared checks, which build every feature).
+
+## What it is
+
+- **A scenario** (`crates/editor-gpui/src/e2e/script.rs`) is a Markdown document, one editor or two replicas side by side, and a list of steps: typing, key presses, input-method composition (marked text, commit, cancel), clicks with a count and modifiers, drags, block handles, hover, the wheel, the clipboard, a change of preset, exchanging changes between the replicas, and checks. A check reads the document (Markdown, a block's text or type, the block count, IDs, revisions), the selection, the chrome (insert menu, block menu, toolbar, search) or the clipboard.
+- **Targets** are found from the last frame's geometry when the step runs: a caret position, the end of a block, a block's handle, a point left of its text (a to-do's box, a toggle's triangle), a row of the block menu, a toolbar button, a table of contents entry, the code language button and list, the replace buttons.
+- **Every input is a window event.** Keys go through the key bindings and then the input handler, as a platform window sends them; the pointer goes through hit testing. An input method's marked text and commit go through the view's input handler.
+- **The catalogue** (`crates/editor-gpui/src/e2e/catalogue/`) has 92 scenarios, by the sections of `docs/FEATURES.md`. Every feature is either played by at least one scenario or listed in `UNCOVERED` with the reason (not built, or nothing to do in the window); a test fails if one is neither, or both.
+
+## Running it
+
+| Command | Does |
+|---|---|
+| `cargo test -p editor-gpui --features e2e --test e2e` | Every scenario in a headless window with the real text system. |
+| `EDITOR_E2E_SHOTS=<dir> cargo test …` | The same, with a screenshot at the end of each scenario, at each `shot` step and where one fails. Needs the real renderer: Metal on macOS, Vulkan on Linux (a software driver is enough). Windows has no headless renderer, so no screenshots there. |
+| `cargo test … -- --ignored` | Only the scenarios that show a logged bug ([`ui-bugs.md`](ui-bugs.md)). |
+| `cargo run -p editor-gpui --features e2e --example e2e_window -- <scenario> [ms]` | One scenario in an ordinary window, an input every `ms` milliseconds (default 120), for watching or recording. `--list` names them. `EDITOR_E2E_KEEP_GOING=1` plays on past a failed check. |
+| `qa/e2e/run.sh [out]` | One machine's run (below). |
+
+On Linux without a display, an ordinary window needs a virtual display; the window's renderer may need to be told to use Vulkan when the display has no direct rendering.
+
+## One machine's run
+
+`qa/e2e/run.sh` runs the same steps on Linux, macOS and Windows (under bash) and writes `runs/editor/<os>-<arch>/` (ignored by git):
+
+| File | Holds |
+|---|---|
+| `status.md` | One table of steps and results, and one of the logged bugs: still showing, or passing now. |
+| `suite.log` | The suite. |
+| `bugs.log` | The ignored scenarios played. |
+| `window.log` | With `EDITOR_E2E_WINDOW=1`: every scenario again in an ordinary window. |
+| `shots/` | The screenshots, `<scenario>-<name>.png`. |
+
+The run fails when a scenario fails that is not a logged bug.
+
+`.github/workflows/editor-e2e.yml` runs it on GitHub's Linux, macOS and Windows machines, by hand only; each machine's folder is a run artifact for seven days. On Linux the shared checks already run the headless suite on every pull request.
+
+## Adding a scenario
+
+Add it to the catalogue file of its section, with the feature numbers it covers, and add its name to the list in `crates/editor-gpui/tests/e2e.rs`. A scenario that shows a bug gets an entry in [`ui-bugs.md`](ui-bugs.md) and `#[ignore = "UI-NN"]` in that list.

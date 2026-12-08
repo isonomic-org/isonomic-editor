@@ -6,7 +6,7 @@ use editor_model::{
     Op, PropType, PropValue, Props, Selection, Transaction, kinds,
 };
 
-use crate::build::{Builder, content, delete_range, ordered, targets};
+use crate::build::{Builder, content, delete_range, ordered, retype_props, targets};
 
 fn done(build: Builder, selection: Selection, intent: Intent) -> Option<Transaction> {
     (!build.ops.is_empty()).then_some(Transaction {
@@ -210,14 +210,7 @@ pub fn convert_block(
     let mut build = Builder::new(doc);
     for id in targets(doc, selection) {
         let block = doc.get(id)?;
-        for key in block.props.keys().filter(|key| !props.contains_key(*key)) {
-            build.push(Op::SetProp { id, key: key.clone(), value: None })?;
-        }
-        for (key, value) in props {
-            if block.props.get(key) != Some(value) {
-                build.push(Op::SetProp { id, key: key.clone(), value: Some(value.clone()) })?;
-            }
-        }
+        retype_props(&mut build, id, props)?;
         if !block.kind.is(kind) {
             build.push(Op::SetKind { id, kind: BlockKind::new(kind) })?;
         }

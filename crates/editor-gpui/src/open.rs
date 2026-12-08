@@ -68,7 +68,7 @@ impl EditorState {
         let mut store = Store::new(registry, replica);
         store.set_normalizer(normalizer());
         let tx = Transaction { ops: doc.insert_ops(), selection: None, intent: Intent::Command };
-        store.apply(&tx, None).map_err(|error| FormatError::Syntax(error.to_string()))?;
+        store.apply_unrecorded(&tx).map_err(|error| FormatError::Syntax(error.to_string()))?;
         let mut state = Self::over(store);
         state.read_only = true;
         Ok(state)

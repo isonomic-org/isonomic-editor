@@ -16,40 +16,51 @@ use crate::view::EditorView;
 impl EditorView {
     /// Replaces a range of the head's block (or the text being
     /// composed, or the selection) and returns where the new text
-    /// starts.
+    /// starts. `marked` text is still being composed: no input rule
+    /// fires for it.
     fn replace(
         &mut self,
         range_utf16: Option<Range<usize>>,
         text: &str,
-        final_text: bool,
+        marked: bool,
         cx: &mut Context<Self>,
     ) -> Option<(BlockId, usize)> {
         self.state.update(cx, |state, cx| {
             let head = state.head()?;
             let current = state.text_of(head.block);
             let composing =
-                state.composing().filter(|(block, _)| *block == head.block).map(|(_, r)| r.clone());
+                state.composing().filter(|(block, _)| *block == head.block).map(|(_, r)| r);
             // Each update of a composition replaces the last: to the
             // person typing, all of them are one edit.
             state.store.join_next(composing.is_some());
             let range = range_utf16
                 .map(|range| from_utf16(&current, range.start)..from_utf16(&current, range.end))
-                .or(composing);
+                .or(composing.clone());
+            // Selecting the marked text to replace it keeps the marks
+            // armed for it.
+            let pending = state.pending.clone();
             if let Some(range) = range {
                 state.select(Selection::range(head.block, range.start, range.end), cx);
             }
+            if composing.is_some() {
+                state.pending = pending;
+            }
+            let before = state.snapshot().revision();
             if text.is_empty() {
                 if !state.selection().is_caret() {
                     state.backspace(false, cx);
                 }
-            } else if final_text {
-                state.insert_text(text, cx);
+            } else if marked {
+                state.insert_marked(text, cx);
             } else {
-                state.insert_composing(text, cx);
+                state.insert_text(text, cx);
             }
             state.store.join_next(false);
-            let caret = state.head()?;
-            Some((caret.block, caret.offset.saturating_sub(text.len())))
+            let start = match state.selection().head()? {
+                at if state.snapshot().revision() != before => at.offset.checked_sub(text.len()),
+                _ => None,
+            };
+            Some((head.block, start?))
         })
     }
 
@@ -99,8 +110,14 @@ impl EntityInputHandler for EditorView {
         Some(to_utf16(&text, range.start)..to_utf16(&text, range.end))
     }
 
+    /// The marked text stays as it is and counts as typed.
     fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
-        self.state.update(cx, |state, _| state.set_composing(None));
+        self.state.update(cx, |state, cx| {
+            if let Some(text) = state.unmark() {
+                state.pending = None;
+                state.typed(&text, cx);
+            }
+        });
     }
 
     fn replace_text_in_range(
@@ -110,8 +127,8 @@ impl EntityInputHandler for EditorView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.replace(range, text, true, cx);
-        self.state.update(cx, |state, _| state.set_composing(None));
+        self.replace(range, text, false, cx);
+        self.state.update(cx, |state, _| state.composing = None);
     }
 
     fn replace_and_mark_text_in_range(
@@ -122,10 +139,12 @@ impl EntityInputHandler for EditorView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((block, start)) = self.replace(range, new_text, false, cx) else { return };
+        let Some((block, start)) = self.replace(range, new_text, true, cx) else {
+            self.state.update(cx, |state, _| state.composing = None);
+            return;
+        };
         self.state.update(cx, |state, cx| {
-            let composing = (!new_text.is_empty()).then(|| (block, start..start + new_text.len()));
-            state.set_composing(composing);
+            state.mark(block, start, new_text);
             if let Some(selected) = new_selected_range {
                 let from = start + from_utf16(new_text, selected.start);
                 let to = start + from_utf16(new_text, selected.end);

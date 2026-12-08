@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::collections::HashSet;
-use std::ops::Range;
 use std::sync::Arc;
 
 use editor_blocks::{normalizer, standard_registry};
@@ -32,6 +31,10 @@ pub enum EditorEvent {
     /// Enter was pressed under [`SubmitPolicy::Submit`]; the document
     /// did not change.
     Submitted,
+    /// Updates from another replica were merged by
+    /// [`EditorState::merge`]. Sent in place of [`EditorEvent::Edited`],
+    /// so a host that forwards its edits does not send them back.
+    Merged,
 }
 
 /// One document being edited: its store, its selection and the marks
@@ -40,8 +43,8 @@ pub struct EditorState {
     pub(crate) store: Store,
     pub(crate) selection: Selection,
     pub(crate) pending: Option<Marks>,
-    /// Text the platform is still composing: block and byte range.
-    composing: Option<(BlockId, Range<usize>)>,
+    /// Text the platform is still composing.
+    pub(crate) composing: Option<crate::compose::Composing>,
     pub(crate) menu: Option<InsertMenu>,
     pub(crate) block_menu: Option<BlockMenu>,
     pub(crate) find: Option<Find>,
@@ -78,7 +81,7 @@ impl EditorState {
         store.set_normalizer(normalizer());
         let block = BlockDraft::new(store.ids().next_id(), kinds::PARAGRAPH);
         let first = Op::InsertBlock { parent: None, index: 0, block };
-        let _ = store.apply(&Transaction::new(Intent::Command).op(first), None);
+        let _ = store.apply_unrecorded(&Transaction::new(Intent::Command).op(first));
         Self::over(store)
     }
 
@@ -89,7 +92,7 @@ impl EditorState {
         store.set_normalizer(normalizer());
         let doc = editor_formats::from_markdown(markdown, registry, store.ids());
         let tx = Transaction { ops: doc.insert_ops(), selection: None, intent: Intent::Command };
-        let _ = store.apply(&tx, None);
+        let _ = store.apply_unrecorded(&tx);
         Self::over(store)
     }
 
@@ -147,14 +150,6 @@ impl EditorState {
         self.edited(cx);
     }
 
-    pub(crate) fn composing(&self) -> Option<&(BlockId, Range<usize>)> {
-        self.composing.as_ref()
-    }
-
-    pub(crate) fn set_composing(&mut self, composing: Option<(BlockId, Range<usize>)>) {
-        self.composing = composing;
-    }
-
     /// The caret or the moving end of the selection.
     pub fn head(&self) -> Option<Position> {
         self.selection.head()
@@ -172,7 +167,7 @@ impl EditorState {
 
     /// Puts the selection back on existing text if a change removed
     /// what it pointed at.
-    fn settle(&mut self) {
+    pub(crate) fn settle(&mut self) {
         let doc = self.snapshot();
         let ok = match &self.selection {
             Selection::Text { anchor, head } => {
@@ -195,10 +190,14 @@ impl EditorState {
     }
 
     fn edited(&mut self, cx: &mut Context<Self>) {
+        self.edited_as(EditorEvent::Edited, cx);
+    }
+
+    pub(crate) fn edited_as(&mut self, event: EditorEvent, cx: &mut Context<Self>) {
         self.prune_collapsed();
         self.follow_menu();
         self.refind();
-        cx.emit(EditorEvent::Edited);
+        cx.emit(event);
         cx.notify();
     }
 
@@ -234,10 +233,24 @@ impl EditorState {
 
     /// Applies a command's transaction. `false` when it did not apply.
     pub(crate) fn run(&mut self, tx: Option<Transaction>, cx: &mut Context<Self>) -> bool {
+        self.run_mapped(tx, false, cx)
+    }
+
+    /// Runs a transaction. With `map`, a text selection the transaction
+    /// does not replace follows the text it was on.
+    pub(crate) fn run_mapped(
+        &mut self,
+        tx: Option<Transaction>,
+        map: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(tx) = tx.filter(|_| !self.is_read_only()) else { return false };
+        let kept = if map && tx.selection.is_none() { self.anchored() } else { None };
         let Ok(changes) = self.store.apply(&tx, Some(&self.selection)) else { return false };
         self.reshaped(&changes);
         if let Some(selection) = tx.selection {
+            self.selection = selection;
+        } else if let Some(selection) = kept.and_then(|kept| self.resolved(&kept)) {
             self.selection = selection;
         }
         self.settle();
@@ -247,27 +260,10 @@ impl EditorState {
 
     /// Types text at the selection, then lets an input rule fire.
     pub fn insert_text(&mut self, text: &str, cx: &mut Context<Self>) {
-        self.insert(text, true, cx);
-    }
-
-    /// Text the platform is still composing: it may change again
-    /// before it is final, so no input rule reads it and it opens no
-    /// menu.
-    pub(crate) fn insert_composing(&mut self, text: &str, cx: &mut Context<Self>) {
-        self.insert(text, false, cx);
-    }
-
-    fn insert(&mut self, text: &str, rules: bool, cx: &mut Context<Self>) {
         let doc = self.snapshot();
         let marks = self.pending.take();
-        if !self.run(cmd::insert_text(&doc, &self.selection, text, marks), cx) {
-            return;
-        }
-        if rules {
-            let doc = self.snapshot();
-            let rule = cmd::input_rule(&doc, &self.selection, self.store.ids());
-            self.run(rule.filter(|tx| self.offers_tx(tx)), cx);
-            self.open_menu_if_triggered(text, cx);
+        if self.run(cmd::insert_text(&doc, &self.selection, text, marks), cx) {
+            self.typed(text, cx);
         }
     }
 

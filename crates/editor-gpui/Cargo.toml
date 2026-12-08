@@ -10,6 +10,10 @@ license.workspace = true
 # Builds the view on the component library's optional faster backend.
 # A host turns this on for the whole build or not at all.
 fast = ["ui/fast"]
+# The end-to-end harness: a test window driven by scripted input, for
+# the QA suite (`tests/e2e.rs`, `examples/e2e_window.rs`). Changes
+# nothing the editor does.
+e2e = ["ui/test-support"]
 
 [dependencies]
 editor-model.workspace = true
@@ -21,6 +25,14 @@ ui = { path = "../ui" }
 
 [dev-dependencies]
 ui = { path = "../ui", features = ["test-support"] }
+
+[[test]]
+name = "e2e"
+required-features = ["e2e"]
+
+[[example]]
+name = "e2e_window"
+required-features = ["e2e"]
 
 [lints]
 workspace = true

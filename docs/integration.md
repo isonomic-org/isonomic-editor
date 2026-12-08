@@ -1,0 +1,89 @@
+# Integrating the editor
+
+How an app takes the editor in, end to end, as of version 1.0.0-rc.1. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
+
+## 1. Setup
+
+1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.1` tag:
+
+   ```toml
+   [dependencies]
+   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.1" }
+   ```
+
+   The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
+2. Use the UI framework through `isonomic_editor::ui`, not as a dependency of its own, so the app and the editor link one copy. An app that uses the framework's derive macros or test attribute adds `use isonomic_editor::ui as gpui;` at its crate root.
+3. Build needs the framework's system packages: on Linux the windowing, font and Vulkan development packages; on macOS, Xcode (its Metal shader compiler is used). The toolchain is the one `rust-toolchain.toml` names.
+4. Call `isonomic_editor::init(cx)` once, before the first editor is made. It registers the key bindings and sets up the component library unless the app already did.
+5. Make an `Editor` (`new`, `from_markdown` or `open`), put `editor.element(cx)` in a view inside a container that scrolls, and `focus` it.
+
+## 2. Loading and saving
+
+- `Editor::open(bytes, options, cx)` opens saved bytes; `Editor::from_markdown` starts from Markdown; `Editor::new` from an empty document.
+- `editor.save(cx)` gives the document and its history as bytes. The app stores them wherever it keeps documents, keyed by its own document ID; the editor touches no file, network or database.
+- `editor.load(bytes, replica, cx)` replaces the shown document in the same element and keeps every subscription (it sends `Change::Loaded`).
+- A save on every `Change` whose `is_document()` is true is a simple autosave; debounce it in the app if saves are costly.
+- Opening runs on the calling thread. A document of tens of thousands of blocks takes a few hundred milliseconds, so open such documents before the window shows.
+- Bytes that are not a saved document give `Error::Open` and change nothing.
+
+## 3. Sync
+
+- Each copy of a document that edits it gets its own replica number (`Options::new(replica)`). Two live copies never share one, and a number is not used again for a document once its edits may have been lost. The app, or its server, hands them out.
+- The exchange is two opaque byte strings: the receiver's `Version` and the sender's `updates_since(&version)`, merged with `apply_update`. Any transport works; updates may arrive late, twice or out of order.
+- Forward on `Change::Edited` only. Merges send `Change::Merged`, so two replicas forwarding to each other do not echo.
+- Updates are not checked against the document they came from. Keep each document's bytes apart.
+- A second replica usually starts from the first one's saved bytes, opened with its own replica number.
+- Undo is per replica: it takes back this replica's edits only.
+
+## 4. Commands
+
+`editor.run(Command, cx)` does from the app's own buttons and menus what the keyboard does: text, newline, deletion, indentation, marks, to-dos, replacing a range of a block's text, undo, redo, select all. It returns whether the document changed. Keys and gestures handled by the editor itself are listed in [`keys.md`](keys.md).
+
+## 5. Events
+
+`editor.subscribe(cx, callback)` calls back after each `Change` until the returned `Subscription` is dropped: `Edited`, `Merged`, `Loaded`, `Selection` and `Submitted` (Enter in a compact editor). The enum may gain cases in a minor version, so match with a wildcard arm.
+
+## 6. Modes and theming
+
+- `Mode::Document` is a full page; `Mode::Compact` is for comments and composers. Read-only is set apart from the mode and still merges updates.
+- The editor has no colors, sizes or durations of its own: it draws with the component library's theme, so an app that themes itself themes the editor. `isonomic_editor::theme` switches light and dark (`set_appearance`), edits the theme (`update`) and reads it (`current`).
+
+## 7. Limits
+
+Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.1 the limits are the defaults below and an app cannot change them through this crate.
+
+| Limit | Default |
+|---|---|
+| Blocks per document | 50,000 |
+| Nesting depth | 32 |
+| Text per block | 1 MiB |
+| Mark runs per block | 10,000 |
+| Properties per block | 256 keys |
+| Paste | 16 MiB |
+
+A document past 50,000 blocks opens with the blocks past the limit left out of the view; they stay in the replicated document and are not lost. Documents of that size are better split into pages.
+
+## 8. Known issues
+
+Found by the stress, integration and end-to-end tests. None of them panics or corrupts saved bytes; the ones marked *data* put or leave text in an unexpected place.
+
+| Area | Issue | Tracked in |
+|---|---|---|
+| Editing | Blocks cut and pasted with the caret at the start of a block go in after that block instead of before it. *data* | #97 |
+| Editing | Copying or duplicating a block selection that holds both a block and one of its children does nothing. | #93 |
+| Editing | A nested paste that would go past the depth limit is dropped whole rather than flattened. | #94 |
+| Sync | When another replica splits the block the caret is in, before the caret, the caret stays in the first half instead of following its text into the new block; the next keystroke goes at the end of the first half. A remote insert before the caret moves it on correctly. *data* | #96 |
+| Find | While the first match of a search is selected, the format toolbar opens over the search field. | #95 |
+| Undo | A transaction applied by the app that changes nothing records an undo step, so the next undo takes back one step too many; a refused transaction applied after such an operation can take back the last edit. Commands from `Command` do not produce these. *data* | #87, #88 |
+| IDs | A replica that reopens its own saved bytes may hand out the ID of a block it deleted earlier. Links that name a deleted block can then point at a new one. *data* | #86 |
+| Limits | An edit from another replica can grow a block's text past the local text limit. Property values have no size limit of their own. A Markdown or plain-text paragraph over the text limit is dropped instead of cut. | #50, #91, #92 |
+| Speed | Replace-all with thousands of matches in one large block, and commands on a selection of tens of thousands of blocks, take seconds. Undo of a structural change, and remote edits to blocks left out for the block limit, read the whole document again (tens to hundreds of milliseconds at 10,000 to 100,000 blocks). | #84, #85, #89, #90 |
+| Platforms | The crate and the demo are tested on Linux, headless and in a virtual display; the view underneath also renders on macOS. The crate has not been checked on macOS or Windows, and input methods have been tested only with simulated compositions. | #98 |
+
+Not in 1.0: opening a long document in the background through this crate, the host interface (images, files, mentions and links handled by the app), custom block types, presence and remote carets, and configurable limits.
+
+## 9. Checking an integration
+
+- `cargo test -p isonomic-editor` runs the crate's tests and the examples in `api.md`.
+- `cargo test -p embed` builds the demo app and drives it in a headless window: typing on one side shows on the other, Save and Load round-trip through a file, the read-only and light or dark switches work.
+- `cargo run -p embed [path]` opens the demo in a window.

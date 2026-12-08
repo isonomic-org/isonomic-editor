@@ -29,7 +29,7 @@ pub struct InlineText { /* text + mark runs + inline atoms */ }
 - **Transactions.** All change goes through `store.transact(origin, |tx| ...)`. A transaction is atomic, ends with the normalize pass (B8), bumps revisions, and emits one change summary (blocks added, removed, moved, changed; text ranges changed).
 - **Primitive operations** (the whole set): insert block, remove block, move block, set kind, set prop or tune, replace text range, add or remove mark range. Commands compose these.
 - **Origins and actors.** Every transaction records its actor (the user, a named agent, a remote peer) and an origin tag (typing, paste, command, agent, remote). Attribution and per-actor undo come from this.
-- **Undo.** Local-only: undo reverts this actor's transactions and leaves others' edits in place. Coalescing is by intent (a typing run, one IME composition, one paste, one drag are one step each).
+- **Undo.** Local-only: undo reverts this actor's transactions and leaves others' edits in place. Coalescing is by intent (a typing run, one IME composition, one paste, one drag are one step each). What a new, read or previewed document starts with is no undo step, so undo never empties it.
 - **Anchors.** A position that must outlive an edit (selection ends, comment ranges, remote carets, an agent's insertion point) is an anchor resolved through the store, never a raw offset.
 - **History.** Version checkpoints, checkout of an earlier version read-only, and diff between two versions.
 - **Sync.** `export(since) -> bytes` and `import(bytes)`. The SDK moves the bytes.
@@ -136,7 +136,7 @@ pub enum Selection {
 }
 ```
 
-Offsets are UTF-8 bytes on grapheme boundaries. Conversion to UTF-16 happens only at the IME boundary. Invalid positions return an error value. Selection ends are held as anchors, so remote edits move them correctly. Escape lifts a text selection to a block selection; arrow keys and Shift extend block selections. Shift with an arrow moves the selection's head a block from an anchor that stays, over the blocks as drawn, so stepping back towards the anchor shrinks it and past the anchor grows it on the other side. A selection whose first block is hidden steps from its first block drawn.
+Offsets are UTF-8 bytes on grapheme boundaries. Conversion to UTF-16 happens only at the IME boundary. Invalid positions return an error value. Text pasted or put in by a replacement can join with the text after it into one grapheme; the caret then goes past that whole grapheme. Selection ends are held as anchors, so remote edits move them correctly. Escape lifts a text selection to a block selection; arrow keys and Shift extend block selections. Shift with an arrow moves the selection's head a block from an anchor that stays, over the blocks as drawn, so stepping back towards the anchor shrinks it and past the anchor grows it on the other side. A selection whose first block is hidden steps from its first block drawn.
 **Islands.** A text selection never ends inside a table or a column layout it did not start in. Dragging or extending across an island selects the island whole, as a block. Inside a table, dragging across cells becomes a cell selection.
 
 **Order.** Comparing two positions (which comes first) and counting rows between them are answered by the view's row index (B9), not by walking the tree.
@@ -145,6 +145,6 @@ Offsets are UTF-8 bytes on grapheme boundaries. Conversion to UTF-16 happens onl
 
 Commands are pure: `fn(&Snapshot, &Selection, args) -> Option<Transaction>`. The set at M1: insert text, delete (character, word, line, selection), split block, join with previous or next, indent, outdent, move up or down, toggle mark, set link, convert block, toggle to-do, select all (text, then block, then document), paste.
 
-**Normalization** runs at the end of every transaction and after every remote import. It is deterministic and a no-op on a valid document, so two peers never fight. Rules: the document has at least one block; the last block is a text block; child policies hold (an illegal child is lifted out, not deleted); a table's cell keys that name a deleted row or column are ignored, not removed; inline invariants hold; a block whose type is unknown is left untouched.
+**Normalization** runs at the end of every transaction, after every remote import, and after every undo and redo; its repairs after an import, undo or redo are no undo step. It is deterministic and a no-op on a valid document, so two peers never fight. Rules: the document has at least one block; the last block is a text block; child policies hold (an illegal child is lifted out, not deleted); a table's cell keys that name a deleted row or column are ignored, not removed; inline invariants hold; a block whose type is unknown is left untouched.
 
 **Leaving containers.** Enter or Backspace in an empty nested block lifts it one level; in an empty heading, quote or list item at the top level it becomes a paragraph.

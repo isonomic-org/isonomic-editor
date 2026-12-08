@@ -3,12 +3,14 @@
 
 mod apply;
 mod refresh;
+mod repair;
 mod structure;
 mod tally;
 
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use editor_model::{
     BlockId, Changes, Document, Intent, Limits, ModelError, Normalizer, Position, Registry,
@@ -21,10 +23,9 @@ use loro::{
 };
 
 use self::refresh::Watch;
-use self::tally::Tally;
 use crate::anchor::Anchor;
 use crate::convert::ATOM_KEY;
-use crate::read::{self, Handles};
+use crate::read::Handles;
 
 const TREE: &str = "blocks";
 const SYSTEM_ORIGIN: &str = "sys:normalize";
@@ -84,6 +85,7 @@ pub struct Store {
     /// place in one is the same place in the other.
     exact: bool,
     full_reads: usize,
+    generation: u64,
     doc: LoroDoc,
     tree: LoroTree,
     undo: UndoManager,
@@ -146,6 +148,7 @@ impl Store {
             by_node: HashMap::new(),
             exact: true,
             full_reads: 0,
+            generation: next_generation(),
             ids: SeqIds::new(doc.peer_id()),
             doc,
             tree,
@@ -191,6 +194,13 @@ impl Store {
         self.full_reads
     }
 
+    /// Names the snapshot's lineage, unique in this process: it is new
+    /// for each store and after each full read, when block revisions
+    /// start again. Caches keyed on revisions are kept while it holds.
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
     pub fn replica(&self) -> u64 {
         self.doc.peer_id()
     }
@@ -218,6 +228,24 @@ impl Store {
         tx: &Transaction,
         before: Option<&Selection>,
     ) -> Result<Changes, StoreError> {
+        self.apply_recorded(tx, before, true)
+    }
+
+    /// Applies a transaction as [`Store::apply`] does, but as no undo
+    /// step, whatever was recorded before it: undo passes over it to
+    /// the step before. For what a new or loaded document starts
+    /// with, which undo must not take away. The redo history is
+    /// cleared.
+    pub fn apply_unrecorded(&mut self, tx: &Transaction) -> Result<Changes, StoreError> {
+        self.apply_recorded(tx, None, false)
+    }
+
+    fn apply_recorded(
+        &mut self,
+        tx: &Transaction,
+        before: Option<&Selection>,
+        record: bool,
+    ) -> Result<Changes, StoreError> {
         let join = std::mem::take(&mut self.join_next);
         // The model refuses a transaction before anything is written,
         // so one that fails leaves nothing in the history that other
@@ -242,8 +270,16 @@ impl Store {
                 return Err(error);
             }
         };
+        if !record {
+            // An excluded origin keeps the commit out of the undo
+            // manager, so undo skips it at any point in the history.
+            self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
+        }
         self.doc.commit();
         self.undone.clear();
+        if !record {
+            return Ok(changes);
+        }
         let after = tx.selection.clone();
         match self.steps.last_mut() {
             Some(last)
@@ -284,6 +320,7 @@ impl Store {
         let changes = self.observe(|store| {
             (0..step.commits).fold(false, |any, _| store.undo.undo().unwrap_or(false) || any)
         });
+        let changes = self.repair(changes);
         let selection = step.before.clone();
         self.undone.push(step);
         Some(Undone { changes, selection })
@@ -294,6 +331,7 @@ impl Store {
         let changes = self.observe(|store| {
             (0..step.commits).fold(false, |any, _| store.undo.redo().unwrap_or(false) || any)
         });
+        let changes = self.repair(changes);
         let selection = step.after.clone();
         self.steps.push(step);
         Some(Undone { changes, selection })
@@ -318,69 +356,19 @@ impl Store {
     /// Merges bytes from another replica and reports what changed.
     pub fn import(&mut self, bytes: &[u8]) -> Result<Changes, StoreError> {
         let mut imported = Ok(());
-        let mut changes = self.observe(|store| {
+        let changes = self.observe(|store| {
             let before = store.doc.oplog_frontiers();
             imported = store.doc.import(bytes).map(|_| ()).map_err(replication);
             before != store.doc.oplog_frontiers()
         });
         imported?;
-        // Repairs are this replica's own writes, kept out of its undo
-        // history. Ones the model refuses are not made at all: the
-        // snapshot still matches the replica, the refusal is kept for
-        // the caller to see, and what called for them is looked at
-        // again by the next import's repairs.
-        self.unrepaired = None;
-        let pending = std::mem::take(&mut self.pending);
-        let refused = |changes: &Changes| {
-            let mut wanted = Tally::from(pending.clone());
-            wanted.merge(changes.clone());
-            wanted.into_changes()
-        };
-        let mut staged = self.stage(&[], changes.clone(), &pending);
-        if staged.is_err() && !pending.is_empty() {
-            // The earlier repairs may never be accepted: they must not
-            // hold back the ones this import calls for.
-            let alone = self.stage(&[], changes.clone(), &Changes::default());
-            if let (Ok(_), Err(error)) = (&alone, staged) {
-                self.unrepaired = Some(error);
-                self.pending = pending.clone();
-            }
-            staged = alone;
-        }
-        match staged {
-            Ok(staged) if staged.is_empty() => {}
-            Ok(staged) => {
-                self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
-                let written = self.write(staged);
-                self.doc.commit();
-                match written {
-                    Ok(repaired) => changes = repaired,
-                    Err(error) => {
-                        self.unrepaired = Some(error);
-                        self.pending = refused(&changes);
-                        let before = self.snapshot.clone();
-                        self.rebuild();
-                        // What the import and the part of the repairs
-                        // that was written changed, together.
-                        let since = read::diff(&before, &self.snapshot);
-                        let mut all = Tally::from(changes);
-                        all.merge(since);
-                        changes = all.into_changes();
-                    }
-                }
-            }
-            Err(error) => {
-                self.unrepaired = Some(error);
-                self.pending = refused(&changes);
-            }
-        }
-        Ok(changes)
+        Ok(self.repair(changes))
     }
 
-    /// Why the repairs the last import called for were not made, if
-    /// they were not: the document is then as the other replica sent
-    /// it. The next import tries them again, whichever blocks it
-    /// touches itself.
+    /// Why the repairs the last import, undo or redo called for were
+    /// not made, if they were not: the document is then as the replica
+    /// holds it. The next import, undo or redo tries them again,
+    /// whichever blocks it touches itself.
     pub fn repair_error(&self) -> Option<&StoreError> {
         self.unrepaired.as_ref()
     }
@@ -406,4 +394,10 @@ impl Store {
         let offset = text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte);
         Some(Position { block: anchor.block, offset, affinity: anchor.affinity })
     }
+}
+
+/// A generation no store in this process has had.
+fn next_generation() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }

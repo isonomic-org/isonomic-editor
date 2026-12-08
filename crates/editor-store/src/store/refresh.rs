@@ -169,6 +169,7 @@ impl Store {
         self.handles = handles;
         self.exact = exact;
         self.full_reads += 1;
+        self.generation = super::next_generation();
         changes
     }
 }
