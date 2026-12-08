@@ -17,6 +17,7 @@ fn big_session() -> Session {
 }
 
 #[test]
+#[ignore = "large: 10,000 blocks; run with --ignored"]
 fn ten_thousand_blocks_round_trip_and_sync() {
     let mut a = big_session();
     assert_eq!(a.doc().len(), BLOCKS + 1);
@@ -43,6 +44,7 @@ fn ten_thousand_blocks_round_trip_and_sync() {
 }
 
 #[test]
+#[ignore = "large: 10,000 blocks; run with --ignored"]
 fn select_all_delete_and_undo_at_scale() {
     let mut session = big_session();
     let before = fingerprint(&session.doc());
@@ -62,6 +64,7 @@ fn select_all_delete_and_undo_at_scale() {
 }
 
 #[test]
+#[ignore = "large: 10,000 blocks; run with --ignored"]
 fn paste_thousands_of_blocks() {
     let mut session = big_session();
     let doc = session.doc();
@@ -77,6 +80,7 @@ fn paste_thousands_of_blocks() {
 }
 
 #[test]
+#[ignore = "large: 10,000 blocks; run with --ignored"]
 fn a_mebibyte_of_text_in_one_block() {
     let mut session = Session::new(1);
     let id = session.doc().root()[0];

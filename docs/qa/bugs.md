@@ -1,6 +1,6 @@
 # Defects found in review and stress testing
 
-Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run it with `cargo test -p editor-qa -- --ignored`. Timings come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000` on the Linux machine.
+Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run it with `cargo test -p editor-qa -- --ignored`. Timings come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000`.
 
 Entries are sorted by severity: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed on GitHub it says so.
 

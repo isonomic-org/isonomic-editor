@@ -96,7 +96,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 64 | Keyboard motion by character, word, line, document | done | |
 | 65 | End and Up/Down at a soft wrap | done | |
 | 66 | Input rules (`# `, `- `, `1. `, `[] `, `> `, ```` ``` ````, `---`) | done | |
-| 67 | IME composition, one undo step, UTF-16 at the boundary | partial | Built; not yet verified on macOS with Japanese, Chinese and Korean |
+| 67 | IME composition, one undo step, UTF-16 at the boundary | partial | Built; marked text fires no input rule or menu until committed and follows edits from other replicas. Not yet verified on macOS with Japanese, Chinese and Korean |
 | 68 | Click, Shift-click, double and triple click | done | |
 | 69 | Drag selection with edge auto-scroll | done | |
 | 70 | Drag and drop of blocks by the handle | partial | A press on the handle picks up the block or the block selection it is in; a line shows where it would go (before, after, or a level in as first children), Escape puts it back, letting go is one undo step (`editor_commands::move_blocks`). Tested in headless windows, not yet checked on macOS. No scrolling while a drag is held past the top or bottom |
