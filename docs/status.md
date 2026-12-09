@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: tests for the HTML export
+
+- `crates/editor-blocks/tests/html_export.rs` covers the HTML export: text escaped once in every block type and under marks, link targets that cannot leave their attribute and unsafe schemes dropped with their text kept, marks nesting and closing in order, atoms, heading levels and to-do states of every shape, lists opening and closing where their kind changes and nesting to the depth limit, blocks with no form of their own, repeatable export, and large documents.
+- Three known defects are tests marked ignored: a heading level below 1 written as `<h3>` (#43), an atom's label not written (#46), and child blocks written inside `<p>` (#47).
+
 ## 2026-12-09: an over-long imported paragraph is cut, not dropped (BUG-10, #92)
 
 - `from_markdown` and `from_plain_text` cut a block's text that is past the text limit to the limit, on a grapheme boundary, and keep the block; it used to be left out without a trace. The specification (B19) said such an import is refused and now says it is cut. The caller is not told that a block was cut. New test `integration::formats::an_over_long_paragraph_is_cut_on_a_grapheme_boundary`; `an_over_long_paragraph_is_truncated_not_dropped` is no longer ignored.
