@@ -132,7 +132,7 @@ fn a_tagged_fence_with_an_unusable_block_does_not_stop_the_reader() {
 }
 
 #[test]
-fn a_list_deeper_than_the_limit_stops_at_the_limit() {
+fn a_list_deeper_than_the_limit_is_lifted_to_the_limit() {
     let mut source = String::new();
     for level in 0..40 {
         source.push_str(&format!("{}- item {level}\n", "  ".repeat(level)));
@@ -140,13 +140,27 @@ fn a_list_deeper_than_the_limit_stops_at_the_limit() {
     source.push_str("- tail\n");
     let doc = read(&source);
     let depth = Limits::default().depth;
-    assert_eq!(doc.len(), depth + 1);
+    assert_eq!(doc.len(), 41, "no item is dropped");
     assert_eq!(doc.flat().iter().map(|id| doc.depth(*id)).max(), Some(depth));
     assert_eq!(doc.root().len(), 2);
-    assert_eq!(text_of(&doc, depth), "tail");
-    // The items left out used up IDs, so compare the Markdown.
-    let written = to_markdown(&doc);
-    assert_eq!(to_markdown(&read(&written)), written);
+    assert_eq!(text_of(&doc, 40), "tail");
+    // The items past the limit follow the deepest allowed one, in order.
+    let ids = doc.flat();
+    let parent = doc.parent(ids[depth - 1]);
+    for (index, id) in ids.iter().enumerate().take(40).skip(depth - 1) {
+        assert_eq!(doc.parent(*id), parent, "item {index}");
+        assert_eq!(text_of(&doc, index), format!("item {index}"));
+    }
+    assert_stable(&source);
+    // Under a lower limit as well.
+    for limit in [1, 2, 5] {
+        let limits = Limits { depth: limit, ..Limits::default() };
+        let registry = Arc::new(standard_registry());
+        let doc =
+            from_markdown_with_limits(&source, registry, &mut SeqIds::new(7), limits).unwrap().doc;
+        assert_eq!(doc.len(), 41, "limit {limit}");
+        assert_eq!(doc.flat().iter().map(|id| doc.depth(*id)).max(), Some(limit));
+    }
 }
 
 #[test]

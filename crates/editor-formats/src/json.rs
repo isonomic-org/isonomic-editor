@@ -151,13 +151,18 @@ pub(crate) fn draft_from(value: &Value) -> Result<BlockDraft, FormatError> {
     })
 }
 
-/// How deep values inside one block (its properties, tunes and
-/// content) may nest, on top of the nesting of the blocks themselves.
-const VALUE_NESTING: usize = 128;
-
 /// How many block levels the reader makes room for at most, whatever
 /// the depth limit, so that reading never runs out of stack.
 const MOST_BLOCK_LEVELS: usize = 128;
+
+/// How deep a property value may nest for the reader to make room for
+/// it, whatever the limit on that, for the same reason.
+const MOST_VALUE_LEVELS: usize = 128;
+
+/// The levels of JSON inside a block around the deepest property
+/// value: the content object, its list of atoms, an atom and its
+/// attributes.
+const AROUND_VALUES: usize = 4;
 
 /// The deepest nesting of arrays and objects in `text`, strings
 /// skipped. Malformed input gives some number; the parser refuses it.
@@ -182,12 +187,14 @@ fn nesting(text: &str) -> usize {
 
 /// Parses `text` as JSON nested no deeper than a document under
 /// `limits` can be written: two levels per block level (the block and
-/// its list of children) up to the depth limit, plus the document's
-/// own two and [`VALUE_NESTING`] inside a block. Deeper input is
-/// refused before it is parsed.
+/// its list of children) up to the depth limit, the document's own
+/// object, and inside a block [`AROUND_VALUES`] around a value nested
+/// as deep as the limit on that allows. Deeper input is refused before
+/// it is parsed.
 fn parse(text: &str, limits: &Limits) -> Result<Value, FormatError> {
     let levels = limits.depth.clamp(1, MOST_BLOCK_LEVELS);
-    if nesting(text) > levels * 2 + 2 + VALUE_NESTING {
+    let values = limits.value_depth.min(MOST_VALUE_LEVELS);
+    if nesting(text) > levels * 2 + 1 + AROUND_VALUES + values {
         return Err(FormatError::Syntax("nested too deeply".into()));
     }
     let syntax = |error: serde_json::Error| FormatError::Syntax(error.to_string());
@@ -203,7 +210,9 @@ fn parse(text: &str, limits: &Limits) -> Result<Value, FormatError> {
 }
 
 /// Reads a canonical document. Malformed input is an error; a block
-/// that repeats an ID or passes a limit is skipped with its children.
+/// that repeats an ID or passes a limit is skipped with its children,
+/// except that a property, tune or atom attribute nested past the limit
+/// on that is left out and the block kept ([`Document::import`]).
 pub fn from_json(
     text: &str,
     registry: Arc<Registry>,
@@ -230,7 +239,7 @@ pub fn from_json(
         let block = draft_from(value)?;
         let id = block.id;
         let index = doc.children(parent).len();
-        if doc.apply(&Op::InsertBlock { parent, index, block }).is_err() {
+        if doc.import(&Op::InsertBlock { parent, index, block }).is_err() {
             continue;
         }
         let children = value.get("children").and_then(Value::as_array);

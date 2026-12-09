@@ -259,3 +259,33 @@ fn undo_while_composing_ends_the_composition(cx: &mut TestAppContext) {
     commit(&view, cx, "\u{4eee}");
     assert_eq!(text(&view, cx), "a\u{4eee}b");
 }
+
+#[ui::test]
+fn a_remote_edit_that_joins_the_composition_into_the_grapheme_before(cx: &mut TestAppContext) {
+    // Another replica puts a joiner between the text and the
+    // composition, so they become one grapheme; the composition is still
+    // found and replaced, not put in a second time.
+    let (view, cx) = open(cx, "\u{1f469}");
+    let id = blocks(&view, cx)[0];
+    keys(cx, "right");
+    mark(&view, cx, "\u{1f467}");
+    let bytes = view.update_in(cx, |view, _, cx| {
+        view.state().update(cx, |s, _| s.store_mut().export_snapshot().unwrap())
+    });
+    let mut other = Store::open(Arc::new(standard_registry()), 9, &bytes).unwrap();
+    let version = other.version();
+    let op = Op::ReplaceText { id, range: 4..4, with: InlineText::plain("\u{200d}") };
+    other.apply(&Transaction::new(Intent::Command).op(op), None).unwrap();
+    let update = other.export_since(&version).unwrap();
+    view.update_in(cx, |view, _, cx| {
+        view.state().update(cx, |s, cx| {
+            s.store_mut().import(&update).unwrap();
+            s.refresh(cx);
+        })
+    });
+    settle(cx);
+    assert_eq!(text(&view, cx), "\u{1f469}\u{200d}\u{1f467}");
+    assert_eq!(marked(&view, cx), Some(3..5));
+    commit(&view, cx, "\u{1f466}");
+    assert_eq!(text(&view, cx), "\u{1f469}\u{200d}\u{1f466}");
+}

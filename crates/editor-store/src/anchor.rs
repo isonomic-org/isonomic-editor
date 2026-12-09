@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use editor_model::{Affinity, BlockId, Document, Position, is_grapheme_boundary};
+use editor_model::{Affinity, BlockId, Document, Position, is_grapheme_boundary, prev_grapheme};
 use loro::cursor::{Cursor, Side};
 
 use crate::Store;
@@ -53,6 +53,11 @@ impl Store {
     /// Where an anchor points now. When the text after the anchor's
     /// block start was split off into new blocks, and the anchor was in
     /// that text, it follows the text into the block it is in now.
+    ///
+    /// The position is always on a grapheme boundary: when an edit
+    /// joined the text around the anchor into one grapheme (a letter
+    /// and an accent brought together by removing what was between
+    /// them), it moves back to the start of that grapheme.
     pub fn resolve(&self, anchor: &Anchor) -> Option<Position> {
         let block = self.snapshot.get(anchor.block)?;
         let text = block.content.text();
@@ -62,8 +67,19 @@ impl Store {
         };
         let offset = text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte);
         let here = Position { block: anchor.block, offset, affinity: anchor.affinity };
-        Some(split_off(&self.snapshot, anchor, here).unwrap_or(here))
+        let at = split_off(&self.snapshot, anchor, here).unwrap_or(here);
+        on_grapheme(&self.snapshot, at)
     }
+}
+
+/// The position, moved back to the start of its grapheme when it is
+/// inside one.
+fn on_grapheme(doc: &Document, mut at: Position) -> Option<Position> {
+    let text = doc.get(at.block)?.content.text();
+    if !is_grapheme_boundary(text, at.offset) {
+        at.offset = prev_grapheme(text, at.offset);
+    }
+    Some(at)
 }
 
 /// Where the anchor is when its text was split off its block: the
