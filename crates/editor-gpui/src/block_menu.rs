@@ -11,19 +11,16 @@ use editor_commands as cmd;
 use editor_model::{BlockId, BlockKind, ContentKind, Registry, Selection};
 use ui::base::PressableExt as _;
 use ui::component::scroll::ScrollableElement as _;
-use ui::component::{
-    ActiveTheme as _, Icon, IconName, PressTintExt as _, Sizable as _, ThemeStyled as _,
-};
+use ui::component::{ActiveTheme as _, PressTintExt as _, ThemeStyled as _};
 use ui::prelude::FluentBuilder as _;
 use ui::{
-    AnyElement, App, Bounds, ClipboardItem, Context, Entity, FocusHandle, InteractiveElement as _,
-    IntoElement as _, MouseButton, ParentElement as _, Pixels, Point, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, anchored, canvas, deferred, div, rems,
+    AnyElement, Bounds, ClipboardItem, Context, InteractiveElement as _, IntoElement as _,
+    MouseButton, ParentElement as _, Pixels, Point, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Window, anchored, canvas, deferred, div, rems,
 };
 
 use crate::block_tunes::Mark;
 use crate::state::EditorState;
-use crate::surface::SharedFrame;
 use crate::view::EditorView;
 
 /// The narrowest the menu is drawn, in rems.
@@ -33,10 +30,6 @@ const MENU_MARGIN_REMS: f32 = 1.;
 /// The least height the menu is held to, in rems, however near the
 /// window's bottom it opens.
 const MENU_LEAST_REMS: f32 = 12.;
-/// The width of the space left of every row where its handle shows.
-pub(crate) const GUTTER_REMS: f32 = 1.5;
-/// The group every row belongs to, so its handle shows on hover.
-const ROW_GROUP: &str = "editor-row";
 
 /// The open block menu: the block it acts on and where it was opened.
 #[derive(Clone, Debug, PartialEq)]
@@ -255,86 +248,6 @@ impl EditorState {
         };
         self.run(tx, cx)
     }
-}
-
-/// The handle beside a row: hidden until the row is hovered, or while
-/// its menu is open. Pressing it opens the block menu.
-pub(crate) fn handle(
-    id: BlockId,
-    key: u64,
-    shown: bool,
-    state: &Entity<EditorState>,
-    focus: &FocusHandle,
-    window: &Window,
-    cx: &App,
-) -> AnyElement {
-    let grabbing = state.read(cx).block_drag().is_some_and(|drag| drag.moving);
-    let (state, focus) = (state.clone(), focus.clone());
-    let size = window.rem_size() * GUTTER_REMS;
-    let muted = cx.theme().muted_foreground;
-    div()
-        .id(("block-handle", key as usize))
-        .w(size)
-        .h_full()
-        .flex()
-        .justify_center()
-        .rounded(cx.theme().radius)
-        .text_color(muted)
-        .opacity(if shown { 1. } else { 0. })
-        .group_hover(ROW_GROUP, |style| style.opacity(1.))
-        .grabbable(grabbing)
-        .press_tint(cx)
-        // How far below the row's top its text starts is not known
-        // here, so the grip sits at the top and the whole height of
-        // the row presses.
-        .child(
-            div()
-                .h(window.line_height())
-                .flex()
-                .items_center()
-                .child(Icon::new(IconName::EllipsisVertical).small()),
-        )
-        // A press picks the block up; letting go without moving opens
-        // the block menu (see `crate::drag`).
-        .on_mouse_down(MouseButton::Left, move |event, window, cx| {
-            cx.stop_propagation();
-            window.focus(&focus, cx);
-            let at = event.position;
-            state.update(cx, |state, cx| state.press_handle(id, at, cx));
-        })
-        .into_any_element()
-}
-
-/// A row wrapped so that its handle shows while it is hovered. Where
-/// it is drawn, and where its text starts, go in the frame, for drops.
-pub(crate) fn row_with_handle(
-    id: BlockId,
-    row: AnyElement,
-    handle: AnyElement,
-    indent: Pixels,
-    marks: Vec<AnyElement>,
-    frame: &SharedFrame,
-    window: &Window,
-) -> AnyElement {
-    let gutter = window.rem_size() * GUTTER_REMS;
-    let frame = frame.clone();
-    let note = canvas(
-        move |bounds, _, _| {
-            let text = bounds.origin.x + indent + gutter;
-            frame.borrow_mut().rows.insert(id, (bounds, text));
-        },
-        |_, _, _, _| {},
-    );
-    div()
-        .group(ROW_GROUP)
-        .relative()
-        .pl(indent + gutter)
-        .child(note.absolute().top_0().left_0().size_full())
-        // Frames of the blocks around it, behind its content.
-        .children(marks)
-        .child(div().absolute().top_0().bottom_0().left(indent).child(handle))
-        .child(row)
-        .into_any_element()
 }
 
 impl EditorView {

@@ -7,6 +7,7 @@ Newest first.
 - Up and Down in the block menu scroll the moved-to row into view when the menu is held shorter than its rows (`EditorView` keeps the menu's scroll; it starts at the top each time the menu opens). The space above the first row and below the last is a row of its own rather than padding, so a row scrolled to an edge is not drawn under it. `block_menu_bounds` stays where the menu is, however far it has scrolled.
 - The tune a key moved to (an alignment or a background) is ringed in the ring color; what the block has now is ringed in the muted color, so the two no longer look the same.
 - Test: `editor-gpui/tests/block_menu.rs` (`keys_scroll_the_moved_to_row_into_view`). Closes #197.
+- The row handle (`handle`, `row_with_handle`, `GUTTER_REMS`) moved from `block_menu.rs` to `block_handle.rs`, which keeps `block_menu.rs` under the size limit.
 
 ## 2026-12-09: extension API, step 7, second part: block menu rows from a view
 
