@@ -7,6 +7,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Added
 
 - `Store::open_with_limits` in `editor-store` opens saved bytes under given limits; `Store::open` keeps the defaults (#133).
+- Fixture replay tests: small input files with expected outputs under `corpus/fixtures/` for the Markdown reader and writer, paste, input rules and HTML export, updated with `UPDATE_GOLDEN=1`, with open defects listed by issue (#76).
+- `Changes::text` in the store's change summary: for each block whose text changed, one span of its new text that covers the change, for transactions, undo, redo and merges (#162). Not exposed by the `isonomic-editor` crate yet.
+- `Anchor::encode` and `Store::decode_anchor`: a versioned byte form of an anchor, so carets and selection ends can be sent to another replica and resolved there (#163).
+- `editor_formats::from_markdown_with_limits` and `from_plain_text_with_limits` read under the caller's `Limits`, refuse input past `paste_bytes`, and return an `Imported` that names the blocks cut to the text limit (BUG-18).
 
 ### Fixed
 
@@ -14,15 +18,11 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - Recording an undo step takes the same work however long the history is; it used to add up the whole history each time (#135).
 - `InlineText::from_runs` refuses runs whose lengths overflow instead of panicking in a debug build or accepting runs that do not cover the text in a release build (#57).
 - Find matches a word-final sigma whatever its case: a search for `οδος` finds `ΟΔΟΣ`, and the other way round (#53).
-- Fixture replay tests: small input files with expected outputs under `corpus/fixtures/` for the Markdown reader and writer, paste, input rules and HTML export, updated with `UPDATE_GOLDEN=1`, with open defects listed by issue (#76).
 - Text operations and `Store::anchor` refuse offsets inside a grapheme cluster; commands given such a selection by an input method replace just the selected part, and Enter inside a grapheme splits after it (#48).
-- `Changes::text` in the store's change summary: for each block whose text changed, one span of its new text that covers the change, for transactions, undo, redo and merges (#162). Not exposed by the `isonomic-editor` crate yet.
-- `Anchor::encode` and `Store::decode_anchor`: a versioned byte form of an anchor, so carets and selection ends can be sent to another replica and resolved there (#163).
 - HTML export writes a heading level below 1 as `<h1>` (#43), an inline atom with its label (#46), and a paragraph, callout, toggle or other block that has children as a `<div>` holding the block's element and then its children, so no block is nested inside a `<p>` (#47).
 - A bold, italic, strikethrough or underlined stretch that starts or ends on a space is written to Markdown with the space outside its delimiters (`a **b**`), so it reads back as the mark instead of literal delimiters; the space itself reads back unmarked (#128).
 - Reading canonical JSON with many marks or atoms on one block takes time about linear in their number instead of growing with its square (#49).
 - A canonical document written under a depth limit above about 62 reads back; the reader takes the nesting such a document needs, up to 128 block levels (#45, in part: a property may be refused once it is nested more than about 125 levels deep (the reader's budget is shared with the nesting of blocks)).
-
 
 ## 1.0.0-rc.3, 2026-12-09
 

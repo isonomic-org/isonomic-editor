@@ -3,14 +3,25 @@
 
 //! Fitting imported text to the document's limits.
 
-use editor_model::{BlockDraft, Limits, is_grapheme_boundary, prev_grapheme};
+use editor_model::{BlockDraft, BlockId, Document, Limits, is_grapheme_boundary, prev_grapheme};
+
+/// A document read from Markdown or plain text under given limits.
+#[derive(Debug)]
+pub struct Imported {
+    /// The document, held to the limits it was read under.
+    pub doc: Document,
+    /// The blocks whose text was cut to the text limit, in the order
+    /// they were read.
+    pub cut: Vec<BlockId>,
+}
 
 /// Cuts the draft's text to the text limit, on a grapheme boundary,
 /// so that an over-long block is kept shortened rather than refused.
-pub(crate) fn fit(mut draft: BlockDraft, limits: &Limits) -> BlockDraft {
+/// Whether it was cut.
+pub(crate) fn fit(mut draft: BlockDraft, limits: &Limits) -> (BlockDraft, bool) {
     let text = draft.text.text();
     if text.len() <= limits.text_bytes {
-        return draft;
+        return (draft, false);
     }
     let mut end = limits.text_bytes;
     while !text.is_char_boundary(end) {
@@ -20,7 +31,7 @@ pub(crate) fn fit(mut draft: BlockDraft, limits: &Limits) -> BlockDraft {
         end = prev_grapheme(text, end);
     }
     draft.text = draft.text.slice(0..end);
-    draft
+    (draft, true)
 }
 
 #[cfg(test)]
@@ -32,6 +43,6 @@ mod tests {
         let limits = Limits { text_bytes: 7, ..Limits::default() };
         let draft =
             BlockDraft::new(BlockId(1), kinds::PARAGRAPH).text(InlineText::plain("日日日日"));
-        assert_eq!(super::fit(draft, &limits).text.text(), "日日");
+        assert_eq!(super::fit(draft, &limits).0.text.text(), "日日");
     }
 }

@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: Markdown and plain-text import under the caller's limits
+
+- `editor-formats` adds `from_markdown_with_limits` and `from_plain_text_with_limits` (BUG-18). They take `Limits` as `from_json` does: input longer than `paste_bytes` is refused with `FormatError::TooLarge`, the document is built and held to those limits, and the result, `Imported`, names the blocks whose text was cut to the text limit. `from_markdown` and `from_plain_text` are unchanged and keep the default limits.
+- Paste of Markdown and of plain text in the view reads under the document's own limits instead of the defaults.
+- New tests in `editor-formats/tests/import_limits.rs`.
+
 ## 2026-12-09: canonical JSON reading in about linear time, and deep documents
 
 - Reading a block's rich text from canonical JSON builds its runs in one sweep over the sorted ends of its marks and atoms, instead of one whole-text edit per entry (#49). A later entry of a kind still wins over an earlier one and one that does not fit the text is still skipped; a unit test checks the result against applying the entries one by one on 2,000 seeded inputs. One paragraph with 40,000 marks (1.7 MB) took 38 s in a release build and now reads, and is left out for the limit on runs, in well under a second; 40,000 atoms the same. New scale test `scale::canonical_json_with_many_marks_or_atoms_on_one_block`.

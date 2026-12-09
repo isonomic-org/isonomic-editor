@@ -56,12 +56,12 @@ impl EditorState {
     /// anything more as blocks.
     pub fn paste(&mut self, markdown: &str, cx: &mut Context<Self>) {
         let doc = self.snapshot();
-        if markdown.len() > doc.limits().paste_bytes {
-            return;
+        let (registry, limits) = (doc.registry().clone(), doc.limits().clone());
+        let read =
+            editor_formats::from_markdown_with_limits(markdown, registry, self.store.ids(), limits);
+        if let Ok(read) = read {
+            self.paste_fragment(&doc, &read.doc, cx);
         }
-        let fragment =
-            editor_formats::from_markdown(markdown, doc.registry().clone(), self.store.ids());
-        self.paste_fragment(&doc, &fragment, cx);
     }
 
     /// Pastes what was copied: the typed payload when it reads as a
@@ -90,12 +90,12 @@ impl EditorState {
     /// as paragraphs.
     pub fn paste_plain(&mut self, text: &str, cx: &mut Context<Self>) {
         let doc = self.snapshot();
-        if text.len() > doc.limits().paste_bytes {
-            return;
+        let (registry, limits) = (doc.registry().clone(), doc.limits().clone());
+        let read =
+            editor_formats::from_plain_text_with_limits(text, registry, self.store.ids(), limits);
+        if let Ok(read) = read {
+            self.paste_fragment(&doc, &read.doc, cx);
         }
-        let fragment =
-            editor_formats::from_plain_text(text, doc.registry().clone(), self.store.ids());
-        self.paste_fragment(&doc, &fragment, cx);
     }
 
     /// Pastes a fragment at the selection. A compact editor holds it to

@@ -38,6 +38,15 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Suggested fix:** clamp each block's parent to the deepest allowed ancestor when placing copies.
 - **Fixed:** `place_copies` puts a copy that would go past the depth limit at the deepest level allowed, after the blocks already placed under its nearest copied ancestor that may still take children (or after the other top-level copies when there is none), so the paste goes in in document order with nothing dropped. The specification (B19) now says so for paste. Tests: `integration::paste::pasting_nested_blocks_near_the_depth_limit` (no longer ignored; checks every block went in and none passes the limit) and `integration::paste::pasting_nested_blocks_at_the_depth_limit` (pasting at the limit itself: the nested blocks follow the copy at that level, in order).
 
+### BUG-18: `from_markdown` and `from_plain_text` take no limits
+
+- **Crate and place:** `editor-formats`, `crates/editor-formats/src/markdown_in.rs` (`from_markdown`), `crates/editor-formats/src/plain.rs` (`from_plain_text`).
+- **Repro:** read the API: both build with `Document::new`, while `from_json` takes `Limits`.
+- **Expected:** an import is held to the caller's limits, including the import size.
+- **Actual:** the defaults always; the size check is left to each caller.
+- **Suggested fix:** take `Limits` as `from_json` does and refuse input past `paste_bytes`.
+- **Fixed:** `from_markdown_with_limits` and `from_plain_text_with_limits` take the caller's `Limits`, refuse input longer than `paste_bytes` with `FormatError::TooLarge`, build the document under those limits, and return an `Imported` that also names the blocks whose text was cut to the text limit. `from_markdown` and `from_plain_text` read as before, under the default limits. Paste in the view now reads Markdown and plain text under the document's own limits. Tests: `editor-formats/tests/import_limits.rs`.
+
 ### BUG-07: Each remote edit to a block left out for a limit re-reads the whole document
 
 - **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe`, for a block not in `by_node`).
@@ -100,3 +109,5 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** an anchor lives only in the store that made it.
 - **Suggested fix:** `Anchor::encode` and `Anchor::decode` over the library's cursor encoding and the block ID.
 - **Fixed:** `Anchor::encode` gives a versioned byte form (version 1: block ID, affinity, offset and the replicated text's position marker, no text) and `Store::decode_anchor` reads it on any replica: the receiving store takes the block's text and the block after it from its own document, so the anchor follows edits and splits from there on. Damaged bytes, an unknown version, extra bytes, a block the receiver lacks or a marker from another block give `None`. The specification (B5) gives the layout. Tests: `editor-store/tests/anchor_bytes.rs` (round trips at every boundary, two replicas, a split, seeded damaged bytes) (#163).
+
+- **Fixed:** Markdown and plain-text import cut a block's text that is past the text limit to the limit, on a grapheme boundary, and keep the block; the specification (B19) now says so. Nothing told the caller that a block was cut, and the readers took no limits; both are fixed with BUG-18. A block past the limit on runs of marks is still left out. Tests: `integration::formats::an_over_long_paragraph_is_truncated_not_dropped` (no longer ignored) and `integration::formats::an_over_long_paragraph_is_cut_on_a_grapheme_boundary`.
