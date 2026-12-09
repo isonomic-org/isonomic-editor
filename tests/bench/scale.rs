@@ -44,7 +44,7 @@ fn at_size(blocks: usize) {
         save.as_secs_f64() * 1000.0,
         bytes.len() / 1024
     );
-    let (mut b, open) = time(|| a.join(2));
+    let (mut b, open) = time(|| a.join_with_limits(2, limits.clone()));
     println!("  open                      {:>9.1} ms", open.as_secs_f64() * 1000.0);
 
     let middle = a.doc().root()[blocks / 2];
