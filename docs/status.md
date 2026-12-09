@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: Markdown lists nested past the depth limit
+
+- The Markdown reader no longer drops list items nested deeper than the depth limit (#157). Each goes in at the deepest level allowed, after the items already at that level, as a nested paste does: of 40 nested items under the default limit of 32, the 32nd to the 40th are siblings at depth 32. Pasting such a list keeps every item too.
+- `editor-blocks/tests/markdown_reader.rs` checks the order and depth under the default limit and under limits of 1, 2 and 5; `editor-formats/tests/import_limits.rs` now expects the lifted item. The fixture case `markdown-in/list-deeper-than-the-limit` runs again, and `paste/list-deeper-than-the-limit` is new. The specification (B12) says so.
+
 ## 2026-12-09: known issues after the fixes since 1.0.0-rc.3
 
 - The known-issues table of `docs/integration.md` lists every open defect again: the two low ones left in the defect log (#134, #136), the anchor that can resolve inside a grapheme (#167), the Markdown, paste and HTML export defects the fixture cases found (#144 to #159), the rest of #45 and the platforms (#98).
