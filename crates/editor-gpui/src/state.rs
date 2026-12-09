@@ -120,7 +120,8 @@ impl EditorState {
     }
 
     /// A state over `store`, whose registry `specs` gave, that offers
-    /// the types of `specs` in its menus.
+    /// the types of `specs` in its menus. A store made with another registry
+    /// offers types it may not know.
     pub fn over_with(store: Store, specs: Specs) -> Self {
         let mut state = Self {
             store,

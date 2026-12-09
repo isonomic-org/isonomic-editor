@@ -86,3 +86,29 @@ fn a_block_can_turn_into_an_app_type() {
             .any(|e| e.kind == "acme.note")
     );
 }
+
+#[ui::test]
+fn an_opened_or_previewed_document_keeps_the_apps_types(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx);
+    let first = view.read_with(cx, |view, cx| view.state().read(cx).snapshot().root()[0]);
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| state.select(Selection::caret(first, 3), cx))
+    });
+    keys(cx, "enter / s t i c k enter");
+    settle(cx);
+    let (bytes, top) = view.read_with(cx, |view, cx| {
+        let state = view.state().read(cx);
+        (state.save().unwrap(), state.save_top(10))
+    });
+    let specs = Specs::with(vec![Box::new(Note)]).unwrap();
+    let kinds = |state: &EditorState| -> Vec<String> {
+        let doc = state.snapshot();
+        doc.flat().iter().map(|id| doc.get(*id).unwrap().kind.to_string()).collect()
+    };
+    let opened = EditorState::open_with(specs.clone(), &bytes, 2).unwrap();
+    assert_eq!(kinds(&opened), ["paragraph", "acme.note"]);
+    assert!(opened.snapshot().registry().is_known(&BlockKind::new("acme.note")));
+    let preview = EditorState::preview_with(specs, &top, 3).unwrap();
+    assert_eq!(kinds(&preview), ["paragraph", "acme.note"]);
+    assert!(preview.snapshot().registry().is_known(&BlockKind::new("acme.note")));
+}

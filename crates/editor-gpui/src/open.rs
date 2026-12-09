@@ -45,7 +45,17 @@ impl EditorState {
         replica: u64,
         cx: &mut App,
     ) -> Task<Result<Entity<Self>, StoreError>> {
-        let specs = Specs::standard();
+        Self::load_with(Specs::standard(), bytes, replica, cx)
+    }
+
+    /// As [`EditorState::load`], for a document of the types `specs`
+    /// holds.
+    pub fn load_with(
+        specs: Specs,
+        bytes: Vec<u8>,
+        replica: u64,
+        cx: &mut App,
+    ) -> Task<Result<Entity<Self>, StoreError>> {
         let given = specs.clone();
         let reading = cx.background_spawn(async move { read(&given, &bytes, replica) });
         cx.spawn(async move |cx| {
@@ -68,13 +78,19 @@ impl EditorState {
     /// refused. Blocks keep their IDs, so a selection carries over to
     /// the whole document.
     pub fn preview(top: &str, replica: u64) -> Result<Self, FormatError> {
-        let registry = Specs::standard().registry();
+        Self::preview_with(Specs::standard(), top, replica)
+    }
+
+    /// As [`EditorState::preview`], for a document of the types `specs`
+    /// holds.
+    pub fn preview_with(specs: Specs, top: &str, replica: u64) -> Result<Self, FormatError> {
+        let registry = specs.registry();
         let doc = editor_formats::from_json(top, registry.clone(), Limits::default())?;
         let mut store = Store::new(registry, replica);
         store.set_normalizer(normalizer());
         let tx = Transaction { ops: doc.insert_ops(), selection: None, intent: Intent::Command };
         store.apply_unrecorded(&tx).map_err(|error| FormatError::Syntax(error.to_string()))?;
-        let mut state = Self::over(store);
+        let mut state = Self::over_with(store, specs);
         state.read_only = true;
         Ok(state)
     }
