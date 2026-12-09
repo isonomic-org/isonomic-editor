@@ -55,10 +55,10 @@ fn a_compact_editor_offers_fewer_blocks_and_submits(cx: &mut TestAppContext) {
 
     // Neither the input rule nor the key makes a heading; a list is fine.
     type_text(cx, "# a");
-    assert_eq!(markdown(&view, cx), "hello\n\n# a\n", "kept as text");
+    assert_eq!(markdown(&view, cx), "hello\n\n\\# a\n", "kept as text");
     let word = if cfg!(target_os = "macos") { "cmd-alt" } else { "ctrl-alt" };
     keys(cx, &format!("{word}-1"));
-    assert_eq!(markdown(&view, cx), "hello\n\n# a\n", "no heading from the key");
+    assert_eq!(markdown(&view, cx), "hello\n\n\\# a\n", "no heading from the key");
     keys(cx, "home");
     keys(cx, "shift-end backspace");
     type_text(cx, "- item");

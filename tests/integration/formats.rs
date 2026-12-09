@@ -76,7 +76,6 @@ fn writers_and_readers_take_anything() {
 /// A paragraph longer than the text limit is kept, cut to the limit,
 /// rather than dropped without a word.
 #[test]
-#[ignore = "BUG-10"]
 fn an_over_long_paragraph_is_truncated_not_dropped() {
     let long = "x".repeat(Limits::default().text_bytes + 10);
     let text = format!("before\n\n{long}\n\nafter");
@@ -87,4 +86,23 @@ fn an_over_long_paragraph_is_truncated_not_dropped() {
         doc.flat().iter().any(|id| doc.get(*id).unwrap().content.len() > 1000),
         "plain text dropped the long line"
     );
+}
+
+/// The cut falls on a grapheme boundary, never inside a cluster.
+#[test]
+fn an_over_long_paragraph_is_cut_on_a_grapheme_boundary() {
+    let limit = Limits::default().text_bytes;
+    // "e" + combining acute: three bytes per grapheme, so the limit
+    // falls inside one.
+    let long = "e\u{301}".repeat(limit / 3 + 10);
+    for doc in [
+        fmt::from_markdown(&long, registry(), &mut SeqIds::new(2)),
+        fmt::from_plain_text(&long, registry(), &mut SeqIds::new(2)),
+    ] {
+        assert_eq!(doc.len(), 1);
+        let block = doc.get(doc.root()[0]).unwrap();
+        let text = block.content.text();
+        assert!(text.len() <= limit && text.len() > limit - 3, "{}", text.len());
+        assert!(text.ends_with("e\u{301}"));
+    }
 }
