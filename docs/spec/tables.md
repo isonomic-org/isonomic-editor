@@ -1,6 +1,6 @@
-# Isonomic Editor: Tables, part 1: model, store, operations, limits, selection and keys
+# Isonomic Editor: Tables, part 1: model, store, operations and limits
 
-This part and [part 2](tables-view.md) are the design of the table block of milestone M3. They fill in the Tables paragraph of B4, the islands of B7 and B9 and the table row of B19; where the sketches there differ, these parts hold. Nothing here is built yet; B44 is the order to build it in.
+This part, [part 2](tables-view.md) (selection, keys, view) and [part 3](tables-formats.md) (formats, paste, compatibility, build plan) are the design of the table block of milestone M3. They fill in the Tables paragraph of B4, the islands of B7 and B9 and the table row of B19; where the sketches there differ, these parts hold. Nothing here is built yet; B44 is the order to build it in.
 
 **The shape in one paragraph.** A table is one block of the standard type `table`. It holds an ordered list of row IDs, an ordered list of column IDs, a few settings per column, and the text of its cells, keyed by row ID and column ID. Rows and columns are not blocks and a cell holds one inline text, never blocks: the table stays a simple table (B18). Adding, moving or removing a row or a column edits one list and touches no cell, so edits to rows, columns and cells made at once on different replicas merge without any repair. A cell's text is created the first time anyone types in it, as an object two replicas find under the same key, so two people who start the same cell at once both keep their text.
 
@@ -139,40 +139,3 @@ A table of 10,000 by 200 may exist; it may not be full. The cell limits are what
 4. A cell's text is read as any block's text is; an empty text is no cell.
 5. A block of type `table` without the lists (its type was set by a damaged or hostile update) reads as an empty table. A block of another type ignores table objects it carries.
 6. A `table` block that carries the property `$table` in the replica reads as an unknown block (B42).
-
-## B37. Selection, keys and undo
-
-```rust
-pub enum Selection {
-    Text { anchor: Position, head: Position },
-    Blocks(Vec<BlockId>),
-    Cells { table: BlockId, rows: Vec<RowId>, columns: Vec<ColumnId> },   // whole cells
-    CellText { table: BlockId, cell: CellKey, anchor: usize, head: usize, affinity: Affinity },   // new
-}
-```
-
-- **A caret or a range inside a cell** is `CellText`: offsets in the cell's text, in UTF-8 bytes on grapheme boundaries. A text selection in a table never leaves its cell, which is why it needs no pair of positions and why `Position` does not change. The view holds its two ends as cell anchors (B33), so remote edits and row moves carry it along.
-- **Whole cells** are `Cells`: every cell where a listed row crosses a listed column. The first row and first column listed are the anchor cell's and the last are the head's; the others are in table order. One cell is a `Cells` of one row and one column. A whole row lists every column; a whole column every row.
-- **When rows or columns go away** (here or on another replica): a `CellText` whose cell is gone moves to the start of the nearest cell that is left, in the same row if it is still there, else the same column; `Cells` drops the IDs that are gone; a selection left with nothing selects the table as a block.
-- **Islands** (B7). A text selection that starts outside a table never ends inside it: extending or dragging across a table takes it whole, and deleting such a selection removes the table with the blocks around it. A selection that starts in a cell and is dragged or extended to another cell becomes `Cells`; dragged out of the table it becomes a block selection of the table and the blocks up to the pointer.
-- **Escape** lifts one level: `CellText` to that cell as `Cells`, `Cells` to the table as a block. Enter on a `Cells` selection puts the caret at the end of the head cell.
-
-**Keys with the caret in a cell.** Every key not listed works as in a paragraph (typing, marks, word and line motion, deletion inside the text, links, find).
-
-| Key | Does |
-|---|---|
-| Tab | Caret to the end of the next cell, in row order then down. In the last cell: appends a row and goes to its first cell (one undo step) |
-| Shift-Tab | Caret to the end of the cell before. In the first cell: nothing |
-| Enter | Caret to the cell below, same column. In the last row: appends a row when the row has any text; when the last row is empty and is not the only row, removes it and puts the caret in the block after the table (leaving a container, B8) |
-| Shift-Enter | A line break in the cell |
-| Left, Right | At the start or end of the cell's text: to the end of the cell before or the start of the next. From the first cell Left goes to the end of the block before the table; from the last cell Right goes to the block after |
-| Up, Down | On the cell's first or last visual line: to the cell above or below, at the same horizontal place. From the first row Up goes to the block above the table; from the last row Down goes below |
-| Shift with an arrow | Extends inside the cell. Where the caret would leave the cell: the selection becomes `Cells` of this cell and the next one that way; from then on it grows and shrinks the rectangle and stops at the table's edge |
-| Backspace at the start, Delete at the end | Nothing: cells never join, and a key never removes a row, a column or the table from inside a cell |
-| Select all | The cell's text; again, every cell; again, the document |
-
-**Keys with cells selected.** Arrows move the selection to the neighbouring cell; Backspace and Delete clear the text of the selected cells and leave rows and columns in place (one undo step); typed text replaces the anchor cell's text and leaves the caret there; a mark key toggles the mark over all text of the selected cells in one transaction; copy and cut are in B41. Tab and Shift-Tab go to the next and previous cell.
-
-**Keys around a table.** Right at the end of the block before goes to the start of the first cell, Left at the start of the block after to the end of the last cell, Down and Up into the first and last row at the caret's horizontal place. Backspace at the start of the block after a table selects the table as a block, as before any block without text. Tab indents nothing inside a table. A compact editor (B11) offers no table; one pasted there becomes a paragraph per row, its cells joined by tabs.
-
-**Undo.** Each of these is one step: inserting a table; adding rows or columns (also by Tab or Enter); removing the selected rows or columns; a row or column move, by key, menu or drag; one drag of a column border (the widths written on the way are grouped, B26); setting an alignment or a header; clearing cells; a paste into cells; a mark over cells. Typing in a cell is a typing run like any other; moving to another cell ends the run. Undo restores the selection the step started from, also a `CellText` or `Cells`. Undo is local (B5): it takes back this actor's step and keeps what others typed since, including text typed elsewhere into a row whose removal is undone.

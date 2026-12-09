@@ -20,14 +20,14 @@ pub struct InlineText { /* text + mark runs + inline atoms */ }
 - **Children.** Each block type declares a child policy: none, any, or a fixed set of types. Nesting is always children; there are no list containers. A list item is a block; a nested item is its child. Numbering is computed at render.
 - **Inline text.** Flat UTF-8 text plus mark ranges. Inline atoms (mention, inline equation, date, page link) occupy one placeholder character and carry attributes. Invariants: no empty or equal-adjacent runs, one run per atom, runs cover the text exactly.
 - **Marks.** Bold, italic, underline, strikethrough, inline code, link, highlight, text color at M1. Comment anchors and suggestion marks at M5. Each mark declares whether typing at its trailing edge extends it (bold does, link and code do not) and which marks it excludes.
-- **Tables.** A table block holds an ordered list of row IDs, an ordered list of column IDs, column settings (width, alignment, header), and a map of cells keyed by row ID and column ID. A cell is inline text, created as a mergeable object the first time anyone types in it. A missing cell is an empty cell. Inserting, moving or deleting a row or column edits one list; concurrent row and column edits merge with no repair step.
+- **Tables.** A table block holds an ordered list of row IDs, an ordered list of column IDs, column settings (width, alignment), and a map of cells keyed by row ID and column ID. A cell is inline text, created as a mergeable object the first time anyone types in it. A missing cell is an empty cell. Inserting, moving or deleting a row or column edits one list; concurrent row and column edits merge with no repair step. Whether the first row and the first column are headers are two properties of the table. The design to build from is B32 to B44 ([part 1](tables.md), [part 2](tables-view.md), [part 3](tables-formats.md)).
 - **Snapshots.** Readers get an immutable, cheaply cloned snapshot with a revision per block. An edit bumps revisions only on the path from the edited block to the root.
 - **Prop migration.** A block type's prop schema is versioned. Migrations are pure and deterministic and run when props are read; they are never written back on load, so opening an old document on two machines produces no edits.
 
 ## B5. Store, transactions, undo, sync
 
 - **Transactions.** All change goes through `store.transact(origin, |tx| ...)`. A transaction is atomic, ends with the normalize pass (B8), bumps revisions, and emits one change summary (blocks added, removed, moved, changed; text ranges changed). The text ranges are one span per changed block whose text differs (`Changes::text`), in UTF-8 bytes of its new text, ends on grapheme boundaries: it covers everything that changed, and the text before and after it is as it was. An empty span is where text was only taken out; added and removed blocks have none. Undo, redo and merges fill it the same way. The `isonomic-editor` crate does not expose it yet.
-- **Primitive operations** (the whole set): insert block, remove block, move block, set kind, set prop or tune, replace text range, add or remove mark range. Commands compose these.
+- **Primitive operations** (the whole set): insert block, remove block, move block, set kind, set prop or tune, replace text range, add or remove mark range; and, for tables, insert, remove and move a row or a column, with the three text operations able to name a cell (B34). Commands compose these.
 - **Origins and actors.** Every transaction records its actor (the user, a named agent, a remote peer) and an origin tag (typing, paste, command, agent, remote). Attribution and per-actor undo come from this.
 - **Undo.** Local-only: undo reverts this actor's transactions and leaves others' edits in place. Coalescing is by intent (a typing run, one IME composition, one paste, one drag are one step each). What a new, read or previewed document starts with is no undo step, so undo never empties it.
 - **Anchors.** A position that must outlive an edit (selection ends, comment ranges, remote carets, an agent's insertion point) is an anchor resolved through the store, never a raw offset. A resolved anchor is always on a grapheme boundary: when an edit, local or remote, joins the text around it into one grapheme (a letter and an accent brought together by removing what was between them), it resolves to the start of that grapheme, also after it followed its text through a split.
@@ -136,6 +136,7 @@ pub enum Selection {
     Text { anchor: Position, head: Position },   // may span blocks
     Blocks(Vec<BlockId>),                         // whole blocks
     Cells { table: BlockId, rows: Vec<RowId>, columns: Vec<ColumnId> },   // by ID, survives reordering
+    CellText { table: BlockId, cell: CellKey, anchor: usize, head: usize, affinity: Affinity },   // inside one cell (B37)
 }
 ```
 

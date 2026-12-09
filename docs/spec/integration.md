@@ -93,7 +93,7 @@ Documents can come from other people. Each limit is enforced on load, paste, imp
 | Marks per block | 10,000 |
 | Nesting of a property, tune or atom attribute value | 64 levels |
 | Ceiling on what a block from elsewhere holds | Four times each of the three limits above; its properties and tunes together hold no more bytes than its text may (4 MiB) |
-| Table size | 10,000 rows, 200 columns |
+| Table size | 10,000 rows, 200 columns; cells as in B35 |
 | Third-party view per block | The views engine's own limits on nodes, depth and render time |
 | Paste or import size | 16 MiB |
 | Normalization work per transaction | Bounded; the rest runs at idle |

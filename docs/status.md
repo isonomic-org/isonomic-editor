@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: the table block is designed
+
+- Specification only, no code: `docs/spec/tables.md` (B32 to B36: the table in the model, its replicated form, the added operations, limits, read rules), `docs/spec/tables-view.md` (B37 to B39: selection, keys, undo, the view, grips, menus, commands) and `docs/spec/tables-formats.md` (B40 to B44: formats, copy and paste, compatibility, crates, build plan).
+- Changed in the existing specification, to agree with it: the header row and header column are properties of the table, not column settings (B4); the primitive operations gain six for rows and columns (B5); `Selection` gains `CellText` (B7); a table is one row of the row index per table row, not a single row (B9); B19 points to the cell limits.
+- Next: step 1 of B44.
+
 ## 2026-12-09: a turn into with properties that do not fit changes nothing
 
 - `editor_commands::convert_block` gives `None` when the properties it is given do not fit what the target type declares (a value out of a rule's range, or of another type); no block of the selection changes, also those of the target's type already. Pinned by a test; `docs/spec/extension.md` (B24, Turn into) now says so, which it did not before; the code was not changed.
