@@ -28,7 +28,7 @@ pub fn unknown_first_line(block: &Block) -> Option<String> {
 
 /// Whether the selection takes in block `id` whole: it, or a block it
 /// is nested in, is selected, or a text selection crosses it.
-fn is_selected(doc: &Document, selection: &Selection, id: BlockId) -> bool {
+pub(crate) fn is_selected(doc: &Document, selection: &Selection, id: BlockId) -> bool {
     match selection {
         Selection::Blocks(blocks) => blocks.iter().any(|at| *at == id || doc.is_ancestor(*at, id)),
         Selection::Text { .. } => {

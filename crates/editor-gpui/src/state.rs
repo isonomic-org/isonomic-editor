@@ -34,6 +34,9 @@ pub enum EditorEvent {
     /// [`EditorState::merge`]. Sent in place of [`EditorEvent::Edited`],
     /// so a host that forwards its edits does not send them back.
     Merged,
+    /// An app's view of a block type faulted in a way it had not yet
+    /// (B27). Sent once per type and kind of fault.
+    Faulted(crate::guard::Fault),
 }
 
 /// One document being edited: its store, its selection and the marks

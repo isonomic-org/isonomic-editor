@@ -23,10 +23,13 @@ mod code;
 mod colors;
 mod compose;
 mod contents;
+mod custom;
 mod drag;
 #[cfg(feature = "e2e")]
 pub mod e2e;
+pub mod extend;
 mod find;
+mod guard;
 mod input;
 mod keys;
 mod lines;
