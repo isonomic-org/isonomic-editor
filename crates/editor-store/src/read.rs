@@ -253,10 +253,19 @@ pub fn materialize(tree: &LoroTree, registry: &Arc<Registry>, limits: &Limits) -
             Err(_) => continue,
         }
         placed[place] = Some(id);
+        read_table(&mut doc, id, &meta);
         handles.insert(id, Handles { node: *node, meta, text });
     }
     let exact = handles.len() == nodes.len();
     Materialized { doc, handles, exact, shut }
+}
+
+/// Reads a table block's rows, columns and cells whole, when the block
+/// is a table.
+pub fn read_table(doc: &mut Document, id: BlockId, meta: &LoroMap) {
+    if doc.get(id).is_some_and(|block| block.content.table().is_some()) {
+        let _ = doc.refresh_table(id, crate::tables::read::whole(meta));
+    }
 }
 
 /// The places of the items that are there, in the order the library
@@ -283,6 +292,11 @@ pub fn diff(old: &Document, new: &Document) -> Changes {
                 }
                 if before != after {
                     changes.changed.push(id);
+                }
+                if let (Some(old), Some(new)) = (before.content.table(), after.content.table())
+                    && (old.rows() != new.rows() || old.columns() != new.columns())
+                {
+                    changes.rows.push(id);
                 }
             }
             _ => {}

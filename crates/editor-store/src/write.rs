@@ -28,7 +28,7 @@ fn set(map: &LoroMap, prefix: &str, key: &str, value: &Option<PropValue>) -> Lor
     }
 }
 
-fn mark(text: &LoroText, range: Range<usize>, mark: &Mark) -> LoroResult<()> {
+pub(crate) fn mark(text: &LoroText, range: Range<usize>, mark: &Mark) -> LoroResult<()> {
     let key = mark.kind().key();
     match mark.value() {
         Some(value) => text.mark_utf8(range, key, value),
@@ -37,7 +37,7 @@ fn mark(text: &LoroText, range: Range<usize>, mark: &Mark) -> LoroResult<()> {
 }
 
 /// Mark removal takes character indices; ours are bytes.
-fn unmark(text: &LoroText, range: Range<usize>, key: &str) -> LoroResult<()> {
+pub(crate) fn unmark(text: &LoroText, range: Range<usize>, key: &str) -> LoroResult<()> {
     let chars = |byte: usize| text.convert_pos(byte, PosType::Bytes, PosType::Unicode);
     match (chars(range.start), chars(range.end)) {
         (Some(start), Some(end)) => text.unmark(start..end, key),
@@ -51,7 +51,7 @@ fn unmark(text: &LoroText, range: Range<usize>, key: &str) -> LoroResult<()> {
 
 /// Inserts rich text at `at` and makes its marks exactly `with`'s,
 /// whatever the neighbouring text would have lent it.
-fn insert_rich(text: &LoroText, at: usize, with: &InlineText) -> LoroResult<()> {
+pub(crate) fn insert_rich(text: &LoroText, at: usize, with: &InlineText) -> LoroResult<()> {
     if with.is_empty() {
         return Ok(());
     }
@@ -110,6 +110,7 @@ pub fn apply(
     handles: &mut HashMap<BlockId, Handles>,
     op: &Op,
     kept_text: Option<InlineText>,
+    table: bool,
 ) -> LoroResult<()> {
     let of = |id: &BlockId| handles.get(id).cloned();
     match op {
@@ -126,6 +127,9 @@ pub fn apply(
                 set(&meta, TUNE, key, &Some(value.clone()))?;
             }
             insert_rich(&text, 0, &kept_text.unwrap_or_default())?;
+            if table {
+                crate::tables::write::create(&meta, block.table.as_ref())?;
+            }
             handles.insert(block.id, Handles { node, meta, text });
         }
         Op::RemoveBlock { id } => {
@@ -176,9 +180,11 @@ pub fn apply(
                 unmark(&block.text, range.clone(), kind.key())?;
             }
         }
-        // Refused before they are staged; a table's rows, columns and
-        // cells are not written yet.
-        _ => {}
+        _ => {
+            if let Some(block) = of(&op.target()) {
+                crate::tables::write::apply(&block.meta, op)?;
+            }
+        }
     }
     Ok(())
 }

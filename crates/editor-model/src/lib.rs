@@ -34,7 +34,7 @@ mod value;
 pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
 pub use block_ref::BlockRef;
 pub use checked::VERSION_KEY;
-pub use doc::Document;
+pub use doc::{CellRead, Document, TABLE_KEY, TableRead};
 pub use duplicate::{Duplicate, DuplicateFn};
 pub use error::ModelError;
 pub use ids::{BlockId, ColumnId, IdSource, RowId, SeqIds};
