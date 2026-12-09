@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: selection-wide marks and tunes skip a block from a newer version
+
+- `editor_commands::set_tune` and the mark commands (`toggle_mark`, `toggle_highlight`, `set_link`, `set_color`, and `selection_has` and `selection_value`, which the toolbar reads) leave a block from a newer version out and change the rest of the selection, instead of making a transaction that `Store::apply` refuses whole. `Document::is_newer` (new, in `editor-model`) tells such a block; the check in `Document::apply` uses it. `docs/spec/extension-host.md` (B28) says so.
+- Tests: `editor-blocks/tests/migration.rs`: `ReplaceText`, `AddMark` and `RemoveMark` on a newer block are refused; a mark, color, highlight or tune over it and a paragraph changes only the paragraph.
+
 ## 2026-12-09: the block menu scrolls to the row the keys move to
 
 - Up and Down in the block menu scroll the moved-to row into view when the menu is held shorter than its rows (`EditorView` keeps the menu's scroll; it starts at the top each time the menu opens). The space above the first row and below the last is a row of its own rather than padding, so a row scrolled to an edge is not drawn under it. `block_menu_bounds` stays where the menu is, however far it has scrolled.
