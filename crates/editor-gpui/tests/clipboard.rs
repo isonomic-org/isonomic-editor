@@ -114,3 +114,18 @@ fn paste_as_plain_text_makes_a_paragraph_of_each_line(cx: &mut TestAppContext) {
     keys(cx, "secondary-z");
     assert_eq!(texts(&view, cx), ["start"]);
 }
+
+#[ui::test]
+fn text_pasted_into_a_code_block_goes_in_as_written(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "```\nab\n```\n");
+    keys(cx, "end");
+    cx.write_to_clipboard(ClipboardItem::new_string("**x**\r\n- y".to_owned()));
+    keys(cx, "secondary-v");
+    assert_eq!(texts(&view, cx), ["ab**x**\n- y"], "no Markdown is read");
+    // As plain text too: the lines stay in the block.
+    cx.write_to_clipboard(ClipboardItem::new_string("\none\ntwo".to_owned()));
+    keys(cx, "secondary-shift-v");
+    assert_eq!(texts(&view, cx), ["ab**x**\n- y\none\ntwo"]);
+    keys(cx, "secondary-z");
+    assert_eq!(texts(&view, cx), ["ab**x**\n- y"], "one undo step per paste");
+}

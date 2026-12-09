@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: paste into a code block as written
+
+- Text pasted into a code block goes in as it is written, line breaks included (#151): no Markdown is read, so `**x**` stays `**x**`, and no blocks are made. The same goes for paste as plain text, whose lines used to become paragraphs after the code block. A typed payload copied from the editor is still read first. Line ends are made `\n`; text past the paste limit is refused.
+- `editor-commands` adds `pastes_as_written` (the selection starts in a block that holds plain text) and `paste_as_written`, which the view and the paste fixtures use.
+- New fixture cases `paste/into-a-code-block` and `paste/plain-over-a-range-from-a-code-block`, and a view test in `editor-gpui/tests/clipboard.rs`. `editor-blocks/tests/paste_as_written_limits.rs` checks that a paste past the paste limit is refused and one that would take the block past its text limit changes nothing.
+
 ## 2026-12-09: HTML export: line breaks and link schemes
 
 - HTML export writes a line break inside a block's text as `<br>` (#154): a quote, paragraph, heading or list item on two lines used to show as one line in a browser. Code blocks keep their newlines inside `<pre>`.
