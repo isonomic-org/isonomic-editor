@@ -4,7 +4,7 @@ Newest first.
 
 ## 2026-12-09: Markdown code spans bind before marks
 
-- The inline Markdown reader finds the code spans of a stretch once, the way it reads them (a run of backticks not escaped, to the next run of as many), and a search for the closer of bold, italic, strikethrough, underline or highlight skips over them (#185). So `*a `*` b*` reads as italic around code holding `*`. Link text and addresses are found as before.
+- The inline Markdown reader finds the code spans of a stretch once, the way it reads them (a run of backticks not escaped, to the next run of as many), and a search for the closer of bold, italic, strikethrough, underline or highlight skips over them (#185). So ``*a `*` b*`` reads as italic around code holding `*`. Link text and addresses are found as before.
 - The count of asterisks that decides how a run of three closes bold and italic together skips code spans too.
 - New tests in `editor-blocks/tests/markdown_code_in_marks.rs`, among them a seeded round trip over bold, italic, strikethrough and code laid over text made of asterisks, underscores, backticks, `=` and `~`.
 
