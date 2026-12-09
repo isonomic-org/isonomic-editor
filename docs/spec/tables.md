@@ -28,7 +28,7 @@ pub struct Column { pub id: ColumnId, pub width: Option<f64>, pub align: Option<
 pub enum Align { Left, Center, Right }
 ```
 
-- **IDs.** Row and column IDs come from the same source as block IDs (`IdSource`), so they are unique in the document, stable, and never reused. They are written as 32 hex digits, like a block ID. A row keeps its ID when it moves, and through copy within a document; a pasted table keeps its row and column IDs (they only need to be unique inside their table) and gets a new block ID.
+- **IDs.** A row or column ID is unique in its table, stable, and never reused. Commands draw them from `IdSource`, as they draw block IDs. In canonical JSON and in command arguments they are written as 32 hex digits, like a block ID. A row keeps its ID when it moves, and through copy within a document; a pasted table keeps its row and column IDs (they only need to be unique inside their table) and gets a new block ID.
 - **Cells.** A cell is `InlineText`: text, marks and inline atoms, with the invariants of B4. A line break inside a cell is a character of its text, as in a paragraph. A cell that has no text object and one whose text is empty are the same cell: empty.
 - **Column settings.** `width` is in multiples of the root text size, from 2 to 60, so it follows the text size; absent means the view decides (B38). `align` is how the column's cells are aligned; absent follows the text direction. A stored value that does not fit reads as absent (reading is total, B23).
 - **Headers are properties of the table,** not of a row or a column: `header_row` (`Bool`, default `true`) and `header_column` (`Bool`, default `false`). The header is whichever row is first and whichever column is first, so moving a row to the top makes it the header, as in every text form of a table. They are ordinary properties: `SetProp`, last writer wins.
@@ -36,7 +36,7 @@ pub enum Align { Left, Center, Right }
 - **An empty table** (no rows, or no columns) is a valid document state: concurrent removals can produce it and nothing repairs it. The view draws it as one row that offers to add a row and a column (B38). The commands never make one: removing the last row or the last column removes the table block.
 - **Snapshots.** `Table` sits behind an `Arc` and keeps its cells in shared pieces, as the node table of a document does, so a snapshot after a keystroke in a table of 50,000 filled cells copies one piece. A change in a cell bumps that cell's revision, its row's, the table block's and the block's ancestors'.
 - **Reading other content.** For a table, `Content::text()` is empty and `has_text()` is false: every command that works on a block's own text leaves a table alone, and code that knows nothing of tables treats one as a block without text.
-- **The stable surface.** `Content` and `Selection` each gain a case (B37). `docs/api.md` already says enums may; step 1 marks both `#[non_exhaustive]`. `Position` and `Block` keep their fields. `RowId`, `ColumnId`, `CellKey`, `Table`, `Column` and `Align` are added to the `model` re-exports.
+- **The stable surface.** `Content` and `Selection` each gain a case (B37). `docs/api.md` says enums may, but neither is marked `#[non_exhaustive]` today, and `Selection::Cells` reaches the 64-bit `RowId` and `ColumnId`. Step 0 of B44 marks both enums and widens both IDs, and has to be released before 1.0.0. `Position` and `Block` keep their fields. `RowId`, `ColumnId`, `CellKey`, `Table`, `Column` and `Align` are added to the `model` re-exports.
 
 ## B33. The replicated form, and why it merges
 
@@ -44,14 +44,17 @@ All of this is inside `editor-store`. A table block is a tree node like any bloc
 
 | Key | Object | Holds |
 |---|---|---|
-| `rows` | A movable list | Row IDs, as text |
-| `cols` | A movable list | Column IDs, as text |
-| `cells` | A map | Under the key `<row>:<column>`, a text object |
-| `col:<column>:width`, `col:<column>:align` | Plain values on the block's own map | Column settings, last writer wins per key, like properties (B5) |
+| `rows` | A movable list | Row IDs, each 22 characters (the 16 bytes in URL-safe base 64) |
+| `cols` | A movable list | Column IDs, likewise |
+| `cells` | A map | Under a 44-character key, the row ID then the column ID, a text object |
+| `col:<column>:width`, `col:<column>:align` | Plain values on the block's own map | Column settings, last writer wins per key; the column's ID in its 22 characters. Not properties: they carry no property prefix |
 
-- **Created with the block.** `rows`, `cols` and `cells` are created in the operation that inserts the block, with its first rows, columns and cell texts (rule 12). They stay with the block whatever its type becomes; a block that is not a `table` does not read them.
-- **Cells are created lazily, as mergeable objects.** The first edit of a cell asks the `cells` map for the text object under the cell's key in the form the replication library derives from the map and the key alone, not from the operation that asked. Two replicas that fill the same empty cell at once get the same object, and their text merges as text typed into one paragraph does. This is the one lazy creation rule 12 allows.
+- **Every table object is a mergeable one:** an object the replication library derives from its parent map and its key alone, not from the operation that made it, so two replicas that make it at once make the same object. `rows`, `cols` and `cells` are such children of the block's map, and every cell text is such a child of `cells`, also the cells a `TableDraft` carries (a plain object under a cell key would make the later mergeable request fail).
+- **Created with the block.** The operation that inserts a table makes the three objects with its first rows, columns and cell texts (rule 12). They stay with the block whatever its type becomes; a block that is not a `table` does not read them. A `table` block that has none (its type was set by a damaged update) gets them from the first edit made to it; being mergeable, edits made at once on two replicas land in the same lists.
+- **Cells are created lazily.** The first edit of a cell makes its text. Two replicas that fill the same empty cell at once get the same object, and their text merges as text typed into one paragraph does. This is the one lazy creation rule 12 allows.
+- **Reading a cell** takes the keys of `cells` and, for each, the text object derived from the map and that key; it never reads the object through the entry's value. The write that makes an entry is no part of any undo step (only the text typed is), so undoing the first edit of a cell takes back that text and leaves the entry, and with it whatever another replica typed there meanwhile. An entry that a damaged update removed hides its text until the next edit of that cell makes the entry again, which brings the text back. A cell key that holds anything other than the mergeable text reads as a held-back cell (B35) and takes no edit.
 - **A cell is never taken out.** Clearing a cell deletes its text and keeps the object. Removing a row or a column leaves its cells in the map. A cell key that names a row or column no longer in its list is ignored when the document is read (B36) and is not written to any format.
+- **The cell key's form is fixed here,** before any table is saved: the key is part of every cell's identity in saved bytes, so it is short and of one width. Step 2a measures the saved bytes per cell.
 
 **Why no repair is needed.** Each kind of edit touches exactly one object, and no object's validity depends on another's:
 
@@ -63,6 +66,7 @@ All of this is inside `editor-store`. A table block is a tree node like any bloc
 | The same row moved to two places | A movable list keeps one element per row, so it ends in one of the two places, the same on every replica, and is never doubled |
 | A row moved here, removed there | One outcome, chosen by the list, the same on every replica; either way its cells need no change |
 | The same row removed on both | Removed once |
+| The same row removed on both, and both removals undone | The list holds its ID twice. It counts at its first place (B36). `RemoveRow` and `RemoveColumn` delete every entry with the ID; `MoveRow` and `MoveColumn` move the first and delete the rest, so the next edit of that row leaves one |
 | The same empty cell filled on both | One object; both texts are in it |
 | A width set on both | Last writer wins for that key |
 | A row moved here, a column moved there | Independent lists |
@@ -75,12 +79,12 @@ Rows held as lists of cells would not have these properties: a column inserted w
 
 ## B34. Operations
 
-Today's nine operations (B5) stay. Six are added, two existing ones extend, and nothing else may change a table:
+Today's nine operations (B5) stay. Seven are added, two existing ones extend, and nothing else may change a table:
 
 ```rust
 pub enum Op {
     // ... the nine of today, with these two changes:
-    // InsertBlock: BlockDraft gains `table: Option<TableDraft>`
+    // InsertBlock: BlockDraft gains `table: Option<TableDraft>`, set with `BlockDraft::table(draft)`
     // ReplaceText, AddMark, RemoveMark: gain `cell: Option<CellKey>`; None is the block's own text
 
     InsertRow    { table: BlockId, index: usize, row: RowId },
@@ -89,16 +93,19 @@ pub enum Op {
     InsertColumn { table: BlockId, index: usize, column: Column },
     RemoveColumn { table: BlockId, column: ColumnId },
     MoveColumn   { table: BlockId, column: ColumnId, index: usize },
+    SetColumn    { table: BlockId, column: ColumnId, set: ColumnSetting },
 }
 pub struct TableDraft { pub rows: Vec<RowId>, pub columns: Vec<Column>, pub cells: Vec<(CellKey, InlineText)> }
+pub enum ColumnSetting { Width(Option<f64>), Align(Option<Align>) }   // None clears
 ```
 
-- **Column settings** need no operation of their own: `SetProp { id: table, key: "col:<column>:width" | "col:<column>:align", value }`. The model routes a key of that shape on a table to the column, and the store writes it under the same key. A key that names no column of the table is refused locally.
+- **Column settings** are not properties: they are set only by `SetColumn`, one setting at a time, so a width set here and an alignment set there both hold. They do not count toward the property limits, are not in `props`, and `SetProp` and `set_prop` cannot reach them. A value out of range is refused locally.
+- **`BlockDraft`** has public fields, so its new field breaks struct literals inside this repository; step 1 changes them to `BlockDraft::new` and the builders.
 - **Cell text.** `ReplaceText { id: table, cell: Some(key), range, with }` edits a cell; the store creates the cell's object on the first one. Ranges are UTF-8 bytes on grapheme boundaries of the cell's text. `AddMark` and `RemoveMark` likewise.
 - **What the model refuses,** whole and unchanged, as for any operation: a table that is not there or is not a `table`; a row or column ID that is not in the list (remove, move, cell text), or is already in it (insert); an index past the end; a range off a boundary; anything past a limit (B35); `SetKind` to or from `table` (a table is not turned into anything, and nothing into a table); a `TableDraft` with a repeated ID, a cell that names no row or column of the draft, or on a block that is not a `table`; a local write of the reserved property `$table` (B40).
 - **`Op::target`** is the table block for all of them.
-- **Changes.** A table whose lists, settings or cells changed is in `Changes::changed`. `Changes` gains `cells: Vec<(BlockId, CellKey, Range<usize>)>`, one span per changed cell, as `Changes::text` has one per changed block, and `rows: Vec<BlockId>`, the tables whose row or column list changed (the view lists their rows again, B38).
-- **`Edit`** (B26), the stable builder, gains the same: `insert_row`, `remove_row`, `move_row`, `insert_column`, `remove_column`, `move_column`, `set_column`, `replace_cell_text`, `add_cell_mark`, `remove_cell_mark`, and `insert_table` beside `insert`. `CommandCx`'s source of new IDs gives row and column IDs too.
+- **Changes.** A table whose lists, settings or cells changed is in `Changes::changed`. `Changes` gains `cells: Vec<(BlockId, CellKey, Range<usize>)>`, one span per changed cell, as `Changes::text` has one per changed block, and `rows: Vec<BlockId>`, the tables whose row or column list changed (the view lists their rows again, B38). A consumer of the change feed (B20) that indexes text reads `cells` beside `text`.
+- **`Edit`** (B26), the stable builder, gains the same: `insert_row`, `remove_row`, `move_row`, `insert_column`, `remove_column`, `move_column`, `set_column` (`SetColumn`), `replace_cell_text`, `add_cell_mark`, `remove_cell_mark`, and `insert_table` beside `insert`. `CommandCx`'s source of new IDs gives row and column IDs too.
 
 ## B35. Limits
 
@@ -113,15 +120,18 @@ These join B19 and are enforced in the ways it gives. Nothing here panics.
 | Text per cell | 64 KiB |
 | Marks per cell | 1,000 |
 | Nesting of an atom attribute value inside a cell | 32 levels |
+| Cell objects a table's replica holds, empty and orphaned ones included | 200,000 |
 
-A table of 10,000 by 200 may exist; it may not be full. The cell limits are what bounds the cost of opening a document, as the block limit does for blocks: every filled cell is a text object.
+A table of 10,000 by 200 may exist; it may not be full: 10,000 rows of five filled columns reach the table's cell limit. The cell limits are what bounds the cost of opening a document, as the block limit does for blocks: every filled cell is a text object. **The cell limits are provisional.** The budgets they must meet are: a cold open of one table with 50,000 filled cells to its first frame in 150 ms, as for 10,000 blocks, and a document with 200,000 filled cells in 1 s behind a skeleton, as for 50,000 blocks (B16). Step 2b measures both, and the limits come down before tables ship if they are not met.
 
-- **Edits made here.** An operation that would take a table or a cell past a limit is refused whole: a row past 10,000, a column past 200, the first text in a cell when the table or the document is at its cell limit, text or marks past the cell's limits.
+- **Edits made here.** An operation that would take a table or a cell past a limit is refused whole: a row past 10,000, a column past 200, the first text in a cell when the table or the document is at its cell limit, a cell's first edit when the table's replica holds 200,000 cell objects, text or marks past the cell's limits. Cells of removed rows and columns keep counting toward that last limit; a duplicate of the table copies only the cells in it and starts again.
 - **Paste.** A paste that would pass a limit is refused whole, as a paste past the block limit is.
-- **Import.** Canonical JSON: rows, columns and cells past a limit are left out, in the order below, and the rest of the table is kept. Markdown and plain text: a cell's text is cut to the limit on a grapheme boundary; a pipe table with too many rows or columns is read as a code block that holds its lines, so nothing is dropped (B40).
+- **Import.** Canonical JSON: rows, columns and cells past a limit are left out, in the order below, and the rest of the table is kept. Markdown and plain text: a cell's text is cut to the limit on a grapheme boundary; a pipe table with too many rows or columns, or whose cells would take the table or the document past a cell limit, is read as code blocks that hold its lines, so nothing is dropped (B40).
 - **Load and remote update.** The document is always what a fresh load of the same bytes gives, so what is left out is decided by order alone:
   - Rows after the 10,000th in list order, and columns after the 200th, are left out of the document with their cells. They stay in the replica and come in as soon as an edit, here or elsewhere, makes room.
   - Cells count in document order, then row order, then column order. A filled cell past either cell limit is *held back*: it reads as empty, `Table::held_back` says so, and the view marks it. Its text stays in the replica. No edit of a held-back cell is accepted, since its offsets would not be the replica's. It comes in when room is made.
+  - The store keeps a count of filled cells per table and for the document as it reads and re-reads, and works out anew which cells are held back only when a count crosses a limit, either way. A cell cleared in one table can so release a held-back cell in a later one.
+  - A table whose replica holds more than 200,000 cell objects is left out of the document, as a block past the ceiling is (B19), and stays in the replica.
   - A cell whose text or marks another replica took past the cell's limits is held exactly as the replica holds it and flagged; it can be changed in place, cut down or cleared, not grown. Past four times a limit it is held back.
   - An atom attribute nested too deep is left out alone, as in B19.
   - A list entry that is not an ID, or an ID that is already earlier in the list, is passed over (B36).
@@ -133,9 +143,9 @@ A table of 10,000 by 200 may exist; it may not be full. The cell limits are what
 
 **Read rules** decide what the document shows of what the replica holds. They are pure functions of the replica's state, the same on every replica, used alike by `refresh`, the canonical JSON reader and the typed clipboard payload:
 
-1. An entry of `rows` or `cols` that is not 32 hex digits is passed over. An ID that appears again later in the same list counts only at its first place.
+1. An entry of `rows` or `cols` that is not an ID in its written form is passed over. An ID that appears again later in the same list counts only at its first place.
 2. A cell key that does not name a present row and a present column is ignored. So is a column setting for a column that is not there.
 3. A setting that does not fit (a width that is not a number from 2 to 60, an unknown alignment) reads as absent. `header_row` and `header_column` read as any property does (B23).
 4. A cell's text is read as any block's text is; an empty text is no cell.
-5. A block of type `table` without the lists (its type was set by a damaged or hostile update) reads as an empty table. A block of another type ignores table objects it carries.
+5. A block of type `table` without the lists (its type was set by a damaged or hostile update) reads as an empty table, and is edited like one (B33). A block of another type ignores table objects it carries.
 6. A `table` block that carries the property `$table` in the replica reads as an unknown block (B42).
