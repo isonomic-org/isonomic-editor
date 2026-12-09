@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: anchors always resolve to a grapheme boundary
+
+- `Store::resolve` moves an anchor back to the start of its grapheme when an edit joined the text around it into one, for instance a remote edit that removes the letter between another letter and its accent (#167). Before, the anchor kept pointing between the letter and the accent. This holds for the position an anchor reaches by following its text through a split too.
+- `Store::decode_anchor` does the same for a position marker that now falls inside a grapheme of the receiver's text, instead of giving `None`. Without a marker, an offset off a grapheme boundary is still refused. The specification (B5) says so.
+- New tests in `editor-store/tests/anchor_graphemes.rs`: combining marks, joined emoji, flags and variation selectors for held and decoded anchors, and a seeded run of random edits on two replicas around anchors in which every resolved anchor is on a grapheme boundary.
+
 ## 2026-12-09: Markdown and plain-text import under the caller's limits
 
 - `editor-formats` adds `from_markdown_with_limits` and `from_plain_text_with_limits` (BUG-18). They take `Limits` as `from_json` does: input longer than `paste_bytes` is refused with `FormatError::TooLarge`, the document is built and held to those limits, and the result, `Imported`, names the blocks whose text was cut to the text limit. `from_markdown` and `from_plain_text` are unchanged and keep the default limits.
