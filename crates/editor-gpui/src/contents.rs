@@ -102,7 +102,7 @@ impl EditorState {
     /// Puts the caret at the start of a block and opens every toggle
     /// it is in, so the view draws it and brings it into view.
     pub fn go_to_block(&mut self, id: BlockId, cx: &mut ui::Context<Self>) {
-        if !self.snapshot().get(id).is_some_and(|block| block.content.has_text()) {
+        if !self.snapshot().edits_text(id) {
             return;
         }
         let doc = self.snapshot();

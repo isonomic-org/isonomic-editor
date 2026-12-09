@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 3: the unknown block
+
+- A block whose type the document's registry does not know is kept whole, as before (ID, type, properties, tunes, text with its marks and atoms, children; normalization leaves it alone and it takes any child), and is now drawn as the *unknown block*: one row that names its type in muted text, with the first line of its text when it has any (`editor-gpui/src/unknown.rs`). Its children are drawn under it as usual and stay editable. Until now it was drawn, and edited, as text.
+- It behaves as a block without text: the caret steps over it, a press on its row selects it as a block, a text selection that crosses it takes it whole (copy carries it with its text). It moves, drags, copies, pastes, duplicates and deletes as a block; Delete at the end of the block before it removes it and keeps what is nested in it. It is not typed into, turned into another type (its block menu has no turn-into rows), or matched by find and replace.
+- `Registry::edits_text`, `Document::edits_text` and `Document::editable` (the content as the editor works with it: no text for an unknown type) are the one check. The commands read a block's content through it, so every text command (typing, deleting, splitting, marks, links, colors, paste, input rules, the insert menu, select-all, find and replace, `Command::ReplaceText`) refuses inside an unknown block; `convert_block` leaves it as it is. `Registry::content` is unchanged: an unknown type is still stored as rich text, so nothing of its text is reshaped or dropped.
+- Normalization now counts an unknown block like a divider at the end of a document: a paragraph follows it, so there is a place to type after it (`editor-commands/tests/normalize.rs` updated).
+- Tests: `editor-blocks/tests/unknown_block.rs` (commands refuse, find, convert, copy, duplicate, paste, round trips, normalization), `editor-gpui/tests/unknown_block.rs` (row, press, typing, caret, find, copy and paste), and the end-to-end scenario `an_unknown_block_is_a_block_without_text` (94 in all); `unknown_types_are_kept` now expects the row and the block selection.
+
 ## 2026-12-09: extension API, step 4 (second half): extensions in the embed crate
 
 - `isonomic-editor` has an `extend-preview` feature. With it, `extend::Extensions` holds an app's block specs, checked once by `ExtensionsBuilder::build` (`RegisterError` names the first fault), and `Options::extensions` gives them to an editor: `Editor::new`, `from_markdown` and `open` make it with the standard set and the app's types, and `Editor::load` keeps them. `extend` re-exports what a spec is written with (`BlockSpec`, `BlockSchema`, `PropDef`, `PropRule`, `MenuEntry`, `BlockRef` and the rest). Without the feature nothing changes.

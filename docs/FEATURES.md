@@ -15,7 +15,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 3 | Child policies (none, any, a fixed set) | done | |
 | 4 | Inline text with mark runs and its invariants | done | |
 | 5 | Inline atoms (one placeholder character with attributes) | partial | In the model and every format; no atom is drawn or inserted from the view |
-| 6 | Unknown block types kept intact | done | Drawn as text, not yet as a generic placeholder block |
+| 6 | Unknown block types kept intact | done | Drawn as the unknown block: one row naming the type, with the first line of its text; selected, moved, copied and deleted as a block, never typed into, converted or searched; its children stay editable |
 | 7 | Prop schema with defaults | done | |
 | 8 | Prop migration by schema version | missing | Schemas carry a version; no migration runs |
 | 9 | Tunes on every block | partial | Stored and serialized; `background` (`editor_blocks::BACKGROUND_TUNE`) colors a block's row in one of six theme colors, set by `editor_commands::set_tune`. Text alignment waits on the component library's text element |

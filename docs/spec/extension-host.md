@@ -154,7 +154,7 @@ Small pull requests, in order; each has its tests and leaves the editor working.
 |---|---|---|
 | 1 | Name rule; `Registry::register` returns a result; `PropRule`; total reads (`BlockRef::prop`) | Unit tests: names, duplicates, defaults that do not fit, reads of bad values |
 | 2 | Checked writes in `Store::apply`; `$version`; migration on read; upgrade on the first edit | Property test: replicas on three app versions, upgrading the same block concurrently, converge and never panic; a refused write changes nothing |
-| 3 | The unknown block: its row, block-only selection, no typing, no conversion; `Registry::content` and every text command check `is_known`; a changelog line, since 1.0 apps see unknown types change | View tests and an end-to-end scenario; `docs/FEATURES.md` row 6 |
+| 3 | The unknown block: its row, block-only selection, no typing, no conversion; every text command checks `is_known` (`Registry::edits_text`), while `Registry::content` keeps saying how its text is stored; a changelog line, since 1.0 apps see unknown types change | View tests and an end-to-end scenario; `docs/FEATURES.md` row 6 |
 | 4 | `Extensions`, `Options::extensions`; the registry, insert menu and turn-into rows come from the set instead of the standard set alone | A custom type inserted from the menu, saved, reopened with and without registration |
 | 5 | `BlockView`, `BlockCx`, `BlockHandle` for blocks without text; the guard; suspension | A view that panics and one that is slow (fixed clock) fall back; an example block in `examples/embed` |
 | 6 | The text slot for `Inline` and `Plain`; `enter`; `hint`; `frame` | Typing, input method, marks, undo and paste inside a custom text block |

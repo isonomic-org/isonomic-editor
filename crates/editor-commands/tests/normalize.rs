@@ -131,7 +131,9 @@ fn a_valid_document_needs_nothing_and_takes_no_id() {
 
 #[test]
 fn a_document_ending_without_text_gains_a_paragraph_once() {
-    for kind in [kinds::DIVIDER, LIST] {
+    // A block of an unknown type keeps its text, but it is not text
+    // the editor edits, so a paragraph follows it too.
+    for kind in [kinds::DIVIDER, LIST, UNKNOWN] {
         let mut case = Case::new();
         case.add(None, kinds::PARAGRAPH);
         case.add(None, kind);
@@ -143,8 +145,8 @@ fn a_document_ending_without_text_gains_a_paragraph_once() {
 }
 
 #[test]
-fn plain_text_and_unknown_blocks_may_end_a_document() {
-    for kind in [kinds::CODE, kinds::HEADING, ITEM, UNKNOWN] {
+fn plain_text_and_rich_text_blocks_may_end_a_document() {
+    for kind in [kinds::CODE, kinds::HEADING, ITEM] {
         let mut case = Case::new();
         case.add(None, kinds::DIVIDER);
         case.add(None, kind);
