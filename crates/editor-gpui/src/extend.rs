@@ -210,9 +210,9 @@ impl<'a> BlockCx<'a> {
         self.text.borrow_mut().take()
     }
 
-    /// The editor's host (B29), so a block can keep a file the way the
-    /// standard blocks do. Its calls are guarded and their faults
-    /// recorded by this editor.
+    /// The editor's host (B29), as an opaque handle: whether the app
+    /// gave one. A block that needs files or links keeps its own clone
+    /// of the app's `Host`.
     pub fn host(&self) -> Option<&'a crate::host::Hosted> {
         self.host
     }
