@@ -153,6 +153,9 @@ fn converge(seed: u64, replicas: usize, rounds: usize) {
         act(&mut stores[who], &mut rng);
         let found = table_problems(&stores[who].snapshot());
         assert!(found.is_empty(), "seed {seed} round {round}: {found:#?}");
+        let fresh = Store::open(registry(), 90, &stores[who].export_snapshot().unwrap()).unwrap();
+        let (ours, theirs) = (fingerprint(&stores[who].snapshot()), fingerprint(&fresh.snapshot()));
+        assert_eq!(ours, theirs, "seed {seed} round {round}: replica {who} reopened");
         if rng.chance(15) {
             exchange(&mut stores, &mut rng);
         }

@@ -210,7 +210,10 @@ pub fn apply(meta: &LoroMap, op: &Op) -> LoroResult<()> {
             insert(&columns_list(meta)?, *index, column.id.0)?;
             // A setting left from before is replaced as a whole.
             for which in ["width", "align"] {
-                meta.delete(&setting_key(column.id, which))?;
+                let key = setting_key(column.id, which);
+                if meta.get(&key).is_some() {
+                    meta.delete(&key)?;
+                }
             }
             set_column(meta, column)
         }

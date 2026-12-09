@@ -1649,7 +1649,7 @@ dependencies = [
 [[package]]
 name = "editor-model"
 version = "1.0.0-rc.1"
-source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.1#dd3137d3ea5be7faf0b08887d62e28492a6ee879"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=dd3137d3ea5be7faf0b08887d62e28492a6ee879#dd3137d3ea5be7faf0b08887d62e28492a6ee879"
 dependencies = [
  "serde",
  "unicode-segmentation",
@@ -1680,7 +1680,7 @@ dependencies = [
 [[package]]
 name = "editor-store"
 version = "1.0.0-rc.1"
-source = "git+https://github.com/isonomic-org/isonomic-editor?tag=v1.0.0-rc.1#dd3137d3ea5be7faf0b08887d62e28492a6ee879"
+source = "git+https://github.com/isonomic-org/isonomic-editor?rev=dd3137d3ea5be7faf0b08887d62e28492a6ee879#dd3137d3ea5be7faf0b08887d62e28492a6ee879"
 dependencies = [
  "editor-model 1.0.0-rc.1",
  "loro",

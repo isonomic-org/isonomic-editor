@@ -7,7 +7,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use crate::table::Cell;
+use crate::table::{Cell, walked};
 use crate::{BlockId, CellKey, Column, Content, Document, InlineText, ModelError, RowId, Table};
 
 /// The reserved property of a table in canonical JSON (B40). A table
@@ -49,37 +49,41 @@ impl Table {
     /// Applies what a store read; whether anything differs. A cell
     /// whose text is unchanged keeps its revision.
     fn take(&mut self, read: TableRead, rev: u64) -> bool {
-        let before = self.clone();
-        let (rows, columns) = if read.whole {
-            (read.rows.unwrap_or_default(), read.columns.unwrap_or_default())
-        } else {
-            let rows = read.rows.unwrap_or_else(|| self.rows.to_vec());
-            (rows, read.columns.unwrap_or_else(|| self.columns.to_vec()))
-        };
-        self.take_lists(rows, columns, rev);
+        let mut changed = false;
         if read.whole {
+            let rows = read.rows.unwrap_or_default();
+            changed |= self.take_lists(rows, read.columns.unwrap_or_default(), rev);
             // What was held and is not listed now is an empty cell.
             let listed: HashSet<CellKey> = read.cells.iter().map(|(key, _)| *key).collect();
             let mut gone: Vec<CellKey> = self.cells.iter().map(|(key, _)| *key).collect();
             gone.extend(self.held.iter().copied());
+            walked(gone.len());
             for key in gone.into_iter().filter(|key| !listed.contains(key)) {
-                self.set_cell(key, CellRead::Text(InlineText::new()), rev);
+                changed |= self.set_cell(key, CellRead::Text(InlineText::new()), rev);
             }
+        } else if read.rows.is_some() || read.columns.is_some() {
+            // The lists are copied only when they were read again.
+            let rows = read.rows.unwrap_or_else(|| self.rows.to_vec());
+            let columns = read.columns.unwrap_or_else(|| self.columns.to_vec());
+            changed |= self.take_lists(rows, columns, rev);
         }
         for (key, cell) in read.cells {
             if self.has_cell(key) {
-                self.set_cell(key, cell, rev);
+                changed |= self.set_cell(key, cell, rev);
             }
         }
-        *self != before
+        changed
     }
 
     /// Takes new lists and leaves out the cells of rows and columns no
-    /// longer listed.
-    fn take_lists(&mut self, rows: Vec<RowId>, columns: Vec<Column>, rev: u64) {
+    /// longer listed; whether either list differed.
+    fn take_lists(&mut self, rows: Vec<RowId>, columns: Vec<Column>, rev: u64) -> bool {
+        walked(rows.len() + columns.len());
         let rows = first_places(rows, |row| *row);
         let columns = first_places(columns, |column| column.id);
+        let mut changed = false;
         if *self.rows != rows {
+            changed = true;
             let kept: HashSet<RowId> = rows.iter().copied().collect();
             let gone: Vec<RowId> =
                 self.rows.iter().copied().filter(|row| !kept.contains(row)).collect();
@@ -94,6 +98,7 @@ impl Table {
             self.rows = Arc::new(rows);
         }
         if *self.columns != columns {
+            changed = true;
             let kept: HashSet<_> = columns.iter().map(|column| column.id).collect();
             let gone = self.columns.iter().map(|column| column.id).filter(|id| !kept.contains(id));
             for id in gone.collect::<Vec<_>>() {
@@ -101,11 +106,14 @@ impl Table {
             }
             self.columns = Arc::new(columns);
         }
+        changed
     }
 
-    /// Sets one cell of a listed row and column as read.
-    fn set_cell(&mut self, key: CellKey, read: CellRead, rev: u64) {
+    /// Sets one cell of a listed row and column as read; whether it
+    /// differed.
+    fn set_cell(&mut self, key: CellKey, read: CellRead, rev: u64) -> bool {
         let held = matches!(read, CellRead::Held);
+        let mut changed = false;
         if held != self.held_back(key) {
             let set = Arc::make_mut(&mut self.held);
             if held {
@@ -114,13 +122,14 @@ impl Table {
                 set.remove(&key)
             };
             self.row_revs.insert(key.row, rev);
+            changed = true;
         }
         let text = match read {
             CellRead::Text(text) => text,
             CellRead::Held => InlineText::new(),
         };
         if self.cell(key).map_or(text.is_empty(), |old| *old == text) {
-            return;
+            return changed;
         }
         if text.is_empty() {
             self.cells.remove(&key);
@@ -128,6 +137,7 @@ impl Table {
             self.cells.insert(key, Arc::new(Cell { text, rev }));
         }
         self.row_revs.insert(key.row, rev);
+        true
     }
 }
 

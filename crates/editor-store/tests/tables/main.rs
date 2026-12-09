@@ -5,6 +5,7 @@
 //! part, merged, undone, and kept when the replica holds what a table
 //! does not read.
 
+mod costs;
 mod edits;
 mod merges;
 mod raw;

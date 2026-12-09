@@ -3,6 +3,8 @@
 
 mod apply;
 mod entries;
+#[cfg(test)]
+mod entry_tests;
 mod refresh;
 mod repair;
 mod spans;

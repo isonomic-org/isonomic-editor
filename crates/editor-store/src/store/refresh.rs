@@ -190,12 +190,14 @@ impl Store {
             (None, _) => tables::read::whole(&handles.meta),
         };
         let keys: Vec<CellKey> = read.cells.iter().map(|(key, _)| *key).collect();
+        let lists_read = read.rows.is_some() || read.columns.is_some();
         if read.whole {
             self.all_cells = true;
         }
         let changed = self.snapshot.refresh_table(id, read).ok()?;
         let after = self.snapshot.get(id).and_then(|block| block.content.table());
-        let lists = after.is_some_and(|t| t.rows() != now.rows() || t.columns() != now.columns());
+        let lists = lists_read
+            && after.is_some_and(|t| t.rows() != now.rows() || t.columns() != now.columns());
         self.touched.extend(keys.into_iter().map(|key| (id, key)));
         Some((changed, lists))
     }

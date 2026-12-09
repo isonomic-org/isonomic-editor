@@ -52,7 +52,8 @@ pub use schema::{
     RegisterError, Registry, has_type,
 };
 pub use table::{
-    Align, COLUMN_WIDTHS, CellKey, Column, ColumnSetting, Table, TableDraft, width_fits,
+    Align, COLUMN_WIDTHS, CellKey, Column, ColumnSetting, Table, TableDraft, table_steps,
+    width_fits,
 };
 pub use tunes::{MOST_TUNES, TuneChoice, TuneDef, TunePolicy};
 pub use value::{PropValue, Props, props_size};

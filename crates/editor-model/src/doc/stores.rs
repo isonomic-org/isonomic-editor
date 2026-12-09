@@ -108,7 +108,13 @@ impl Document {
         let dropped = trim_props(&mut props, limit) | trim_props(&mut tunes, limit) | deep_text;
         let flag = dropped != self.dropped(id);
         let same = old.kind == kind && old.props == props && old.tunes == tunes;
-        if same && old.content == content && !flag {
+        // A table kept as it was is the same table: comparing would
+        // walk every cell.
+        let kept = match (&old.content, &content) {
+            (Content::Table(old), Content::Table(new)) => Arc::ptr_eq(old, new),
+            (old, new) => old == new,
+        };
+        if same && kept && !flag {
             return Ok(false);
         }
         self.set_dropped(id, dropped);
