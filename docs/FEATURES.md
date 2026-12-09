@@ -70,7 +70,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 48 | Callout | partial | An `icon` prop, a muted background and the icon before the text; tested in headless windows, not yet checked on macOS. The icon cannot be changed from the view, and children are drawn under it, outside its background |
 | 49 | Toggle and toggle heading, collapsing their children | partial | One type with a `level` (0 a toggle list, 1 to 3 a toggle heading). The triangle and Command-Enter collapse it; the caret steps over hidden rows and selecting inside opens it. Collapsing is the view's and is not saved. Tested in headless windows, not yet checked on macOS |
 | 50 | Table | missing | |
-| 51 | Image, file, bookmark | missing | Need `Host` |
+| 51 | Image, file, bookmark | partial | Image and file blocks through the app's `Host`: chosen from the insert menu, kept by `store` with progress, Retry and Remove on failure, drawn from `image`, a file opened by `open_file`. No bookmark yet |
 | 52 | Columns | missing | |
 | 53 | Equation (block and inline) | missing | |
 | 54 | Mention, date, page link | missing | Inline nodes can now be built (R3 met) |

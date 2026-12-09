@@ -37,6 +37,9 @@ pub enum EditorEvent {
     /// An app's view of a block type faulted in a way it had not yet
     /// (B27). Sent once per type and kind of fault.
     Faulted(crate::guard::Fault),
+    /// The insert menu made an empty image or file block, for the view
+    /// to ask its host to fill (B29).
+    Choose { block: BlockId, what: crate::host::Pick },
 }
 
 /// One document being edited: its store, its selection and the marks
@@ -71,6 +74,8 @@ pub struct EditorState {
     pub(crate) group: Option<(BlockId, String, u64)>,
     /// Whether the view is as tall as its text; see [`EditorState::grows`].
     pub(crate) grows: bool,
+    /// Whether the view has a host to take images and files (B29).
+    pub(crate) takes_files: bool,
     /// The code block whose list of languages is open.
     pub(crate) language_picker: Option<BlockId>,
     /// Blocks picked up by a handle, while its button is held.
@@ -150,6 +155,7 @@ impl EditorState {
             block_range: None,
             preset: Preset::Document,
             grows: false,
+            takes_files: false,
             language_picker: None,
             block_drag: None,
             shape_at: 0,

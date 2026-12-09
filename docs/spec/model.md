@@ -54,7 +54,7 @@ A peer identity is one (device, process, actor). The window and the engine excha
 
 ## B6. Extension API
 
-This section is the outline. The design to build from is B23 to B31 ([part 1](extension.md), [part 2](extension-host.md)); where the sketches below differ from it, that design holds.
+This section is the outline. The design to build from is B23 to B31 ([part 1](extension.md), [part 2](extension-host.md), [part 3](extension-plan.md)); where the sketches below differ from it, that design holds.
 
 **Five extension points.**
 

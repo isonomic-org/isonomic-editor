@@ -89,6 +89,9 @@ pub enum FaultKind {
     /// The type's blocks are drawn as unknown blocks, or, for a type
     /// with text, as their text alone, until it is resumed.
     Suspended,
+    /// A call to the host, or the future it gave, panicked; it counted
+    /// as a denial. The fault's `kind` is empty: it is no block type's.
+    Host,
 }
 
 /// One kind of fault of one type, and how often it happened.
@@ -210,6 +213,11 @@ impl Guard {
         if record.panics >= STRIKES_TO_SUSPEND {
             self.suspend(&block.kind);
         }
+    }
+
+    /// A call to the host panicked.
+    pub(crate) fn host_panicked(&mut self) {
+        self.record(&BlockKind::new(""), FaultKind::Host);
     }
 
     /// A call for a block of `kind` returned after `took`.

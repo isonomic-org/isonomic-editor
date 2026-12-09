@@ -4,21 +4,25 @@
 //! The host (B29): what an editor asks the app for when it needs the
 //! outside. The editor never opens an address, reads a path or fetches
 //! anything itself; every method has a default that denies, so an app
-//! writes only what it has to offer. So far only links go through the
-//! host; the other methods are not called yet.
+//! writes only what it has to offer. Links, images and files go
+//! through it; mentions and link previews are not asked for yet.
 
+use std::cell::RefCell;
 use std::fmt;
 use std::future::Future;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
 use std::pin::Pin;
-use std::rc::Rc;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::rc::{Rc, Weak};
+use std::task::Poll;
 
-use ui::{App, Entity};
+use ui::{App, AsyncApp, Entity, WeakEntity};
 
-use crate::state::EditorState;
+use crate::guard::Guard;
+pub use crate::host_types::{
+    HostError, ImageLoad, Incoming, LinkPreview, MentionHit, Pick, Progress, Source, Stored,
+};
+use crate::state::{EditorEvent, EditorState};
+use crate::view::EditorView;
 
 /// Work a host does for a call, polled by the editor on the main
 /// thread. Dropping it cancels the work.
@@ -35,26 +39,35 @@ pub fn none<T: Default + 'static>() -> HostFuture<T> {
 }
 
 /// What an app offers the editor. Calls come on the main thread and
-/// return at once. A call that panics counts as a denial: the editor
-/// catches it and goes on.
+/// return at once; those that act at once get the app context. A call
+/// that panics, or a future that panics when polled, counts as a
+/// denial: the editor catches it, records a fault and goes on.
 pub trait Host: 'static {
-    /// The image a reference names.
+    /// The image a reference names. Asked once per reference while the
+    /// editor lives, while the image is drawn.
     fn image(&self, _reference: &str) -> ImageLoad {
         ImageLoad::Denied
     }
 
-    /// Keeps a file or image that came in, for a reference to it.
-    fn store(&self, _file: Incoming, _progress: Progress) -> HostFuture<Result<Stored, HostError>> {
+    /// Keeps a file or image that came in, for a reference to it, and
+    /// tells how far it has come through `progress`.
+    fn store(
+        &self,
+        _file: Incoming,
+        _progress: Progress,
+        _cx: &mut App,
+    ) -> HostFuture<Result<Stored, HostError>> {
         deny()
     }
 
-    /// Lets the person choose files or images.
-    fn pick(&self, _what: Pick) -> HostFuture<Vec<Incoming>> {
+    /// Lets the person choose images or files.
+    fn pick(&self, _what: Pick, _cx: &mut App) -> HostFuture<Vec<Incoming>> {
         none()
     }
 
-    /// Opens a stored file. `true` when the host opened it.
-    fn open_file(&self, _file: &Stored) -> bool {
+    /// Opens a stored file, for a click on a file block. `true` when
+    /// the host opened it.
+    fn open_file(&self, _file: &Stored, _cx: &mut App) -> bool {
         false
     }
 
@@ -62,7 +75,7 @@ pub trait Host: 'static {
     /// editor's list of schemes (`https`, `http`, `mailto`). `true`
     /// when the host opened it. Links to blocks of the document never
     /// come here; the editor follows them itself.
-    fn open_link(&self, _url: &str) -> bool {
+    fn open_link(&self, _url: &str, _cx: &mut App) -> bool {
         false
     }
 
@@ -82,198 +95,75 @@ pub trait Host: 'static {
     }
 
     /// Opens what a mention names. `true` when the host opened it.
-    fn open_mention(&self, _kind: &str, _id: &str) -> bool {
+    fn open_mention(&self, _kind: &str, _id: &str, _cx: &mut App) -> bool {
         false
     }
 }
 
-/// The answer to [`Host::image`].
-#[non_exhaustive]
-pub enum ImageLoad {
-    Ready(ui::ImageSource),
-    Pending(HostFuture<Option<ui::ImageSource>>),
-    /// The reference is not one the host will show: a placeholder.
-    Denied,
+/// An app's host, and the guard each call runs behind: a panic in a
+/// call or in polling its future counts as a denial. Cheap to clone;
+/// one made with [`Hosted::new`] is shared by every editor given it,
+/// and each editor records the faults of its own calls.
+#[derive(Clone)]
+pub struct Hosted {
+    host: Rc<dyn Host>,
+    editor: Option<Editor>,
 }
 
-/// Why a host did not do what it was asked.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum HostError {
-    /// The host does not offer it.
-    Denied,
-    /// It tried and failed, for the reason given.
-    Failed(String),
+/// The editor a host's calls are made for, which records their faults.
+#[derive(Clone)]
+struct Editor {
+    guard: Weak<RefCell<Guard>>,
+    view: WeakEntity<EditorView>,
+    cx: AsyncApp,
 }
 
-impl fmt::Display for HostError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Denied => f.write_str("denied by the host"),
-            Self::Failed(why) => write!(f, "the host failed: {why}"),
+/// A host's future behind the guard: polling it and dropping it are
+/// both caught, and a panic in either is recorded as a fault.
+struct Guarded<T> {
+    future: Option<HostFuture<T>>,
+    fallback: fn() -> T,
+    host: Hosted,
+}
+
+impl<T> Guarded<T> {
+    /// Lets the future go, catching a panic in its drop.
+    fn let_go(&mut self) -> bool {
+        let dropped = self.future.take();
+        catch_unwind(AssertUnwindSafe(move || drop(dropped))).is_ok()
+    }
+}
+
+impl<T> Future for Guarded<T> {
+    type Output = T;
+
+    fn poll(mut self: Pin<&mut Self>, task: &mut std::task::Context<'_>) -> Poll<T> {
+        let Some(running) = self.future.as_mut() else { return Poll::Ready((self.fallback)()) };
+        match catch_unwind(AssertUnwindSafe(|| running.as_mut().poll(task))) {
+            Ok(Poll::Ready(value)) => {
+                // Done: dropped here, where a panic is still caught.
+                if !self.let_go() {
+                    self.host.fault();
+                }
+                Poll::Ready(value)
+            }
+            Ok(Poll::Pending) => Poll::Pending,
+            Err(_) => {
+                self.let_go();
+                self.host.fault();
+                Poll::Ready((self.fallback)())
+            }
         }
     }
 }
 
-impl std::error::Error for HostError {}
-
-/// What to choose in [`Host::pick`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Pick {
-    Image,
-    File,
-}
-
-/// Where the content of an [`Incoming`] file is. The editor never
-/// reads a path.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Source {
-    /// The bytes the clipboard gave.
-    Bytes(Arc<[u8]>),
-    /// The path the platform gave.
-    Path(PathBuf),
-}
-
-/// A file or image that came in by paste, drop or [`Host::pick`].
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct Incoming {
-    pub name: String,
-    pub mime: String,
-    pub source: Source,
-}
-
-impl Incoming {
-    pub fn new(name: impl Into<String>, mime: impl Into<String>, source: Source) -> Self {
-        Self { name: name.into(), mime: mime.into(), source }
+impl<T> Drop for Guarded<T> {
+    fn drop(&mut self) {
+        if self.future.is_some() && !self.let_go() {
+            self.host.fault();
+        }
     }
 }
-
-/// A file the host kept: the reference only the host can read, and
-/// the facts a block shows without asking again.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct Stored {
-    pub reference: String,
-    pub name: String,
-    pub mime: String,
-    pub bytes: u64,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
-}
-
-impl Stored {
-    pub fn new(
-        reference: impl Into<String>,
-        name: impl Into<String>,
-        mime: impl Into<String>,
-    ) -> Self {
-        let (reference, name, mime) = (reference.into(), name.into(), mime.into());
-        Self { reference, name, mime, bytes: 0, width: None, height: None }
-    }
-
-    pub fn bytes(mut self, bytes: u64) -> Self {
-        self.bytes = bytes;
-        self
-    }
-
-    /// An image's size in pixels.
-    pub fn size(mut self, width: u32, height: u32) -> Self {
-        (self.width, self.height) = (Some(width), Some(height));
-        self
-    }
-}
-
-/// How far a [`Host::store`] has come, from 0 to 1. Cheap to clone;
-/// the host may set it from any thread.
-#[derive(Clone, Debug, Default)]
-pub struct Progress(Arc<AtomicU32>);
-
-impl Progress {
-    /// Sets the progress, held to 0..=1; a value that is not a number
-    /// is taken as 0.
-    pub fn set(&self, done: f32) {
-        let done = if done.is_nan() { 0.0 } else { done.clamp(0.0, 1.0) };
-        self.0.store(done.to_bits(), Ordering::Relaxed);
-    }
-
-    pub fn get(&self) -> f32 {
-        f32::from_bits(self.0.load(Ordering::Relaxed))
-    }
-}
-
-/// What an address points at, from [`Host::preview_link`].
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct LinkPreview {
-    pub title: Option<String>,
-    pub description: Option<String>,
-    pub site: Option<String>,
-    /// A reference to an image, as [`Stored::reference`].
-    pub image: Option<String>,
-}
-
-impl LinkPreview {
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    pub fn title(mut self, title: impl Into<String>) -> Self {
-        self.title = Some(title.into());
-        self
-    }
-
-    pub fn description(mut self, description: impl Into<String>) -> Self {
-        self.description = Some(description.into());
-        self
-    }
-
-    pub fn site(mut self, site: impl Into<String>) -> Self {
-        self.site = Some(site.into());
-        self
-    }
-
-    pub fn image(mut self, reference: impl Into<String>) -> Self {
-        self.image = Some(reference.into());
-        self
-    }
-}
-
-/// One mention the host knows.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct MentionHit {
-    pub kind: String,
-    pub id: String,
-    pub label: String,
-    pub detail: Option<String>,
-    /// The name of an icon of the component library.
-    pub icon: Option<String>,
-}
-
-impl MentionHit {
-    pub fn new(kind: impl Into<String>, id: impl Into<String>, label: impl Into<String>) -> Self {
-        let (kind, id, label) = (kind.into(), id.into(), label.into());
-        Self { kind, id, label, detail: None, icon: None }
-    }
-
-    pub fn detail(mut self, detail: impl Into<String>) -> Self {
-        self.detail = Some(detail.into());
-        self
-    }
-
-    pub fn icon(mut self, icon: impl Into<String>) -> Self {
-        self.icon = Some(icon.into());
-        self
-    }
-}
-
-/// An app's host, shared by every editor given it, and the guard each
-/// call runs behind. Cheap to clone.
-#[derive(Clone)]
-pub struct Hosted(Rc<dyn Host>);
 
 impl fmt::Debug for Hosted {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -283,17 +173,106 @@ impl fmt::Debug for Hosted {
 
 impl Hosted {
     pub fn new(host: impl Host) -> Self {
-        Self(Rc::new(host))
+        Self { host: Rc::new(host), editor: None }
     }
 
     /// Whether two are the same host, made once and cloned.
     pub fn same(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
+        Rc::ptr_eq(&self.host, &other.host)
     }
 
-    /// [`Host::open_link`]; a panic counts as `false`.
-    pub fn open_link(&self, url: &str) -> bool {
-        catch_unwind(AssertUnwindSafe(|| self.0.open_link(url))).unwrap_or(false)
+    /// The same host, its faults recorded by `guard` and sent by
+    /// `view`'s editor.
+    pub(crate) fn attach(
+        &self,
+        guard: &Rc<RefCell<Guard>>,
+        view: WeakEntity<EditorView>,
+        cx: &App,
+    ) -> Self {
+        let editor = Editor { guard: Rc::downgrade(guard), view, cx: cx.to_async() };
+        Self { host: self.host.clone(), editor: Some(editor) }
+    }
+
+    /// Runs a call; `None` when it panicked.
+    fn call<T>(&self, call: impl FnOnce(&dyn Host) -> T) -> Option<T> {
+        let made = catch_unwind(AssertUnwindSafe(|| call(&*self.host)));
+        if made.is_err() {
+            self.fault();
+        }
+        made.ok()
+    }
+
+    /// Records that the host panicked, and tells the editor's
+    /// subscribers after the call.
+    fn fault(&self) {
+        let Some(editor) = &self.editor else { return };
+        let Some(guard) = editor.guard.upgrade() else { return };
+        guard.borrow_mut().host_panicked();
+        let view = editor.view.clone();
+        editor
+            .cx
+            .spawn(async move |cx| {
+                cx.update(|cx| {
+                    let Some(view) = view.upgrade() else { return };
+                    let state = view.read(cx).state().clone();
+                    let fresh = guard.borrow_mut().take_fresh();
+                    state.update(cx, |_, cx| {
+                        for fault in fresh {
+                            cx.emit(EditorEvent::Faulted(fault));
+                        }
+                    });
+                })
+            })
+            .detach();
+    }
+
+    /// `future`, giving `fallback` when it panics when polled. A panic
+    /// while it is dropped, as when its block is removed, is caught too.
+    fn guard<T: 'static>(&self, future: HostFuture<T>, fallback: fn() -> T) -> HostFuture<T> {
+        Box::pin(Guarded { future: Some(future), fallback, host: self.clone() })
+    }
+
+    /// [`Host::open_link`]; `false` when it panics.
+    pub fn open_link(&self, url: &str, cx: &mut App) -> bool {
+        self.call(|host| host.open_link(url, cx)).unwrap_or(false)
+    }
+
+    /// [`Host::open_file`]; `false` when it panics.
+    pub fn open_file(&self, file: &Stored, cx: &mut App) -> bool {
+        self.call(|host| host.open_file(file, cx)).unwrap_or(false)
+    }
+
+    /// [`Host::open_mention`]; `false` when it panics.
+    pub fn open_mention(&self, kind: &str, id: &str, cx: &mut App) -> bool {
+        self.call(|host| host.open_mention(kind, id, cx)).unwrap_or(false)
+    }
+
+    /// [`Host::pick`]; nothing when it panics.
+    pub fn pick(&self, what: Pick, cx: &mut App) -> HostFuture<Vec<Incoming>> {
+        let future = self.call(|host| host.pick(what, cx)).unwrap_or_else(none);
+        self.guard(future, Vec::new)
+    }
+
+    /// [`Host::store`]; [`HostError::Failed`] when it panics.
+    pub fn store(
+        &self,
+        file: Incoming,
+        progress: Progress,
+        cx: &mut App,
+    ) -> HostFuture<Result<Stored, HostError>> {
+        let panicked = || Err(HostError::Failed("the host failed".to_owned()));
+        let future = self.call(|host| host.store(file, progress, cx));
+        self.guard(future.unwrap_or_else(|| Box::pin(std::future::ready(panicked()))), panicked)
+    }
+
+    /// [`Host::image`]; [`ImageLoad::Denied`] when it panics, and a
+    /// pending image gives none when its future panics.
+    pub fn image(&self, reference: &str) -> ImageLoad {
+        match self.call(|host| host.image(reference)) {
+            Some(ImageLoad::Pending(future)) => ImageLoad::Pending(self.guard(future, || None)),
+            Some(load) => load,
+            None => ImageLoad::Denied,
+        }
     }
 }
 
@@ -313,7 +292,7 @@ pub(crate) fn open_link(
     }
     let Some(url) = crate::openable(url) else { return false };
     match host {
-        Some(host) => host.open_link(&url),
+        Some(host) => host.open_link(&url, cx),
         None => {
             cx.open_url(&url);
             true
@@ -321,12 +300,26 @@ pub(crate) fn open_link(
     }
 }
 
-impl crate::EditorView {
+impl EditorView {
     /// Sends what needs the outside to `host`; `None` goes back to what
     /// an editor does without one. The view keeps it when it is given
-    /// another state.
-    pub fn set_host(&mut self, host: Option<Hosted>) {
-        self.custom.host = host;
+    /// another state. The insert menu offers images and files only with
+    /// a host.
+    pub fn set_host(&mut self, host: Option<Hosted>, cx: &mut ui::Context<Self>) {
+        let view = cx.weak_entity();
+        let same = match (&self.custom.host, &host) {
+            (Some(old), Some(new)) => old.same(new),
+            _ => false,
+        };
+        if !same {
+            // Images were the old host's answers.
+            let forgotten = self.custom.media.borrow_mut().forget_images();
+            drop(forgotten);
+        }
+        self.custom.host = host.map(|host| host.attach(&self.custom.guard, view, cx));
+        let takes = self.custom.host.is_some();
+        self.state.update(cx, |state, _| state.takes_files = takes);
+        cx.notify();
     }
 
     pub fn host(&self) -> Option<&Hosted> {

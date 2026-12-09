@@ -6,7 +6,7 @@
 
 use editor_blocks::MenuEntry;
 use editor_commands as cmd;
-use editor_model::Position;
+use editor_model::{Position, kinds};
 use ui::base::PressableExt as _;
 use ui::base::text::editor_host::Caret;
 use ui::component::{ActiveTheme as _, PressTintExt as _, ThemeStyled as _};
@@ -16,7 +16,8 @@ use ui::{
     ParentElement as _, Pixels, Styled as _, Window, anchored, canvas, deferred, div, point, rems,
 };
 
-use crate::state::EditorState;
+use crate::host::Pick;
+use crate::state::{EditorEvent, EditorState};
 use crate::view::EditorView;
 
 /// The narrowest the menu is drawn, in rems.
@@ -100,9 +101,30 @@ impl EditorState {
             &entry.props,
             self.store.ids(),
         );
-        self.run(tx, cx);
+        // An image or file row makes the block empty, as one step, then
+        // asks the host to choose what goes in it.
+        let what = match entry.kind {
+            kinds::IMAGE => Some(Pick::Image),
+            kinds::FILE => Some(Pick::File),
+            _ => None,
+        };
+        let made = what.and_then(|_| tx.as_ref().and_then(|tx| made_block(tx, entry.kind)));
+        if self.run(tx, cx)
+            && let (Some(what), Some(block)) = (what, made)
+        {
+            cx.emit(EditorEvent::Choose { block, what });
+        }
         cx.notify();
     }
+}
+
+/// The block of `kind` a transaction inserts or turns into that type.
+fn made_block(tx: &editor_model::Transaction, kind: &str) -> Option<editor_model::BlockId> {
+    tx.ops.iter().find_map(|op| match op {
+        editor_model::Op::InsertBlock { block, .. } if block.kind.is(kind) => Some(block.id),
+        editor_model::Op::SetKind { id, kind: to } if to.is(kind) => Some(*id),
+        _ => None,
+    })
 }
 
 impl EditorView {
