@@ -49,9 +49,8 @@ fn concurrent_trailing_repairs_add_one_paragraph() {
 }
 
 /// A remote keystroke in a block the receiver left out for the block
-/// limit re-reads the whole document each time.
+/// limit changes nothing here and reads no more than that block.
 #[test]
-#[ignore = "BUG-07"]
 fn remote_edits_past_the_block_limit_do_not_re_read_everything() {
     let mut big = Session::with_limits(1, Limits { blocks: 200, ..Limits::default() });
     let tx = flat_paragraphs(&mut big.store, 150);
