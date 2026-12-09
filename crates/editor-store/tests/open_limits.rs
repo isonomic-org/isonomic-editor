@@ -22,6 +22,8 @@ fn opening_with_lower_limits_leaves_out_what_does_not_fit() {
     let bytes = one.export_snapshot().unwrap();
     let limits = Limits { blocks: 3, ..Limits::default() };
     let mut small = Store::open_with_limits(registry(), 2, &bytes, limits.clone()).unwrap();
+    // The IDs of blocks left out are never handed out again.
+    assert!(!ids.contains(&small.ids().next_id()));
     assert_eq!(small.snapshot().flat(), ids[..3]);
     assert_matches_limits(&small, &limits);
     // Edits are held to the same limits.
