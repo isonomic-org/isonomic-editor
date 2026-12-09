@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: Markdown line starts: indent is ASCII whitespace, and a heading needs a space
+
+- The Markdown reader takes only spaces and tabs as a line's indent. A non-breaking space, or any other space, at the start of a line is text, so a `#`, `>`, fence or divider after it is text too, as a list marker after it already was (#150). Such a paragraph keeps its leading space through writing and reading back.
+- A line that starts with `#` but is not a heading (`#Tag`, `##` and a tab) continues the paragraph above it instead of ending it (#153). Only a `#` run followed by a space or by nothing is a heading, as for the input rules.
+- New tests in `editor-blocks/tests/markdown_line_start.rs` and the fixture case `markdown-in/non-breaking-space-before-a-marker`; the case `heading-needs-a-space` runs again. The specification (B12) says which whitespace is indent: spaces and tabs, except that a list marker is read only after spaces.
+
 ## 2026-12-09: Markdown dividers in every form, where they were written
 
 - The Markdown reader takes a line of three or more `-`, `*` or `_`, all the same character, with spaces or nothing between them, as a divider: `----`, `****`, `- - -` and `* * *` read as one divider each, as `---`, `***` and `___` did (#156). A divider line right after a paragraph line ends the paragraph, so the divider comes after it instead of before it (#144).

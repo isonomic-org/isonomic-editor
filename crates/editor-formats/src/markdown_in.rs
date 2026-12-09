@@ -190,8 +190,19 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
 
 fn rich(source: &str) -> InlineText {
     let mut out = InlineText::new();
-    parse_inline(source.trim(), &Marks::default(), &mut out);
+    parse_inline(source.trim_ascii(), &Marks::default(), &mut out);
     out
+}
+
+/// A heading line, without the whitespace around it: its level and
+/// its text. Only a run of `#` followed by a space or by nothing is a
+/// heading, as for the input rules; `#tag` and `#` with a tab are not.
+fn heading(trimmed: &str) -> Option<(usize, &str)> {
+    let level = trimmed.bytes().take_while(|b| *b == b'#').count();
+    if level == 0 {
+        return None;
+    }
+    after_marker(trimmed, &trimmed[..level]).map(|title| (level, title))
 }
 
 fn children(value: &Value) -> impl Iterator<Item = &Value> {
@@ -321,7 +332,9 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
     let mut quote: Vec<&str> = Vec::new();
     let mut lines = text.lines().peekable();
     while let Some(line) = lines.next() {
-        let trimmed = line.trim();
+        // Only ASCII whitespace is indent. Any other space, such as a
+        // non-breaking one, is text, so a marker after it is text too.
+        let trimmed = line.trim_ascii();
         let quoted = trimmed.strip_prefix('>').map(|rest| rest.strip_prefix(' ').unwrap_or(rest));
         if quoted.is_none() && !quote.is_empty() {
             reader.top(kinds::QUOTE, rich(&quote.join("\n")));
@@ -329,7 +342,7 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
         }
         let continues = !trimmed.is_empty()
             && quoted.is_none()
-            && !trimmed.starts_with('#')
+            && heading(trimmed).is_none()
             && !trimmed.starts_with("```")
             && !is_divider(trimmed)
             && list_item(line).is_none();
@@ -342,10 +355,10 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
         } else if trimmed.starts_with("```") {
             let ticks = trimmed.bytes().take_while(|b| *b == b'`').count();
             let (fence, info) = trimmed.split_at(ticks);
-            let pad = line.len() - line.trim_start().len();
+            let pad = line.len() - line.trim_ascii_start().len();
             let mut body: Vec<&str> = Vec::new();
             for inner in lines.by_ref() {
-                if inner.trim() == fence {
+                if inner.trim_ascii() == fence {
                     break;
                 }
                 body.push(dedent(inner, pad));
@@ -369,19 +382,13 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
             if let Some(id) = reader.add(parent, draft) {
                 reader.lists.push((indent, id));
             }
-        } else if trimmed.starts_with('#') {
-            let level = trimmed.bytes().take_while(|b| *b == b'#').count();
+        } else if let Some((level, title)) = heading(trimmed) {
             // A heading with no text is written as its marker alone.
-            match after_marker(trimmed, &trimmed[..level]) {
-                Some(title) => {
-                    let draft = BlockDraft::new(reader.fresh(), kinds::HEADING)
-                        .text(rich(title))
-                        .prop("level", PropValue::Int(level.min(3) as i64));
-                    reader.lists.clear();
-                    reader.add(None, draft);
-                }
-                None => paragraph.push(trimmed),
-            }
+            let draft = BlockDraft::new(reader.fresh(), kinds::HEADING)
+                .text(rich(title))
+                .prop("level", PropValue::Int(level.min(3) as i64));
+            reader.lists.clear();
+            reader.add(None, draft);
         } else if !trimmed.is_empty() {
             paragraph.push(trimmed);
         }
