@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
+- Documents keep tables in their saved bytes and updates, and merge, undo and redo table edits; a store of 1.0.0-rc.1 keeps them whole. No standard block type holds a table yet.
 - `isonomic_editor::model` names `Table`, `Column`, `Align`, `CellKey`, `RowId` and `ColumnId`, and `Content` has a `Table` case: a table's rows, columns and cell texts. A table has no text of its own (`Content::text` is empty, `has_text` false). No standard block type holds a table yet.
 
 ## 1.0.0-rc.7, 2026-12-09

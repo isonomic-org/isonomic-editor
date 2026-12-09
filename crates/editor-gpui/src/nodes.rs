@@ -128,8 +128,10 @@ pub fn node_for(
         start: ordered.then_some(number),
         span: None,
     };
-    // A table is drawn as an unknown block, with no text leaf.
-    if !doc.registry().is_known(&block.kind) || matches!(block.content, Content::Table(_)) {
+    // A table, and a table block read as unknown, is drawn as an
+    // unknown block, with no text leaf.
+    let table = doc.registry().content(&block.kind) == editor_model::ContentKind::Table;
+    if !doc.registry().is_known(&block.kind) || table {
         // Drawn by the view as the unknown block, with no text leaf.
         return BlockNode::Paragraph(Paragraph::default());
     }

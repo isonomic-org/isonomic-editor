@@ -251,7 +251,7 @@ impl Rows {
         match block.kind.as_str() {
             _ if unknown
                 || !doc.registry().is_known(&block.kind)
-                || matches!(block.content, editor_model::Content::Table(_)) =>
+                || doc.registry().content(&block.kind) == editor_model::ContentKind::Table =>
             {
                 unknown_block(doc, block, key, state, focus, cx)
             }

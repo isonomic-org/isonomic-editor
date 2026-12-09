@@ -105,15 +105,31 @@ fn a_table_deleted_and_brought_back_shows_what_was_typed_meanwhile() {
     edit(&mut a, Op::RemoveBlock { id: TABLE });
     edit(&mut b, write(key(0, 1), 0..3, "typed"));
     edit(&mut b, write(key(1, 1), 3..3, "!"));
-    sync(&mut a, &mut b);
-    assert!(a.snapshot().get(TABLE).is_none());
+    // The typing reaches the replica that removed the table after its
+    // undo: it lands in the objects that came back with the block.
     a.undo().unwrap();
-    eprintln!("a after undo: {:?}", text(&a, key(0, 1)));
-    eprintln!("a reopened: {:?}", text(&replica_of(&a, 98), key(0, 1)));
     sync(&mut a, &mut b);
-    eprintln!("b: {:?} a reopened {:?}", text(&b, key(0, 1)), text(&replica_of(&a, 98), key(0, 1)));
     assert_eq!(text(&a, key(0, 1)), "typed");
-    assert_eq!(text(&b, key(1, 1)), "1.1!");
+    assert_eq!(text(&a, key(1, 1)), "1.1!");
     assert_eq!(a.snapshot().get(TABLE), b.snapshot().get(TABLE));
     assert_reopens(&a);
+}
+
+/// The replication library's undo brings a removed block back as it
+/// was when it was removed: typing that reached this replica between
+/// the removal and the undo is taken back with it, in a table's cells
+/// as in any block's text. Both replicas still end the same.
+#[test]
+fn typing_that_arrived_before_the_undo_of_a_removal_is_taken_back_on_both() {
+    let mut a = store_with(1, 2, 2);
+    let mut b = replica_of(&a, 2);
+    edit(&mut a, Op::RemoveBlock { id: TABLE });
+    edit(&mut b, write(key(0, 1), 0..3, "typed"));
+    sync(&mut a, &mut b);
+    assert!(a.snapshot().get(TABLE).is_none() && b.snapshot().get(TABLE).is_none());
+    a.undo().unwrap();
+    sync(&mut a, &mut b);
+    assert_eq!(text(&a, key(0, 1)), "0.1");
+    assert_eq!(a.snapshot().get(TABLE), b.snapshot().get(TABLE));
+    assert_reopens(&b);
 }

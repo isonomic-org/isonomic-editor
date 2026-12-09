@@ -80,13 +80,6 @@ pub fn setting_key(column: ColumnId, which: &str) -> String {
     format!("{SETTING}{}:{which}", encode(column.0))
 }
 
-/// A setting key's column and setting name.
-pub fn parse_setting(key: &str) -> Option<(ColumnId, &str)> {
-    let rest = key.strip_prefix(SETTING)?;
-    let (column, which) = (rest.get(..22)?, rest.get(22..)?.strip_prefix(':')?);
-    Some((ColumnId(decode(column)?), which))
-}
-
 pub fn align_name(align: Align) -> &'static str {
     match align {
         Align::Center => "center",
@@ -171,6 +164,6 @@ mod tests {
         assert_eq!(cell_key(key).len(), 44);
         assert_eq!(parse_cell_key(&cell_key(key)), Some(key));
         assert_eq!(parse_cell_key("é"), None);
-        assert_eq!(parse_setting(&setting_key(ColumnId(5), "width")), Some((ColumnId(5), "width")));
+        assert_eq!(setting_key(ColumnId(5), "width").len(), 32);
     }
 }

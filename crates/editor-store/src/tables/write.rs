@@ -220,6 +220,7 @@ pub fn apply(meta: &LoroMap, op: &Op) -> LoroResult<()> {
             let (which, value): (&str, Option<LoroValue>) = match set {
                 ColumnSetting::Width(width) => ("width", width.map(LoroValue::from)),
                 ColumnSetting::Align(align) => ("align", align.map(|a| align_name(a).into())),
+                _ => return Ok(()),
             };
             let key = setting_key(*column, which);
             match value {

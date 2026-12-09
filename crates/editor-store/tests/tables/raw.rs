@@ -97,8 +97,7 @@ fn a_cell_key_holding_anything_else_is_held_back_and_takes_no_edit() {
         assert_eq!(store.version(), version);
     }
     // What the key holds is untouched; other cells are edited as before.
-    let mut again = Raw::of(&store);
-    again.doc.set_peer_id(78).unwrap();
+    let again = Raw::of(&store);
     assert_eq!(
         again.cells().get(&slot_key(key(1, 0))).map(|v| v.into_value().ok()),
         Some(Some(LoroValue::I64(42)))

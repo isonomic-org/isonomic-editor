@@ -119,3 +119,29 @@ fn a_table_inserted_and_removed_in_one_step_comes_back_whole() {
     assert_eq!(store.snapshot().filled_cells(), 4);
     assert_reopens(&store);
 }
+
+/// What one filled cell costs in saved bytes, beyond its text: its key
+/// in the cell map, the marker that names its text object, and the
+/// object. Measured over a table of 200 by 5 whose cells hold a word.
+#[test]
+fn saved_bytes_per_cell() {
+    let bare = |cells: bool| {
+        let mut store = editor_store::Store::new(registry(), 1);
+        let rows: Vec<RowId> = (0..200).map(row).collect();
+        let columns: Vec<Column> = (0..5).map(|c| Column::new(col(c))).collect();
+        let mut draft = TableDraft::new(rows, columns);
+        if cells {
+            for r in 0..200 {
+                for c in 0..5 {
+                    draft = draft.cell(key(r, c), InlineText::plain("word"));
+                }
+            }
+        }
+        let block = BlockDraft::new(TABLE, "table").table(draft);
+        store.apply(&tx(vec![Op::InsertBlock { parent: None, index: 0, block }]), None).unwrap();
+        store.export_snapshot().unwrap().len()
+    };
+    let per_cell = (bare(true) - bare(false)) / 1000;
+    eprintln!("saved bytes per filled cell, its four bytes of text included: {per_cell}");
+    assert!(per_cell < 100, "{per_cell} bytes a cell");
+}

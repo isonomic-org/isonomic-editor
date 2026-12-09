@@ -81,7 +81,9 @@ impl Table {
         let columns = first_places(columns, |column| column.id);
         if *self.rows != rows {
             let kept: HashSet<RowId> = rows.iter().copied().collect();
-            for row in self.rows.to_vec().into_iter().filter(|row| !kept.contains(row)) {
+            let gone: Vec<RowId> =
+                self.rows.iter().copied().filter(|row| !kept.contains(row)).collect();
+            for row in gone {
                 self.remove_row(row);
             }
             for row in &rows {

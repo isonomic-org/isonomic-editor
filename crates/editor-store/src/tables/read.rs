@@ -54,7 +54,10 @@ pub fn columns(meta: &LoroMap) -> Vec<Column> {
                 Some(LoroValue::String(name)) => align_of(&name),
                 _ => None,
             };
-            Column { id, width: width.filter(|width| width_fits(*width)), align }
+            let mut column = Column::new(id);
+            column.width = width.filter(|width| width_fits(*width));
+            column.align = align;
+            column
         })
         .collect()
 }
