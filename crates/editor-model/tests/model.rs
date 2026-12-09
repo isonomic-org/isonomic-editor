@@ -178,3 +178,63 @@ fn insert_ops_rebuild_the_document() {
     assert_eq!(copy.flat(), doc.flat());
     assert_eq!(copy.get(BlockId(2)), doc.get(BlockId(2)));
 }
+
+#[test]
+fn content_past_a_limit_is_taken_from_a_store_and_only_shrinks() {
+    let limits = Limits { text_bytes: 12, props: 1, ..Limits::default() };
+    let mut doc = Document::with_limits(registry(), limits);
+    let long = para(1, "0123456789abc").prop("a", 1).prop("b", 2);
+    let op = Op::InsertBlock { parent: None, index: 0, block: long };
+    assert_eq!(doc.apply(&op), Err(ModelError::Limit("text per block")));
+    doc.adopt(&op).unwrap();
+    let id = BlockId(1);
+    assert_eq!(doc.over_limit(id), Some("text per block"));
+
+    let replace = |range, with: &str| Op::ReplaceText { id, range, with: InlineText::plain(with) };
+    assert_eq!(doc.apply(&replace(3..3, "x")), Err(ModelError::Limit("text per block")));
+    doc.apply(&replace(3..4, "x")).unwrap();
+    doc.apply(&replace(4..13, "")).unwrap();
+    assert_eq!(doc.get(id).unwrap().content.text(), "012x");
+    assert_eq!(doc.over_limit(id), Some("props per block"));
+
+    let set = |key: &str, value: Option<i64>| Op::SetProp {
+        id,
+        key: key.to_owned(),
+        value: value.map(PropValue::Int),
+    };
+    assert_eq!(doc.apply(&set("c", Some(3))), Err(ModelError::Limit("props per block")));
+    doc.apply(&set("a", Some(9))).unwrap();
+    doc.apply(&set("b", None)).unwrap();
+    assert_eq!(doc.over_limit(id), None);
+    assert_eq!(doc.apply(&set("c", Some(3))), Err(ModelError::Limit("props per block")));
+    // Property bytes count too: "a" and a 4-byte text take 5 of 12.
+    let text = |value: &str| Op::SetProp { id, key: "a".into(), value: Some(value.into()) };
+    doc.apply(&text("0123")).unwrap();
+    doc.apply(&text("0123456789a")).unwrap();
+    assert_eq!(doc.apply(&text("0123456789ab")), Err(ModelError::Limit("props per block")));
+    assert_eq!(doc.get(id).unwrap().props["a"], PropValue::from("0123456789a"));
+}
+
+#[test]
+fn content_past_the_ceiling_is_refused_from_a_store_too() {
+    let limits = Limits { text_bytes: 4, props: 1, ceiling: 2, ..Limits::default() };
+    let mut doc = Document::with_limits(registry(), limits);
+    let at = |text: &str| Op::InsertBlock { parent: None, index: 0, block: para(1, text) };
+    assert_eq!(doc.adopt(&at("012345678")), Err(ModelError::Limit("text per block")));
+    assert!(doc.is_empty());
+    let props = para(1, "ok").prop("a", 1).prop("b", 2).prop("c", 3);
+    let op = Op::InsertBlock { parent: None, index: 0, block: props };
+    assert_eq!(doc.adopt(&op), Err(ModelError::Limit("props per block")));
+    doc.adopt(&at("01234567")).unwrap();
+    let id = BlockId(1);
+    assert_eq!(doc.over_limit(id), Some("text per block"));
+
+    // A refresh past the ceiling leaves the block as it was.
+    let kind = doc.get(id).unwrap().kind.clone();
+    let (none, long) = (Props::new(), InlineText::plain("012345678"));
+    let refused = doc.refresh(id, kind.clone(), none.clone(), none.clone(), long);
+    assert_eq!(refused, Err(ModelError::Limit("text per block")));
+    assert_eq!(doc.get(id).unwrap().content.text(), "01234567");
+    assert_eq!(doc.refresh(id, kind, none.clone(), none, InlineText::plain("0")), Ok(true));
+    assert_eq!(doc.over_limit(id), None);
+}

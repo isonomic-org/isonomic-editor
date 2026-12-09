@@ -1,86 +1,283 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Writing a transaction's operations to the snapshot and to the
-//! replicated document.
+//! A transaction in two steps: staged on a copy of the snapshot, where
+//! the model can still refuse it, then written to the replicated
+//! document.
 
-use editor_model::{ATOM_CHAR, Changes, Content, InlineText, Op};
-use loro::TreeID;
+use std::collections::HashMap;
+use std::ops::Range;
 
-use super::{Store, StoreError, replication};
-use crate::{read, write};
+use editor_model::{ATOM_CHAR, BlockId, Changes, Content, Document, InlineText, Op};
 
-impl Store {
-    pub(super) fn apply_ops(
-        &mut self,
-        ops: &[Op],
-        changes: &mut Changes,
-        dirty: &mut bool,
-    ) -> Result<(), StoreError> {
-        let mut applied = 0;
-        let result = ops.iter().try_for_each(|op| {
-            self.apply_op(op, dirty)?;
-            applied += 1;
-            Ok(())
-        });
-        changes.record_all(&ops[..applied]);
-        result
+use super::tally::Tally;
+use super::{NORMALIZE_PASSES, Store};
+use crate::error::{StoreError, replication};
+use crate::read;
+use crate::write;
+use loro::{TreeID, TreeParentId};
+
+/// The stretch of a block's text that `op` wrote, given `cover`, the
+/// stretch earlier operations of the same transaction wrote there,
+/// moved to where the text is after `op`.
+fn cover(cover: Option<Range<usize>>, op: &Op) -> Option<Range<usize>> {
+    let (span, moved) = match op {
+        Op::ReplaceText { range, with, .. } => {
+            let len = with.len();
+            // A place inside the replaced range goes to its start, or
+            // for the end of the stretch to the end of what replaced it.
+            let moved = |at: usize, inside: usize| {
+                if at <= range.start {
+                    at
+                } else if at >= range.end {
+                    at - (range.end - range.start) + len
+                } else {
+                    inside
+                }
+            };
+            let old = cover
+                .map(|cover| moved(cover.start, range.start)..moved(cover.end, range.start + len));
+            (range.start..range.start + len, old)
+        }
+        Op::AddMark { range, .. } | Op::RemoveMark { range, .. } => (range.clone(), cover),
+        _ => return cover,
+    };
+    Some(match moved {
+        Some(old) => old.start.min(span.start)..old.end.max(span.end),
+        None => span,
+    })
+}
+
+/// One operation the model accepted, with what writing it needs.
+struct Step {
+    op: Op,
+    /// The blocks a removal takes with it.
+    doomed: Vec<BlockId>,
+    /// The text a new block starts with, or keeps after its type
+    /// changed.
+    kept: Option<InlineText>,
+}
+
+/// A transaction and its repairs, accepted by the model and not yet
+/// written.
+pub(super) struct Staged {
+    draft: Document,
+    steps: Vec<Step>,
+    changes: Tally,
+}
+
+impl Staged {
+    pub fn is_empty(&self) -> bool {
+        self.steps.is_empty()
     }
 
-    fn apply_op(&mut self, op: &Op, dirty: &mut bool) -> Result<(), StoreError> {
+    pub fn into_changes(self) -> Changes {
+        self.changes.into_changes()
+    }
+
+    fn push(&mut self, op: &Op) -> Result<(), StoreError> {
         let doomed = match op {
-            Op::RemoveBlock { id } if self.snapshot.contains(*id) => self.snapshot.subtree(*id),
+            Op::RemoveBlock { id } if self.draft.contains(*id) => self.draft.subtree(*id),
             _ => Vec::new(),
         };
-        let doomed_nodes: Vec<TreeID> =
-            doomed.iter().filter_map(|id| self.handles.get(id)).map(|block| block.node).collect();
-        self.snapshot.apply(op)?;
-        let id = op.target();
-        let content = self.snapshot.get(id).map(|block| &block.content);
-        let plain_text = matches!(content, Some(Content::Plain(_)));
-        let has_text = content.is_some_and(Content::has_text);
-        // The model's text after the change is written whole only
-        // for a new block or a new type; text edits leave it alone.
-        let kept = match op {
-            Op::InsertBlock { .. } | Op::SetKind { .. } => content.map(Content::to_inline),
-            _ => None,
-        };
-        let plain;
-        let written = match op {
-            Op::ReplaceText { range, with, .. } if plain_text => {
-                let text: String = with.text().chars().filter(|ch| *ch != ATOM_CHAR).collect();
-                plain =
-                    Op::ReplaceText { id, range: range.clone(), with: InlineText::plain(&text) };
-                &plain
+        self.draft.apply(op)?;
+        let content = self.draft.get(op.target()).map(|block| &block.content);
+        let (op, kept) = match (op, content) {
+            (Op::InsertBlock { .. } | Op::SetKind { .. }, Some(content)) => {
+                (op.clone(), Some(content.to_inline()))
             }
-            _ => op,
+            // Plain text holds no atoms.
+            (Op::ReplaceText { id, range, with }, Some(Content::Plain(_))) => {
+                let text: String = with.text().chars().filter(|ch| *ch != ATOM_CHAR).collect();
+                let with = InlineText::plain(&text);
+                (Op::ReplaceText { id: *id, range: range.clone(), with }, None)
+            }
+            _ => (op.clone(), None),
         };
-        *dirty = true;
-        write::apply(&self.tree, &mut self.handles, written, kept).map_err(replication)?;
-        for gone in doomed {
-            self.handles.remove(&gone);
-        }
-        for node in doomed_nodes {
-            self.by_node.remove(&node);
-        }
-        if let (Op::InsertBlock { .. }, Some(block)) = (op, self.handles.get(&id)) {
-            self.by_node.insert(block.node, id);
-        }
-        // Only the stretch the operation wrote can differ from the
-        // model, so only that stretch is read back.
-        let span = match written {
-            Op::ReplaceText { range, with, .. } => Some(range.start..range.start + with.len()),
-            Op::AddMark { range, .. } | Op::RemoveMark { range, .. } => Some(range.clone()),
-            _ => None,
-        };
-        if let (Some(span), Some(handles), Some(block)) =
-            (span, self.handles.get(&id), self.snapshot.get(id))
-            && has_text
-            && let Some(text) =
-                read::patched(&block.content, &handles.text, span).map_err(replication)?
-        {
-            self.snapshot.set_text(id, text)?;
-        }
+        self.changes.record(&op);
+        self.steps.push(Step { op, doomed, kept });
         Ok(())
+    }
+}
+
+impl Store {
+    /// Runs `ops`, then the repairs the result calls for, on a copy of
+    /// the snapshot. `changes` is what has changed already. Nothing of
+    /// the store changes, whatever the outcome, except that block IDs
+    /// the repairs drew are spent.
+    ///
+    /// The normalizer is shown `also` as changed too, without its being
+    /// reported: what earlier imports changed when their repairs were
+    /// refused.
+    pub(super) fn stage(
+        &mut self,
+        ops: &[Op],
+        changes: Changes,
+        also: &Changes,
+    ) -> Result<Staged, StoreError> {
+        let changes = Tally::from(changes);
+        let mut staged = Staged { draft: self.snapshot.clone(), steps: Vec::new(), changes };
+        for op in ops {
+            staged.push(op)?;
+        }
+        let Some(mut normalizer) = self.normalizer.take() else {
+            return Ok(staged);
+        };
+        let mut result = Ok(());
+        'passes: for _ in 0..NORMALIZE_PASSES {
+            let repairs = if also.is_empty() {
+                normalizer(&staged.draft, staged.changes.changes(), &mut self.ids)
+            } else {
+                let mut seen = Tally::from(also.clone());
+                seen.merge(staged.changes.changes().clone());
+                normalizer(&staged.draft, seen.changes(), &mut self.ids)
+            };
+            if repairs.is_empty() {
+                break;
+            }
+            for op in &repairs {
+                result = staged.push(op);
+                if result.is_err() {
+                    break 'passes;
+                }
+            }
+        }
+        self.normalizer = Some(normalizer);
+        result.map(|()| staged)
+    }
+
+    /// `op` with its index turned into a place in the replicated tree,
+    /// when the tree holds nodes the snapshot left out: the block goes
+    /// before the block it is put before in the snapshot, or after the
+    /// last one. `None` for an operation that names no place.
+    fn placed(&self, op: &Op) -> Option<Op> {
+        let (parent, index, moving) = match op {
+            Op::InsertBlock { parent, index, .. } => (*parent, *index, None),
+            Op::MoveBlock { id, parent, index } => {
+                (*parent, *index, Some(self.handles.get(id)?.node))
+            }
+            _ => return None,
+        };
+        let under = match parent {
+            Some(id) => TreeParentId::Node(self.handles.get(&id)?.node),
+            None => TreeParentId::Root,
+        };
+        let all: Vec<TreeID> = self
+            .tree
+            .children(under)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|node| Some(*node) != moving)
+            .collect();
+        let known: Vec<usize> =
+            (0..all.len()).filter(|at| self.by_node.contains_key(&all[*at])).collect();
+        let at = match known.get(index) {
+            Some(at) => *at,
+            None => known.last().map_or(all.len(), |at| at + 1),
+        };
+        let mut op = op.clone();
+        if let Op::InsertBlock { index, .. } | Op::MoveBlock { index, .. } = &mut op {
+            *index = at;
+        }
+        Some(op)
+    }
+
+    /// Writes what was staged and makes it the snapshot. On an error
+    /// the replicated document holds part of it and the snapshot none;
+    /// the caller puts the two back in line.
+    pub(super) fn write(&mut self, staged: Staged) -> Result<Changes, StoreError> {
+        let Staged { draft, steps, changes } = staged;
+        // Per block, the one stretch its text edits wrote, in the
+        // order the blocks were first edited.
+        let mut texts: Vec<BlockId> = Vec::new();
+        let mut spans: HashMap<BlockId, Range<usize>> = HashMap::new();
+        for Step { op, doomed, kept } in steps {
+            // The write drops the removed block's own objects.
+            for gone in &doomed {
+                if let Some(block) = self.handles.get(gone) {
+                    self.by_node.remove(&block.node);
+                }
+            }
+            let placed = if self.exact { None } else { self.placed(&op) };
+            write::apply(&self.tree, &mut self.handles, placed.as_ref().unwrap_or(&op), kept)
+                .map_err(replication)?;
+            for gone in doomed {
+                self.handles.remove(&gone);
+            }
+            let id = op.target();
+            match op {
+                Op::InsertBlock { .. } => {
+                    if let Some(block) = self.handles.get(&id) {
+                        self.by_node.insert(block.node, id);
+                    }
+                }
+                Op::ReplaceText { .. } | Op::AddMark { .. } | Op::RemoveMark { .. } => {
+                    let old = spans.remove(&id);
+                    if old.is_none() {
+                        texts.push(id);
+                    }
+                    if let Some(span) = cover(old, &op) {
+                        spans.insert(id, span);
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.snapshot = draft;
+        // The replicated text decides which marks an edit ends up
+        // with; where it differs from the model's answer, it wins. Only
+        // the stretch the edits wrote can differ, so only that is read.
+        for id in texts {
+            let (Some(span), Some(handles), Some(block)) =
+                (spans.remove(&id), self.handles.get(&id), self.snapshot.get(id))
+            else {
+                continue;
+            };
+            if !block.content.has_text() {
+                continue;
+            }
+            let len = block.content.len();
+            let span = span.start.min(len)..span.end.min(len);
+            let text = match read::patched(&block.content, &handles.text, span) {
+                Ok(text) => text,
+                // Read it all when the stretch cannot be read alone.
+                Err(_) => Some(read::text_of(&handles.text))
+                    .filter(|stored| *stored != block.content.to_inline()),
+            };
+            if let Some(text) = text {
+                self.snapshot.set_text(id, text)?;
+            }
+        }
+        Ok(changes.into_changes())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use editor_model::{BlockId, InlineText, Mark, Op};
+
+    use super::cover;
+
+    fn replace(range: std::ops::Range<usize>, with: &str) -> Op {
+        Op::ReplaceText { id: BlockId(1), range, with: InlineText::plain(with) }
+    }
+
+    #[test]
+    fn the_stretch_covers_every_edit_where_the_text_ends_up() {
+        let span = cover(None, &replace(2..4, "XY"));
+        assert_eq!(span, Some(2..4));
+        let mark = Op::AddMark { id: BlockId(1), range: 0..1, mark: Mark::Bold };
+        let span = cover(span, &mark);
+        assert_eq!(span, Some(0..4));
+        // A deletion after the stretch widens it to where it was; an
+        // insertion inside it moves its end.
+        let span = cover(span, &replace(6..9, ""));
+        assert_eq!(span, Some(0..6));
+        let span = cover(span, &replace(1..1, "Z"));
+        assert_eq!(span, Some(0..7));
+        // A deletion over the end of the stretch ends it where the
+        // deletion was.
+        assert_eq!(cover(Some(2..6), &replace(4..8, "")), Some(2..4));
+        assert_eq!(cover(Some(2..6), &replace(0..3, "ab")), Some(0..5));
     }
 }

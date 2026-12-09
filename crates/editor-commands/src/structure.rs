@@ -166,16 +166,29 @@ pub fn outdent(doc: &Document, selection: &Selection) -> Option<Transaction> {
     done(build, selection.clone(), Intent::Command)
 }
 
+/// Moves every selected block one place among its siblings, keeping
+/// their order. A block at the edge stays, and so does one held back
+/// by a selected block that stayed.
 fn shift(doc: &Document, selection: &Selection, down: bool) -> Option<Transaction> {
-    let id = *targets(doc, selection).first()?;
-    let index = doc.index_in_parent(id)?;
-    let parent = doc.parent(id);
-    let to = if down { index + 1 } else { index.checked_sub(1)? };
-    if to >= doc.children(parent).len() {
-        return None;
+    let mut blocks = targets(doc, selection);
+    if down {
+        blocks.reverse();
     }
-    let op = Op::MoveBlock { id, parent, index: to };
-    Some(Transaction::new(Intent::Command).op(op).select(selection.clone()))
+    let mut build = Builder::new(doc);
+    let mut stuck: Vec<BlockId> = Vec::new();
+    for id in blocks {
+        let parent = build.doc.parent(id);
+        let siblings = build.doc.children(parent);
+        let to = build.doc.index_in_parent(id).and_then(|index| match down {
+            true => Some(index + 1).filter(|to| *to < siblings.len()),
+            false => index.checked_sub(1),
+        });
+        match to.filter(|to| !stuck.contains(&siblings[*to])) {
+            Some(to) => build.push(Op::MoveBlock { id, parent, index: to })?,
+            None => stuck.push(id),
+        }
+    }
+    done(build, selection.clone(), Intent::Command)
 }
 
 pub fn move_up(doc: &Document, selection: &Selection) -> Option<Transaction> {

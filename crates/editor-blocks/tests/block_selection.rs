@@ -132,3 +132,43 @@ fn a_hidden_first_block_steps_from_the_first_one_drawn() {
     let hidden = Selection::Blocks(vec![c]);
     assert_eq!(cmd::step_blocks(&doc, &shown, &hidden, None, false, false), None);
 }
+
+#[test]
+fn moving_a_block_selection_moves_every_block_in_it() {
+    let (mut s, [a, b, c, d]) = four();
+    s.selection = Selection::caret(d, 4);
+    s.enter();
+    s.type_text("five");
+    let e = s.block(4);
+    assert_eq!(s.doc().root(), [a, b, d, e]);
+
+    // Two blocks go up together and keep their order.
+    let both = Selection::Blocks(vec![d, e]);
+    let doc = s.doc();
+    assert!(s.run(cmd::move_up(&doc, &both)));
+    assert_eq!(s.doc().root(), [a, d, e, b]);
+    assert_eq!(s.doc().children(Some(b)), [c]);
+    assert_eq!(s.selection, both);
+    let doc = s.doc();
+    assert!(s.run(cmd::move_up(&doc, &both)));
+    assert_eq!(s.doc().root(), [d, e, a, b]);
+    // At the top neither can move, and they do not swap.
+    let doc = s.doc();
+    assert!(cmd::move_up(&doc, &both).is_none());
+
+    // Blocks that are not neighbours each move one place.
+    let apart = Selection::Blocks(vec![d, a]);
+    let doc = s.doc();
+    assert!(s.run(cmd::move_down(&doc, &apart)));
+    assert_eq!(s.doc().root(), [e, d, b, a]);
+    // The last one is held at the end; the other still moves.
+    let doc = s.doc();
+    assert!(s.run(cmd::move_down(&doc, &apart)));
+    assert_eq!(s.doc().root(), [e, b, d, a]);
+    let doc = s.doc();
+    assert!(cmd::move_down(&doc, &apart).is_none());
+
+    // One undo puts the whole selection back.
+    assert!(s.store.undo().is_some());
+    assert_eq!(s.doc().root(), [e, d, b, a]);
+}
