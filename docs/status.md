@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: copying a block with its child selected (BUG-14, #93)
+
+- `editor_commands::copy_fragment` drops a selected block whose ancestor is selected too, as other block commands do, so copying or duplicating a selection that names a block and one of its children copies the block once, with the child under it. It used to give nothing.
+- Un-ignored test: `integration::paste::copying_a_parent_and_its_child`, which now also checks the copy's shape.
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.

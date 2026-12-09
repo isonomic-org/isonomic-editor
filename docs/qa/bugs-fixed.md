@@ -1,6 +1,6 @@
 # Fixed defects
 
-The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here.
+The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here, and BUG-14 of low severity.
 
 ### BUG-01: Many text or mark operations on one block take quadratic time
 
@@ -46,3 +46,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** the text is "kep". The rollback commits and calls the undo manager's undo once whenever an earlier operation was accepted; the accepted operation made no change in the replicated document, so the undo takes back the last typed character instead. The step list still counts that character, so later undos are off as well.
 - **Suggested fix:** roll back only when the commit changed the version (as for BUG-04), or keep the transaction uncommitted and revert it from the operations applied, without the undo manager.
 - **Fixed:** a refused transaction is rolled back with the undo manager only when its commit moved the document's version, so a refusal after operations that wrote nothing undoes nothing.
+
+### BUG-14: Copying or duplicating a block selection that names a block and its child does nothing
+
+- **Crate and place:** `editor-commands`, `crates/editor-commands/src/paste.rs` (`copy_fragment`, `duplicate_blocks`).
+- **Repro:** `integration::paste::copying_a_parent_and_its_child`.
+- **Expected:** the parent is copied once, with the child under it.
+- **Actual:** `copy_fragment` returns `None` (the child is visited twice and the second insert fails with a duplicate ID), and `duplicate_blocks` does nothing.
+- **Suggested fix:** pass the blocks through `targets` first, or skip a block already copied.
+- **Fixed:** `copy_fragment` takes a block selection through `targets` first, so a selected block under another selected block is copied once, under its parent; `duplicate_blocks` works on the same blocks. Test: `integration::paste::copying_a_parent_and_its_child` (no longer ignored), which checks that the parent is copied once with its child under it.
