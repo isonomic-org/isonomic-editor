@@ -131,3 +131,20 @@ fn reads_are_total() {
     doc.import(&Op::InsertBlock { parent: None, index: 1, block: other }).unwrap();
     assert_eq!(doc.block_ref(BlockId(2)).unwrap().prop("x"), Some(&PropValue::Int(3)));
 }
+
+#[test]
+fn enter_defaults_by_type_and_content_and_can_be_declared() {
+    use editor_model::Enter;
+    let mut registry = Registry::new();
+    let schema = |kind: &str, content| BlockSchema::new(kind, content, ChildPolicy::Any);
+    registry.register(schema(kinds::BULLETED, ContentKind::Inline)).unwrap();
+    registry.register(schema("acme.note", ContentKind::Inline)).unwrap();
+    registry.register(schema("acme.memo", ContentKind::Plain).enter(Enter::SameKind)).unwrap();
+    registry.register(schema("acme.step", ContentKind::Inline).enter(Enter::SameKind)).unwrap();
+    let enter = |kind: &str| registry.enter(&BlockKind::new(kind));
+    assert_eq!(enter(kinds::BULLETED), Enter::SameKind);
+    assert_eq!(enter("acme.note"), Enter::Paragraph);
+    assert_eq!(enter("acme.memo"), Enter::LineBreak, "plain text always breaks the line");
+    assert_eq!(enter("acme.step"), Enter::SameKind);
+    assert_eq!(enter("acme.unregistered"), Enter::Paragraph);
+}

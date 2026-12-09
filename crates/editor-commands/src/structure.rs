@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use editor_model::{
-    BlockDraft, BlockId, BlockKind, Content, ContentKind, Document, IdSource, InlineText, Intent,
-    Op, PropValue, Props, Selection, Transaction, kinds,
+    BlockDraft, BlockId, BlockKind, Content, ContentKind, Document, Enter, IdSource, InlineText,
+    Intent, Op, PropValue, Props, Selection, Transaction, kinds,
 };
 
 use crate::build::{
@@ -93,7 +93,8 @@ pub fn split_block(
     let block = build.doc.get(id)?.clone();
     let text = block.content.to_inline();
     let here = Selection::caret(id, 0);
-    if let Content::Plain(_) = block.content {
+    let enter = build.doc.registry().enter(&block.kind);
+    if matches!(block.content, Content::Plain(_)) || enter == Enter::LineBreak {
         let with = InlineText::plain("\n");
         build.push(replace_op(&build.doc, id, start.offset..start.offset, with)?)?;
         return done(build, Selection::caret(id, start.offset + 1), Intent::Typing);
@@ -117,8 +118,7 @@ pub fn split_block(
     let parent = build.doc.parent(id);
     let index = build.doc.index_in_parent(id)?;
     let new = ids.next_id();
-    let continues =
-        [kinds::BULLETED, kinds::NUMBERED, kinds::TODO].iter().any(|k| block.kind.is(k));
+    let continues = enter == Enter::SameKind;
     if at == 0 && !text.is_empty() {
         // An empty block appears above; the text keeps its block.
         let kind = if continues { block.kind.as_str() } else { kinds::PARAGRAPH };
