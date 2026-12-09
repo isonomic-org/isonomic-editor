@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- The Markdown reader keeps the first characters of code lines indented less than their fence (#68).
 - When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96).
 - Blocks pasted with the caret at the start of a block go in before it, so blocks cut and pasted at the start of the block that follows go back where they were (#97).
 - A host that adds the editor without the editor's lock file resolves replication crates that build: `editor-store` pins their versions. `docs/integration.md` says how an app that takes the component library by path links one copy of it.

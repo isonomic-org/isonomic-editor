@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: Markdown code lines indented less than their fence
+
+- The Markdown reader removes only whitespace from the start of a line inside an indented fence: up to the fence's indent, less when the line has less. It used to cut as many bytes as the fence was indented, so a line indented less than the fence lost its first characters (#68). New test in `editor-blocks/tests/formats.rs`.
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.

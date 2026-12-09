@@ -131,6 +131,19 @@ fn list_item(line: &str) -> Option<(usize, &'static str, Option<bool>, &str)> {
     (digits > 0 && digits < 10).then_some((indent, kinds::NUMBERED, None, text))
 }
 
+/// `line` without the whitespace before it, up to `pad` bytes of it.
+/// Code text is never removed.
+fn dedent(line: &str, pad: usize) -> &str {
+    let mut cut = 0;
+    for ch in line.chars() {
+        if !ch.is_whitespace() || cut + ch.len_utf8() > pad {
+            break;
+        }
+        cut += ch.len_utf8();
+    }
+    &line[cut..]
+}
+
 struct Reader<'a> {
     doc: Document,
     ids: &'a mut dyn IdSource,
@@ -219,9 +232,7 @@ pub fn from_markdown(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource
                 if inner.trim() == fence {
                     break;
                 }
-                body.push(
-                    inner.get(pad..).filter(|_| inner.len() >= pad).unwrap_or(inner.trim_start()),
-                );
+                body.push(dedent(inner, pad));
             }
             reader.fenced(info.trim(), &body.join("\n"));
         } else if matches!(trimmed, "---" | "***" | "___") {
