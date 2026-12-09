@@ -1,0 +1,24 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "hi ￼",
+    "atoms": [
+     {
+      "at": 3,
+      "kind": "mention",
+      "attrs": {
+       "label": "Ada <&>"
+      }
+     }
+    ]
+   },
+   "children": []
+  }
+ ]
+}

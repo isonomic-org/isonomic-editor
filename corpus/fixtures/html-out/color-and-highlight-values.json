@@ -1,0 +1,29 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "red yellow",
+    "marks": [
+     {
+      "type": "color",
+      "start": 0,
+      "end": 3,
+      "value": "red"
+     },
+     {
+      "type": "highlight",
+      "start": 4,
+      "end": 10,
+      "value": "yellow"
+     }
+    ]
+   },
+   "children": []
+  }
+ ]
+}

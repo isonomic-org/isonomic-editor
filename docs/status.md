@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: fixture replay for Markdown, paste, input rules and HTML export
+
+- `corpus/fixtures/` holds 157 small cases with the output each is expected to give, replayed by `crates/editor-blocks/tests/fixtures.rs`, one test per area: the Markdown reader (49 cases, compared as the block tree), the Markdown writer (28, which must also read back to the same tree), HTML export (21), paste of Markdown and plain text (24, the tree and selection after it) and input rules (35, typed keys including Enter, Backspace, Tab, undo and redo). The cases cover each block type and mark, escapes, unpaired delimiters, links and their schemes, fences, list nesting and limits, CRLF line ends, mixed scripts, emoji sequences, combining marks, bidirectional and control characters.
+- `UPDATE_GOLDEN=1` writes the expected outputs anew. A case that shows an open defect is listed in its folder's `known.txt` with the issue and keeps the correct output, written by hand; it fails once it matches. Eleven cases are listed now: HTML export (#43, #46, #154, #159), the Markdown reader (#152, #153, #156, #157) and the Markdown writer (#155, #158). `docs/spec/integration.md` (B12) now names the fixtures as the Markdown mapping and lists the losses that are intended. The format is in `corpus/fixtures/README.md` and `docs/spec/integration.md` (B17).
+
 ## 2026-12-09: find matches a word-final sigma in any case
 
 - `find_text` takes the word-final sigma (`ς`) as the ordinary one (`σ`) on both sides, so a search for `οδος` finds `ΟΔΟΣ` and the other way round; a capital sigma lowers to `σ` one character at a time, which missed every word-final one (#53). The test in `editor-blocks/tests/find_replace.rs` is no longer ignored.

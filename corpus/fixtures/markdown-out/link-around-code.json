@@ -1,0 +1,28 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "see code",
+    "marks": [
+     {
+      "type": "link",
+      "start": 0,
+      "end": 8,
+      "value": "https://example.com"
+     },
+     {
+      "type": "code",
+      "start": 4,
+      "end": 8
+     }
+    ]
+   },
+   "children": []
+  }
+ ]
+}

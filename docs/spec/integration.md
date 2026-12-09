@@ -5,6 +5,11 @@
 - **Canonical JSON** (`isonomic.doc/1`): a tree of `{id, type, props, tunes, content, children}` with inline content as text plus mark ranges. Versioned, deterministic, diff-friendly. This is the clean structured output, with formatting as data.
 - **Replicated snapshot**: the store's binary export, lossless with history.
 - **Markdown**: import and export with a defined mapping; blocks with no Markdown form export as fenced blocks tagged with their type so they round-trip.
+- **Markdown mapping.** The cases in `corpus/fixtures/markdown-in` and `corpus/fixtures/markdown-out` are the mapping, case by case; those listed in a folder's `known.txt` are open defects, not the mapping. Losses that are intended:
+  - Text color has no Markdown form and is dropped; a highlight is written as `==text==` with the default color.
+  - An inline atom is written as `@` and its `label`, or `@` and its kind when it has no label, and reads back as that text.
+  - A heading level is written clamped to 1–3; a missing level is 1.
+  - A line right after a list item or a quote line that has no marker of its own starts a new paragraph; it does not continue the item or the quote.
 - **HTML**: export for publishing and clipboard; import through the allow-list.
 - **Importers**: a JSON block format at M4, so existing content moves over.
 
@@ -37,6 +42,7 @@ Agent edits carry the agent's actor identity, so they are attributed and undone 
 - **Property tests.** Any transaction followed by undo restores the document. Normalization is idempotent. Random command sequences never panic and never break invariants.
 - **Convergence fuzzing.** Two and three peers apply random operations, exchange updates in random order, and end identical after normalization.
 - **Golden round-trips** for JSON, Markdown and HTML over `corpus/`.
+- **Fixture replay** for the Markdown reader and writer, paste, input rules and HTML export: small input files with expected outputs under `corpus/fixtures/<area>/`, one test per area. `UPDATE_GOLDEN=1` writes the expected outputs anew; every changed output is read and either intended or fixed. A case that shows an open defect is listed in the folder's `known.txt` with its issue and keeps the correct output, written by hand; it fails once it starts to match. The format is in `corpus/fixtures/README.md`.
 - **Headless view tests** for selection, IME and keyboard using the UI framework's test context.
 - **Screenshots** of the corpus, light and dark, via `cargo xtask screenshots`. Every shipped screenshot is looked at.
 - **Fuzz targets** for every parser and for `import`.
