@@ -24,6 +24,12 @@ struct Entry {
 /// sorted ends of the entries, so reading costs about the entries
 /// times their logarithm, not the entries times the text.
 pub(crate) fn inline_from(value: &Value) -> InlineText {
+    inline_within(value, usize::MAX)
+}
+
+/// As [`inline_from`], with every atom attribute nested deeper than
+/// `depth` left out; the atom stays.
+pub(crate) fn inline_within(value: &Value, depth: usize) -> InlineText {
     let text = value.get("text").and_then(Value::as_str).unwrap_or_default();
     let mut atoms: BTreeMap<usize, Atom> = BTreeMap::new();
     for atom in value.get("atoms").and_then(Value::as_array).into_iter().flatten() {
@@ -33,7 +39,9 @@ pub(crate) fn inline_from(value: &Value) -> InlineText {
         if kind.is_empty() || !text.get(at..end).is_some_and(|here| here.starts_with(ATOM_CHAR)) {
             continue;
         }
-        atoms.insert(at, Atom { kind: kind.to_owned(), attrs: props_from(atom.get("attrs")) });
+        let mut attrs = props_from(atom.get("attrs"));
+        attrs.retain(|_, value| value.depth() <= depth);
+        atoms.insert(at, Atom { kind: kind.to_owned(), attrs });
     }
     let mut entries = Vec::new();
     for mark in value.get("marks").and_then(Value::as_array).into_iter().flatten() {
