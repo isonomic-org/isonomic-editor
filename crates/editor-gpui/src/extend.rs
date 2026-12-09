@@ -317,7 +317,8 @@ impl BlockHandle {
     /// As [`BlockHandle::edit`], but no undo step of its own (B26): for
     /// what the person did not do by hand, such as an upload that
     /// finished. Undo passes over it; undoing the step that made the
-    /// block removes the block with what was settled into it.
+    /// block removes the block with what was settled into it. It edits
+    /// only this block and what is under it, and clears redo.
     pub fn settle(
         &self,
         cx: &mut App,

@@ -98,10 +98,13 @@ impl EditorState {
             *block == target && last == key && *at == self.local_changes
         });
         self.store.join_next(joins);
+        let before = self.store.version();
         let done = self.apply_edit(Some(target), make, cx);
         // A call that applied nothing leaves no request behind.
         self.store.join_next(false);
-        if done {
+        // Only an edit that wrote something starts or goes on with a
+        // run: one that changed nothing made no step to join.
+        if done && self.store.version() != before {
             self.group = Some((target, key.to_owned(), self.local_changes));
         }
         done
@@ -111,7 +114,10 @@ impl EditorState {
     /// of its own: what the person did not do by hand, such as a result
     /// that arrived. Undo passes over it, and undoing the step that
     /// made the block takes the block away with what was settled into
-    /// it. The selection stays, and a run of grouped edits goes on.
+    /// it. The selection stays, and a run of grouped edits goes on. It
+    /// clears what redo would bring back, as any change does. It edits
+    /// only `target` and what is under it: an edit that reaches any
+    /// other block is refused whole.
     pub fn settle_edit(
         &mut self,
         target: BlockId,
@@ -129,6 +135,17 @@ impl EditorState {
         };
         let mut tx = edit.into_transaction(Intent::Command);
         tx.selection = None;
+        let within = |id: BlockId| id == target || doc.is_ancestor(target, id);
+        let reaches_out = tx.ops.iter().any(|op| match op {
+            editor_model::Op::InsertBlock { parent, .. } => !parent.is_some_and(within),
+            editor_model::Op::MoveBlock { id, parent, .. } => {
+                !within(*id) || !parent.is_some_and(within)
+            }
+            op => !within(op.target()),
+        });
+        if reaches_out {
+            return false;
+        }
         let Ok(changes) = self.store.apply_unrecorded(&tx) else { return false };
         self.reshaped(&changes);
         self.settle();

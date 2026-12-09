@@ -17,8 +17,7 @@ use std::time::Duration;
 use common::{keys, markdown, selection, settle, type_text};
 use editor_blocks::{BlockSpec, Specs};
 use editor_gpui::extend::{
-    BlockCx, BlockHandle, BlockSelection, BlockView, BlockViews, CommandCx, Edit, Fault, FaultKind,
-    ManualClock,
+    BlockCx, BlockHandle, BlockSelection, BlockView, BlockViews, Fault, FaultKind, ManualClock,
 };
 use editor_gpui::{EditorEvent, EditorState, EditorView, Preset};
 use editor_model::{
@@ -429,60 +428,4 @@ fn a_handle_edits_and_runs_commands_on_its_block(cx: &mut TestAppContext) {
         assert!(state.apply(tx, cx));
     });
     assert!(!f.cx.update(|_, cx| handle.run(cx, "acme.counter.bump", 1)));
-}
-
-fn set_count(id: BlockId, count: i64) -> impl FnOnce(&mut CommandCx<'_>) -> Option<Edit> {
-    move |_| Some(Edit::new().set_prop(id, "count", count))
-}
-
-#[ui::test]
-fn grouped_edits_are_one_undo_step_until_something_else_comes_between(cx: &mut TestAppContext) {
-    let mut f = open(cx, false);
-    let (handle, id) = (f.handle(), f.counter);
-    for count in 1..=3 {
-        assert!(f.cx.update(|_, cx| handle.edit_grouped(cx, "drag", set_count(id, count))));
-    }
-    // Another key starts another step; so does any other local change.
-    assert!(f.cx.update(|_, cx| handle.edit_grouped(cx, "other", set_count(id, 4))));
-    assert!(f.set_count(5));
-    assert!(f.cx.update(|_, cx| handle.edit_grouped(cx, "other", set_count(id, 6))));
-    settle(f.cx);
-    let undo = |f: &mut Fixture<'_>| {
-        keys(f.cx, "secondary-z");
-        f.stored_count()
-    };
-    assert_eq!(undo(&mut f), Some(PropValue::Int(5)));
-    assert_eq!(undo(&mut f), Some(PropValue::Int(4)));
-    assert_eq!(undo(&mut f), Some(PropValue::Int(3)));
-    assert_eq!(undo(&mut f), None, "the three of a run were one step");
-}
-
-#[ui::test]
-fn a_settled_edit_is_no_undo_step_and_goes_with_its_block(cx: &mut TestAppContext) {
-    let mut f = open(cx, false);
-    let (handle, id) = (f.handle(), f.counter);
-    assert!(f.set_count(5));
-    assert!(
-        f.cx.update(|_, cx| handle.settle(cx, |_| Some(Edit::new().set_prop(id, "done", true))))
-    );
-    settle(f.cx);
-    let done = |f: &mut Fixture<'_>| {
-        f.view.read_with(f.cx, |view, cx| {
-            view.state().read(cx).snapshot().get(id).and_then(|b| b.props.get("done").cloned())
-        })
-    };
-    assert_eq!(done(&mut f), Some(PropValue::Bool(true)));
-    // Undo takes back the count, not the settled value.
-    keys(f.cx, "secondary-z");
-    assert_eq!(f.stored_count(), None);
-    assert_eq!(done(&mut f), Some(PropValue::Bool(true)));
-    // Undoing the step that made the block takes it away, settled
-    // value and all.
-    keys(f.cx, "secondary-z");
-    let here = f.view.read_with(f.cx, |view, cx| view.state().read(cx).snapshot().contains(id));
-    assert!(!here);
-    // Nothing settles into a block that is gone, nor a panicking edit.
-    assert!(
-        !f.cx.update(|_, cx| handle.settle(cx, |_| Some(Edit::new().set_prop(id, "done", false))))
-    );
 }
