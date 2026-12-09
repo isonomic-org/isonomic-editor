@@ -159,7 +159,7 @@ fn a_compact_editor_fires_only_the_input_rules_of_its_types(cx: &mut TestAppCont
         for _ in 0..refused.len() {
             keys(cx, "backspace");
         }
-        assert_eq!(markdown(&view, cx), "&nbsp;\n", "{refused:?}");
+        assert_eq!(markdown(&view, cx), "\n", "{refused:?}");
     }
     // The offered types still come from their prefixes.
     for (offered, made) in [
@@ -182,7 +182,7 @@ fn a_compact_editor_fires_only_the_input_rules_of_its_types(cx: &mut TestAppCont
         for _ in 0..offered.len() {
             keys(cx, "backspace");
         }
-        assert_eq!(markdown(&view, cx), "&nbsp;\n", "{offered:?}");
+        assert_eq!(markdown(&view, cx), "\n", "{offered:?}");
     }
     // In a document the same prefixes fire.
     set(&view, Preset::Document, cx);

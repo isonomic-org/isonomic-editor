@@ -85,7 +85,7 @@ pub fn scenarios() -> Vec<Scenario> {
             .expect(Check::Kind(1, "code"))
             .expect(Check::Kind(2, "divider"))
             .keys("down home shift-end secondary-b")
-            .markdown("**rich**\n\n```\nplain\n```\n\n---\n\n&nbsp;\n"),
+            .markdown("**rich**\n\n```\nplain\n```\n\n---\n"),
         Scenario::new("child_policies_refuse_and_accept", &[3], "- a\n- b\n\n---\n\nc\n")
             .click(crate::e2e::Target::End(1))
             .keys("tab")
@@ -123,7 +123,7 @@ pub fn scenarios() -> Vec<Scenario> {
             .keys("secondary-v")
             .expect(Check::Blocks(3))
             .keys("secondary-z")
-            .markdown("&nbsp;\n"),
+            .markdown("\n"),
         Scenario::new("undo_takes_back_only_local_changes", &[12, 13, 16], "shared\n")
             .pair()
             .click(crate::e2e::Target::End(0))
@@ -141,7 +141,7 @@ pub fn scenarios() -> Vec<Scenario> {
         Scenario::new("typing_coalesces_into_one_undo_step", &[13], "")
             .typed("hello world")
             .keys("secondary-z")
-            .markdown("&nbsp;\n")
+            .markdown("\n")
             .keys("secondary-shift-z")
             .markdown("hello world\n"),
         Scenario::new("the_caret_holds_through_a_remote_insert", &[15], "hello world\n")

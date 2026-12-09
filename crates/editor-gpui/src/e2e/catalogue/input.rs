@@ -129,7 +129,7 @@ pub fn scenarios() -> Vec<Scenario> {
             ))
             .markdown("漢字\n")
             .keys("secondary-z")
-            .markdown("&nbsp;\n")
+            .markdown("\n")
             .keys("secondary-shift-z")
             .markdown("漢字\n")
             .then(Step::Compose(vec!["ㅎ".into(), "하".into(), "한".into()], "한".into()))
@@ -230,7 +230,7 @@ pub fn scenarios() -> Vec<Scenario> {
             .expect(Check::Kind(0, "paragraph"))
             .expect(Check::Kind(1, "paragraph"))
             .keys("secondary-z")
-            .markdown("&nbsp;\n"),
+            .markdown("\n"),
         Scenario::new("the_typed_payload_keeps_color", &[75, 96], "alpha\n\nbeta\n")
             .keys("shift-end alt-f10 right right right right right right enter right enter")
             .click(Target::End(0))

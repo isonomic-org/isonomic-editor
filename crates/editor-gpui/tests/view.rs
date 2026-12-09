@@ -386,7 +386,7 @@ fn an_empty_paragraph_with_the_caret_shows_a_hint(cx: &mut TestAppContext) {
     // The hint is drawn, and it is not in the document.
     let left = caret(&view, cx, Position::new(id, 0)).x;
     assert!(width(&view, cx, id) > px(40.), "the hint is drawn");
-    assert_eq!(markdown(&view, cx), "&nbsp;\n", "the document is still empty");
+    assert_eq!(markdown(&view, cx), "\n", "the document is still empty");
     assert_eq!(selection(&view, cx), Selection::caret(id, 0));
 
     // A click in the middle of the hint leaves the caret at the start,

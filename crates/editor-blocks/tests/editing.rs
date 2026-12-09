@@ -322,7 +322,7 @@ fn a_divider_from_the_menu_replaces_an_empty_block_or_follows_a_full_one() {
         s.store.ids(),
     );
     assert!(s.run(tx));
-    assert_eq!(s.markdown(), "---\n\n&nbsp;\n");
+    assert_eq!(s.markdown(), "---\n");
     s.type_text("after /");
     let block = s.selection.head().unwrap().block;
     let from = Position::new(block, 6);
@@ -335,7 +335,7 @@ fn a_divider_from_the_menu_replaces_an_empty_block_or_follows_a_full_one() {
         s.store.ids(),
     );
     assert!(s.run(tx));
-    assert_eq!(s.markdown(), "---\n\nafter \n\n---\n\n&nbsp;\n");
+    assert_eq!(s.markdown(), "---\n\nafter \n\n---\n");
     assert_eq!(s.selection, Selection::caret(block, 6), "the caret stays in the text");
 }
 
@@ -354,7 +354,7 @@ fn a_joined_change_shares_the_last_undo_step() {
     }
     assert_eq!(s.markdown(), "ef\n");
     assert!(s.undo());
-    assert_eq!(s.markdown(), "&nbsp;\n", "one undo takes back the typing and both replacements");
+    assert_eq!(s.markdown(), "\n", "one undo takes back the typing and both replacements");
 
     // The request covers one change only, and can be taken back.
     s.type_text("a");
