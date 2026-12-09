@@ -7,7 +7,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Fixed
 
 - Reading canonical JSON with many marks or atoms on one block takes time about linear in their number instead of growing with its square (#49).
-- A canonical document written under a depth limit above about 62 reads back; the reader takes the nesting such a document needs, up to 512 block levels (#45, in part: a property nested more than about 125 levels deep is still refused).
+- A canonical document written under a depth limit above about 62 reads back; the reader takes the nesting such a document needs, up to 128 block levels (#45, in part: a property nested more than about 125 levels deep is still refused).
 
 ## 1.0.0-rc.3, 2026-12-09
 

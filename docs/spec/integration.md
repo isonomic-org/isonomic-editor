@@ -2,7 +2,7 @@
 
 ## B12. Formats
 
-- **Canonical JSON** (`isonomic.doc/1`): a tree of `{id, type, props, tunes, content, children}` with inline content as text plus mark ranges. Versioned, deterministic, diff-friendly. This is the clean structured output, with formatting as data. The reader takes the nesting the writer produces for the depth limit it is given, two levels per block level up to 512 block levels, plus 128 levels inside a block; deeper input is refused before it is parsed.
+- **Canonical JSON** (`isonomic.doc/1`): a tree of `{id, type, props, tunes, content, children}` with inline content as text plus mark ranges. Versioned, deterministic, diff-friendly. This is the clean structured output, with formatting as data. The reader takes the nesting the writer produces for the depth limit it is given, two levels per block level up to 128 block levels, plus 128 levels inside a block; deeper input is refused before it is parsed.
 - **Replicated snapshot**: the store's binary export, lossless with history.
 - **Markdown**: import and export with a defined mapping; blocks with no Markdown form export as fenced blocks tagged with their type so they round-trip.
 - **HTML**: export for publishing and clipboard; import through the allow-list.

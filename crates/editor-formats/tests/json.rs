@@ -370,23 +370,27 @@ fn a_document_under_a_raised_depth_limit_reads_back() {
 
 #[test]
 fn a_document_at_the_deepest_depth_the_reader_takes_reads_back() {
-    // 512 levels of blocks, the most the reader makes room for, each
+    // 128 levels of blocks, the most the reader makes room for, each
     // with a property nested 120 deep.
-    let limits = Limits { depth: 512, ..Limits::default() };
+    let limits = Limits { depth: 128, ..Limits::default() };
     let mut doc = Document::with_limits(registry(), limits.clone());
     let mut parent = None;
-    for n in 1..=512u128 {
+    for n in 1..=128u128 {
         let block = BlockDraft::new(BlockId(n), "paragraph").prop("deep", vec_of(120));
         doc.apply(&Op::InsertBlock { parent, index: 0, block }).unwrap();
         parent = Some(BlockId(n));
     }
     let text = to_json(&doc).to_string();
-    let back = from_json(&text, registry(), limits.clone()).unwrap();
-    assert_eq!(back.len(), 512);
-    assert_eq!(back.get(BlockId(512)), doc.get(BlockId(512)));
+    // Read on half the stack a test thread gets, to leave room.
+    let read = std::thread::Builder::new().stack_size(1 << 20);
+    let (input, reading) = (text.clone(), limits.clone());
+    let back = read.spawn(move || from_json(&input, registry(), reading)).unwrap().join();
+    let back = back.unwrap().unwrap();
+    assert_eq!(back.len(), 128);
+    assert_eq!(back.get(BlockId(128)), doc.get(BlockId(128)));
     // A deeper depth limit makes no more room.
     let limits = Limits { depth: 10_000, ..limits };
-    let deeper = format!(r#"{{"format":"isonomic.doc/1","blocks":[{}]}}"#, "[".repeat(1200));
+    let deeper = format!(r#"{{"format":"isonomic.doc/1","blocks":[{}]}}"#, "[".repeat(400));
     assert!(matches!(from_json(&deeper, registry(), limits), Err(FormatError::Syntax(_))));
 }
 

@@ -157,7 +157,7 @@ const VALUE_NESTING: usize = 128;
 
 /// How many block levels the reader makes room for at most, whatever
 /// the depth limit, so that reading never runs out of stack.
-const MOST_BLOCK_LEVELS: usize = 512;
+const MOST_BLOCK_LEVELS: usize = 128;
 
 /// The deepest nesting of arrays and objects in `text`, strings
 /// skipped. Malformed input gives some number; the parser refuses it.
