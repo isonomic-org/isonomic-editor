@@ -38,6 +38,21 @@ pub(crate) fn text_color(name: &str, cx: &App) -> Option<Hsla> {
     })
 }
 
+/// The theme color a block's background tune draws in: the light
+/// color of a name the view knows; none for any other.
+pub(crate) fn background_color(name: &str, cx: &App) -> Option<Hsla> {
+    let theme = cx.theme();
+    Some(match name {
+        "red" => theme.red_light,
+        "yellow" => theme.yellow_light,
+        "green" => theme.green_light,
+        "blue" => theme.blue_light,
+        "magenta" => theme.magenta_light,
+        "cyan" => theme.cyan_light,
+        _ => return None,
+    })
+}
+
 /// The colors highlights draw in: the light theme color of a name the
 /// view knows, and the default one for any other, `default` among them.
 #[derive(Clone, Copy, Debug, PartialEq)]

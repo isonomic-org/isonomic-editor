@@ -6,9 +6,9 @@
 //! that turns the block into another type, duplicates, moves or
 //! deletes it, or copies a link to it.
 
-use editor_blocks::{MenuEntry, search_menu, standard};
+use editor_blocks::{BACKGROUND_TUNE, BACKGROUNDS, MenuEntry, search_menu, standard};
 use editor_commands as cmd;
-use editor_model::{BlockId, BlockKind, ContentKind, Registry, Selection};
+use editor_model::{BlockId, BlockKind, ContentKind, PropValue, Registry, Selection};
 use ui::base::PressableExt as _;
 use ui::component::{
     ActiveTheme as _, Icon, IconName, PressTintExt as _, Sizable as _, ThemeStyled as _,
@@ -53,7 +53,14 @@ pub enum BlockAction {
     Delete,
     /// Puts a link to the block on the clipboard: see [`block_link`].
     CopyLink,
+    /// Sets the block's background to this of
+    /// [`editor_blocks::BACKGROUNDS`], or clears it.
+    Background(Option<usize>),
 }
+
+/// The names the block menu gives the backgrounds, in the order of
+/// [`editor_blocks::BACKGROUNDS`].
+const BACKGROUND_TITLES: [&str; 6] = ["Red", "Yellow", "Green", "Blue", "Magenta", "Cyan"];
 
 /// A link to a block: its ID as a fragment, `#block-` and 32 hex
 /// digits. A host with an address for the document puts that before it.
@@ -110,14 +117,19 @@ pub fn block_menu_rows(registry: &Registry, holds_text: bool) -> Vec<(&'static s
     let turn = turn_into_entries(registry).into_iter().enumerate();
     let turn =
         turn.filter(|_| holds_text).map(|(at, entry)| (entry.title, BlockAction::TurnInto(at)));
-    turn.chain([
-        ("Duplicate", BlockAction::Duplicate),
-        ("Move up", BlockAction::MoveUp),
-        ("Move down", BlockAction::MoveDown),
-        ("Delete", BlockAction::Delete),
-        ("Copy link", BlockAction::CopyLink),
-    ])
-    .collect()
+    let backgrounds = std::iter::once(("No background", BlockAction::Background(None)));
+    let named = BACKGROUND_TITLES.iter().enumerate();
+    let backgrounds =
+        backgrounds.chain(named.map(|(at, title)| (*title, BlockAction::Background(Some(at)))));
+    turn.chain(backgrounds)
+        .chain([
+            ("Duplicate", BlockAction::Duplicate),
+            ("Move up", BlockAction::MoveUp),
+            ("Move down", BlockAction::MoveDown),
+            ("Delete", BlockAction::Delete),
+            ("Copy link", BlockAction::CopyLink),
+        ])
+        .collect()
 }
 
 impl EditorState {
@@ -197,9 +209,48 @@ impl EditorState {
             BlockAction::Delete => cmd::delete_selection(&doc, &selection),
             // Changes nothing in the document; the view writes the link.
             BlockAction::CopyLink => None,
+            BlockAction::Background(color) => {
+                let value = color.and_then(|at| BACKGROUNDS.get(at));
+                let value = value.map(|name| PropValue::Text((*name).to_owned()));
+                cmd::set_tune(&doc, &selection, BACKGROUND_TUNE, value)
+            }
         };
         self.run(tx, cx)
     }
+}
+
+/// One background of the block menu: "None", or a letter on that
+/// color, ringed when it is the block's or a key moved to it.
+fn swatch(
+    index: usize,
+    color: Option<usize>,
+    ringed: bool,
+    cx: &mut Context<EditorView>,
+) -> AnyElement {
+    let theme = cx.theme();
+    let (radius, ring, popover) = (theme.radius, theme.ring, theme.popover);
+    let fill = color
+        .and_then(|at| BACKGROUNDS.get(at))
+        .and_then(|name| crate::colors::background_color(name, cx));
+    div()
+        .id(("block-menu-row", index))
+        .px_2()
+        .py_1()
+        .rounded(radius)
+        .border_1()
+        .border_color(if ringed { ring } else { popover })
+        .when_some(fill, |this, fill| this.bg(fill))
+        .pressable(true)
+        .press_tint(cx)
+        .child(if color.is_some() { "A" } else { "None" })
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.press_block_action(BlockAction::Background(color), cx);
+            }),
+        )
+        .into_any_element()
 }
 
 /// The handle beside a row: hidden until the row is hovered, or while
@@ -334,11 +385,23 @@ impl EditorView {
             .py_1()
             .flex()
             .flex_col();
+        let current = state.snapshot().get(menu.block).and_then(|block| {
+            let name = block.tunes.get(BACKGROUND_TUNE)?.as_text()?;
+            BACKGROUNDS.iter().position(|known| *known == name)
+        });
+        let mut swatches = Vec::new();
         for (index, (title, action)) in rows.into_iter().enumerate() {
             if index == 0 && turns > 0 {
                 list = list.child(heading("Turn into"));
             }
-            if index == turns {
+            if let BlockAction::Background(color) = action {
+                let on = menu.selected == Some(index);
+                swatches.push(swatch(index, color, on || color == current, cx));
+                continue;
+            }
+            if !swatches.is_empty() {
+                let strip = div().px_3().py_1().flex().flex_row().gap_1();
+                list = list.child(heading("Background")).child(strip.children(swatches.drain(..)));
                 list = list.child(heading("Block"));
             }
             list = list.child(row(index, title, action, cx));
