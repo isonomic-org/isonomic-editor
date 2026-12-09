@@ -130,10 +130,9 @@ fn remote_text_past_the_local_limit() {
     assert_eq!(local.doc().get(id).unwrap().content.len(), 10);
 }
 
-/// A property value of any size is accepted: the limit counts keys,
-/// not bytes.
+/// A property value past the byte limit of a block's properties is
+/// refused.
 #[test]
-#[ignore = "BUG-09"]
 fn a_huge_property_value_is_refused() {
     let mut session = Session::new(1);
     let id = session.doc().root()[0];
