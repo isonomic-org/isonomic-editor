@@ -21,7 +21,10 @@ use editor_model::{
 use ui::component::Theme;
 use ui::{AnyElement, App, AppContext as _, Entity, FocusHandle, SharedString, WeakEntity, Window};
 
-pub use editor_commands::{BlockCommand, CommandCx, CommandError, Commands, Edit};
+pub use crate::app_keys::{AppKeys, KeyError, KeySpec, MOST_KEYS};
+pub use editor_commands::{
+    BlockCommand, CommandCx, CommandError, Commands, Edit, InputRule, MOST_PREFIX_BYTES, MOST_RULES,
+};
 
 use crate::guard::Guard;
 pub use crate::guard::{

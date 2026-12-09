@@ -27,8 +27,10 @@ use crate::view::EditorView;
 /// documents the editor loads, until the views are given again.
 #[derive(Default)]
 pub(crate) struct Custom {
-    views: BlockViews,
-    guard: Rc<RefCell<Guard>>,
+    pub(crate) views: BlockViews,
+    pub(crate) guard: Rc<RefCell<Guard>>,
+    /// The app's keys.
+    pub(crate) keys: crate::app_keys::AppKeys,
 }
 
 impl Custom {
@@ -44,7 +46,8 @@ impl EditorView {
     /// record of faults.
     pub fn set_views(&mut self, views: BlockViews, cx: &mut Context<Self>) {
         let guard = Rc::new(RefCell::new(Guard::new(views.keep_slow)));
-        self.custom = Custom { views, guard };
+        let keys = std::mem::take(&mut self.custom.keys);
+        self.custom = Custom { views, guard, keys };
         cx.notify();
     }
 
