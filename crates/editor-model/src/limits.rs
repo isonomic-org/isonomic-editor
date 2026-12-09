@@ -14,6 +14,10 @@ pub struct Limits {
     /// or loaded bytes took past one may hold. A block past that is
     /// left out of the document, with what is under it.
     pub ceiling: usize,
+    /// How deep a property, tune or atom attribute value may nest: a
+    /// list or map counts one level more than its deepest item, any
+    /// other value none.
+    pub value_depth: usize,
 }
 
 impl Default for Limits {
@@ -26,6 +30,7 @@ impl Default for Limits {
             props: 256,
             paste_bytes: 16 << 20,
             ceiling: 4,
+            value_depth: 64,
         }
     }
 }
