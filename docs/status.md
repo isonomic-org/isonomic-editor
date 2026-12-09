@@ -6,8 +6,29 @@ Newest first.
 
 - The Markdown reader no longer takes time growing with the square of a paragraph's length when it holds many delimiters with no partner (`[`, `<u>`, a link with no closing parenthesis and the others) (#71). Each paragraph searches for each kind of closer once: a kind with no closer after some point is not searched for again, and a closer found further on is used until reading passes it. A 100 KB paragraph of `[ ` took 0.9 s in a release build and now takes about 3 ms. A paragraph with many short marked spans (`*a*b` repeated) already reads in one pass, about 5 ms for 40 KB; such a paragraph is past the limit on runs and is still left out, which is a separate issue.
 - Whether a delimiter is a closer no longer depends on where the search for it started: one preceded by an odd run of backslashes is skipped and the next one is tried, also when the two overlap. So bold text `*`, written `**\***`, reads back as bold; it used to come back as literal asterisks.
-- The 8 December entries move to `status-2026-12-08.md`, as this file reached its size limit.
 - New tests: unit tests in `editor-formats` that count the bytes searched for closers (at most four times the input, on fixed inputs), and `scale::markdown_with_delimiters_that_have_no_partner` (900 KB paragraphs).
+
+## 2026-12-09: tests for the HTML export
+
+- `crates/editor-blocks/tests/html_export.rs` covers the HTML export: text escaped once in every block type and under marks, link targets that cannot leave their attribute and unsafe schemes dropped with their text kept, marks nesting and closing in order, atoms, heading levels and to-do states of every shape, lists opening and closing where their kind changes and nesting to the depth limit, blocks with no form of their own, repeatable export, and large documents.
+- Three known defects are tests marked ignored: a heading level below 1 written as `<h3>` (#43), an atom's label not written (#46), and child blocks written inside `<p>` (#47).
+
+## 2026-12-09: an over-long imported paragraph is cut, not dropped (BUG-10, #92)
+
+- `from_markdown` and `from_plain_text` cut a block's text that is past the text limit to the limit, on a grapheme boundary, and keep the block; it used to be left out without a trace. The specification (B19) said such an import is refused and now says it is cut. The caller is not told that a block was cut. New test `integration::formats::an_over_long_paragraph_is_cut_on_a_grapheme_boundary`; `an_over_long_paragraph_is_truncated_not_dropped` is no longer ignored.
+
+## 2026-12-09: nested and adjacent bold and italic survive Markdown (#59)
+
+- `to_markdown` keeps a mark open across neighbouring runs that share it, so each marked stretch is written as one pair of delimiters and the pairs nest (`**a *b* c**`), instead of closing and reopening every mark at each run. Italic is written as `_` where its `*` would touch the `**` of bold (`**_a_**`, `_a_**b**`), and as `*` elsewhere, so the writer never writes three or more asterisks in a row. The reader is unchanged; the golden files do not change. New tests in `editor-blocks/tests/markdown_emphasis.rs`: the issue's cases, and every combination of bold, italic, strike, underline, highlight and links on three runs (in two sets of four marks) read back with the same text and marks.
+
+## 2026-12-09: empty headings and list items survive Markdown (#63, #64)
+
+- `from_markdown` takes a line of one or more `#` with nothing after them as an empty heading of that level, and a list marker with nothing after it (`-`, `*`, `+`, `1.`, `- [ ]`, `- [x]`) as an empty item of its type. The writer writes an empty heading as `## ` and an empty item as `- `, and trims the trailing space at the end of the document, so these used to read back as paragraphs `##` or `-`, or, for a to-do, a bulleted item `[ ]`. A `#` or marker followed by text with no space (`#tag`, `-1`) is still text. A line holding only a marker now ends a paragraph above it rather than continuing it. The golden files do not change. New tests in `editor-blocks/tests/markdown_empty.rs`.
+
+## 2026-12-09: Markdown escapes a block marker at the start of a paragraph (#61)
+
+- `to_markdown` escapes a `-`, `+`, `#` or `>` at the start of each line of a paragraph (after any leading spaces) and the `.` after leading digits, so a paragraph whose text starts with `- `, `1. `, `# `, `> ` or is `---` reads back as the same paragraph. The reader already turned these escapes back into the plain character. Other text is written as before; the golden files do not change. New tests in `editor-blocks/tests/markdown_markers.rs`; two view tests that type `> ` and `# ` into a paragraph now expect the marker escaped.
+
 ## 2026-12-09: remote text past the local limit is held as the replica holds it (BUG-08, #50)
 
 - A remote edit that takes a block's text, marks or properties past a limit of this replica is taken in as the replica holds it, as the specification (B19) now says: the snapshot and the replica, and every replica that holds the block, show the same text, so offsets mean the same everywhere. `Document::over_limit` names the limit; an edit made here that would grow the block is refused; past the ceiling of four times the limit the block is left out until another replica cuts it down. This was built with the store-correctness change below; the stress test that asked for the text to be cut to the local limit now checks this behaviour and is no longer ignored. Cutting the text instead would leave this replica's text different from the others' and every later offset wrong.

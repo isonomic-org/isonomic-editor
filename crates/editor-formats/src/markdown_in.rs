@@ -9,6 +9,7 @@ use editor_model::{
 };
 use serde_json::Value;
 
+use crate::fit::fit;
 use crate::json::draft_from;
 use crate::markdown::FENCE_TAG;
 
@@ -191,23 +192,32 @@ fn rich(source: &str) -> InlineText {
     out
 }
 
+/// What follows `prefix` at the start of `body`, when it is followed by
+/// a space or by nothing: a bare marker is an item with no text.
+fn after_marker<'a>(body: &'a str, prefix: &str) -> Option<&'a str> {
+    let rest = body.strip_prefix(prefix)?;
+    if rest.is_empty() { Some(rest) } else { rest.strip_prefix(' ') }
+}
+
 /// A list line: its indent, its block type, a checkbox state and the
-/// item text.
+/// item text. A marker with nothing after it, as the writer leaves an
+/// empty item at the end of a document, is an empty item.
 fn list_item(line: &str) -> Option<(usize, &'static str, Option<bool>, &str)> {
     let body = line.trim_start_matches(' ');
     let indent = line.len() - body.len();
-    for (prefix, checked) in [("- [ ] ", false), ("- [x] ", true), ("- [X] ", true)] {
-        if let Some(text) = body.strip_prefix(prefix) {
+    let body = body.trim_end();
+    for (prefix, checked) in [("- [ ]", false), ("- [x]", true), ("- [X]", true)] {
+        if let Some(text) = after_marker(body, prefix) {
             return Some((indent, kinds::TODO, Some(checked), text));
         }
     }
-    for bullet in ["- ", "* ", "+ "] {
-        if let Some(text) = body.strip_prefix(bullet) {
+    for bullet in ["-", "*", "+"] {
+        if let Some(text) = after_marker(body, bullet) {
             return Some((indent, kinds::BULLETED, None, text));
         }
     }
     let digits = body.bytes().take_while(u8::is_ascii_digit).count();
-    let text = body.get(digits..)?.strip_prefix(". ")?;
+    let text = after_marker(body.get(digits..)?, ".")?;
     (digits > 0 && digits < 10).then_some((indent, kinds::NUMBERED, None, text))
 }
 
@@ -222,6 +232,7 @@ impl Reader<'_> {
     fn add(&mut self, parent: Option<BlockId>, block: BlockDraft) -> Option<BlockId> {
         let id = block.id;
         let index = self.doc.children(parent).len();
+        let block = fit(block, self.doc.limits());
         self.doc.apply(&Op::InsertBlock { parent, index, block }).ok().map(|()| id)
     }
 
@@ -320,7 +331,8 @@ pub fn from_markdown(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource
             }
         } else if trimmed.starts_with('#') {
             let level = trimmed.bytes().take_while(|b| *b == b'#').count();
-            match trimmed[level..].strip_prefix(' ') {
+            // A heading with no text is written as its marker alone.
+            match after_marker(trimmed, &trimmed[..level]) {
                 Some(title) => {
                     let draft = BlockDraft::new(reader.ids.next_id(), kinds::HEADING)
                         .text(rich(title))
