@@ -6,6 +6,10 @@ Newest first.
 
 - The reader of inline Markdown (marks, links and code spans inside a block's text) moves from `editor-formats/src/markdown_in.rs` to `markdown_inline.rs`, unchanged, so that fixes to it keep both files under the size limit.
 
+## 2026-12-09: known issues after the fixes since 1.0.0-rc.3
+
+- The known-issues table of `docs/integration.md` lists every open defect again: the two low ones left in the defect log (#134, #136), the anchor that can resolve inside a grapheme (#167), the Markdown, paste and HTML export defects the fixture cases found (#144 to #159), the rest of #45 and the platforms (#98).
+
 ## 2026-12-09: Markdown and plain-text import under the caller's limits
 
 - `editor-formats` adds `from_markdown_with_limits` and `from_plain_text_with_limits` (BUG-18). They take `Limits` as `from_json` does: input longer than `paste_bytes` is refused with `FormatError::TooLarge`, the document is built and held to those limits, and the result, `Imported`, names the blocks whose text was cut to the text limit. `from_markdown` and `from_plain_text` are unchanged and keep the default limits.
