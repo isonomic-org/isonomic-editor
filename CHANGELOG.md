@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- Text that is both bold and italic, italic inside bold, bold inside italic, or italic next to bold keeps its text and marks when written to Markdown and read back; it used to come back with literal asterisks and marks lost or moved, more with each round trip (#59).
 - When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96).
 - Blocks pasted with the caret at the start of a block go in before it, so blocks cut and pasted at the start of the block that follows go back where they were (#97).
 - A host that adds the editor without the editor's lock file resolves replication crates that build: `editor-store` pins their versions. `docs/integration.md` says how an app that takes the component library by path links one copy of it.
