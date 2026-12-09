@@ -17,6 +17,7 @@ use loro_internal as _;
 use loro_kv_store as _;
 
 mod anchor;
+mod anchor_bytes;
 mod convert;
 mod error;
 mod read;

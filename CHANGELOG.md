@@ -2,6 +2,12 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Added
+
+- `Anchor::encode` and `Store::decode_anchor`: a versioned byte form of an anchor, so carets and selection ends can be sent to another replica and resolved there (#163).
+
 ## 1.0.0-rc.3, 2026-12-09
 
 Third release candidate: the defects of medium severity in sync, paste and import that reach the embedding surface are fixed, and the Markdown reader and writer keep what they write.

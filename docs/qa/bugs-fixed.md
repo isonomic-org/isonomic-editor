@@ -109,3 +109,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** two blocks; the long paragraph is gone and nothing reports it.
 - **Suggested fix:** truncate the text to the limit on a grapheme boundary before inserting, or insert a placeholder, and let the caller know.
 - **Fixed:** Markdown and plain-text import cut a block's text that is past the text limit to the limit, on a grapheme boundary, and keep the block; the specification (B19) now says so. Nothing tells the caller that a block was cut; `from_markdown` and `from_plain_text` still return a document only, and still take no limits (BUG-18). A block past the limit on runs of marks is still left out. Tests: `integration::formats::an_over_long_paragraph_is_truncated_not_dropped` (no longer ignored) and `integration::formats::an_over_long_paragraph_is_cut_on_a_grapheme_boundary`.
+
+### BUG-13: Anchors cannot be serialized
+
+- **Crate and place:** `editor-store`, `crates/editor-store/src/anchor.rs` (`Anchor`).
+- **Repro:** read the API: `Anchor` has no encode or decode.
+- **Expected:** the specification (B5) has presence travel as events that carry anchors, so a window needs to send one and the receiver to resolve it.
+- **Actual:** an anchor lives only in the store that made it.
+- **Suggested fix:** `Anchor::encode` and `Anchor::decode` over the library's cursor encoding and the block ID.
+- **Fixed:** `Anchor::encode` gives a versioned byte form (version 1: block ID, affinity, offset and the replicated text's position marker, no text) and `Store::decode_anchor` reads it on any replica: the receiving store takes the block's text and the block after it from its own document, so the anchor follows edits and splits from there on. Damaged bytes, an unknown version, extra bytes, a block the receiver lacks or a marker from another block give `None`. The specification (B5) gives the layout. Tests: `editor-store/tests/anchor_bytes.rs` (round trips at every boundary, two replicas, a split, seeded damaged bytes) (#163).

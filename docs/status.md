@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: anchors as bytes
+
+- `Anchor::encode` writes an anchor as versioned bytes, and `Store::decode_anchor` reads them on any replica, so a caret or a selection end can travel as presence (BUG-13, #163). Version 1 holds the block ID, the affinity, the offset and the replicated text's position marker, not the block's text: the receiving store takes that, and the block after it, from its own document, and the anchor follows edits and splits from there. Damaged bytes, an unknown version, extra bytes, a block the receiver lacks or a marker from another block give `None`. The specification (B5) gives the layout.
+- Tests: `editor-store/tests/anchor_bytes.rs`: round trips at every grapheme boundary with both affinities, empty text, two replicas editing around a sent anchor, a split after it arrived, and every truncation, flipped byte and seeded random damage.
+
 ## 2026-12-09: release candidate 1.0.0-rc.3
 
 - Version 1.0.0-rc.3, tagged `v1.0.0-rc.3` on its merge commit. Since 1.0.0-rc.2: remote edits to blocks left out for a limit no longer read the whole document, a block another replica takes past a limit is held as that replica holds it, deep pastes are lifted instead of dropped, copying a block with its child works, over-long imported paragraphs are cut instead of dropped, and the Markdown reader and writer keep marks, empty blocks, leading markers and fenced blocks as written and read in about linear time. `CHANGELOG.md` lists the changes; `docs/integration.md` and `docs/api.md` now speak of 1.0.0-rc.3.
