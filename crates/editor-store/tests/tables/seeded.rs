@@ -70,7 +70,7 @@ fn table_in(store: &Store, id: BlockId) -> Option<Table> {
 }
 
 /// One random edit, made here; a refused one changes nothing.
-fn step(store: &mut Store, seq: &mut Seq, fresh: &mut u128) {
+fn step(store: &mut Store, seq: &mut Seq, fresh: &mut u128, fill: &str) {
     let id = if seq.below(2) == 0 { TABLE } else { SECOND };
     *fresh += 1;
     let new = 10_000 + *fresh;
@@ -107,7 +107,7 @@ fn step(store: &mut Store, seq: &mut Seq, fresh: &mut u128) {
                         table: id,
                         cell: key,
                         range: 0..0,
-                        with: InlineText::plain("xy"),
+                        with: InlineText::plain(fill),
                     },
                     None => return,
                 },
@@ -171,18 +171,18 @@ fn check(store: &Store, seed: u64, at: usize) {
     assert!(ours.filled_cells() <= LIMITS.document_cells, "{place}");
 }
 
-fn run(seed: u64, steps: usize) {
+fn run(seed: u64, steps: usize, fill: &str) {
     let mut seq = Seq(seed);
     let (mut a, mut b) = replicas();
     let mut fresh = 0;
     for at in 0..steps {
         match seq.below(10) {
             0..=3 => {
-                step(&mut a, &mut seq, &mut fresh);
+                step(&mut a, &mut seq, &mut fresh, fill);
                 check(&a, seed, at);
             }
             4..=7 => {
-                step(&mut b, &mut seq, &mut fresh);
+                step(&mut b, &mut seq, &mut fresh, fill);
                 check(&b, seed, at);
             }
             8 => {
@@ -213,7 +213,20 @@ fn run(seed: u64, steps: usize) {
 
 #[test]
 fn replicas_show_what_a_fresh_load_shows_after_every_step() {
-    for seed in 0..160 {
-        run(seed, 60);
+    for seed in (0..160).chain([1057, 1670, 2014, 2563]) {
+        run(seed, 60, "xy");
+    }
+    // Seeds that once failed, at their own length.
+    for seed in [2014, 2563] {
+        run(seed, 150, "xy");
+    }
+}
+
+#[test]
+fn replicas_filling_one_cell_at_once_past_its_limits_show_what_a_fresh_load_shows() {
+    // Two fills of three bytes fit a cell of three; two made at once on
+    // two replicas take it past its limit of six.
+    for seed in 0..80 {
+        run(seed, 60, "xyz");
     }
 }

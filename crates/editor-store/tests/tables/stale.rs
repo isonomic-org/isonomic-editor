@@ -64,3 +64,15 @@ fn a_column_listed_past_the_limit_elsewhere_flags_the_table_and_its_removal_clea
     assert_eq!(b.snapshot().over_limit(TABLE), None);
     assert_fresh_under(&b, &limits);
 }
+
+#[test]
+fn text_typed_elsewhere_in_a_column_removed_here_flags_nothing() {
+    let limits = Limits { cell_text_bytes: 4, ..Limits::DEFAULT };
+    let mut b = store_with(1, 2, 2);
+    let mut a = open_under(&b, 2, &limits);
+    edit(&mut a, Op::RemoveColumn { table: TABLE, column: col(0) });
+    edit(&mut b, write(key(0, 0), 0..0, "long "));
+    import(&b, &mut a);
+    assert_eq!(a.snapshot().over_limit(TABLE), None);
+    assert_fresh_under(&a, &limits);
+}

@@ -39,7 +39,7 @@ impl TableCensus {
         table.filled().saturating_add(self.held.len())
     }
 
-    fn forget(&mut self, key: &CellKey) {
+    pub fn forget(&mut self, key: &CellKey) {
         self.held.remove(key);
         self.over.remove(key);
     }
@@ -119,8 +119,16 @@ pub fn take(
 ) -> Result<bool, ModelError> {
     census.note(&mut read, limits);
     let lists = read.whole || read.rows.is_some() || read.columns.is_some();
+    let keys: Vec<CellKey> =
+        if lists { Vec::new() } else { read.cells.iter().map(|(key, _)| *key).collect() };
     let changed = doc.refresh_table(id, read)?;
-    if lists && let Some(table) = table_of(doc, id) {
+    let Some(table) = table_of(doc, id) else { return Ok(changed) };
+    // A cell read whose row or column is not in the document, one
+    // removed here perhaps, counts for nothing.
+    for key in keys.iter().filter(|key| !table.has_cell(**key)) {
+        census.forget(key);
+    }
+    if lists {
         census.keep(table);
         // Only a table at a limit can have had its list cut.
         census.cut_rows = table.rows().len() >= limits.table_rows
