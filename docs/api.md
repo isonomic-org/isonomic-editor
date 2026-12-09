@@ -246,7 +246,7 @@ Block IDs are stable: a block keeps its ID for its whole life, across saves and 
 
 ## Modes and read-only
 
-`Mode::Document`, the default, is a full page: every block type, a handle beside each block that opens its menu, and Enter splits a block. `Mode::Compact` is for comments and message composers: text, lists, to-dos, quotes and code only, no block handle, and Enter sends `Change::Submitted` (Shift-Enter splits).
+`Mode::Document`, the default, is a full page: every block type, a handle beside each block that opens its menu, and Enter splits a block. `Mode::Compact` is for comments and message composers: text, lists, to-dos, quotes and code only, no block handle, and Enter sends `Change::Submitted` (Shift-Enter splits). A compact editor is as tall as its text and grows and shrinks with it; to hold it to a height, put it in a parent that scrolls.
 
 Read-only is separate from the mode: a read-only editor can be selected and copied from, shows no handle, menu or toolbar, and refuses edits. Turning read-only off gives back the mode it had.
 

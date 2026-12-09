@@ -47,10 +47,13 @@ impl Inner {
             (false, Mode::Document) => Preset::Document,
             (false, Mode::Compact) => Preset::Compact,
         };
+        let grows = self.mode == Mode::Compact;
         self.state.update(cx, |state, cx| {
             if state.preset() != preset {
                 state.set_preset(preset, cx);
             }
+            // A compact editor grows with its text, read-only or not.
+            state.set_grows(grows, cx);
         });
     }
 

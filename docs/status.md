@@ -9,6 +9,11 @@ Newest first.
 - `Document::block_ref` and `BlockRef::prop` read a declared property as stored when it fits and as its default otherwise; undeclared properties and types nobody registered read as stored. Nothing is checked on write yet (step 2).
 - Tests: `editor-model/tests/registration.rs`, `editor-blocks/tests/registry.rs`.
 
+## 2026-12-09: a Compact editor grows with its text
+
+- With the Compact preset the rows list sizes itself to its rows (the list's inferred sizing) and the editor and its wrapper take that height instead of filling their parent, so a message box grows as lines are added and shrinks as they go (`EditorState::grows`). The Document preset fills its parent and scrolls, as before; ReadOnly keeps what the editor did, so a compact editor made read-only keeps growing (`EditorState::grows`, `set_grows`; `isonomic-editor` sets it from `Mode::Compact`, read-only or not).
+- `EditorView::rows_bounds` gives where the rows were laid out in the last frame. Tests in `editor-gpui/tests/compact_grows.rs`.
+
 ## 2026-12-09: extension API designed
 
 - The design of custom block types and the host interface is in the specification: `docs/spec/extension.md` (B23 to B26: block types and registration, block views, formats and paste, commands) and `docs/spec/extension-host.md` (B27 to B31: limits and faults, versions, the host, which crate holds what, and the order to build it in, fourteen small steps). B6 and B13 point to it. No code changed.
