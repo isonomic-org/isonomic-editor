@@ -17,7 +17,7 @@ use ui::{
     Styled as _, Window, div,
 };
 
-use crate::block_menu::{GUTTER_REMS, handle, row_with_handle};
+use crate::block_handle::{GUTTER_REMS, handle, row_with_handle};
 use crate::code::code_block;
 use crate::colors::Highlights;
 use crate::contents::{callout, table_of_contents};
@@ -166,17 +166,19 @@ impl Rows {
         let depth = self.doc.depth(id).saturating_sub(1);
         // Left alone, a click on a link would open whatever it points
         // at. Here it takes the command modifier: a link to a block of
-        // this document goes to it, and only web and mail addresses open.
-        let state = self.state.clone();
+        // this document goes to it, and only web and mail addresses open,
+        // through the app's host when it gave one.
+        let (state, view) = (self.state.clone(), self.custom.view.clone());
         let mut rcx = RenderContext::from_app(cx).on_link_click(move |url, event, _, cx| {
-            if !event.modifiers().secondary(cx) {
-                return;
-            }
-            if state.update(cx, |state, cx| state.follow_block_link(url, cx)) {
-                return;
-            }
-            if let Some(url) = crate::openable(url) {
-                cx.open_url(&url);
+            if event.modifiers().secondary(cx) {
+                // A view that is gone opens nothing: its host, if it had
+                // one, cannot be asked, and the platform must not be.
+                let host = match view.as_ref().map(|view| view.upgrade()) {
+                    Some(None) => return,
+                    Some(Some(view)) => view.read(cx).host().cloned(),
+                    None => None,
+                };
+                crate::host::open_link(&state, host.as_ref(), url, cx);
             }
         });
         if let Some(hint) = hint {
