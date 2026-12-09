@@ -101,7 +101,7 @@ fn text_is_escaped_once_wherever_it_appears() {
         (kinds::NUMBERED, "<ol>\n<li>", "</li>\n</ol>"),
         (kinds::CALLOUT, "<p>", "</p>"),
         (kinds::TOGGLE, "<p>", "</p>"),
-        ("acme.<b>\"poll\"", "<p>", "</p>"),
+        ("acme.<b>\"poll\"", "<div data-block-type=\"acme.&lt;b&gt;&quot;poll&quot;\">", "</div>"),
     ] {
         let html = one(kind, InlineText::plain(nasty));
         assert_eq!(html, format!("{open}{escaped}{close}\n"), "{kind}");
@@ -290,7 +290,11 @@ fn blocks_without_a_form_of_their_own_are_paragraphs() {
     b.draft(None, "acme.poll", |d| d.text(InlineText::plain("Why?")).prop("x", "<script>"));
     b.plain(None, "", "nameless");
     let html = b.html();
-    assert_eq!(html, "<p>note</p>\n<p>fold</p>\n<p></p>\n<p>Why?</p>\n<p>nameless</p>\n");
+    // An app's type: a `div` naming it around its text (B25).
+    assert_eq!(
+        html,
+        "<p>note</p>\n<p>fold</p>\n<p></p>\n<div data-block-type=\"acme.poll\">Why?</div>\n<p>nameless</p>\n"
+    );
 }
 
 #[test]

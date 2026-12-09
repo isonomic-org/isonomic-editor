@@ -41,7 +41,7 @@ pub trait BlockSpec: Send + Sync + 'static {
     fn migrate(&self, from: u32, props: Props) -> Props { props } // B28
     fn duplicate(&self, _props: &mut Props) {}                    // B25
     fn convert_from(&self, _other: &Block) -> Option<Props> { None }
-    fn forms(&self) -> Option<&dyn Forms> { None }                // B25
+    fn forms(&self) -> Option<Arc<dyn Forms>> { None }            // B25
 }
 ```
 
@@ -143,14 +143,14 @@ button("Close").on_click(move |_, _, cx| {
 | Insert menu, `/` | Rows for its types, searched and ranked with the standard ones | `BlockSpec::menu`. A row inserts its type with the row's properties. Not offered in a compact editor |
 | Typed prefix | A prefix that turns a paragraph into its type | `BlockSpec::rules`: `InputRule { prefix, props }`; its own undo step |
 | Block menu | Rows between the turn-into rows and the standard ones | `BlockView::menu`: `MenuItem { title, command, args, enabled, checked }`. A row runs a registered command with the block as its target |
-| Turn into | Its text types, in both directions | Offered when the type has text and the block being turned has text. Text and children carry over; properties are the target's `convert_from`, or its defaults |
+| Turn into | Its text types, in both directions | Offered when the type has text and the block being turned has text. Text and children carry over; properties are the target's `convert_from`, or its defaults. Properties that do not fit the target refuse the whole turn |
 | Keys | A key for a command, in the whole editor or in blocks of one type | `Extensions::key`. A standard binding cannot be taken over: the editor's own bindings are dispatched first, and a key one of them takes never reaches the app |
 | Empty block | Placeholder text while the caret is in it | `BlockView::hint` |
 | Assistive technology | The row's name | `BlockView::label`; by default the type's first menu title |
 
 A read-only editor shows custom blocks, calls no `activate`, shows no menu rows and refuses every edit of a handle.
 
-Built with step 5 of B31 for types without text: `render`; `BlockCx` without `text`, `width` and `host`; `BlockHandle` with `set_prop`, `clear_prop` (a property cleared reads as its default), `select` and `focus_editor`; `state::<T>(cx)`, which takes the app context to make the state. A view is given with `ExtensionsBuilder::block_with_view(spec, view)`, since `block(spec)` keeps adding a type without one. The other hooks, `edit` and the text slot come with steps 6 and 7. Step 6 adds the text slot: `BlockCx::text`, given once; text a view does not place is drawn under what it returns, and a press inside the row of a type with text places the caret rather than selecting the block. `BlockSelection::Text(range)` when the whole selection is in the block's text. `hint` and `frame` (`Frame::Bar` or `Fill` with one of the block menu's background color names; other names draw nothing) are called behind the same guard. A view of a type with text that panics, or whose type is suspended, leaves the block drawn as its text alone, still edited like any text, rather than as an unknown block. `BlockSchema::enter` (`Enter::SameKind`, `Paragraph`, `LineBreak`) defaults to a line break for plain text, the same type for the standard list items and a paragraph for any other; a type with plain text always takes a line break.
+Built with step 5 of B31 for types without text: `render`; `BlockCx` without `text`, `width` and `host`; `BlockHandle` with `set_prop`, `clear_prop` (a property cleared reads as its default), `select` and `focus_editor`; `state::<T>(cx)`, which takes the app context to make the state. A view is given with `ExtensionsBuilder::block_with_view(spec, view)`, since `block(spec)` keeps adding a type without one. The other hooks, `edit` and the text slot come with steps 6 and 7. Step 6 adds the text slot: `BlockCx::text`, given once; text a view does not place is drawn under what it returns, and a press inside the row of a type with text places the caret rather than selecting the block. `BlockSelection::Text(range)` when the whole selection is in the block's text. `hint` and `frame` (`Frame::Bar` or `Fill` with one of the block menu's background color names; other names draw nothing) are called behind the same guard. A view of a type with text that panics, or whose type is suspended, leaves the block drawn as its text alone, still edited like any text, rather than as an unknown block. `BlockSchema::enter` (`Enter`) defaults to what the standard types do; plain text always takes a line break.
 
 ## B25. Formats and paste
 
@@ -158,13 +158,13 @@ Built with step 5 of B31 for types without text: `render`; `BlockCx` without `te
 
 - **Canonical JSON.** A custom block is `{id, type, props, tunes, content, children}` like any block. Properties are written as stored: not migrated, not defaulted, not checked, `$version` included. The reader holds them to the limits and nothing else.
 - **Markdown, by default.** The tagged fence that exists today: `` ```isonomic:acme.poll `` holding the block's canonical JSON, children included. Lossless; reads back with its ID where that ID is free.
-- **Markdown, readable.** `to_markdown` gains a mode: `Lossless` (the default; what a saved file and `Editor::markdown` give) and `Readable`, which writes a block through its type's `Forms::markdown` when it has one. Readable output is for people and for other apps; it is not read back as the block. The plain text a copy puts on the clipboard is readable; the typed payload beside it stays lossless.
-- **HTML.** By default `<div data-block-type="acme.poll">` around the block's text, children after it. `Forms::html` may give its own markup; it goes through the same allow-list as HTML import before it is written (no script, no event attributes, links of the allowed schemes only), so an app cannot make the export unsafe.
+- **Markdown, readable.** `to_markdown` gains a mode: `Lossless` (the default; what a saved file and `Editor::markdown` give) and `Readable`, which writes a block through its type's `Forms::markdown` when it has one. Readable output is for people and for other apps; it is not read back as the block. The plain text a copy puts on the clipboard is readable; the typed payload beside it stays lossless. A paste without the payload reads the readable text, so a block with a Markdown form comes back as that text.
+- **HTML.** By default `<div data-block-type="acme.poll">` around the block's text, children after it. `Forms::html` may give its own markup; it goes through the allow-list (`sanitize_html`) before it is written, which also keeps it balanced so it cannot close or wrap what is around the block; an item or cell written without its list or table is kept as given (no script, no event attributes, links of the allowed schemes only), so an app cannot make the export unsafe.
 - **Plain text.** The block's text, or `Forms::plain`.
 
 ```rust
 // editor-formats
-pub trait Forms: Send + Sync {
+pub trait Forms: Send + Sync + 'static {
     fn markdown(&self, _block: BlockRef<'_>) -> Option<String> { None }
     fn html(&self, _block: BlockRef<'_>) -> Option<String> { None }
     fn plain(&self, _block: BlockRef<'_>) -> Option<String> { None }
@@ -177,7 +177,7 @@ A form's output is one block's worth: the writer indents it to the block's depth
 
 - The typed payload carries custom blocks whole. A pasted block gets a new ID, as any pasted block does.
 - A pasted block whose type is not registered here goes in as an unknown block.
-- `BlockSpec::duplicate` is called on the properties of each pasted or duplicated block of its type, to clear what must not exist twice (a vote count, an external ID). It is pure.
+- `BlockSpec::duplicate` is called on the properties of each pasted or duplicated block, to clear what must not repeat (a vote count, an ID). It is pure. A move keeps the properties.
 - Limits apply as to any paste (B19). Child policies are held by normalization: a child a custom block does not take is lifted out, not deleted.
 - Text pasted into a custom text block goes in as text; into `Plain`, as written.
 - A compact editor's paste holds to its own types (B11): a custom block with text becomes a paragraph, one without is left out.
@@ -185,20 +185,4 @@ A form's output is one block's worth: the writer indents it to the block's depth
 
 ## B26. Commands
 
-```rust
-// editor-commands
-pub trait BlockCommand: Send + Sync + 'static {
-    fn name(&self) -> &str;                                   // "acme.poll.close"
-    fn run(&self, cx: &mut CommandCx<'_>, args: &PropValue) -> Option<Edit>;
-    fn is_enabled(&self, _cx: &CommandCx<'_>) -> bool { true }
-}
-```
-
-- **Pure.** `CommandCx` gives the snapshot, the selection, the target block when the command was run from a block's menu or handle, the registry, and a source of new block IDs. The same inputs give the same `Edit`. A command reads nothing else and changes nothing: the editor applies what it returns.
-- **Arguments** are one `PropValue`, plain data, so a command can be run from a menu row, a key, a handle or the app: `editor.run(Command::Custom { name, args }, cx)`. In the stable `Command` enum, which is `Eq`, they are held as `CommandArgs`: the value's canonical JSON text, compared as bytes; `CommandArgs::new(value)` and `CommandArgs::value()` convert. The trait is `BlockCommand`, so it does not clash with the root `Command` when an app imports both. `run` returns `false` when the editor is read-only, the name is not registered, the arguments are past the limits, the command's `is_enabled` says no, the command returns `None` or panics, or the edit is refused.
-- **`Edit`** is the stable way to write a transaction: a builder over the primitive operations (insert, remove and move a block, set its type, set or clear a property or tune, replace text, add or remove a mark) plus the selection to show afterwards. The model's `Op` and `Transaction` stay outside the stable surface.
-- **Checks.** An `Edit` is applied whole or not at all, under every rule of the store: limits, checked writes (B23), positions on grapheme boundaries, IDs that exist. Normalization runs after it.
-- **Undo.** One applied `Edit` is one undo step. `edit_grouped(key, ...)` is for a run of small edits (a slider being dragged, a field written through on each keystroke): consecutive edits by this actor with the same key on the same block, with no other local transaction between them, are one step (remote merges do not break the group), as a run of typing is.
-- **Settling.** `settle` applies an `Edit` that is no undo step of its own: the result of something the user did not do by hand, such as an upload that finished (B29). Undo neither stops at it nor takes it back alone; undoing the step that made the block removes the block with what was settled into it.
-- **Built** in part with step 7: the trait, `CommandCx`, `Edit`, `Commands`, `Command::Custom`, `CommandArgs`, `BlockHandle::run` and `edit`.
-- **Later.** Commands are named and take plain data so that the agent tools of M5 can list and run them; that is not part of M4.
+In [part 3](extension-commands.md).

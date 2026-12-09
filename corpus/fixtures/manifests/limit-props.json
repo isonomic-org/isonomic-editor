@@ -1,0 +1,334 @@
+{
+ "manifest": 1,
+ "api_level": 1,
+ "type": "acme.poll",
+ "content": "inline",
+ "children": "any",
+ "props": [
+  {
+   "name": "p0",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p1",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p2",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p3",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p4",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p5",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p6",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p7",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p8",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p9",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p10",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p11",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p12",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p13",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p14",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p15",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p16",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p17",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p18",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p19",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p20",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p21",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p22",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p23",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p24",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p25",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p26",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p27",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p28",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p29",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p30",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p31",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p32",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p33",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p34",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p35",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p36",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p37",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p38",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p39",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p40",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p41",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p42",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p43",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p44",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p45",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p46",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p47",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p48",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p49",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p50",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p51",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p52",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p53",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p54",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p55",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p56",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p57",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p58",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p59",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p60",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p61",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p62",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p63",
+   "type": "int",
+   "default": 0
+  },
+  {
+   "name": "p64",
+   "type": "int",
+   "default": 0
+  }
+ ]
+}

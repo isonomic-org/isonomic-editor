@@ -7,11 +7,24 @@
 //! in the insert menu. How a block is drawn is the view crate's
 //! concern and is not described here.
 
+mod manifest;
 mod specs;
 mod tunes;
 
+pub use manifest::{
+    API_LEVEL, DeclaredSpec, MANIFEST_FORMAT, MOST_MANIFEST_BYTES, ManifestError, read_manifest,
+};
 pub use specs::Specs;
 pub use tunes::{ALIGN_TITLES, BACKGROUND_TITLES, standard_tunes};
+
+/// The most types in a `ChildPolicy::Only` list (B27).
+pub const MOST_ONLY_CHILDREN: usize = 64;
+/// The most insert menu rows a type has (B27).
+pub const MOST_MENU_ROWS: usize = 16;
+/// The longest a menu title or keyword is, in bytes (B27).
+pub const MOST_TITLE_BYTES: usize = 128;
+/// The most keywords a menu row has.
+pub const MOST_KEYWORDS: usize = 16;
 
 use editor_model::{
     BlockSchema, ChildPolicy, ContentKind, Normalizer, PropDef, PropType, PropValue, Props,
@@ -34,6 +47,19 @@ pub trait BlockSpec: Send + Sync + 'static {
     fn menu(&self) -> Vec<MenuEntry> {
         Vec::new()
     }
+
+    /// The type's readable forms (B25): Markdown for people, HTML and
+    /// plain text. None keeps the default ones.
+    fn forms(&self) -> Option<std::sync::Arc<dyn editor_formats::Forms>> {
+        None
+    }
+
+    /// Clears, in the properties of a pasted or duplicated block of
+    /// this type, what must not exist twice (B25). Pure. It gets the
+    /// properties as stored, maybe of an earlier version (`$version`);
+    /// the editor's own `$` keys stay the original's, and a copy it takes
+    /// past a limit goes in unchanged. The default changes nothing.
+    fn duplicate(&self, _props: &mut Props) {}
 
     /// Typed prefixes that turn a paragraph into this type (B24), at
     /// most [`editor_commands::MOST_RULES`]. Each must name this type

@@ -1,0 +1,1 @@
+ok acme.gauge v1 None None props ["level", "marks"] menu ["Gauge"] readable false registers true

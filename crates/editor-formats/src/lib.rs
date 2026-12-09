@@ -8,6 +8,7 @@
 //! two equal documents serialize to equal bytes.
 
 mod fit;
+mod forms;
 mod html;
 mod json;
 mod json_inline;
@@ -17,16 +18,19 @@ mod markdown_in;
 mod markdown_inline;
 mod markdown_lines;
 mod plain;
+mod sanitize;
 mod value;
 
 use std::fmt;
 
 pub use fit::Imported;
-pub use html::to_html;
+pub use forms::{FormSet, Forms, MOST_FORM_BYTES, MarkdownMode};
+pub use html::{to_html, to_html_with};
 pub use json::{FORMAT, block_to_json, from_json, to_json, to_json_head, to_json_string};
-pub use markdown::to_markdown;
+pub use markdown::{to_markdown, to_markdown_with};
 pub use markdown_in::{from_markdown, from_markdown_with_limits};
-pub use plain::{from_plain_text, from_plain_text_with_limits, to_plain_text};
+pub use plain::{from_plain_text, from_plain_text_with_limits, to_plain_text, to_plain_text_with};
+pub use sanitize::sanitize_html;
 pub use value::{MOST_TEXT_VALUE_LEVELS, value_from_json, value_to_json};
 
 /// Why input could not be read as a document.
@@ -52,3 +56,9 @@ impl fmt::Display for FormatError {
 }
 
 impl std::error::Error for FormatError {}
+
+/// The deepest nesting of arrays and objects in JSON `text`, strings
+/// skipped; malformed input gives some number.
+pub fn json_nesting(text: &str) -> usize {
+    json::nesting(text)
+}

@@ -239,6 +239,7 @@ pub struct Registry {
     blocks: HashMap<BlockKind, BlockSchema>,
     pub(crate) migrations: HashMap<BlockKind, crate::Migrate>,
     pub(crate) tunes: Vec<crate::TuneDef>,
+    pub(crate) duplicates: HashMap<BlockKind, crate::Duplicate>,
 }
 
 impl Registry {

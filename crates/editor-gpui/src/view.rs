@@ -229,7 +229,7 @@ impl EditorView {
                     add(id, 0..len);
                 }
             }
-            Selection::Cells { .. } => {}
+            _ => {}
         }
         out
     }
@@ -299,7 +299,7 @@ impl Render for EditorView {
             frame.rows.clear();
             frame.marks.clear();
         }
-        let custom = self.custom.frame(&doc);
+        let custom = self.custom.frame(&doc, cx.weak_entity());
         let rows = Rows {
             custom,
             frame: self.frame.clone(),

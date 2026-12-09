@@ -34,7 +34,7 @@ pub(crate) fn is_selected(doc: &Document, selection: &Selection, id: BlockId) ->
         Selection::Text { .. } => {
             cmd::selection_ranges(doc, selection).iter().any(|(at, _)| *at == id)
         }
-        Selection::Cells { .. } => false,
+        _ => false,
     }
 }
 

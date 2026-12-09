@@ -11,6 +11,7 @@ use editor_commands as cmd;
 use editor_model::{BlockId, BlockKind, ContentKind, Registry, Selection};
 use ui::{Context, Pixels, Point, SharedString};
 
+use crate::block_tunes::Mark;
 use crate::state::EditorState;
 
 /// The open block menu: the block it acts on and where it was opened.

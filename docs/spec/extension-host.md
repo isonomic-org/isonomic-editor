@@ -15,6 +15,7 @@ Continues [part 1](extension.md) (B23 to B26).
 | Types in a `ChildPolicy::Only` list | 64 |
 | Tunes, commands and keys an app registers | 1,024 each |
 | Insert menu rows and input rules per type | 16 each |
+| A manifest's text; keywords of a menu row | 64 KiB; 16, of 128 bytes each |
 | Prefix of an input rule | 16 bytes |
 | Name of a type, tune, command or mention kind | 64 bytes |
 | Menu title | 128 bytes |
@@ -67,7 +68,7 @@ Each fault is recorded once per type and kind of fault. `Editor::faults(cx)` lis
 - It is never written back on load, so opening an old document on two machines makes no edits.
 - The first local edit to such a block writes it: the transaction that sets a property also sets every key migration changed, and `$version`. Two replicas on the same app version that upgrade the same block write the same values and converge. `migrate` must accept properties that already hold keys of a later version, written by a concurrent upgrade from a newer app, and leave those keys as they are. The upgrade writes only the keys whose migrated value differs from the stored one; keys migration drops are left in place, not cleared. "First local edit" means the first local transaction that sets a property or tune of the block; moves and text edits do not upgrade it. A `$version` that is not a whole number of at least 1 reads as 1. A user's write to a key that migration also writes can be lost to a concurrent upgrade, as any two writes to one key are (last writer wins).
 
-**A block newer than the app** (`$version` higher than registered) is drawn as an unknown block that says a newer version is needed; its children stay editable, as under an unknown type. It moves, copies, deletes and round-trips; nothing in it is edited or migrated. A local transaction may set `$version` only to the registered version.
+**A block newer than the app** (`$version` higher than registered) is drawn as an unknown block that says a newer version is needed; its children stay editable, as under an unknown type. It moves, copies, deletes and round-trips; nothing in it is edited or migrated. Setting a mark or a tune over a selection that holds it skips it and changes the rest; turning such a selection into another type is refused whole. A local transaction may set `$version` only to the registered version.
 
 **A type the app stopped registering** is an unknown type (B23). Bringing it back loses nothing.
 
@@ -78,7 +79,7 @@ Each fault is recorded once per type and kind of fault. `Editor::faults(cx)` lis
 - How they stay stable: traits gain only methods with defaults; structs and enums are `#[non_exhaustive]` and built through constructors and setters; `BlockCx`, `CommandCx` and `BlockRef` are opaque and read through methods.
 - Elements a view returns are the UI framework's, reached through `isonomic_editor::ui`. That re-export follows the component library pin; a pin that changes how elements are written, or changes `AnyElement`, `Window` or `App`, is a minor version and is announced in the changelog.
 - Data: canonical JSON stays `isonomic.doc/1`. Saved bytes and updates written by any 1.x are read by every later 1.x. Bytes written by a later 1.x with custom blocks are read by an earlier one, which keeps the blocks as unknown types. (Version 1.0 draws an unknown type as editable text; typing there changes its text and nothing else.)
-- `extend::API_LEVEL` is a number that goes up with each addition a declared block (B30) can use. A manifest names the level it needs; one that needs more than the editor has is refused at registration.
+- `extend::API_LEVEL` is a number that goes up with each addition a declared block (B30) can use. A manifest names the level it needs; one that needs more than the editor has is refused when it is read.
 
 ## B29. Host
 
@@ -120,7 +121,9 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 
 **Export.** `to_html` and `to_markdown` take an optional function from a reference to an address. Without one, or where it gives none, an image is written as its name and a file as its name: a reference is never written into an export as if it were an address.
 
-**Links.** A click that opens a link (B11) first passes the scheme allow-list (`https`, `http`, `mailto`), then goes to `open_link`. A link to a block of this document is followed by the editor itself; one to a block that is not here goes to the host. `preview_link` feeds the bookmark block: the editor asks once when the block is made, and settles `LinkPreview { title, description, site, image }` into its properties, so other replicas and later opens need no host. The image is a reference like any other.
+**Links.** A click that opens a link (B11) first passes the scheme allow-list (`https`, `http`, `mailto`), then goes to `open_link`. A link to a block of this document is followed by the editor itself; one to a block that is not here goes to the host when its address passes the list. The host gets the address as the list gives it (a bare domain with `https://` before it). When it declines, nothing opens.
+
+Built with step 10 of B31: the trait with every method's default and the data types, `ExtensionsBuilder::host`, and `open_link`. A host call is guarded as the view's are; a panic counts as a denial but is not yet listed by `Editor::faults`. The other methods are not called until steps 11 and 12. `preview_link` feeds the bookmark block: the editor asks once when the block is made, and settles `LinkPreview { title, description, site, image }` into its properties, so other replicas and later opens need no host. The image is a reference like any other.
 
 **Mentions.** Typing `@` opens the mention menu when the host answers at all.
 
@@ -145,7 +148,7 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 
 The headless crates stay headless: a spec, a command or a form may be used by a server or an agent with no view linked. The headless half of a set can be built alone (`editor_blocks::Specs`), and gives the registry, the forms and the commands.
 
-**Declared blocks.** A block from a third party is a manifest (B6): its schema, menu rows and Markdown choice as data, at an `API_LEVEL`. `editor-blocks` reads the text of a manifest into a `BlockSpec`; it is given the text and opens no file. Its view is not code in this repository: the adapter that joins the editor and the views engine implements `BlockView` over the block's properties and is registered where both are linked (B18). The SDK's `editor` module re-exports `isonomic-editor`; filling it is a request to that repository.
+**Declared blocks.** A block from a third party is a manifest (B6): its schema, menu rows and Markdown choice as data, at an `API_LEVEL`. `editor-blocks` reads the text of a manifest into a `BlockSpec`; it is given the text and opens no file. The format is in [`manifest.md`](manifest.md). Its view is not code in this repository: the adapter that joins the editor and the views engine implements `BlockView` over the block's properties and is registered where both are linked (B18). The SDK's `editor` module re-exports `isonomic-editor`; filling it is a request to that repository.
 
 ## B31. Build plan
 

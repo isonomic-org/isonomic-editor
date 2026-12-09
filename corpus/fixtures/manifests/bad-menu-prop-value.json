@@ -1,0 +1,22 @@
+{
+ "manifest": 1,
+ "api_level": 1,
+ "type": "acme.poll",
+ "content": "inline",
+ "children": "any",
+ "props": [
+  {
+   "name": "votes",
+   "type": "int",
+   "default": 0
+  }
+ ],
+ "menu": [
+  {
+   "title": "Poll",
+   "props": {
+    "votes": "many"
+   }
+  }
+ ]
+}

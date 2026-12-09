@@ -1616,6 +1616,7 @@ dependencies = [
  "editor-formats",
  "editor-model",
  "editor-store",
+ "serde_json",
 ]
 
 [[package]]
