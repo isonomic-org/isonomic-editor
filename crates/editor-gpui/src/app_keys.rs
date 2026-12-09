@@ -32,8 +32,9 @@ struct AppKey {
 pub enum KeyError {
     /// Not a keystroke the UI framework reads.
     Keystroke(String),
-    /// A keystroke without Control, Alt, the platform key or Function,
-    /// which typing would reach.
+    /// A keystroke that typing may reach: without Control, the platform
+    /// key or Function, or with Alt and no platform key or Function
+    /// (on many layouts Option, and Control with Alt, type characters).
     Unmodified(String),
     /// The same keystroke twice for the same scope.
     Twice(String),
@@ -75,7 +76,9 @@ impl AppKeys {
             let keystroke =
                 Keystroke::parse(source).map_err(|_| KeyError::Keystroke(source.into()))?;
             let held = keystroke.modifiers;
-            if !(held.control || held.alt || held.platform || held.function) {
+            let types = !(held.control || held.platform || held.function)
+                || (held.alt && !held.platform && !held.function);
+            if types {
                 return Err(KeyError::Unmodified(source.into()));
             }
             if out.iter().any(|key| key.kind == kind && same(&key.keystroke, &keystroke)) {
@@ -127,7 +130,14 @@ impl EditorView {
             selection => selection.head().map(|at| at.block),
         };
         let kind = block.and_then(|id| doc.get(id)).map(|block| block.kind.clone());
-        let Some(key) = keys.find(&event.keystroke, kind.as_ref()) else { return };
+        // A key that typed a character of its own is text, not a key.
+        let pressed = &event.keystroke;
+        if pressed.key_char.as_ref().is_some_and(|typed| !typed.eq_ignore_ascii_case(&pressed.key))
+            && !pressed.modifiers.platform
+        {
+            return;
+        }
+        let Some(key) = keys.find(pressed, kind.as_ref()) else { return };
         cx.stop_propagation();
         let target = key.kind.as_ref().and(block);
         let (command, args) = (key.command.clone(), key.args.clone());

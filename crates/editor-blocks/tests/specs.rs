@@ -98,6 +98,15 @@ fn input_rules_are_checked_and_kept() {
     let two =
         vec![ruled("acme.a", vec![("!! ", "acme.a")]), ruled("acme.b", vec![("!! ", "acme.b")])];
     assert_eq!(refused(two), rule("acme.b"));
+    // A prefix that starts another, or that another starts, would hide
+    // it: `#` before `# `, `!` before `!! `.
+    for hides in ["#", "-", "1", "[", ">", "`", "# x"] {
+        let refusal = refused(vec![ruled("acme.a", vec![(hides, "acme.a")])]);
+        assert_eq!(refusal, rule("acme.a"), "{hides}");
+    }
+    let nested =
+        vec![ruled("acme.a", vec![("!! ", "acme.a")]), ruled("acme.b", vec![("!", "acme.b")])];
+    assert_eq!(refused(nested), rule("acme.b"));
     let many = vec![("!", "acme.a"); editor_commands::MOST_RULES + 1];
     assert_eq!(refused(vec![ruled("acme.a", many)]), rule("acme.a"));
 }

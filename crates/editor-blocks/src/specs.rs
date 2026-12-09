@@ -61,7 +61,7 @@ impl Specs {
                 return Err(RegisterError::Rule(kind));
             }
             for rule in own {
-                let taken = rules.iter().any(|other| other.prefix == rule.prefix);
+                let taken = rules.iter().any(|other| rule.overlaps(&other.prefix));
                 if rule.kind.as_str() != kind || !rule.prefix_fits() || taken {
                     return Err(RegisterError::Rule(kind));
                 }
