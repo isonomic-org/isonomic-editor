@@ -10,12 +10,20 @@
 //!
 //! This is the only crate that names the replication library.
 
+// Named only to hold their versions (see Cargo.toml).
+use loro_common as _;
+use loro_delta as _;
+use loro_internal as _;
+use loro_kv_store as _;
+
 mod anchor;
 mod convert;
+mod error;
 mod read;
 mod store;
 mod write;
 
 pub use anchor::Anchor;
 pub use editor_model::Normalizer;
-pub use store::{Store, StoreError, Undone};
+pub use error::StoreError;
+pub use store::{Store, Undone};

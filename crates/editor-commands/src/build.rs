@@ -3,6 +3,7 @@
 
 //! Shared helpers: selection geometry and a sequential op builder.
 
+use std::collections::HashSet;
 use std::ops::Range;
 
 use editor_model::{
@@ -109,20 +110,41 @@ pub fn block_ranges(doc: &Document, selection: &Selection) -> Vec<(BlockId, Rang
     out
 }
 
+/// Up to this many blocks, `targets` orders them by their paths;
+/// past it, by one walk of the document, so a large selection costs
+/// the document's size rather than the selection's times its siblings.
+const SORT_BY_PATH: usize = 16;
+
 /// The blocks a command acts on: the selected blocks, minus any whose
 /// ancestor is also selected, in document order.
 pub fn targets(doc: &Document, selection: &Selection) -> Vec<BlockId> {
-    let mut all: Vec<BlockId> = match selection {
+    let all: Vec<BlockId> = match selection {
         Selection::Blocks(ids) => ids.iter().copied().filter(|id| doc.contains(*id)).collect(),
         Selection::Text { .. } => {
             block_ranges(doc, selection).into_iter().map(|(id, _)| id).collect()
         }
         Selection::Cells { .. } => Vec::new(),
     };
-    all.sort_by_key(|id| doc.path(*id));
-    all.dedup();
-    let keep = |id: &BlockId| !all.iter().any(|other| doc.is_ancestor(*other, *id));
-    all.iter().copied().filter(keep).collect()
+    let chosen: HashSet<BlockId> = all.iter().copied().collect();
+    let under_chosen = |id: BlockId| {
+        let mut at = doc.parent(id);
+        // A well-formed tree has no cycle; the bound keeps a bad one finite.
+        for _ in 0..=doc.len() {
+            match at {
+                Some(parent) if chosen.contains(&parent) => return true,
+                Some(parent) => at = doc.parent(parent),
+                None => return false,
+            }
+        }
+        false
+    };
+    let kept: HashSet<BlockId> = chosen.iter().copied().filter(|id| !under_chosen(*id)).collect();
+    if kept.len() <= SORT_BY_PATH {
+        let mut out: Vec<BlockId> = kept.into_iter().collect();
+        out.sort_by_cached_key(|id| doc.path(*id));
+        return out;
+    }
+    doc.flat().into_iter().filter(|id| kept.contains(id)).collect()
 }
 
 /// Deletes the text between two ordered positions, joining the last

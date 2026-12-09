@@ -13,9 +13,17 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.1. The calls 
 
    The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
 2. Use the UI framework through `isonomic_editor::ui`, not as a dependency of its own, so the app and the editor link one copy. An app that uses the framework's derive macros or test attribute adds `use isonomic_editor::ui as gpui;` at its crate root.
-3. Build needs the framework's system packages: on Linux the windowing, font and Vulkan development packages; on macOS, Xcode (its Metal shader compiler is used). The toolchain is the one `rust-toolchain.toml` names.
-4. Call `isonomic_editor::init(cx)` once, before the first editor is made. It registers the key bindings and sets up the component library unless the app already did.
-5. Make an `Editor` (`new`, `from_markdown` or `open`), put `editor.element(cx)` in a view inside a container that scrolls, and `focus` it.
+3. An app that takes the component library `isonomic-ui` from a local copy by path, rather than from git, makes the editor use that copy too, so one copy is linked (two copies refuse to resolve). Name the git source exactly as `crates/ui/Cargo.toml` writes it, in the app's workspace manifest:
+
+   ```toml
+   [patch."https://github.com/isonomic-org/isonomic-ui"]
+   isonomic-ui = { path = "../isonomic-ui/crates/ui" }
+   ```
+
+   The local copy must be at the editor's pinned commit (`60d3866`) or a later one that keeps the parts the editor uses, which were added there. The replication crates the editor builds with are pinned by `editor-store`, so a host needs no lock pins of its own for them.
+4. Build needs the framework's system packages: on Linux the windowing, font and Vulkan development packages; on macOS, Xcode (its Metal shader compiler is used). The toolchain is the one `rust-toolchain.toml` names.
+5. Call `isonomic_editor::init(cx)` once, before the first editor is made. It registers the key bindings and sets up the component library unless the app already did.
+6. Make an `Editor` (`new`, `from_markdown` or `open`), put `editor.element(cx)` in a view inside a container that scrolls, and `focus` it.
 
 ## 2. Loading and saving
 
@@ -72,12 +80,11 @@ Found by the stress, integration and end-to-end tests. None of them panics or co
 | Editing | Blocks cut and pasted with the caret at the start of a block go in after that block instead of before it. *data* | #97 |
 | Editing | Copying or duplicating a block selection that holds both a block and one of its children does nothing. | #93 |
 | Editing | A nested paste that would go past the depth limit is dropped whole rather than flattened. | #94 |
-| Find | While the first match of a search is selected, the format toolbar opens over the search field. | #95 |
-| Undo | A transaction applied by the app that changes nothing records an undo step, so the next undo takes back one step too many; a refused transaction applied after such an operation can take back the last edit. Commands from `Command` do not produce these. *data* | #87, #88 |
-| IDs | A replica that reopens its own saved bytes may hand out the ID of a block it deleted earlier. Links that name a deleted block can then point at a new one. *data* | #86 |
 | Limits | An edit from another replica can grow a block's text past the local text limit. Property values have no size limit of their own. A Markdown or plain-text paragraph over the text limit is dropped instead of cut. | #50, #91, #92 |
-| Speed | Replace-all with thousands of matches in one large block, and commands on a selection of tens of thousands of blocks, take seconds. Undo of a structural change, and remote edits to blocks left out for the block limit, read the whole document again (tens to hundreds of milliseconds at 10,000 to 100,000 blocks). | #84, #85, #89, #90 |
+| Speed | Undo of a structural change, and remote edits to blocks left out for the block limit, read the whole document again (tens to hundreds of milliseconds at 10,000 to 100,000 blocks). Undoing thousands of marks in one block takes most of a second. Replace-all in one block and commands on a selection of tens of thousands of blocks now grow about linearly (tens of milliseconds for thousands of matches or 10,000 blocks); replace-all of more than 100,000 matches in a block near 1 MiB still takes seconds. | #89, #90 |
 | Platforms | The crate and the demo are tested on Linux, headless and in a virtual display; the view underneath also renders on macOS. The crate has not been checked on macOS or Windows, and input methods have been tested only with simulated compositions. | #98 |
+
+Fixed since 1.0.0-rc.1: a transaction applied by the app that changes nothing no longer records an undo step, a refused transaction no longer takes back part of the edit before it, and a replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86, #87, #88). Replace-all, bulk marks and commands on large block selections now grow about linearly (#84, #85). The format toolbar no longer opens over the search field for the match the search selected (#95). When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96).
 
 Not in 1.0: opening a long document in the background through this crate, the host interface (images, files, mentions and links handled by the app), custom block types, presence and remote carets, and configurable limits.
 

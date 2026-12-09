@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::collections::{HashMap, HashSet};
-use std::fmt;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use editor_model::{
-    ATOM_CHAR, BlockId, Changes, Content, Document, InlineText, Intent, Limits, ModelError,
-    Normalizer, Op, Registry, Selection, SeqIds, Transaction,
+    BlockId, Changes, Document, Intent, Limits, Normalizer, Registry, Selection, SeqIds,
+    Transaction,
 };
 use loro::event::Diff;
 use loro::{
@@ -18,42 +17,15 @@ use loro::{
 };
 
 use crate::convert::ATOM_KEY;
+use crate::error::{StoreError, replication};
 use crate::read::{self, Handles};
-use crate::write;
 
 const TREE: &str = "blocks";
 const SYSTEM_ORIGIN: &str = "sys:normalize";
 const MAX_UNDO_COMMITS: usize = 100_000;
 const NORMALIZE_PASSES: usize = 4;
 
-#[derive(Debug)]
-pub enum StoreError {
-    /// The model refused an operation; nothing was changed.
-    Model(ModelError),
-    /// The replication library refused an operation or an update.
-    Replication(String),
-}
-
-impl fmt::Display for StoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Model(error) => write!(f, "{error}"),
-            Self::Replication(error) => write!(f, "replication: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for StoreError {}
-
-impl From<ModelError> for StoreError {
-    fn from(error: ModelError) -> Self {
-        Self::Model(error)
-    }
-}
-
-fn replication(error: impl fmt::Display) -> StoreError {
-    StoreError::Replication(error.to_string())
-}
+mod apply;
 
 /// The outcome of an undo or a redo.
 #[derive(Clone, Debug, PartialEq)]
@@ -190,6 +162,7 @@ impl Store {
         doc.import(bytes).map_err(replication)?;
         let mut store = Self::assemble(doc, registry, Limits::default());
         store.rebuild();
+        store.observe_every_id();
         Ok(store)
     }
 
@@ -223,7 +196,7 @@ impl Store {
 
     /// Applies a transaction atomically: all of it, plus the repairs
     /// it calls for, or nothing. `before` is the selection the user
-    /// had, restored by undo.
+    /// had, restored by undo. One that changes nothing is no step.
     pub fn apply(
         &mut self,
         tx: &Transaction,
@@ -250,6 +223,7 @@ impl Store {
         let join = std::mem::take(&mut self.join_next);
         let mut changes = Changes::default();
         let mut dirty = false;
+        let start = self.doc.oplog_frontiers();
         let mut result = self.apply_ops(&tx.ops, &mut changes, &mut dirty);
         if result.is_ok() {
             result = self.normalize(&mut changes, &mut dirty);
@@ -257,8 +231,13 @@ impl Store {
         if let Err(error) = result {
             if dirty {
                 self.doc.commit();
-                let _ = self.undo.undo();
-                self.undone.clear();
+                // An accepted operation can write nothing (a property
+                // set to the value it has); then the commit is empty,
+                // and undoing would take back the step before it.
+                if self.doc.oplog_frontiers() != start {
+                    let _ = self.undo.undo();
+                    self.undone.clear();
+                }
                 self.rebuild();
             }
             return Err(error);
@@ -272,6 +251,12 @@ impl Store {
             self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
         }
         self.doc.commit();
+        if self.doc.oplog_frontiers() == start {
+            // Nothing reached the replicated document, so there is no
+            // commit for an undo step to take back. An empty commit
+            // drops the origin set above.
+            return Ok(changes);
+        }
         self.undone.clear();
         if !record {
             return Ok(changes);
@@ -352,11 +337,18 @@ impl Store {
     /// Merges bytes from another replica and reports what changed.
     pub fn import(&mut self, bytes: &[u8]) -> Result<Changes, StoreError> {
         let mut imported = Ok(());
+        let replica = self.doc.peer_id();
+        let ours = self.doc.oplog_vv().get(&replica).copied();
         let changes = self.observe(|store| {
             let before = store.doc.oplog_frontiers();
             imported = store.doc.import(bytes).map(|_| ()).map_err(replication);
             before != store.doc.oplog_frontiers()
         });
+        if self.doc.oplog_vv().get(&replica).copied() != ours {
+            // This replica's own earlier edits came back, perhaps with
+            // blocks it deleted before: their IDs stay taken.
+            self.observe_every_id();
+        }
         imported?;
         Ok(self.repair(changes))
     }
@@ -377,63 +369,6 @@ impl Store {
             self.rebuild();
         }
         changes
-    }
-
-    fn apply_ops(
-        &mut self,
-        ops: &[Op],
-        changes: &mut Changes,
-        dirty: &mut bool,
-    ) -> Result<(), StoreError> {
-        for op in ops {
-            let doomed = match op {
-                Op::RemoveBlock { id } if self.snapshot.contains(*id) => self.snapshot.subtree(*id),
-                _ => Vec::new(),
-            };
-            let doomed_nodes: Vec<TreeID> = doomed
-                .iter()
-                .filter_map(|id| self.handles.get(id))
-                .map(|block| block.node)
-                .collect();
-            self.snapshot.apply(op)?;
-            let id = op.target();
-            let content = self.snapshot.get(id).map(|block| block.content.clone());
-            let kept = content.as_ref().map(Content::to_inline);
-            let plain;
-            let written = match (op, &content) {
-                (Op::ReplaceText { range, with, .. }, Some(Content::Plain(_))) => {
-                    let text: String = with.text().chars().filter(|ch| *ch != ATOM_CHAR).collect();
-                    plain = Op::ReplaceText {
-                        id,
-                        range: range.clone(),
-                        with: InlineText::plain(&text),
-                    };
-                    &plain
-                }
-                _ => op,
-            };
-            *dirty = true;
-            write::apply(&self.tree, &mut self.handles, written, kept).map_err(replication)?;
-            for gone in doomed {
-                self.handles.remove(&gone);
-            }
-            for node in doomed_nodes {
-                self.by_node.remove(&node);
-            }
-            if let (Op::InsertBlock { .. }, Some(block)) = (op, self.handles.get(&id)) {
-                self.by_node.insert(block.node, id);
-            }
-            if matches!(op, Op::ReplaceText { .. } | Op::AddMark { .. } | Op::RemoveMark { .. })
-                && let (Some(handles), Some(content)) = (self.handles.get(&id), &content)
-            {
-                let stored = read::text_of(&handles.text);
-                if content.has_text() && stored != content.to_inline() {
-                    self.snapshot.set_text(id, stored)?;
-                }
-            }
-            changes.record(op);
-        }
-        Ok(())
     }
 
     fn normalize(&mut self, changes: &mut Changes, dirty: &mut bool) -> Result<(), StoreError> {
@@ -501,6 +436,14 @@ impl Store {
             }
         }
         changes
+    }
+
+    /// Makes sure no new ID repeats one the tree ever held, a deleted
+    /// block's included: IDs are never reused.
+    fn observe_every_id(&mut self) {
+        for id in read::every_id(&self.tree) {
+            self.ids.observe(id);
+        }
     }
 
     /// Re-reads the replicated document and reports what differs from

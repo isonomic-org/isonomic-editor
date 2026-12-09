@@ -147,6 +147,18 @@ impl EditorState {
         replaced
     }
 
+    /// Whether the search is open and the selection is its current
+    /// match: a selection made by the search, not by the pointer or
+    /// the keys in the text.
+    pub fn selection_is_found(&self) -> bool {
+        let Some(find) = &self.find else { return false };
+        let Some(found) = find.current.and_then(|at| find.matches.get(at)) else {
+            return false;
+        };
+        let doc = self.snapshot();
+        cmd::selection_ranges(&doc, &self.selection).as_slice() == std::slice::from_ref(found)
+    }
+
     /// Closes the search. The selection stays on the last match.
     pub fn end_find(&mut self, cx: &mut Context<Self>) {
         if self.find.take().is_some() {
