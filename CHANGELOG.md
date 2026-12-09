@@ -8,6 +8,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 - While blocks dragged by their handle are held past the top or the bottom of the editor, the rows scroll, faster the further out the pointer is, and the line that shows where they would go follows the row at the edge.
 - Tunes in the block menu: a row of swatches sets a block's background to one of six theme colors or clears it (`editor_blocks::BACKGROUND_TUNE`, `editor_commands::set_tune`); the row is drawn in that color. Canonical JSON keeps it; Markdown and HTML drop it.
+- In `editor-model`: the rule for block type names (`names`, B23), rules on declared properties (`PropRule`, `PropDef::fits`), checked registration (`Registry::register` returns a `RegisterError` naming the first fault, and a refused type changes nothing), and total reads of properties (`Document::block_ref`, `BlockRef::prop`: a stored value that does not fit reads as the default). The first step of the extension API (B31).
 
 ### Fixed
 

@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 1: names, property rules, checked registration
+
+- `editor_model::names` holds the naming rule of B23: a segment is `[a-z][a-z0-9_]*` of at most 32 bytes, an app's name two to four segments of at most 64 bytes outside the `isonomic` namespace, a standard name one segment, and keys starting with `$` are the editor's.
+- `PropDef` gains an optional `PropRule` (`Range`, `MaxBytes`, `OneOf`, `Items`) and `fits`. `Registry::register` checks a type before it goes in (its name, not twice, version at least 1, at most 64 properties, each named by one segment, once, with a default that fits) and returns `RegisterError`; `editor_blocks::try_registry_of` names a fault in a set, and `registry_of` leaves a refused spec out. `editor_commands::set_prop` now also checks the rule.
+- `Document::block_ref` and `BlockRef::prop` read a declared property as stored when it fits and as its default otherwise; undeclared properties and types nobody registered read as stored. Nothing is checked on write yet (step 2).
+- Tests: `editor-model/tests/registration.rs`, `editor-blocks/tests/registry.rs`.
+
 ## 2026-12-09: extension API designed
 
 - The design of custom block types and the host interface is in the specification: `docs/spec/extension.md` (B23 to B26: block types and registration, block views, formats and paste, commands) and `docs/spec/extension-host.md` (B27 to B31: limits and faults, versions, the host, which crate holds what, and the order to build it in, fourteen small steps). B6 and B13 point to it. No code changed.
