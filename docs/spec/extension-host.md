@@ -15,6 +15,7 @@ Continues [part 1](extension.md) (B23 to B26).
 | Types in a `ChildPolicy::Only` list | 64 |
 | Tunes, commands and keys an app registers | 1,024 each |
 | Insert menu rows and input rules per type | 16 each |
+| Prefix of an input rule | 16 bytes |
 | Name of a type, tune, command or mention kind | 64 bytes |
 | Menu title | 128 bytes |
 
@@ -23,7 +24,7 @@ Continues [part 1](extension.md) (B23 to B26).
 | Limit | Value | Past it |
 |---|---|---|
 | Block menu rows from a view | 32 | The rest are not shown |
-| Command arguments | 64 KiB, nested 64 levels | The command does not run |
+| Command arguments | 64 KiB as `PropValue::size` counts them (text and key bytes, 8 per number), nested 64 levels; no NaN or infinity | The command does not run |
 | Output of a form (B25) | The text limit, 1 MiB | The default form is written |
 | A reference from the host | 2,048 bytes | The result is treated as a failure |
 | Title, description of a link preview; label of a mention | 512 bytes, 2,048 bytes, 256 bytes | Cut on a grapheme boundary |

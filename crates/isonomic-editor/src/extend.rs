@@ -67,14 +67,22 @@
 //! # let _ = extensions;
 //! ```
 
+use std::fmt;
 use std::rc::Rc;
+use std::sync::Arc;
 
+pub use crate::command::CommandArgs;
 use editor_blocks::Specs;
 pub use editor_blocks::{BlockSpec, MenuEntry};
+use editor_commands::Commands;
+pub use editor_commands::{
+    BlockCommand, CommandCx, CommandError, Edit, MOST_ARGS_BYTES, MOST_ARGS_DEPTH, MOST_COMMANDS,
+};
 pub use editor_gpui::Preset;
-use editor_gpui::extend::BlockViews;
+use editor_gpui::extend::{AppKeys, BlockViews, KeySpec};
 pub use editor_gpui::extend::{
-    BlockCx, BlockHandle, BlockSelection, BlockView, Clock, Fault, FaultKind, Frame, ManualClock,
+    BlockCx, BlockHandle, BlockSelection, BlockView, Clock, Fault, FaultKind, Frame, InputRule,
+    KeyError, MOST_KEYS, MOST_MENU_ITEMS, MOST_PREFIX_BYTES, MOST_RULES, ManualClock, MenuItem,
     RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND, SystemClock,
 };
 pub use editor_model::{
@@ -90,6 +98,8 @@ pub use editor_model::{
 pub struct Extensions {
     pub(crate) specs: Specs,
     pub(crate) views: BlockViews,
+    pub(crate) commands: Commands,
+    pub(crate) keys: AppKeys,
 }
 
 /// Two sets are equal when they are the same set, built once and
@@ -107,6 +117,8 @@ impl Eq for Extensions {}
 pub struct ExtensionsBuilder {
     blocks: Vec<Box<dyn BlockSpec>>,
     views: Vec<(BlockKind, Rc<dyn BlockView>)>,
+    commands: Vec<Arc<dyn BlockCommand>>,
+    keys: Vec<KeySpec>,
     clock: Option<Rc<dyn Clock>>,
     keep_slow: bool,
 }
@@ -134,6 +146,45 @@ impl ExtensionsBuilder {
         self.block(spec)
     }
 
+    /// Adds a command, run by name with `Command::Custom`, from a
+    /// block's handle, or later from menu rows and keys.
+    pub fn command(mut self, command: impl BlockCommand) -> Self {
+        self.commands.push(Arc::new(command));
+        self
+    }
+
+    /// Binds `keystroke` (as `"ctrl-shift-p"`) to command `command` with
+    /// `args`, in the whole editor. It needs Control, Alt, the platform
+    /// key or Function; a keystroke the editor binds itself never
+    /// reaches it.
+    pub fn key(self, keystroke: &'static str, command: &str, args: impl Into<PropValue>) -> Self {
+        self.bound(keystroke, None, command, args.into())
+    }
+
+    /// As [`ExtensionsBuilder::key`], only while the selection is in a
+    /// block of type `kind`, which the command gets as its target. A
+    /// key of a type comes before the same key for the whole editor.
+    pub fn key_in(
+        self,
+        kind: &str,
+        keystroke: &'static str,
+        command: &str,
+        args: impl Into<PropValue>,
+    ) -> Self {
+        self.bound(keystroke, Some(BlockKind::new(kind)), command, args.into())
+    }
+
+    fn bound(
+        mut self,
+        keystroke: &'static str,
+        kind: Option<BlockKind>,
+        command: &str,
+        args: PropValue,
+    ) -> Self {
+        self.keys.push((keystroke, kind, command.to_owned(), args));
+        self
+    }
+
     /// The clock views' calls are timed by (B27); the machine's own
     /// when none is given. Tests give a [`ManualClock`].
     pub fn clock(mut self, clock: impl Clock) -> Self {
@@ -150,11 +201,38 @@ impl ExtensionsBuilder {
 
     /// The set, or the first fault in it: a type not named
     /// `namespace.name`, one registered twice, a schema the registry
-    /// refuses, or a menu entry that inserts another type.
-    pub fn build(self) -> Result<Extensions, RegisterError> {
-        let specs = Specs::with(self.blocks)?;
+    /// refuses, a menu entry that inserts another type, or a command
+    /// misnamed, named twice or one too many.
+    pub fn build(self) -> Result<Extensions, ExtendError> {
+        let specs = Specs::with(self.blocks).map_err(ExtendError::Block)?;
+        let commands = Commands::new(self.commands).map_err(ExtendError::Command)?;
+        let keys = AppKeys::new(self.keys).map_err(ExtendError::Key)?;
         let clock = self.clock.unwrap_or_else(|| Rc::new(SystemClock::default()));
         let views = BlockViews::new(self.views, clock, self.keep_slow);
-        Ok(Extensions { specs, views })
+        Ok(Extensions { specs, views, commands, keys })
     }
 }
+
+/// Why [`ExtensionsBuilder::build`] refused a set.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ExtendError {
+    /// A block type was refused.
+    Block(RegisterError),
+    /// A command was refused.
+    Command(CommandError),
+    /// A key was refused.
+    Key(KeyError),
+}
+
+impl fmt::Display for ExtendError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Block(error) => error.fmt(f),
+            Self::Command(error) => error.fmt(f),
+            Self::Key(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for ExtendError {}

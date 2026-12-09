@@ -256,6 +256,7 @@ impl Focusable for EditorView {
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.drag_past_edge(window, cx);
+        self.ask_block_menu_items(window, cx);
         let (doc, selection) = {
             let state = self.state.read(cx);
             (state.snapshot(), state.selection().clone())
@@ -340,6 +341,7 @@ impl Render for EditorView {
         let editor = div()
             .id("isonomic-editor")
             .key_context(CONTEXT)
+            .on_key_down(cx.listener(Self::app_key))
             .track_focus(&self.focus)
             .relative()
             .w_full()

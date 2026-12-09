@@ -17,8 +17,8 @@ use ui::component::{
 use ui::prelude::FluentBuilder as _;
 use ui::{
     AnyElement, App, Bounds, ClipboardItem, Context, Entity, FocusHandle, InteractiveElement as _,
-    IntoElement as _, MouseButton, ParentElement as _, Pixels, Point, Styled as _, Window,
-    anchored, canvas, deferred, div, rems,
+    IntoElement as _, MouseButton, ParentElement as _, Pixels, Point, SharedString, Styled as _,
+    Window, anchored, canvas, deferred, div, rems,
 };
 
 use crate::state::EditorState;
@@ -45,6 +45,8 @@ pub struct BlockMenu {
     /// The row Up and Down have moved to, which Enter does; none until
     /// a key moves.
     pub selected: Option<usize>,
+    /// The rows the block's view gave, once asked; `None` before.
+    pub items: Option<Vec<crate::extend::MenuItem>>,
 }
 
 /// What a row of the block menu does.
@@ -65,6 +67,9 @@ pub enum BlockAction {
     /// Sets how the block's text sits in its width to this of
     /// [`editor_blocks::ALIGNMENTS`]; the first, start, clears it.
     Align(usize),
+    /// Runs the command of this row its view gave
+    /// ([`crate::extend::MenuItem`]) on the block.
+    Custom(usize),
 }
 
 /// A link to a block: its ID as a fragment, `#block-` and 32 hex
@@ -122,8 +127,8 @@ pub fn turn_into_entries_of(specs: &Specs, registry: &Registry) -> Vec<MenuEntry
 /// `registry`: the types to turn it into, how its text sits in its
 /// width, then what can be done to any block. A code block's menu,
 /// which has no alignment rows, is not described here.
-pub fn block_menu_rows(registry: &Registry, holds_text: bool) -> Vec<(&'static str, BlockAction)> {
-    rows_of(&Specs::standard(), registry, holds_text, holds_text)
+pub fn block_menu_rows(registry: &Registry, holds_text: bool) -> Vec<(SharedString, BlockAction)> {
+    rows_of(&Specs::standard(), registry, holds_text, holds_text, &[])
 }
 
 fn rows_of(
@@ -131,19 +136,26 @@ fn rows_of(
     registry: &Registry,
     holds_text: bool,
     aligns: bool,
-) -> Vec<(&'static str, BlockAction)> {
+    items: &[crate::extend::MenuItem],
+) -> Vec<(SharedString, BlockAction)> {
     let turn = turn_into_entries_of(specs, registry).into_iter().enumerate();
-    let turn =
-        turn.filter(|_| holds_text).map(|(at, entry)| (entry.title, BlockAction::TurnInto(at)));
-    turn.chain(crate::block_tunes::tune_rows(aligns))
-        .chain([
-            ("Duplicate", BlockAction::Duplicate),
-            ("Move up", BlockAction::MoveUp),
-            ("Move down", BlockAction::MoveDown),
-            ("Delete", BlockAction::Delete),
-            ("Copy link", BlockAction::CopyLink),
-        ])
-        .collect()
+    let turn = turn
+        .filter(|_| holds_text)
+        .map(|(at, entry)| (SharedString::new_static(entry.title), BlockAction::TurnInto(at)));
+    // A view's rows go between the types and the editor's own.
+    let shown = items.iter().take(crate::extend::MOST_MENU_ITEMS).enumerate();
+    let custom = shown.map(|(at, item)| (item.title.clone(), BlockAction::Custom(at)));
+    let tunes = crate::block_tunes::tune_rows(aligns);
+    let tunes = tunes.map(|(title, action)| (SharedString::new_static(title), action));
+    let actions = [
+        ("Duplicate", BlockAction::Duplicate),
+        ("Move up", BlockAction::MoveUp),
+        ("Move down", BlockAction::MoveDown),
+        ("Delete", BlockAction::Delete),
+        ("Copy link", BlockAction::CopyLink),
+    ];
+    let actions = actions.map(|(title, action)| (SharedString::new_static(title), action));
+    turn.chain(custom).chain(tunes).chain(actions).collect()
 }
 
 impl EditorState {
@@ -151,13 +163,20 @@ impl EditorState {
         self.block_menu.as_ref()
     }
 
+    /// The rows of the open block menu, as it shows them: a view's
+    /// rows are there once the menu has been drawn.
+    pub fn open_block_menu_rows(&self) -> Vec<(SharedString, BlockAction)> {
+        self.block_menu_rows()
+    }
+
     /// The rows of the open block menu.
-    pub(crate) fn block_menu_rows(&self) -> Vec<(&'static str, BlockAction)> {
+    pub(crate) fn block_menu_rows(&self) -> Vec<(SharedString, BlockAction)> {
         let Some(menu) = &self.block_menu else { return Vec::new() };
         let doc = self.snapshot();
         let holds_text = doc.edits_text(menu.block);
         let aligns = doc.get(menu.block).is_some_and(crate::block_tunes::aligns);
-        rows_of(&self.specs, doc.registry(), holds_text, holds_text && aligns)
+        let items = menu.items.as_deref().unwrap_or_default();
+        rows_of(&self.specs, doc.registry(), holds_text, holds_text && aligns, items)
     }
 
     /// Moves the open block menu's row down or up by one, round from
@@ -190,7 +209,7 @@ impl EditorState {
         }
         self.menu = None;
         self.select(Selection::Blocks(vec![block]), cx);
-        self.block_menu = Some(BlockMenu { block, at, selected: None });
+        self.block_menu = Some(BlockMenu { block, at, selected: None, items: None });
         cx.notify();
     }
 
@@ -205,6 +224,11 @@ impl EditorState {
     pub fn choose_block_action(&mut self, action: BlockAction, cx: &mut Context<Self>) -> bool {
         let Some(menu) = self.block_menu.take() else { return false };
         cx.notify();
+        if let BlockAction::Custom(at) = action {
+            let items = menu.items.unwrap_or_default();
+            let Some(item) = items.get(at).filter(|item| item.enabled) else { return false };
+            return self.run_command(&item.command, &item.args, Some(menu.block), cx);
+        }
         let selection = Selection::Blocks(vec![menu.block]);
         self.select(selection.clone(), cx);
         let doc = self.snapshot();
@@ -220,6 +244,7 @@ impl EditorState {
             BlockAction::Delete => cmd::delete_selection(&doc, &selection),
             // Changes nothing in the document; the view writes the link.
             BlockAction::CopyLink => None,
+            BlockAction::Custom(_) => None,
             BlockAction::Background(_) | BlockAction::Align(_) => {
                 let Some((tune, value)) = crate::block_tunes::tune_value(action) else {
                     return false;
@@ -347,15 +372,26 @@ impl EditorView {
         let rows = state.block_menu_rows();
         let turns = rows.iter().filter(|(_, a)| matches!(a, BlockAction::TurnInto(_))).count();
         let (muted, active) = (cx.theme().muted_foreground, cx.theme().list_active);
-        let row = |index: usize, title: &'static str, action, cx: &mut Context<Self>| {
+        let items = menu.items.clone().unwrap_or_default();
+        let row = |index: usize, title: SharedString, action, cx: &mut Context<Self>| {
             let on = menu.selected == Some(index);
+            let item = match action {
+                BlockAction::Custom(at) => items.get(at),
+                _ => None,
+            };
+            let off = item.is_some_and(|item| !item.enabled);
+            let title = match item {
+                Some(item) if item.checked => SharedString::from(format!("\u{2713} {title}")),
+                _ => title,
+            };
             div()
                 .id(("block-menu-row", index))
                 .px_3()
                 .py_1()
                 .when(on, |this| this.bg(active))
-                .pressable(true)
-                .when(!on, |this| this.press_tint(cx))
+                .when(off, |this| this.text_color(muted))
+                .pressable(!off)
+                .when(!on && !off, |this| this.press_tint(cx))
                 .child(title)
                 .on_mouse_down(
                     MouseButton::Left,

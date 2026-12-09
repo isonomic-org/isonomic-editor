@@ -83,6 +83,24 @@ impl Options {
         editor_gpui::extend::BlockViews::default()
     }
 
+    /// The keys of an app an editor made with these options reads.
+    pub(crate) fn keys(&self) -> editor_gpui::extend::AppKeys {
+        #[cfg(feature = "extend-preview")]
+        if let Some(extensions) = &self.extensions {
+            return extensions.keys.clone();
+        }
+        editor_gpui::extend::AppKeys::default()
+    }
+
+    /// The commands of an app an editor made with these options runs.
+    pub(crate) fn commands(&self) -> editor_commands::Commands {
+        #[cfg(feature = "extend-preview")]
+        if let Some(extensions) = &self.extensions {
+            return extensions.commands.clone();
+        }
+        editor_commands::Commands::default()
+    }
+
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self
@@ -147,9 +165,9 @@ impl Editor {
         state: impl FnOnce(&mut App) -> Entity<EditorState>,
     ) -> Self {
         let state = state(cx);
-        let (specs, views) = (options.specs(), options.views());
+        let given = (options.specs(), options.views(), options.commands(), options.keys());
         let (mode, read_only) = (options.mode, options.read_only);
-        let inner = cx.new(|cx| Inner::new(state, mode, read_only, specs, views, cx));
+        let inner = cx.new(|cx| Inner::new(state, mode, read_only, given, cx));
         Self { inner }
     }
 
@@ -261,6 +279,12 @@ impl Editor {
             Command::Undo => state.undo(cx),
             Command::Redo => state.redo(cx),
             Command::SelectAll => state.select_all(cx),
+            #[cfg(feature = "extend-preview")]
+            Command::Custom { name, args } => {
+                if let Some(args) = args.value() {
+                    state.run_command(&name, &args, None, cx);
+                }
+            }
         });
         state.read(cx).store().version() != before
     }

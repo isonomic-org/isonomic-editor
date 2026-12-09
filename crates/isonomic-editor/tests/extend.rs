@@ -71,7 +71,7 @@ fn a_bad_set_is_refused() {
     }
     assert_eq!(
         Extensions::new().block(Bad).build().err(),
-        Some(RegisterError::Name("poll".into()))
+        Some(ExtendError::Block(RegisterError::Name("poll".into())))
     );
 }
 
