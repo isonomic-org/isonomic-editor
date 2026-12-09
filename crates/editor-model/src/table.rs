@@ -227,6 +227,9 @@ pub struct Table {
     pub(crate) row_revs: Shards<RowId, u64>,
     pub(crate) cells: Shards<CellKey, Arc<Cell>>,
     pub(crate) held: Arc<HashSet<CellKey>>,
+    /// Past a limit only the store sees (B35): cell objects, or a cell
+    /// past its limits as another replica left it.
+    pub(crate) flagged: bool,
 }
 
 impl Default for Table {
@@ -244,6 +247,7 @@ impl Table {
             row_revs: Shards::new(),
             cells: Shards::new(),
             held: Arc::default(),
+            flagged: false,
         }
     }
 
@@ -311,6 +315,14 @@ impl Table {
         self.held.contains(&key)
     }
 
+    /// Whether the store flagged the table past a limit it alone sees:
+    /// on the cell objects its replica holds, or a cell held past its
+    /// limits as another replica left it (B35).
+    #[doc(hidden)]
+    pub fn flagged(&self) -> bool {
+        self.flagged
+    }
+
     /// The filled cells, in table order: row by row, then column by
     /// column.
     pub fn filled_cells(&self) -> Vec<(CellKey, &InlineText)> {
@@ -348,6 +360,7 @@ impl PartialEq for Table {
         self.rows == other.rows
             && self.columns == other.columns
             && self.held == other.held
+            && self.flagged == other.flagged
             && self.cells.len() == other.cells.len()
             && self.cells.iter().all(|(key, cell)| other.cell(*key) == Some(&cell.text))
     }

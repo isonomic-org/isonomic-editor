@@ -40,7 +40,7 @@ pub(crate) fn trim_props(props: &mut Props, limit: usize) -> bool {
 
 /// Leaves out every atom attribute nested past `limit`; the atoms and
 /// the text stay. Whether any was.
-pub(crate) fn trim_text(text: &mut InlineText, limit: usize) -> bool {
+pub fn trim_text(text: &mut InlineText, limit: usize) -> bool {
     if !text_too_deep(text, limit) {
         return false;
     }

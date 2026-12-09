@@ -8,7 +8,7 @@
 //! undoing the edit takes back the text and keeps the entry, and with
 //! it what another replica typed there meanwhile.
 
-use editor_model::BlockId;
+use editor_model::{BlockId, ModelError};
 
 use super::Store;
 use super::apply::Staged;
@@ -17,6 +17,8 @@ use crate::tables::write::{Entry, make, needs};
 
 /// Kept out of the undo history, as repairs are.
 const ENTRIES_ORIGIN: &str = "sys:entries";
+
+const CELL_OBJECTS: &str = "table cell objects";
 
 impl Store {
     /// Makes the entries the staged edits need. An edit refused here,
@@ -37,6 +39,18 @@ impl Store {
         }
         if wanted.iter().all(|(_, entries)| entries.is_empty()) {
             return Ok(());
+        }
+        // A cell's first edit makes a cell object, and cell objects are
+        // never taken out: past the limit, no new one is made (B35).
+        // The model does not see cells of removed rows and columns, so
+        // the store counts them here.
+        for (id, entries) in &wanted {
+            let new = entries.iter().filter(|entry| matches!(entry, Entry::Cell(_))).count();
+            let Some(handles) = self.handles.get(id) else { continue };
+            let held = crate::tables::read::objects(&handles.meta);
+            if new > 0 && held.saturating_add(new) > self.limits.table_cell_objects {
+                return Err(ModelError::Limit(CELL_OBJECTS).into());
+            }
         }
         let mut made = Ok(());
         'all: for (id, entries) in &wanted {

@@ -45,6 +45,8 @@ pub use inline::{
 pub use limits::Limits;
 pub use marks::{DEFAULT_HIGHLIGHT, Mark, MarkKind, Marks};
 pub use migrate::{Migrate, MigrateFn, stored_version};
+#[doc(hidden)]
+pub use nesting::trim_text;
 pub use ops::{Changes, Intent, Normalizer, Op, Transaction};
 pub use position::{Affinity, Position, Selection};
 pub use schema::{

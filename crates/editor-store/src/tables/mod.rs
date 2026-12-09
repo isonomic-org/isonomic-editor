@@ -10,6 +10,7 @@
 //! on the block's own map, under `col:<column>:width` and
 //! `col:<column>:align`.
 
+pub mod census;
 pub mod read;
 pub mod write;
 

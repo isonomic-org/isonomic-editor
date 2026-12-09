@@ -147,7 +147,10 @@ impl Store {
                 return None;
             };
             let handles = self.handles.get(&id)?;
-            if handles.text.len_utf8() > self.limits.held_text_bytes() {
+            let table = self.snapshot.get(id).and_then(|block| block.content.table()).is_some();
+            if handles.text.len_utf8() > self.limits.held_text_bytes()
+                || (table && tables::read::objects(&handles.meta) > self.limits.held_cell_objects())
+            {
                 // Past the ceiling: a full read leaves the block out.
                 return None;
             }
@@ -168,6 +171,9 @@ impl Store {
                 changes.rows(id);
             }
         }
+        for id in self.settle_cells(changes.changes(), false) {
+            changes.changed(id);
+        }
         Some(changes.into_changes())
     }
 
@@ -185,9 +191,13 @@ impl Store {
             return Some((false, false));
         };
         let read = match (was, named) {
-            (Some(_), Some(named)) => tables::read::named(&handles.meta, &now, named),
+            (Some(_), Some(named)) => tables::read::named(&handles.meta, &now, named, &self.limits),
             (Some(_), None) => return Some((false, false)),
-            (None, _) => tables::read::whole(&handles.meta),
+            (None, _) => {
+                // A block that has just become a table starts again.
+                self.census.tables.remove(&id);
+                tables::read::whole(&handles.meta, &self.limits)
+            }
         };
         let keys: Vec<CellKey> = read.cells.iter().map(|(key, _)| *key).collect();
         let lists_read = read.rows.is_some() || read.columns.is_some();
@@ -205,7 +215,7 @@ impl Store {
         if read.whole {
             self.all_cells = true;
         }
-        let changed = self.snapshot.refresh_table(id, read).ok()?;
+        let changed = self.take_table(id, read)?;
         let after = self.snapshot.get(id).and_then(|block| block.content.table());
         let lists = lists_read
             && after.is_some_and(|t| t.rows() != now.rows() || t.columns() != now.columns());
@@ -261,13 +271,9 @@ impl Store {
     /// Re-reads the replicated document and reports what differs from
     /// the previous snapshot.
     pub(super) fn rebuild(&mut self) -> Changes {
-        let read::Materialized { doc: snapshot, handles, exact, shut } =
+        let read::Materialized { doc: snapshot, handles, exact, shut, tables: census } =
             read::materialize(&self.tree, &self.registry, &self.limits);
-        let changes = read::diff(&self.snapshot, &snapshot);
-        for id in &changes.added {
-            self.ids.observe(*id);
-        }
-        self.snapshot = snapshot;
+        let old = std::mem::replace(&mut self.snapshot, snapshot);
         self.by_node = handles.iter().map(|(id, block)| (block.node, *id)).collect();
         self.handles = handles;
         let tables: Vec<BlockId> = self
@@ -281,6 +287,14 @@ impl Store {
         }
         self.exact = exact;
         self.shut = shut;
+        // The counts start again from what was read.
+        self.census.tables = census;
+        self.census.total = 0;
+        self.settle_cells(&Changes::default(), true);
+        let changes = read::diff(&old, &self.snapshot);
+        for id in &changes.added {
+            self.ids.observe(*id);
+        }
         self.full_reads += 1;
         self.all_cells = true;
         self.generation = super::next_generation();

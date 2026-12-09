@@ -2,11 +2,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Reading a table from the replica, whole or only what a change
-//! named, by the read rules of B36. Nothing here writes.
+//! named, by the read rules of B36 and the limits of B35: rows and
+//! columns past their limits are left out, with their cells, and a
+//! cell held past four times a cell's limits reads as held back.
+//! Nothing here writes.
 
 use std::collections::HashSet;
 
-use editor_model::{CellKey, CellRead, Column, ColumnId, RowId, Table, TableRead, width_fits};
+use editor_model::{
+    CellKey, CellRead, Column, ColumnId, Limits, RowId, Table, TableRead, width_fits,
+};
 use loro::{LoroMap, LoroMovableList, LoroValue, ValueOrContainer};
 
 use super::{
@@ -30,18 +35,36 @@ fn ids(list: Option<LoroMovableList>) -> Vec<u128> {
         .collect()
 }
 
-pub fn rows(meta: &LoroMap) -> Vec<RowId> {
-    ids(rows_of(meta)).into_iter().map(RowId).collect()
+/// The first `most` IDs of a list, each at its first place.
+fn first(list: Option<LoroMovableList>, most: usize) -> Vec<u128> {
+    let mut seen = HashSet::new();
+    let mut out = ids(list);
+    out.retain(|id| seen.insert(*id));
+    out.truncate(most);
+    out
 }
 
-/// The columns with their settings; a setting that does not fit reads
+/// The rows in the document: those after the limit's in list order
+/// stay in the replica only.
+pub fn rows(meta: &LoroMap, limits: &Limits) -> Vec<RowId> {
+    first(rows_of(meta), limits.table_rows).into_iter().map(RowId).collect()
+}
+
+/// How many cell objects the table's replica holds, empty and orphaned
+/// ones included.
+pub fn objects(meta: &LoroMap) -> usize {
+    cells_of(meta).map_or(0, |cells| cells.len())
+}
+
+/// The columns in the document with their settings; those after the
+/// limit's stay in the replica only. A setting that does not fit reads
 /// as absent.
-pub fn columns(meta: &LoroMap) -> Vec<Column> {
+pub fn columns(meta: &LoroMap, limits: &Limits) -> Vec<Column> {
     let value = |key: String| match meta.get(&key) {
         Some(ValueOrContainer::Value(value)) => Some(value),
         _ => None,
     };
-    ids(columns_of(meta))
+    first(columns_of(meta), limits.table_columns)
         .into_iter()
         .map(|id| {
             let id = ColumnId(id);
@@ -62,27 +85,48 @@ pub fn columns(meta: &LoroMap) -> Vec<Column> {
         .collect()
 }
 
-/// What one cell key holds, as the model reads it.
-fn cell(cells: &LoroMap, key: &str) -> Option<CellRead> {
+/// What one cell key holds, as the model reads it. Text past four
+/// times a cell's limit on text is not decoded.
+fn cell(cells: &LoroMap, key: &str, limits: &Limits) -> Option<CellRead> {
+    let ceiling = limits.ceiling.max(1);
     match slot(cells, key) {
         Slot::Empty => None,
-        Slot::Text(text) => Some(CellRead::Text(text_of(&text))),
+        Slot::Text(text) if text.len_utf8() > limits.cell_text_bytes.saturating_mul(ceiling) => {
+            Some(CellRead::Held)
+        }
+        Slot::Text(text) => {
+            let text = text_of(&text);
+            if text.runs().len() > limits.cell_runs.saturating_mul(ceiling) {
+                Some(CellRead::Held)
+            } else {
+                Some(CellRead::Text(text))
+            }
+        }
         Slot::Other => Some(CellRead::Held),
     }
 }
 
 /// The whole table. A block without the three objects reads as an
 /// empty table.
-pub fn whole(meta: &LoroMap) -> TableRead {
+pub fn whole(meta: &LoroMap, limits: &Limits) -> TableRead {
     let mut read = TableRead {
-        rows: Some(rows(meta)),
-        columns: Some(columns(meta)),
-        cells: Vec::new(),
+        rows: Some(rows(meta, limits)),
+        columns: Some(columns(meta, limits)),
         whole: true,
+        ..TableRead::default()
     };
     if let Some(cells) = cells_of(meta) {
+        let rows: HashSet<RowId> = read.rows.iter().flatten().copied().collect();
+        let columns: HashSet<ColumnId> =
+            read.columns.iter().flatten().map(|column| column.id).collect();
         for key in cells.keys() {
-            if let (Some(at), Some(held)) = (parse_cell_key(&key), cell(&cells, &key)) {
+            // Cells of rows and columns not in the document are not
+            // decoded.
+            let Some(at) = parse_cell_key(&key) else { continue };
+            if !rows.contains(&at.row) || !columns.contains(&at.column) {
+                continue;
+            }
+            if let Some(held) = cell(&cells, &key, limits) {
                 read.cells.push((at, held));
             }
         }
@@ -91,13 +135,17 @@ pub fn whole(meta: &LoroMap) -> TableRead {
 }
 
 /// The cells at `keys`, each as it is now; one with nothing is empty.
-pub fn cells(meta: &LoroMap, keys: impl IntoIterator<Item = CellKey>) -> Vec<(CellKey, CellRead)> {
+pub fn cells(
+    meta: &LoroMap,
+    keys: impl IntoIterator<Item = CellKey>,
+    limits: &Limits,
+) -> Vec<(CellKey, CellRead)> {
     let Some(cells) = cells_of(meta) else {
         return keys.into_iter().map(|key| (key, CellRead::Text(Default::default()))).collect();
     };
     keys.into_iter()
         .map(|key| {
-            let held = cell(&cells, &cell_key(key));
+            let held = cell(&cells, &cell_key(key), limits);
             (key, held.unwrap_or(CellRead::Text(Default::default())))
         })
         .collect()
@@ -131,11 +179,11 @@ pub struct Named {
 /// What changed of `old`, read again: the lists and settings when a
 /// change named them, then with the cells of rows and columns that are
 /// new in them, and the cells named.
-pub fn named(meta: &LoroMap, old: &Table, named: &Named) -> TableRead {
+pub fn named(meta: &LoroMap, old: &Table, named: &Named, limits: &Limits) -> TableRead {
     let mut read = TableRead::default();
     let mut keys: Vec<CellKey> = named.cells.iter().filter_map(|key| parse_cell_key(key)).collect();
     if named.lists {
-        let (rows, columns) = (rows(meta), columns(meta));
+        let (rows, columns) = (rows(meta, limits), columns(meta, limits));
         let new_rows: Vec<RowId> = rows.iter().copied().filter(|row| !old.has_row(*row)).collect();
         let had: HashSet<ColumnId> = old.columns().iter().map(|column| column.id).collect();
         let new_columns: Vec<ColumnId> =
@@ -149,6 +197,6 @@ pub fn named(meta: &LoroMap, old: &Table, named: &Named) -> TableRead {
         read.rows = Some(rows);
         read.columns = Some(columns);
     }
-    read.cells = cells(meta, keys);
+    read.cells = cells(meta, keys, limits);
     read
 }

@@ -184,10 +184,8 @@ impl Store {
         // what a block holds, among other reasons; below the ceiling
         // what a block holds is taken as the replica has it.
         self.snapshot.adopt(&op).ok()?;
-        if let Op::InsertBlock { block, .. } = &op
-            && let Some(handles) = self.handles.get(&block.id)
-        {
-            read::read_table(&mut self.snapshot, block.id, &handles.meta);
+        if let Op::InsertBlock { block, .. } = &op {
+            self.read_whole(block.id);
             self.observe_table(block.id);
         }
         changes.record(&op);

@@ -1,0 +1,186 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Holding tables to the cell limits on load and remote update (B35).
+//! Filled cells count in document order, then row order, then column
+//! order; a filled cell past the table's or the document's limit is
+//! held back. The counts are kept as the snapshot changes, and which
+//! cells are held back is worked out anew only when a count changed
+//! while one is past a limit or cells are held back, so a keystroke in
+//! a cell walks no other cell. What is held back depends only on what
+//! the replica holds, so the snapshot is what a fresh load gives.
+
+use std::collections::{HashMap, HashSet};
+
+use editor_model::{BlockId, CellKey, Changes, ColumnId, RowId, TableRead};
+
+use super::Store;
+use crate::tables::census::{TableCensus, table_of, take};
+use crate::tables::{self, read::Named};
+
+impl Store {
+    /// Takes a read of a table into the snapshot; whether it changed.
+    pub(super) fn take_table(&mut self, id: BlockId, read: TableRead) -> Option<bool> {
+        let census = self.census.tables.entry(id).or_default();
+        take(&mut self.snapshot, census, id, read, &self.limits).ok()
+    }
+
+    /// Reads a table block whole, when it is a table.
+    pub(super) fn read_whole(&mut self, id: BlockId) {
+        if table_of(&self.snapshot, id).is_none() {
+            return;
+        }
+        let Some(handles) = self.handles.get(&id) else { return };
+        let read = tables::read::whole(&handles.meta, &self.limits);
+        // A table read whole starts again.
+        self.census.tables.insert(id, TableCensus::default());
+        self.take_table(id, read);
+    }
+
+    /// After a local edit of a table's rows or columns: when the replica
+    /// lists more than the document holds, an element left out may now
+    /// come in.
+    pub(super) fn lists_again(&mut self, id: BlockId) -> Option<bool> {
+        let handles = self.handles.get(&id)?;
+        let longer = |list: Option<loro::LoroMovableList>, most: usize| {
+            list.is_some_and(|list| list.len() > most)
+        };
+        if !longer(tables::rows_of(&handles.meta), self.limits.table_rows)
+            && !longer(tables::columns_of(&handles.meta), self.limits.table_columns)
+        {
+            return Some(false);
+        }
+        let table = table_of(&self.snapshot, id)?;
+        let named = Named { lists: true, cells: Vec::new() };
+        let read = tables::read::named(&handles.meta, table, &named, &self.limits);
+        let keys: Vec<CellKey> = read.cells.iter().map(|(key, _)| *key).collect();
+        self.touched.extend(keys.into_iter().map(|key| (id, key)));
+        self.take_table(id, read)
+    }
+
+    /// Brings the counts up to date after the snapshot changed, for the
+    /// tables `changes` names and those whose cells were read, or for
+    /// every table when `all`. Works out anew which cells are held back
+    /// when a count changed while one is past a limit or cells are held
+    /// back, and flags the tables past a limit only the store sees. The
+    /// tables whose reading changed.
+    pub(super) fn settle_cells(&mut self, changes: &Changes, all: bool) -> Vec<BlockId> {
+        let mut named: Vec<BlockId> = if all {
+            self.snapshot.flat()
+        } else {
+            let mut seen = HashSet::new();
+            let ids = changes.added.iter().chain(&changes.changed).copied();
+            ids.chain(self.touched.iter().map(|(id, _)| *id))
+                .filter(|id| seen.insert(*id))
+                .collect()
+        };
+        named.retain(|id| table_of(&self.snapshot, *id).is_some());
+        // Order decides which cells are held back.
+        let mut moved = !changes.rows.is_empty() || !changes.moved.is_empty();
+        let census = &mut self.census;
+        let gone: Vec<BlockId> = census
+            .tables
+            .keys()
+            .copied()
+            .filter(|id| table_of(&self.snapshot, *id).is_none())
+            .collect();
+        for id in gone {
+            if let Some(left) = census.tables.remove(&id) {
+                census.total = census.total.saturating_sub(left.counted);
+                moved |= left.counted > 0;
+            }
+        }
+        for id in &named {
+            let Some(table) = table_of(&self.snapshot, *id) else { continue };
+            let entry = census.tables.entry(*id).or_default();
+            let now = entry.filled(table);
+            if now != entry.counted {
+                census.total = census.total.saturating_sub(entry.counted).saturating_add(now);
+                entry.counted = now;
+                moved = true;
+            }
+        }
+        let limits = &self.limits;
+        let past = census.total > limits.document_cells
+            || census.tables.values().any(|t| t.counted > limits.table_cells || !t.held.is_empty());
+        let mut out = if moved && past { self.work_out() } else { Vec::new() };
+        for id in named {
+            if self.flag(id) && !out.contains(&id) {
+                out.push(id);
+            }
+        }
+        out
+    }
+
+    /// Works out anew which filled cells are held back, over every
+    /// table in document order, and reads again the cells that change.
+    fn work_out(&mut self) -> Vec<BlockId> {
+        self.census.passes += 1;
+        let (most_table, most_document) = (self.limits.table_cells, self.limits.document_cells);
+        let mut taken_document = 0usize;
+        let mut out = Vec::new();
+        for id in self.snapshot.flat() {
+            let Some(table) = table_of(&self.snapshot, id).cloned() else { continue };
+            let census = self.census.tables.entry(id).or_default();
+            let rows: HashMap<RowId, usize> =
+                table.rows().iter().enumerate().map(|(at, row)| (*row, at)).collect();
+            let columns: HashMap<ColumnId, usize> =
+                table.columns().iter().enumerate().map(|(at, column)| (column.id, at)).collect();
+            let mut keys: Vec<CellKey> =
+                table.filled_cells().into_iter().map(|(key, _)| key).collect();
+            keys.extend(census.held.iter().copied());
+            keys.sort_by_key(|key| {
+                (rows.get(&key.row).copied(), columns.get(&key.column).copied())
+            });
+            let mut taken = 0usize;
+            let mut held = HashSet::new();
+            for key in keys {
+                if taken < most_table && taken_document < most_document {
+                    taken += 1;
+                    taken_document += 1;
+                } else {
+                    held.insert(key);
+                }
+            }
+            let flips: Vec<CellKey> = held.symmetric_difference(&census.held).copied().collect();
+            if flips.is_empty() {
+                continue;
+            }
+            census.held = held;
+            let Some(handles) = self.handles.get(&id) else { continue };
+            let read = TableRead {
+                cells: tables::read::cells(&handles.meta, flips.iter().copied(), &self.limits),
+                ..TableRead::default()
+            };
+            if self.take_table(id, read).unwrap_or(false) {
+                out.push(id);
+            }
+            self.touched.extend(flips.into_iter().map(|key| (id, key)));
+        }
+        out
+    }
+
+    /// Flags the table when its replica holds as many cell objects as
+    /// the limit or more, or a cell past a cell's limits; whether the
+    /// flag changed.
+    fn flag(&mut self, id: BlockId) -> bool {
+        let (Some(table), Some(handles)) = (table_of(&self.snapshot, id), self.handles.get(&id))
+        else {
+            return false;
+        };
+        let over = self.census.tables.get(&id).is_some_and(|census| !census.over.is_empty());
+        let flagged =
+            over || tables::read::objects(&handles.meta) >= self.limits.table_cell_objects;
+        if flagged == table.flagged() {
+            return false;
+        }
+        let read = TableRead { flagged: Some(flagged), ..TableRead::default() };
+        self.snapshot.refresh_table(id, read).unwrap_or(false)
+    }
+
+    /// How many times the cells held back were worked out anew.
+    #[doc(hidden)]
+    pub fn cell_passes(&self) -> usize {
+        self.census.passes
+    }
+}

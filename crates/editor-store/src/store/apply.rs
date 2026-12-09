@@ -9,8 +9,8 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use editor_model::{
-    ATOM_CHAR, BlockId, CellKey, Changes, ColumnId, Content, Document, InlineText, Op, RowId,
-    TableRead,
+    ATOM_CHAR, BlockId, CellKey, Changes, ColumnId, Content, Document, InlineText, ModelError, Op,
+    RowId, TableRead,
 };
 
 use super::tally::Tally;
@@ -205,6 +205,8 @@ impl Store {
         let mut spans: HashMap<BlockId, Range<usize>> = HashMap::new();
         let mut cells: Vec<(BlockId, CellKey)> = Vec::new();
         let mut inserted: Vec<(BlockId, Option<RowId>, Option<ColumnId>)> = Vec::new();
+        // The tables whose rows or columns this transaction changed.
+        let mut listed: Vec<BlockId> = Vec::new();
         for Step { op, doomed, kept, table } in steps {
             // The write drops the removed block's own objects.
             for gone in &doomed {
@@ -231,6 +233,9 @@ impl Store {
                 self.handles.remove(&gone);
             }
             let id = op.target();
+            if op.changes_lists() && !listed.contains(&id) {
+                listed.push(id);
+            }
             match op {
                 Op::InsertBlock { .. } => {
                     if let Some(block) = self.handles.get(&id) {
@@ -283,14 +288,17 @@ impl Store {
             let Some(handles) = self.handles.get(&id) else { continue };
             let keys = cells.iter().filter(|(at, _)| *at == id).map(|(_, key)| *key);
             let read = TableRead {
-                cells: tables::read::cells(&handles.meta, keys),
+                cells: tables::read::cells(&handles.meta, keys, &self.limits),
                 ..TableRead::default()
             };
             if self.snapshot.get(id).is_some_and(|block| block.content.table().is_some()) {
-                self.snapshot.refresh_table(id, read)?;
+                self.take_table(id, read).ok_or(ModelError::NotTable(id))?;
             }
         }
         self.touched.extend(cells);
+        for id in listed {
+            self.lists_again(id);
+        }
         // The replicated text decides which marks an edit ends up
         // with; where it differs from the model's answer, it wins. Only
         // the stretch the edits wrote can differ, so only that is read.
@@ -314,6 +322,10 @@ impl Store {
             if let Some(text) = text {
                 self.snapshot.set_text(id, text)?;
             }
+        }
+        let mut changes = changes;
+        for id in self.settle_cells(changes.changes(), false) {
+            changes.changed(id);
         }
         Ok(changes.into_changes())
     }

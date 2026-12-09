@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 mod apply;
+mod census;
 mod entries;
 #[cfg(test)]
 mod entry_tests;
@@ -91,6 +92,8 @@ pub struct Store {
     /// its spans; every cell of a changed table after a full read.
     touched: Vec<(BlockId, editor_model::CellKey)>,
     all_cells: bool,
+    /// The tables' filled cells, and those held back past a cell limit.
+    census: crate::tables::census::Census,
 }
 
 impl Store {
@@ -160,6 +163,7 @@ impl Store {
             pending: Changes::default(),
             touched: Vec::new(),
             all_cells: false,
+            census: Default::default(),
         }
     }
 
