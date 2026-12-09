@@ -19,6 +19,8 @@ pub(crate) struct Inner {
     pub(crate) read_only: bool,
     /// The block types this editor knows, kept for documents it loads.
     pub(crate) specs: editor_blocks::Specs,
+    /// The app's commands, given to every document it loads.
+    commands: editor_commands::Commands,
     events: Subscription,
 }
 
@@ -29,17 +31,22 @@ impl Inner {
         state: Entity<EditorState>,
         mode: Mode,
         read_only: bool,
-        specs: editor_blocks::Specs,
-        views: editor_gpui::extend::BlockViews,
+        (specs, views, commands): (
+            editor_blocks::Specs,
+            editor_gpui::extend::BlockViews,
+            editor_commands::Commands,
+        ),
         cx: &mut Context<Self>,
     ) -> Self {
+        let given = commands.clone();
+        state.update(cx, |state, _| state.set_commands(given));
         let view = cx.new(|cx| {
             let mut view = EditorView::new(state.clone(), cx);
             view.set_views(views, cx);
             view
         });
         let events = Self::forward(&state, cx);
-        let inner = Self { state, view, mode, read_only, specs, events };
+        let inner = Self { state, view, mode, read_only, specs, commands, events };
         inner.sync_preset(cx);
         inner
     }
@@ -70,7 +77,8 @@ impl Inner {
     }
 
     /// Shows another document in place of this one.
-    pub(crate) fn replace(&mut self, state: EditorState, cx: &mut Context<Self>) {
+    pub(crate) fn replace(&mut self, mut state: EditorState, cx: &mut Context<Self>) {
+        state.set_commands(self.commands.clone());
         let state = cx.new(|_| state);
         self.view.update(cx, |view, cx| view.set_state(state.clone(), cx));
         self.events = Self::forward(&state, cx);

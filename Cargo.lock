@@ -3935,6 +3935,7 @@ name = "isonomic-editor"
 version = "1.0.0-rc.6"
 dependencies = [
  "editor-blocks",
+ "editor-commands",
  "editor-formats",
  "editor-gpui",
  "editor-model",

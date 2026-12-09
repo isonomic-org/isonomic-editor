@@ -17,6 +17,7 @@ mod markdown_in;
 mod markdown_inline;
 mod markdown_lines;
 mod plain;
+mod value;
 
 use std::fmt;
 
@@ -26,6 +27,7 @@ pub use json::{FORMAT, block_to_json, from_json, to_json, to_json_head, to_json_
 pub use markdown::to_markdown;
 pub use markdown_in::{from_markdown, from_markdown_with_limits};
 pub use plain::{from_plain_text, from_plain_text_with_limits, to_plain_text};
+pub use value::{MOST_TEXT_VALUE_LEVELS, value_from_json, value_to_json};
 
 /// Why input could not be read as a document.
 #[derive(Clone, Debug, PartialEq, Eq)]
