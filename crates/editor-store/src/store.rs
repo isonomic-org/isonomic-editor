@@ -4,6 +4,7 @@
 mod apply;
 mod refresh;
 mod repair;
+mod spans;
 mod structure;
 mod tally;
 
@@ -220,6 +221,17 @@ impl Store {
         before: Option<&Selection>,
         record: bool,
     ) -> Result<Changes, StoreError> {
+        let old = self.snapshot.clone();
+        let changes = self.apply_steps(tx, before, record)?;
+        Ok(self.with_text(&old, changes))
+    }
+
+    fn apply_steps(
+        &mut self,
+        tx: &Transaction,
+        before: Option<&Selection>,
+        record: bool,
+    ) -> Result<Changes, StoreError> {
         let join = std::mem::take(&mut self.join_next);
         // The model refuses a transaction before anything is written,
         // so one that fails leaves nothing in the history that other
@@ -300,10 +312,12 @@ impl Store {
     /// Reverts this replica's last step. Other replicas' edits stay.
     pub fn undo(&mut self) -> Option<Undone> {
         let step = self.steps.pop()?;
+        let old = self.snapshot.clone();
         let changes = self.observe(|store| {
             (0..step.commits).fold(false, |any, _| store.undo.undo().unwrap_or(false) || any)
         });
         let changes = self.repair(changes);
+        let changes = self.with_text(&old, changes);
         let selection = step.before.clone();
         self.undone.push(step);
         Some(Undone { changes, selection })
@@ -311,10 +325,12 @@ impl Store {
 
     pub fn redo(&mut self) -> Option<Undone> {
         let step = self.undone.pop()?;
+        let old = self.snapshot.clone();
         let changes = self.observe(|store| {
             (0..step.commits).fold(false, |any, _| store.undo.redo().unwrap_or(false) || any)
         });
         let changes = self.repair(changes);
+        let changes = self.with_text(&old, changes);
         let selection = step.after.clone();
         self.steps.push(step);
         Some(Undone { changes, selection })
@@ -341,6 +357,7 @@ impl Store {
         let mut imported = Ok(());
         let replica = self.doc.peer_id();
         let ours = self.doc.oplog_vv().get(&replica).copied();
+        let old = self.snapshot.clone();
         let changes = self.observe(|store| {
             let before = store.doc.oplog_frontiers();
             imported = store.doc.import(bytes).map(|_| ()).map_err(replication);
@@ -352,7 +369,8 @@ impl Store {
             self.observe_every_id();
         }
         imported?;
-        Ok(self.repair(changes))
+        let changes = self.repair(changes);
+        Ok(self.with_text(&old, changes))
     }
 
     /// Makes sure no new ID repeats one the tree ever held, a deleted

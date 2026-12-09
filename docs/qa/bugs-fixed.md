@@ -109,3 +109,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** two blocks; the long paragraph is gone and nothing reports it.
 - **Suggested fix:** truncate the text to the limit on a grapheme boundary before inserting, or insert a placeholder, and let the caller know.
 - **Fixed:** Markdown and plain-text import cut a block's text that is past the text limit to the limit, on a grapheme boundary, and keep the block; the specification (B19) now says so. Nothing tells the caller that a block was cut; `from_markdown` and `from_plain_text` still return a document only, and still take no limits (BUG-18). A block past the limit on runs of marks is still left out. Tests: `integration::formats::an_over_long_paragraph_is_truncated_not_dropped` (no longer ignored) and `integration::formats::an_over_long_paragraph_is_cut_on_a_grapheme_boundary`.
+
+### BUG-17: The change summary carries no text ranges
+
+- **Crate and place:** `editor-model`, `crates/editor-model/src/ops.rs` (`Changes`).
+- **Repro:** read the API: `Changes` lists blocks only.
+- **Expected:** the specification (B5) says a transaction emits blocks added, removed, moved and changed, and text ranges changed.
+- **Actual:** no ranges; a host that wants to redraw or re-index only the edited span cannot.
+- **Suggested fix:** add the ranges or change the specification.
+- **Fixed:** `Changes::text` lists, for each changed block whose text differs, one span of its new text that covers everything that changed (the text before and after it is as it was), with grapheme-boundary ends; an empty span is where text was only taken out. The store fills it for transactions, undo, redo and merges by trimming what the old and new text share at each end. The embedding crate does not expose it yet. The specification (B5) now says what the span means. Tests: `editor-store/tests/text_spans.rs` and unit tests in `editor-store/src/store/spans.rs` (#162).

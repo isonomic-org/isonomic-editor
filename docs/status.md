@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: the change summary names the text that changed
+
+- `Changes::text` lists, for each changed block whose text differs, one span of its new text that covers everything that changed; the text before and after it is as it was, its ends are grapheme boundaries, and an empty span is where text was only taken out (BUG-17, #162). The store fills it for transactions, undo, redo and merges from other replicas, by trimming what the text before and after share at each end. Added and removed blocks have no span. The `isonomic-editor` crate does not expose it yet. The specification (B5) now says what the span means.
+- Tests: `editor-store/tests/text_spans.rs`, and unit tests of the trimming in `editor-store/src/store/spans.rs`.
+
 ## 2026-12-09: release candidate 1.0.0-rc.3
 
 - Version 1.0.0-rc.3, tagged `v1.0.0-rc.3` on its merge commit. Since 1.0.0-rc.2: remote edits to blocks left out for a limit no longer read the whole document, a block another replica takes past a limit is held as that replica holds it, deep pastes are lifted instead of dropped, copying a block with its child works, over-long imported paragraphs are cut instead of dropped, and the Markdown reader and writer keep marks, empty blocks, leading markers and fenced blocks as written and read in about linear time. `CHANGELOG.md` lists the changes; `docs/integration.md` and `docs/api.md` now speak of 1.0.0-rc.3.

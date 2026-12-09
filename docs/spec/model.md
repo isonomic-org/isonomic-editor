@@ -26,7 +26,7 @@ pub struct InlineText { /* text + mark runs + inline atoms */ }
 
 ## B5. Store, transactions, undo, sync
 
-- **Transactions.** All change goes through `store.transact(origin, |tx| ...)`. A transaction is atomic, ends with the normalize pass (B8), bumps revisions, and emits one change summary (blocks added, removed, moved, changed; text ranges changed).
+- **Transactions.** All change goes through `store.transact(origin, |tx| ...)`. A transaction is atomic, ends with the normalize pass (B8), bumps revisions, and emits one change summary (blocks added, removed, moved, changed; text ranges changed). The text ranges are one span per changed block whose text differs (`Changes::text`), in UTF-8 bytes of its new text, ends on grapheme boundaries: it covers everything that changed, and the text before and after it is as it was. An empty span is where text was only taken out; added and removed blocks have none. Undo, redo and merges fill it the same way. The `isonomic-editor` crate does not expose it yet.
 - **Primitive operations** (the whole set): insert block, remove block, move block, set kind, set prop or tune, replace text range, add or remove mark range. Commands compose these.
 - **Origins and actors.** Every transaction records its actor (the user, a named agent, a remote peer) and an origin tag (typing, paste, command, agent, remote). Attribution and per-actor undo come from this.
 - **Undo.** Local-only: undo reverts this actor's transactions and leaves others' edits in place. Coalescing is by intent (a typing run, one IME composition, one paste, one drag are one step each). What a new, read or previewed document starts with is no undo step, so undo never empties it.
