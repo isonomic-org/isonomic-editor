@@ -50,4 +50,5 @@ fn typing_that_arrives_after_the_undo_of_a_removal_is_kept() {
     assert_eq!(text(&two, a), "shared typed");
     assert_same(&one.snapshot(), &two.snapshot());
     assert_matches_bytes(&one);
+    assert_matches_bytes(&two);
 }
