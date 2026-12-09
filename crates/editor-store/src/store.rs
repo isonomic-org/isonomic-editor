@@ -6,8 +6,10 @@ mod refresh;
 mod repair;
 mod structure;
 mod tally;
+#[cfg(test)]
+mod tests;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -66,7 +68,12 @@ pub struct Store {
     pub(crate) snapshot: Document,
     pub(crate) handles: HashMap<BlockId, Handles>,
     ids: SeqIds,
-    steps: Vec<Step>,
+    /// Undo steps, oldest first.
+    steps: VecDeque<Step>,
+    /// The commits of every undo step in `steps`, kept as they change.
+    step_commits: usize,
+    /// The most commits the undo history holds.
+    max_commits: usize,
     undone: Vec<Step>,
     /// The next change joins the last undo step.
     join_next: bool,
@@ -130,7 +137,9 @@ impl Store {
             limits,
             snapshot,
             handles: HashMap::new(),
-            steps: Vec::new(),
+            steps: VecDeque::new(),
+            step_commits: 0,
+            max_commits: MAX_UNDO_COMMITS,
             undone: Vec::new(),
             join_next: false,
             normalizer: None,
@@ -264,7 +273,8 @@ impl Store {
             return Ok(changes);
         }
         let after = tx.selection.clone();
-        match self.steps.last_mut() {
+        self.step_commits += 1;
+        match self.steps.back_mut() {
             Some(last)
                 if join
                     || (tx.intent == Intent::Typing
@@ -275,16 +285,18 @@ impl Store {
                 last.commits += 1;
                 last.after = after;
             }
-            _ => self.steps.push(Step {
+            _ => self.steps.push_back(Step {
                 commits: 1,
                 intent: tx.intent,
                 before: before.cloned(),
                 after,
             }),
         }
-        let total: usize = self.steps.iter().map(|step| step.commits).sum();
-        if total > MAX_UNDO_COMMITS {
-            self.steps.remove(0);
+        // The oldest steps go once the history holds more commits
+        // than the replication library keeps.
+        while self.step_commits > self.max_commits {
+            let Some(oldest) = self.steps.pop_front() else { break };
+            self.step_commits -= oldest.commits;
         }
         Ok(changes)
     }
@@ -299,7 +311,8 @@ impl Store {
 
     /// Reverts this replica's last step. Other replicas' edits stay.
     pub fn undo(&mut self) -> Option<Undone> {
-        let step = self.steps.pop()?;
+        let step = self.steps.pop_back()?;
+        self.step_commits -= step.commits;
         let changes = self.observe(|store| {
             (0..step.commits).fold(false, |any, _| store.undo.undo().unwrap_or(false) || any)
         });
@@ -316,7 +329,8 @@ impl Store {
         });
         let changes = self.repair(changes);
         let selection = step.after.clone();
-        self.steps.push(step);
+        self.step_commits += step.commits;
+        self.steps.push_back(step);
         Some(Undone { changes, selection })
     }
 
