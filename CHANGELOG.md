@@ -4,7 +4,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## 1.0.0-rc.4, 2026-12-09
 
-Fourth release candidate: the remaining defects of the store, the model and HTML export that reach the embedding surface are fixed. Property values nest at most 64 levels, anchors always land on a grapheme boundary and travel to other replicas as bytes, and Markdown and plain text can be read under the caller's limits.
+Fourth release candidate: defects in the store, the model, the formats and find that reach the embedding surface are fixed. Property values nest at most 64 levels, anchors always land on a grapheme boundary and travel to other replicas as bytes through the store, and Markdown and plain text can be read under the caller's limits.
 
 ### Added
 
