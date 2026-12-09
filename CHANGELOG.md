@@ -6,6 +6,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 Second release candidate: the defects found in 1.0.0-rc.1 of high severity and in the window are fixed, and hosts resolve a working set of dependencies without the editor's lock file.
 
+### Changed
+
+- The move-up and move-down keys move every selected block, keeping their order, as one undo step; they used to move only the first.
+
 ### Fixed
 
 - While a search is open, the format toolbar no longer opens over the search field for the match the search selected (#95).
