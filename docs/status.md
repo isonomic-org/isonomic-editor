@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: the model's enums open for later cases
+
+- `editor_model::Content`, `Selection` and `Affinity`, which `isonomic-editor` re-exports in `model`, are `#[non_exhaustive]`, as `docs/api.md` promises for the stable enums; the table block (M3) adds a case to each. Every match on them outside `editor-model` has a wildcard arm now: an unknown content reads as no text, an unknown selection as selecting nothing (and is put back on the document's first text, as any selection that points nowhere is).
+- `RowId` and `ColumnId` hold 128 bits instead of 64, and derive no serde traits: nothing writes them, and the table block will write them as hex text, as block IDs are.
+- This must land before 1.0.0, after which these would be breaking changes; the table block builds on it.
+
 ## 2026-12-09: extension API, step 8, second part: duplicate
 
 - `BlockSpec::duplicate(&self, props: &mut Props)` (default: nothing) is called on the properties of each copy a paste or a duplicate makes of a block of the type, to clear what must not exist twice. `editor_blocks::Specs` hands it to the registry (`Registry::set_duplicate`, `Duplicate`, `DuplicateFn`), and the commands' placing of copies (`editor-commands`, shared by `insert_fragment` and `duplicate_blocks`) reads it through `Registry::duplicated`. The original keeps its properties; a hook that panics leaves the copy's as they were. The hook gets the properties as stored (maybe of an earlier version); the editor's own `$` keys stay the original's whatever it does, and a copy it takes past a limit goes in as it was, so a paste never fails for a hook. A cut and paste is a paste and calls it; moving a block does not (B25 says so).

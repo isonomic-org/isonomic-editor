@@ -227,7 +227,7 @@ pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> 
             .flat_map(|id| doc.subtree(id))
             .map(|id| (id, whole(id)))
             .collect(),
-        Selection::Cells { .. } => Vec::new(),
+        _ => Vec::new(),
     };
     // A block of an unknown type that the selection crosses comes
     // whole: its text is not the editor's to cut.
