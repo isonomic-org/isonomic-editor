@@ -4,20 +4,22 @@
 //! An app's own block views (B24): how a block of an app's type is
 //! drawn. A view gets a read-only [`BlockCx`] for the call and returns
 //! an element; it never mutates the document, and edits only through a
-//! [`BlockHandle`] from its event handlers. Only types without text
-//! (`ContentKind::None`) are drawn by their view so far.
+//! [`BlockHandle`] from its event handlers. A type with text places
+//! the element of its text, [`BlockCx::text`], in what it draws; the
+//! editor edits that text as in any block.
 
 use std::any::TypeId;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
+use std::ops::Range;
 use std::rc::Rc;
 
 use editor_model::{
     Block, BlockId, BlockKind, BlockRef, Document, Intent, Op, PropValue, Selection, Transaction,
 };
 use ui::component::Theme;
-use ui::{AnyElement, App, AppContext as _, Entity, FocusHandle, WeakEntity, Window};
+use ui::{AnyElement, App, AppContext as _, Entity, FocusHandle, SharedString, WeakEntity, Window};
 
 use crate::guard::Guard;
 pub use crate::guard::{
@@ -35,6 +37,33 @@ pub trait BlockView: 'static {
     /// The block's row. Called for rows in view, each frame; it must
     /// be cheap (B27) and draw with the theme's tokens only.
     fn render(&self, block: &BlockCx<'_>, window: &mut Window, cx: &mut App) -> AnyElement;
+
+    /// What an empty block of a type with text says while the caret is
+    /// in it. Not part of the document.
+    fn hint(&self, _block: &BlockCx<'_>) -> Option<SharedString> {
+        None
+    }
+
+    /// The decoration that joins the block's row and the rows of every
+    /// block under it.
+    fn frame(&self, _block: &BlockCx<'_>) -> Frame {
+        Frame::None
+    }
+}
+
+/// A decoration across a block and its descendants' rows, in one of
+/// the theme colors the block menu's backgrounds offer
+/// (`editor_blocks::BACKGROUNDS`). A color name the editor does not
+/// know draws nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Frame {
+    #[default]
+    None,
+    /// A bar down the left of the rows, where the block's text starts.
+    Bar(SharedString),
+    /// The rows' background, from where the block's text starts.
+    Fill(SharedString),
 }
 
 /// How the selection meets a block.
@@ -45,6 +74,9 @@ pub enum BlockSelection {
     None,
     /// The block is selected whole, or a text selection crosses it.
     Block,
+    /// A text selection inside the block's own text, or the caret
+    /// there (an empty range): UTF-8 byte offsets.
+    Text(Range<usize>),
 }
 
 /// What a view gets for one call: the block in this frame's snapshot
@@ -59,6 +91,8 @@ pub struct BlockCx<'a> {
     pub(crate) depth: usize,
     pub(crate) handle: BlockHandle,
     pub(crate) guard: &'a RefCell<Guard>,
+    /// The element of the block's own text, until the view takes it.
+    pub(crate) text: RefCell<Option<AnyElement>>,
 }
 
 impl<'a> BlockCx<'a> {
@@ -110,6 +144,15 @@ impl<'a> BlockCx<'a> {
     /// The nesting level: zero for a block at the top.
     pub fn depth(&self) -> usize {
         self.depth
+    }
+
+    /// The element of the block's own text, to place once anywhere in
+    /// what the view returns. Caret, selection, input methods, marks,
+    /// undo and paste work in it with no code in the view. `None` for a
+    /// type without text, and after the first call; text the view does
+    /// not place is drawn under what it returns.
+    pub fn text(&self) -> Option<AnyElement> {
+        self.text.borrow_mut().take()
     }
 
     /// A handle to edit the block from event handlers.

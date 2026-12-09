@@ -16,6 +16,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use editor_model::{Block, BlockId, Document, kinds};
+use ui::SharedString;
 use ui::base::text::editor_host::BlockNode;
 
 use crate::colors::Highlights;
@@ -35,13 +36,13 @@ pub struct ProjectionCounts {
 }
 
 /// What a node was made from.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 struct Made {
     rev: u64,
     key: u64,
     number: u32,
     highlight: Highlights,
-    hint: Option<&'static str>,
+    hint: Option<SharedString>,
 }
 
 #[derive(Default)]
@@ -149,9 +150,9 @@ impl Projection {
         key: u64,
         number: u32,
         highlight: Highlights,
-        hint: Option<&'static str>,
+        hint: Option<SharedString>,
     ) -> Rc<BlockNode> {
-        let made = Made { rev: doc.rev(block.id), key, number, highlight, hint };
+        let made = Made { rev: doc.rev(block.id), key, number, highlight, hint: hint.clone() };
         if let Some((was, node)) = self.nodes.get(&block.id)
             && *was == made
         {
@@ -161,7 +162,7 @@ impl Projection {
         if self.nodes.len() > 2 * doc.len() {
             self.nodes.retain(|id, _| doc.contains(*id));
         }
-        let node = Rc::new(node_for(doc, block, key, number, highlight, hint));
+        let node = Rc::new(node_for(doc, block, key, number, highlight, hint.as_deref()));
         self.nodes.insert(block.id, (made, node.clone()));
         node
     }

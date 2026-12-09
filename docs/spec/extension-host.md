@@ -33,7 +33,7 @@ Continues [part 1](extension.md) (B23 to B26).
 **Render budget.** `render` runs on the drawing thread for each custom row in view, each frame. Its budget is 1 ms a row on the reference machine of B16, so a screen of custom blocks still fits a frame. The editor times each call with the clock it is given (a fixed one in tests):
 
 - Over 1 ms: counted. `Editor::faults` reports the count per type; nothing else happens.
-- Over 50 ms: a *strike*. Strikes in three different frames in a row for one type suspend that type in that editor: its blocks are drawn as unknown blocks, with their data untouched, until `Editor::resume(kind)` or until the editor is made again. `Extensions::keep_slow_views` turns suspension for slowness off; panics always suspend. Tests advance the clock they give the editor by hand, so a suspension test needs no real time.
+- Over 50 ms: a *strike*. Strikes in three different frames in a row for one type suspend that type in that editor: its blocks are drawn as unknown blocks, or, for a type with text, as their text alone and still editable, with their data untouched, until `Editor::resume(kind)` or until the editor is made again. `Extensions::keep_slow_views` turns suspension for slowness off; panics always suspend. Tests advance the clock they give the editor by hand, so a suspension test needs no real time.
 
 The editor cannot stop a hook that never returns. Hooks are native code the app compiled in, and are trusted to end; a block from a third party runs no native code at all (B30).
 
@@ -41,7 +41,7 @@ The editor cannot stop a hook that never returns. Hooks are native code the app 
 
 | Where the fault is | What the editor does |
 |---|---|
-| `render`, `menu`, `frame`, `hint`, `label`, `activate` panic | That block is drawn as an unknown block until its revision changes. Three panics for one type suspend the type, as above |
+| `render`, `menu`, `frame`, `hint`, `label`, `activate` panic | That block is drawn as an unknown block, or, for a type with text, as its text alone and still editable, until its revision changes. `hint` and `frame` may be asked more than once a frame. Three panics for one type suspend the type, as above |
 | A hook calls the `Editor` from inside the call | The framework refuses the re-entrant call by panicking; the guard counts it as a panic |
 | `Command::run` or a handle's closure panics | Nothing is applied; `run` returns `false` |
 | An `Edit` breaks a rule of the store | Refused whole; the document is unchanged; `false` |

@@ -79,14 +79,15 @@ impl Clock for ManualClock {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum FaultKind {
-    /// A call panicked; the block was drawn as an unknown block.
+    /// A call panicked; the block was drawn as an unknown block, or,
+    /// for a type with text, as its text alone.
     Panicked,
     /// A call took longer than [`RENDER_BUDGET`].
     Slow,
     /// A call took longer than [`RENDER_STRIKE`].
     Stalled,
-    /// The type's blocks are drawn as unknown blocks until it is
-    /// resumed.
+    /// The type's blocks are drawn as unknown blocks, or, for a type
+    /// with text, as their text alone, until it is resumed.
     Suspended,
 }
 
