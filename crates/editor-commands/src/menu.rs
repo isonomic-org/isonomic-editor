@@ -6,7 +6,7 @@
 
 use editor_model::{
     BlockDraft, BlockId, BlockKind, ContentKind, Document, IdSource, InlineText, Intent, Op,
-    Position, Props, Selection, Transaction,
+    Position, Props, Selection, Transaction, names,
 };
 
 use crate::build::{Builder, replace_op};
@@ -88,11 +88,14 @@ pub fn choose_menu_entry(
             draft.props = props.clone();
             let parent = build.doc.parent(id);
             let index = build.doc.index_in_parent(id)? + 1;
+            let new = draft.id;
             build.push(Op::InsertBlock { parent, index, block: draft })?;
+            build.stamp(new)?;
         }
     } else {
         let block = build.doc.get(id)?.clone();
-        for key in block.props.keys().filter(|key| !props.contains_key(*key)) {
+        let gone = |key: &&String| !props.contains_key(*key) && !names::is_reserved_key(key);
+        for key in block.props.keys().filter(gone) {
             build.push(Op::SetProp { id, key: key.clone(), value: None })?;
         }
         if !block.kind.is(kind) {
