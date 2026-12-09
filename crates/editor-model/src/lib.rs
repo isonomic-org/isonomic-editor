@@ -43,7 +43,7 @@ pub use migrate::{Migrate, MigrateFn, stored_version};
 pub use ops::{Changes, Intent, Normalizer, Op, Transaction};
 pub use position::{Affinity, Position, Selection};
 pub use schema::{
-    BlockSchema, ChildPolicy, ContentKind, MOST_DECLARED_PROPS, PropDef, PropRule, PropType,
+    BlockSchema, ChildPolicy, ContentKind, Enter, MOST_DECLARED_PROPS, PropDef, PropRule, PropType,
     RegisterError, Registry, has_type,
 };
 pub use value::{PropValue, Props, props_size};
