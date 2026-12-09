@@ -1,6 +1,6 @@
 # Fixed defects
 
-The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here.
+The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here, and BUG-15 of low severity.
 
 ### BUG-01: Many text or mark operations on one block take quadratic time
 
@@ -46,3 +46,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** the text is "kep". The rollback commits and calls the undo manager's undo once whenever an earlier operation was accepted; the accepted operation made no change in the replicated document, so the undo takes back the last typed character instead. The step list still counts that character, so later undos are off as well.
 - **Suggested fix:** roll back only when the commit changed the version (as for BUG-04), or keep the transaction uncommitted and revert it from the operations applied, without the undo manager.
 - **Fixed:** a refused transaction is rolled back with the undo manager only when its commit moved the document's version, so a refusal after operations that wrote nothing undoes nothing.
+
+### BUG-15: A nested paste near the depth limit is dropped whole
+
+- **Crate and place:** `editor-commands`, `crates/editor-commands/src/paste.rs` (`place_copies`, called by `insert_fragment`).
+- **Repro:** `integration::paste::pasting_nested_blocks_near_the_depth_limit`.
+- **Expected:** the paste goes in, with the blocks that would pass the depth limit lifted to fit.
+- **Actual:** `insert_fragment` returns `None`; nothing is pasted and nothing says why.
+- **Suggested fix:** clamp each block's parent to the deepest allowed ancestor when placing copies.
+- **Fixed:** `place_copies` puts a copy that would go past the depth limit at the deepest level allowed, after the blocks already placed under its nearest copied ancestor that may still take children (or after the other top-level copies when there is none), so the paste goes in in document order with nothing dropped. The specification (B19) now says so for paste. Tests: `integration::paste::pasting_nested_blocks_near_the_depth_limit` (no longer ignored; checks every block went in and none passes the limit) and `integration::paste::pasting_nested_blocks_at_the_depth_limit` (pasting at the limit itself: the nested blocks follow the copy at that level, in order).

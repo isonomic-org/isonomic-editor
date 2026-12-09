@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: nested pastes past the depth limit are lifted (BUG-15, #94)
+
+- `editor_commands::insert_fragment` and `duplicate_blocks` put a pasted block that would go past the depth limit at the deepest level allowed, after the blocks already pasted there, so the paste keeps its order and drops nothing. The whole paste used to be dropped. The specification (B19) said only that a block past the depth limit is left out; it now says that holds for load and remote update, and that a paste lifts such blocks instead.
+- Tests: `integration::paste::pasting_nested_blocks_near_the_depth_limit` (un-ignored, and now checks every block went in and none passes the limit) and `integration::paste::pasting_nested_blocks_at_the_depth_limit`.
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.

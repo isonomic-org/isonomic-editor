@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- A nested paste that would go past the depth limit goes in, with the blocks past the limit lifted to the deepest level allowed; it used to be dropped whole (#94).
 - When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96).
 - Blocks pasted with the caret at the start of a block go in before it, so blocks cut and pasted at the start of the block that follows go back where they were (#97).
 - A host that adds the editor without the editor's lock file resolves replication crates that build: `editor-store` pins their versions. `docs/integration.md` says how an app that takes the component library by path links one copy of it.

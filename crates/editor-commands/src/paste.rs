@@ -57,8 +57,12 @@ pub fn insert_fragment(
 }
 
 /// Puts copies of a fragment's blocks, with fresh IDs, under `parent`
-/// from `base` on. Returns the copies' top-level IDs and a caret at
-/// the end of the last copy that has text.
+/// from `base` on. A copy that would go past the depth limit goes in
+/// at the deepest level allowed instead: after the blocks already
+/// placed under its nearest copied ancestor that may still take
+/// children, or after the other top-level copies. Returns the copies'
+/// top-level IDs and a caret at the end of the last copy that has
+/// text.
 fn place_copies(
     build: &mut Builder,
     fragment: &Document,
@@ -66,13 +70,13 @@ fn place_copies(
     base: usize,
     ids: &mut dyn IdSource,
 ) -> Option<(Vec<BlockId>, Option<Selection>)> {
+    let limit = build.doc.limits().depth;
     let mut fresh: HashMap<BlockId, BlockId> = HashMap::new();
     let mut top = Vec::new();
     let mut caret = None;
     for old in fragment.flat() {
         let block = fragment.get(old)?;
         let id = ids.next_id();
-        fresh.insert(old, id);
         let draft = BlockDraft {
             id,
             kind: block.kind.clone(),
@@ -80,12 +84,23 @@ fn place_copies(
             tunes: block.tunes.clone(),
             text: block.content.to_inline(),
         };
-        let index = fragment.index_in_parent(old)?;
-        let op = match fragment.parent(old).and_then(|p| fresh.get(&p)) {
-            Some(parent) => Op::InsertBlock { parent: Some(*parent), index, block: draft },
+        // The copy of the nearest ancestor that may take a child
+        // without passing the depth limit.
+        let mut under = fragment.parent(old).and_then(|p| fresh.get(&p).copied());
+        while let Some(at) = under.filter(|at| build.doc.depth(*at) >= limit) {
+            let up = build.doc.parent(at);
+            under = up.filter(|up| Some(*up) != parent);
+        }
+        fresh.insert(old, id);
+        let op = match under {
+            Some(under) => {
+                let index = build.doc.children(Some(under)).len();
+                Op::InsertBlock { parent: Some(under), index, block: draft }
+            }
             None => {
+                let index = base + top.len();
                 top.push(id);
-                Op::InsertBlock { parent, index: base + index, block: draft }
+                Op::InsertBlock { parent, index, block: draft }
             }
         };
         build.push(op)?;
