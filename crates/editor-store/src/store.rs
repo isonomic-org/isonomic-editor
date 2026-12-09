@@ -259,6 +259,7 @@ impl Store {
             // drops the origin set above.
             return Ok(changes);
         }
+        let changes = self.make_room(changes);
         self.undone.clear();
         if !record {
             return Ok(changes);
