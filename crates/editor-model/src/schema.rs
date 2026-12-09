@@ -190,12 +190,22 @@ pub struct BlockSchema {
     /// What Enter does inside its text: [`Enter::default_for`] unless
     /// set with [`BlockSchema::enter`].
     pub enter: Enter,
+    /// Which registered tunes it takes; all unless set with
+    /// [`BlockSchema::tunes`].
+    pub tunes: crate::TunePolicy,
 }
 
 impl BlockSchema {
     pub fn new(kind: &str, content: ContentKind, children: ChildPolicy) -> Self {
         let enter = Enter::default_for(kind, content);
-        Self { kind: BlockKind::new(kind), content, children, props: Vec::new(), version: 1, enter }
+        let (props, tunes) = (Vec::new(), crate::TunePolicy::All);
+        Self { kind: BlockKind::new(kind), content, children, props, version: 1, enter, tunes }
+    }
+
+    /// Declares which registered tunes the type takes.
+    pub fn tunes(mut self, tunes: crate::TunePolicy) -> Self {
+        self.tunes = tunes;
+        self
     }
 
     /// Declares what Enter does inside the type's text.
@@ -218,6 +228,7 @@ impl BlockSchema {
 pub struct Registry {
     blocks: HashMap<BlockKind, BlockSchema>,
     pub(crate) migrations: HashMap<BlockKind, crate::Migrate>,
+    pub(crate) tunes: Vec<crate::TuneDef>,
 }
 
 impl Registry {
