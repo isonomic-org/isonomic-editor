@@ -76,8 +76,10 @@ pub fn delete_selection(doc: &Document, selection: &Selection) -> Option<Transac
     Some(Transaction { ops: build.ops, selection: Some(caret), intent: Intent::Delete })
 }
 
-fn remove(at: Position, from: usize, to: usize) -> Option<Transaction> {
-    let op = Op::ReplaceText { id: at.block, range: from..to, with: InlineText::new() };
+fn remove(doc: &Document, at: Position, from: usize, to: usize) -> Option<Transaction> {
+    // The caret may sit inside a grapheme (typed text can leave it
+    // there), so the operation is widened to whole graphemes.
+    let op = replace_op(doc, at.block, from..to, InlineText::new())?;
     Some(Transaction::new(Intent::Delete).op(op).select(Selection::caret(at.block, from)))
 }
 
@@ -96,7 +98,7 @@ pub fn delete_backward(doc: &Document, selection: &Selection, unit: Unit) -> Opt
         Unit::Grapheme => prev_grapheme(text, at.offset),
         Unit::Word => prev_word(text, at.offset),
     };
-    remove(at, from, at.offset)
+    remove(doc, at, from, at.offset)
 }
 
 /// Delete: removes the selection, the unit after the caret, or at the
@@ -114,5 +116,5 @@ pub fn delete_forward(doc: &Document, selection: &Selection, unit: Unit) -> Opti
         Unit::Grapheme => next_grapheme(text, at.offset),
         Unit::Word => next_word(text, at.offset),
     };
-    remove(at, at.offset, to)
+    remove(doc, at, at.offset, to)
 }

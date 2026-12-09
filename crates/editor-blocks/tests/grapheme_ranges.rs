@@ -95,3 +95,51 @@ fn a_selection_across_blocks_from_inside_a_grapheme_keeps_the_part_before() {
     assert!(s.run(cmd::insert_text(&doc, &s.selection, "o", None)));
     assert_eq!(s.text(0), "eoy");
 }
+
+/// "👩👨" with a joiner typed between them: the caret is left inside
+/// the joined grapheme, at byte 7.
+fn joined() -> Session {
+    let mut s = one("\u{1f469}\u{1f468}");
+    s.selection = Selection::caret(s.block(0), 4);
+    let doc = s.doc();
+    assert!(s.run(cmd::insert_text(&doc, &s.selection, "\u{200d}", None)));
+    assert_eq!(s.selection, Selection::caret(s.block(0), 7));
+    s
+}
+
+#[test]
+fn backspace_and_delete_work_from_a_caret_inside_a_grapheme() {
+    let mut s = joined();
+    assert!(s.backspace());
+    assert_eq!(s.text(0), "\u{1f468}");
+    let mut s = joined();
+    assert!(s.delete());
+    assert_eq!(s.text(0), "\u{1f469}\u{200d}");
+}
+
+#[test]
+fn a_paste_goes_in_at_a_caret_inside_a_grapheme() {
+    let mut s = joined();
+    let fragment = editor_formats::from_plain_text(
+        "x",
+        std::sync::Arc::new(editor_blocks::standard_registry()),
+        &mut SeqIds::new(50),
+    );
+    let doc = s.doc();
+    let tx = cmd::insert_fragment(&doc, &s.selection, &fragment, s.store.ids());
+    assert!(s.run(tx));
+    assert!(s.text(0).contains('x'));
+}
+
+#[test]
+fn a_mark_on_a_selection_ending_inside_a_grapheme_takes_the_whole_grapheme() {
+    let mut s = joined();
+    select(&mut s, 0..7);
+    let doc = s.doc();
+    assert!(s.run(cmd::toggle_mark(&doc, &s.selection, MarkKind::Bold, None)));
+    let doc = s.doc();
+    let Some(Content::Inline(text)) = doc.get(s.block(0)).map(|b| b.content.clone()) else {
+        panic!("not inline text")
+    };
+    assert!(text.range_has(0..text.len(), MarkKind::Bold));
+}
