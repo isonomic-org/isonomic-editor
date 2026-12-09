@@ -18,8 +18,11 @@ pub(crate) fn after_marker<'a>(body: &'a str, prefix: &str) -> Option<&'a str> {
 /// item text. A marker with nothing after it, as the writer leaves an
 /// empty item at the end of a document, is an empty item.
 pub(crate) fn list_item(line: &str) -> Option<(usize, &'static str, Option<bool>, &str)> {
-    let body = line.trim_start_matches(' ');
-    let indent = line.len() - body.len();
+    // Spaces and tabs are indent; a tab goes to the next multiple of 4.
+    let body = line.trim_start_matches([' ', '\t']);
+    let indent = line[..line.len() - body.len()]
+        .bytes()
+        .fold(0, |col, byte| if byte == b'\t' { col + 4 - col % 4 } else { col + 1 });
     let body = body.trim_end();
     for (prefix, checked) in [("- [ ]", false), ("- [x]", true), ("- [X]", true)] {
         if let Some(text) = after_marker(body, prefix) {

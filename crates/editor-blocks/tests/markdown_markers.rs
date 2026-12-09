@@ -31,7 +31,7 @@ fn paragraph(text: &str) -> Document {
 
 #[test]
 fn a_paragraph_that_starts_with_a_block_marker_stays_a_paragraph() {
-    for source in ["\\- x", "\\+ x", "1\\. x", "\\# x", "\\> x", "\\---", "\t- b", "12\\. x"] {
+    for source in ["\\- x", "\\+ x", "1\\. x", "\\# x", "\\> x", "\\---", "12\\. x"] {
         let doc = read(source);
         assert_eq!(doc.len(), 1, "{source:?}");
         assert!(doc.get(doc.root()[0]).unwrap().kind.is(kinds::PARAGRAPH), "{source:?}");

@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: Markdown list items indented with tabs
+
+- The Markdown reader counts a tab before a list marker to the next multiple of four columns (#184): `- a`, then a tab and `- b`, reads as `b` nested under `a`, as with four spaces; before, the line read as a paragraph. The specification (B12) says so.
+- New tests in `editor-blocks/tests/markdown_tabs.rs`; the case of a tab before `- b` in `markdown_markers.rs`, which expected a paragraph, is gone.
+
 ## 2026-12-09: release candidate 1.0.0-rc.5
 
 - The `isonomic-editor` crate is at 1.0.0-rc.5, tagged `v1.0.0-rc.5`. The CHANGELOG section names what changed since 1.0.0-rc.4; `docs/integration.md` pins the new tag and keeps its list of what was fixed since 1.0.0-rc.4.
