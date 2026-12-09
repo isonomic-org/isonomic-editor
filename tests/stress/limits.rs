@@ -91,24 +91,48 @@ fn blocks_past_the_limit() {
 }
 
 /// A remote edit that makes a block's text larger than the local limit
-/// is held to that limit.
+/// is held as the replica holds it, so both replicas show the same
+/// text and offsets mean the same in both; the block is flagged, cannot
+/// grow here, and is left out once it passes the ceiling.
 #[test]
-#[ignore = "BUG-08"]
 fn remote_text_past_the_local_limit() {
     let small = Limits { text_bytes: 64, ..Limits::default() };
+    let ceiling = small.held_text_bytes();
     let mut local = Session::with_limits(1, small);
     let mut remote = local.join(2);
+    let id = remote.doc().root()[0];
     remote.type_text(&"w".repeat(100));
     sync(&mut local, &mut remote);
     let doc = local.doc();
-    let text = doc.get(doc.root()[0]).unwrap().content.len();
-    assert!(text <= 64, "local block holds {text} bytes past a limit of 64");
+    let block = doc.get(id).unwrap();
+    assert_eq!(block.content.text(), "w".repeat(100), "held as the replica holds it");
+    assert!(doc.over_limit(id).is_some(), "flagged as past a limit");
+    assert_eq!(doc.get(id), remote.doc().get(id), "the replicas agree");
+    assert_valid(&doc, "remote text past the local limit");
+    // Typing here would grow it: refused.
+    local.selection = Selection::caret(id, 0);
+    local.type_text("z");
+    assert_eq!(local.doc().get(id).unwrap().content.len(), 100);
+    // Past the ceiling, the block is left out here and stays in the replica.
+    remote.type_text(&"w".repeat(ceiling + 1 - 100));
+    sync(&mut local, &mut remote);
+    assert!(local.doc().get(id).is_none(), "past the ceiling, left out");
+    assert_valid(&local.doc(), "remote text past the ceiling");
+    // Cut back down elsewhere, it comes back as the replica holds it.
+    let tx = Transaction::new(Intent::Command).op(Op::ReplaceText {
+        id,
+        range: 10..ceiling + 1,
+        with: Default::default(),
+    });
+    remote.store.apply(&tx, None).unwrap();
+    sync(&mut local, &mut remote);
+    assert_eq!(local.doc().get(id), remote.doc().get(id));
+    assert_eq!(local.doc().get(id).unwrap().content.len(), 10);
 }
 
-/// A property value of any size is accepted: the limit counts keys,
-/// not bytes.
+/// A property value past the byte limit of a block's properties is
+/// refused.
 #[test]
-#[ignore = "BUG-09"]
 fn a_huge_property_value_is_refused() {
     let mut session = Session::new(1);
     let id = session.doc().root()[0];
