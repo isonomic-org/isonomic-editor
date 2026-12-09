@@ -72,10 +72,12 @@ fn given_back(key: &str, value: &PropValue) -> bool {
 
 /// Whether the table can never read back from its pipe form: a pipe
 /// table always has a header row and no header column, holds a row and
-/// a column at least, and keeps no width, no line break, no tune, no
+/// a column at least, is read as a `table`, and keeps no width, no line break, no tune, no
 /// other property and no block under it.
 fn never_fits(block: &Block, table: &Table) -> bool {
-    table.rows().is_empty()
+    // A pipe table reads back as a `table`, whatever type held it.
+    !block.kind.is(crate::markdown_table_in::TABLE)
+        || table.rows().is_empty()
         || table.columns().is_empty()
         || !block.children.is_empty()
         || !block.tunes.is_empty()
@@ -93,19 +95,15 @@ pub(crate) fn fitting(block: &Block, table: &Table) -> Option<Vec<String>> {
     }
     let written = lines(table, false);
     let refs: Vec<&str> = written.iter().map(String::as_str).collect();
-    let read = pipe::parse(&refs)?;
+    let read = pipe::parse(&refs, (usize::MAX, usize::MAX))?;
     let aligns = table.columns().iter().map(|column| column.align);
     if !read.aligns.iter().copied().eq(aligns) || read.rows.len() != table.rows().len() {
         return None;
     }
-    for (row, cells) in table.rows().iter().zip(&read.rows) {
-        for (column, text) in table.columns().iter().zip(cells) {
-            let held = table.cell(CellKey::new(*row, column.id));
-            let same = match held {
-                Some(held) => held == text,
-                None => text.is_empty(),
-            };
-            if !same {
+    for (at, row) in table.rows().iter().enumerate() {
+        for (index, column) in table.columns().iter().enumerate() {
+            let held = table.cell(CellKey::new(*row, column.id)).filter(|text| !text.is_empty());
+            if held != read.cell(at, index) {
                 return None;
             }
         }

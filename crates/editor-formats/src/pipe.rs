@@ -126,29 +126,46 @@ pub(crate) fn cell_text(source: &str) -> InlineText {
 }
 
 /// A pipe table as read: each column's alignment and each row's cells,
-/// the header row first. A row with fewer cells than the header has
-/// the rest empty; one with more keeps the excess, pipes included, as
-/// text at the end of its last cell.
+/// the header row first. A row holds the cells its line has, at most
+/// one per column: the cells after them are empty, and a line with more
+/// keeps the excess, pipes included, as text at the end of its last
+/// cell.
 pub(crate) struct Parsed {
     pub aligns: Vec<Option<Align>>,
     pub rows: Vec<Vec<InlineText>>,
 }
 
+impl Parsed {
+    /// The cell of `row` in column `column`; `None` when it is empty,
+    /// also past the end of its line.
+    pub fn cell(&self, row: usize, column: usize) -> Option<&InlineText> {
+        self.rows.get(row)?.get(column).filter(|text| !text.is_empty())
+    }
+}
+
+/// How large a table [`parse`] reads: rows, the header among them, and
+/// columns.
+pub(crate) type Most = (usize, usize);
+
 /// Reads `lines`: a header, a delimiter row, then the body rows.
-pub(crate) fn parse(lines: &[&str]) -> Option<Parsed> {
+/// `None` when they are no table, or one with more rows or columns
+/// than `most`, which is known before any cell is read.
+pub(crate) fn parse(lines: &[&str], (rows_most, columns_most): Most) -> Option<Parsed> {
     let (header, rest) = lines.split_first()?;
     let (delimiter_row, body) = rest.split_first()?;
     let aligns = delimiter(delimiter_row)?;
     let columns = aligns.len();
-    let mut rows = Vec::with_capacity(lines.len() - 1);
+    if columns > columns_most || body.len() + 1 > rows_most {
+        return None;
+    }
+    let mut rows = Vec::with_capacity(body.len() + 1);
     for line in std::iter::once(header).chain(body) {
         let (line, ranges) = cells(line);
-        let mut row: Vec<InlineText> = Vec::with_capacity(columns);
+        let mut row: Vec<InlineText> = Vec::with_capacity(ranges.len().min(columns));
         for (index, range) in ranges.iter().enumerate().take(columns) {
             let end = if index + 1 == columns { ranges[ranges.len() - 1].end } else { range.end };
             row.push(cell_text(&line[range.start..end]));
         }
-        row.resize_with(columns, InlineText::new);
         rows.push(row);
     }
     Some(Parsed { aligns, rows })
@@ -196,10 +213,14 @@ mod tests {
 
     #[test]
     fn short_and_long_rows_fit_the_header() {
-        let parsed =
-            parse(&["| a | b |", "| - | - |", "| x |", "| x | y | z |", "x | y \\| z"]).unwrap();
-        let rows: Vec<Vec<&str>> =
-            parsed.rows.iter().map(|row| row.iter().map(InlineText::text).collect()).collect();
+        let lines = ["| a | b |", "| - | - |", "| x |", "| x | y | z |", "x | y \\| z"];
+        let parsed = parse(&lines, (usize::MAX, usize::MAX)).unwrap();
+        let rows: Vec<Vec<&str>> = (0..parsed.rows.len())
+            .map(|row| (0..2).map(|c| parsed.cell(row, c).map_or("", InlineText::text)).collect())
+            .collect();
         assert_eq!(rows, [vec!["a", "b"], vec!["x", ""], vec!["x", "y | z"], vec!["x", "y | z"]]);
+        assert!(parse(&lines, (3, 2)).is_none(), "four rows");
+        assert!(parse(&lines, (4, 1)).is_none(), "two columns");
+        assert!(parse(&lines, (4, 2)).is_some());
     }
 }

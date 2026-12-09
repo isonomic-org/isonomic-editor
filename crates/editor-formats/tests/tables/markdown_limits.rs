@@ -118,3 +118,30 @@ fn a_fence_longer_than_a_block_s_text_reads_back_as_the_table() {
     assert_eq!(texts(only_table(&read.doc)), texts(table(&doc, TABLE)));
     assert!(read.cut.is_empty());
 }
+
+/// A header and a delimiter row of `columns` cells, then `rows` lines
+/// of one pipe each: a table whose cells, filled out to the header,
+/// would be `columns` times `rows`.
+fn wide(columns: usize, rows: usize) -> String {
+    format!("{}\n{}\n{}", "a|".repeat(columns), "-|".repeat(columns), "|\n".repeat(rows))
+}
+
+#[test]
+fn a_wide_table_of_short_rows_is_read_as_code_without_filling_its_cells() {
+    // About 200 KB: filled out, a billion cells, which could not be read.
+    let text = wide(33_000, 33_000);
+    assert!(text.len() > 190_000);
+    let doc = read(&text, Limits::default()).doc;
+    let code = codes(&doc);
+    assert_eq!(code.len(), 1);
+    assert_eq!(code[0], text.trim_end());
+    // Within the column limit and past the row limit, likewise.
+    let text = wide(200, 20_000);
+    let doc = read(&text, Limits::default()).doc;
+    assert_eq!(codes(&doc).len(), 1);
+    // Within both, the short rows hold no cells.
+    let text = wide(200, 9_000);
+    let doc = read(&text, Limits::default()).doc;
+    let table = only_table(&doc);
+    assert_eq!((table.rows().len(), table.columns().len(), table.filled()), (9_001, 200, 200));
+}

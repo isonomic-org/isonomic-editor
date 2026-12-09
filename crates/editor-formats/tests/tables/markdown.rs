@@ -104,3 +104,23 @@ fn any_text_with_pipes_reads_without_panic_and_writes_again() {
         let _ = editor_formats::to_plain_text(&doc);
     }
 }
+
+#[test]
+fn a_block_of_another_type_with_table_content_is_written_as_a_fence() {
+    let mut registry = Registry::new();
+    registry
+        .register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any))
+        .unwrap();
+    registry.register(BlockSchema::new("grid", ContentKind::Table, ChildPolicy::None)).unwrap();
+    let registry = std::sync::Arc::new(registry);
+    let mut doc = Document::new(registry.clone());
+    let draft = TableDraft::new(vec![RowId(1)], vec![Column::new(ColumnId(1))])
+        .cell(CellKey::new(RowId(1), ColumnId(1)), InlineText::plain("x"));
+    let block = BlockDraft::new(TABLE, "grid").table(draft);
+    doc.apply(&Op::InsertBlock { parent: None, index: 0, block }).unwrap();
+    let text = to_markdown(&doc);
+    assert!(text.starts_with("```isonomic:grid\n"), "{text}");
+    let back = from_markdown(&text, registry, &mut SeqIds::new(1));
+    assert!(back.get(TABLE).unwrap().kind.is("grid"));
+    assert_eq!(back.get(TABLE).unwrap().content, doc.get(TABLE).unwrap().content);
+}

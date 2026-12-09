@@ -42,6 +42,28 @@ fn markdown_in() {
     replay("markdown-in", &["md"], "tree", |ext, source| outline(&read(ext, source), None));
 }
 
+/// Markdown in without a table type: every case but the tables reads
+/// as it does with one, so the table type changes nothing else.
+#[test]
+fn markdown_in_without_a_table_type() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/fixtures/markdown-in");
+    let mut read = 0;
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+        let Some(case) = name.strip_suffix(".md").filter(|case| !case.starts_with("table-")) else {
+            continue;
+        };
+        let source = std::fs::read_to_string(&path).unwrap();
+        let doc = from_markdown(&source, Arc::new(standard_registry()), &mut SeqIds::new(1));
+        let expected = std::fs::read_to_string(dir.join(format!("{case}.tree"))).unwrap();
+        assert_eq!(outline(&doc, None), expected, "{case}");
+        read += 1;
+    }
+    assert!(read > 20, "the cases were found");
+}
+
 /// Markdown out: the text the writer makes. Reading it back must give
 /// the same tree, and writing that again the same text; when it does
 /// not, the output says what it reads back as.

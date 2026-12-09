@@ -276,11 +276,15 @@ fn table_attributes(name: &str, inside: &str) -> String {
             let align = style.strip_prefix("text-align: ");
             align.filter(|align| ["left", "center", "right"].contains(align)).is_some()
         }
+        // Only as the writer formats it: not `12.rem` nor `012rem`.
         "col" => {
             style.strip_prefix("width: ").and_then(|w| w.strip_suffix("rem")).is_some_and(|width| {
                 width.len() <= 24
                     && width.bytes().all(|b| b.is_ascii_digit() || b == b'.')
-                    && width.parse::<f64>().is_ok_and(editor_model::width_fits)
+                    && width.parse::<f64>().is_ok_and(|parsed| {
+                        editor_model::width_fits(parsed)
+                            && crate::html_table::width_style(parsed) == style
+                    })
             })
         }
         _ => false,

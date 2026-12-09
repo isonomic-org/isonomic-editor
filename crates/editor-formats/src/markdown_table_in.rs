@@ -77,11 +77,8 @@ impl Reader<'_> {
     /// The table, with each cell's text cut to its limits; `None` when
     /// it is past the row, column or a cell limit.
     fn table_draft(&mut self, lines: &[&str]) -> Option<(TableDraft, bool)> {
-        let read = pipe::parse(lines)?;
         let limits = self.doc.limits().clone();
-        if read.rows.len() > limits.table_rows || read.aligns.len() > limits.table_columns {
-            return None;
-        }
+        let read = pipe::parse(lines, (limits.table_rows, limits.table_columns))?;
         let columns: Vec<Column> = read
             .aligns
             .iter()
