@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: tests for the Markdown reader
+
+- `crates/editor-blocks/tests/markdown_reader.rs` covers the Markdown reader: unclosed, nested, indented and tagged code fences, fences ending paragraphs, quotes and lists, list depth and ragged indents, lines that only look like list items, unpaired delimiters and escapes, marks on non-ASCII text, link addresses, quotes, heading levels, line endings, the text and block limits, and seeded generated input that always reads back.
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.
