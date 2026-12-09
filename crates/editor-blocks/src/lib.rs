@@ -33,6 +33,12 @@ pub trait BlockSpec: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// The type's readable forms (B25): Markdown for people, HTML and
+    /// plain text. None keeps the default ones.
+    fn forms(&self) -> Option<std::sync::Arc<dyn editor_formats::Forms>> {
+        None
+    }
+
     /// Clears, in the properties of a pasted or duplicated block of
     /// this type, what must not exist twice (B25). Pure. It gets the
     /// properties as stored, maybe of an earlier version (`$version`);

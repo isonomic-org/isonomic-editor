@@ -11,11 +11,13 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Changed
 
+- HTML export writes a block of an app's type (a name with a dot) as `<div data-block-type="...">` around its text, its children after it, instead of a paragraph. Markdown copied to the clipboard is readable where the type has a form; the typed payload stays lossless.
 - Marks and tunes set over a selection that holds a block from a newer version of its type skip that block and change the rest, instead of refusing the whole selection (`Document::is_newer`). Turning such a selection into another type is still refused whole.
 
 ### Added
 
 - Image and file blocks, behind `extend-preview` through an app's host: the insert menu offers Image and File when the editor has a host, which chooses the files (`Host::pick`) and keeps them (`Host::store`, with progress); the reference and facts it gives back are settled into the block with no undo step of their own, and a failed upload offers Retry and Remove. Image blocks are drawn from `Host::image`; a click on a file block calls `Host::open_file`. The host's calls that act at once now take the app context, its futures are polled behind a guard, and its panics are reported as `FaultKind::Host` by `Editor::faults` and `Change::Faulted`. `BlockCx::host` gives a view the host. Step 11 of the extension API.
+- Behind `extend-preview`: readable forms for an app's types. `BlockSpec::forms` gives `editor_formats::Forms`, used by `Editor::readable_markdown`, `plain_text` and `html`. Form HTML passes an allow-list (`sanitize_html`); a failing form gives way to the default. Saved files stay lossless.
 - `docs/extending.md`: the guide to adding block types (specs, views with and without text, commands, keys and typed prefixes, faults, data and versions), its examples compiled as tests with the `extend-preview` feature.
 - Behind `extend-preview`: `BlockSpec::duplicate` clears, in the properties of a pasted or duplicated block of the type, what must not exist twice (a vote count, an outside ID); the block it came from keeps them. `Registry::set_duplicate` and `Registry::duplicated` in `editor-model`. A hook that panics leaves the copy as it was. Extension API step 8 is complete.
 - Behind `extend-preview`: `host::Host`, what an editor asks the app for when it needs the outside, every method denying by default, given with `ExtensionsBuilder::host`. With a host, a command-click on a web or mail link goes to `Host::open_link` instead of the platform; without one, links open as before. A host that panics counts as a denial. Step 10 of the extension API.

@@ -78,6 +78,7 @@ use editor_commands::Commands;
 pub use editor_commands::{
     BlockCommand, CommandCx, CommandError, Edit, MOST_ARGS_BYTES, MOST_ARGS_DEPTH, MOST_COMMANDS,
 };
+pub use editor_formats::{Forms, MOST_FORM_BYTES, sanitize_html};
 pub use editor_gpui::Preset;
 use editor_gpui::extend::{AppKeys, BlockViews, KeySpec};
 pub use editor_gpui::extend::{

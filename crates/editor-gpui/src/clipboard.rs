@@ -39,7 +39,12 @@ impl EditorState {
     pub fn copy_with_payload(&self) -> Option<Copied> {
         let fragment = cmd::copy_fragment(&self.snapshot(), &self.selection)?;
         Some(Copied {
-            markdown: editor_formats::to_markdown(&fragment),
+            // Readable for other apps; the payload beside it is lossless.
+            markdown: editor_formats::to_markdown_with(
+                &fragment,
+                editor_formats::MarkdownMode::Readable,
+                self.specs.forms(),
+            ),
             payload: editor_formats::to_json_string(&fragment),
         })
     }
