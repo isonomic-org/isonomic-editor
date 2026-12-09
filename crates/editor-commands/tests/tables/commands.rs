@@ -201,3 +201,40 @@ fn a_command_whose_target_is_not_a_table_changes_nothing() {
         assert_eq!(run_on(&doc, &text, None, name, PropValue::Null), None, "{name}");
     }
 }
+
+#[test]
+fn a_move_by_anything_but_one_place_is_refused() {
+    let doc = doc();
+    let at = caret(key(1, 0), 0);
+    for by in [i64::MIN, i64::MAX, 0, 2, -2] {
+        let args = args(&[("by", PropValue::Int(by))]);
+        assert_eq!(run(&doc, &at, "table_move_rows", args.clone()), None, "{by}");
+        assert_eq!(run(&doc, &at, "table_move_columns", args), None, "{by}");
+    }
+}
+
+#[test]
+fn an_empty_table_takes_a_first_row_and_a_first_column() {
+    let doc = doc_of(TableDraft::new(Vec::new(), Vec::new()));
+    let table_selected = Selection::Blocks(vec![TABLE]);
+    let tx = run(&doc, &table_selected, "table_insert_rows", PropValue::Null).expect("a row");
+    let with_row = after(&doc, &tx);
+    assert_eq!(table(&with_row).rows().len(), 1);
+    let tx = run(&with_row, &table_selected, "table_insert_columns", PropValue::Null).unwrap();
+    let full = after(&with_row, &tx);
+    assert_eq!(table(&full).columns().len(), 1);
+    assert!(table(&full).columns()[0].align.is_none());
+    let two = args(&[("count", PropValue::Int(2)), ("side", PropValue::from("before"))]);
+    let tx = run(&doc, &table_selected, "table_insert_columns", two).expect("two columns");
+    assert_eq!(table(&after(&doc, &tx)).columns().len(), 2);
+    let unknown = args(&[("at", hex(row(0).0))]);
+    assert_eq!(run(&doc, &table_selected, "table_insert_rows", unknown), None, "no such row");
+    let rows_only = doc_of(TableDraft::new(vec![row(0)], Vec::new()));
+    let tx = run(&rows_only, &table_selected, "table_insert_columns", PropValue::Null).unwrap();
+    assert_eq!(table(&after(&rows_only, &tx)).columns().len(), 1);
+    assert_eq!(
+        run(&rows_only, &table_selected, "table_insert_rows", PropValue::Null),
+        None,
+        "rows are there: one of them is needed"
+    );
+}

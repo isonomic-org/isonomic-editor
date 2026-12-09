@@ -141,6 +141,23 @@ fn a_cell_selection_that_does_not_fit_is_refused() {
 }
 
 #[test]
+fn an_end_inside_a_grapheme_goes_back_to_its_start() {
+    let mut doc = doc();
+    let with = InlineText::plain("e\u{301}👍🏽");
+    doc.apply(&Op::ReplaceCellText { table: TABLE, cell: key(0, 0), range: 0..3, with }).unwrap();
+    // 7 is between the thumb and its skin tone.
+    let tx = delete_backward(&doc, &caret(key(0, 0), 7), Unit::Grapheme).expect("deleted");
+    assert_eq!(text(&after(&doc, &tx), key(0, 0)), "👍🏽", "the accented letter before it");
+    assert_eq!(tx.selection, Some(caret(key(0, 0), 0)));
+    // 1 is between the letter and its accent.
+    let tx = insert_text(&doc, &caret(key(0, 0), 1), "x", None).expect("typed");
+    assert_eq!(text(&after(&doc, &tx), key(0, 0)), "xe\u{301}👍🏽");
+    assert_eq!(tx.selection, Some(caret(key(0, 0), 1)));
+    let tx = delete_forward(&doc, &caret(key(0, 0), 1), Unit::Grapheme).expect("deleted");
+    assert_eq!(text(&after(&doc, &tx), key(0, 0)), "👍🏽");
+}
+
+#[test]
 fn a_mark_toggles_over_a_range_in_a_cell() {
     let doc = doc();
     let range = Selection::cell_range(TABLE, key(0, 2), 0, 3);

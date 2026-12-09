@@ -31,7 +31,7 @@ impl Rng {
     }
 }
 
-const TEXTS: [&str; 5] = ["a", "é", "👍🏽", " word ", "\n"];
+const TEXTS: [&str; 8] = ["a", "é", "e\u{301}", "\u{301}", "👍🏽", "\u{1F3FD}", " word ", "\n"];
 const TOWARD: [Toward; 4] = [Toward::Left, Toward::Right, Toward::Up, Toward::Down];
 
 /// The tables of the document.

@@ -189,6 +189,9 @@ pub fn problems(doc: &Document, selection: Option<&Selection>) -> Vec<String> {
                 out.push(format!("{id}: cell {cell:?} has bad runs or is too long"));
             }
         }
+        if table.rows().is_empty() || table.columns().is_empty() {
+            out.push(format!("{id}: an empty table, which no command makes"));
+        }
         if table.rows().len() > doc.limits().table_rows
             || table.columns().len() > doc.limits().table_columns
             || table.filled() > doc.limits().table_cells

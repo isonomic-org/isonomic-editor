@@ -189,26 +189,33 @@ pub fn table_insert(
 }
 
 /// Inserts `count` empty rows or columns before or after line `at`. A
-/// new column takes the alignment of `at` and no width.
+/// new column takes the alignment of `at` and no width. With no `at`,
+/// which only a table with no rows (or no columns) takes, they are the
+/// first.
 #[allow(clippy::too_many_arguments)]
 pub fn table_insert_lines(
     doc: &Document,
     selection: &Selection,
     table: BlockId,
     axis: Axis,
-    at: u128,
+    at: Option<u128>,
     side: Side,
     count: usize,
     ids: &mut dyn IdSource,
 ) -> Option<Transaction> {
     let found = table_of(doc, table)?;
     let all = lines(found, axis);
-    let place = all.iter().position(|id| *id == at)?;
     if count == 0 || all.len().saturating_add(count) > most(doc, axis) {
         return None;
     }
-    let like = found.column(ColumnId(at)).copied();
-    let index = place + usize::from(side == Side::After);
+    let (index, like) = match at {
+        Some(at) => {
+            let place = all.iter().position(|id| *id == at)?;
+            (place + usize::from(side == Side::After), found.column(ColumnId(at)).copied())
+        }
+        None if all.is_empty() => (0, None),
+        None => return None,
+    };
     let mut build = Builder::new(doc);
     for n in 0..count {
         let line = new_line(axis, ids);

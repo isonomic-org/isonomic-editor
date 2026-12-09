@@ -53,7 +53,9 @@ impl CellAt {
     }
 }
 
-/// The cell a [`Selection::CellText`] names, when it may be edited.
+/// The cell a [`Selection::CellText`] names, when it may be edited. An
+/// end inside a grapheme is taken back to the grapheme's start, so no
+/// edit lands between a letter and its accent.
 pub(crate) fn cell_at(doc: &Document, selection: &Selection) -> Option<CellAt> {
     let Selection::CellText { table, cell, anchor, head, .. } = selection else { return None };
     let found = table_of(doc, *table)?;
@@ -62,11 +64,11 @@ pub(crate) fn cell_at(doc: &Document, selection: &Selection) -> Option<CellAt> {
     }
     let text = cell_text(found, *cell);
     let fits = |at: usize| at <= text.len() && text.is_char_boundary(at);
-    (fits(*anchor) && fits(*head)).then_some(CellAt {
+    (fits(*anchor) && fits(*head)).then(|| CellAt {
         table: *table,
         cell: *cell,
-        anchor: *anchor,
-        head: *head,
+        anchor: floor_grapheme(text, *anchor),
+        head: floor_grapheme(text, *head),
     })
 }
 

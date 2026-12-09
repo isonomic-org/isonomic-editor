@@ -77,11 +77,18 @@ impl BlockCommand for TableCommand {
                 match name {
                     "table_insert_rows" | "table_insert_columns" => {
                         let side = args.side()?;
+                        let empty = table_of(doc, table).is_some_and(|t| lines(t, axis).is_empty());
                         let at = match args.get("at") {
-                            Some(value) => id(value)?,
+                            Some(value) => Some(id(value)?),
+                            // An empty table offers to add a row and a column.
+                            None if empty => None,
                             None => {
                                 let chosen = chosen(doc, selection, table, axis)?;
-                                *if side == Side::Before { chosen.first() } else { chosen.last() }?
+                                Some(*if side == Side::Before {
+                                    chosen.first()
+                                } else {
+                                    chosen.last()
+                                }?)
                             }
                         };
                         let count = args.count("count", 1)?;
@@ -247,7 +254,7 @@ impl<'a> Args<'a> {
     fn move_to(&self) -> Option<MoveTo> {
         match (self.get("to"), self.get("by")) {
             (Some(to), None) => Some(MoveTo::Index(usize::try_from(to.as_int()?).ok()?)),
-            (None, Some(by)) => Some(MoveTo::By(by.as_int().filter(|by| by.abs() == 1)?)),
+            (None, Some(by)) => Some(MoveTo::By(by.as_int().filter(|by| matches!(by, -1 | 1))?)),
             _ => None,
         }
     }
