@@ -2,6 +2,12 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Fixed
+
+- The Markdown reader, and so Markdown paste, keeps list items nested past the depth limit: they go in at the deepest level allowed, after the items already there, instead of being dropped (#157).
+
 ## 1.0.0-rc.4, 2026-12-09
 
 Fourth release candidate: defects in the store, the model, the formats and find that reach the embedding surface are fixed. Property values nest at most 64 levels, anchors always land on a grapheme boundary and travel to other replicas as bytes through the store, and Markdown and plain text can be read under the caller's limits.

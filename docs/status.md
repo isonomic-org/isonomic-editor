@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: Markdown lists nested past the depth limit
+
+- The Markdown reader no longer drops list items nested deeper than the depth limit (#157). Each goes in at the deepest level allowed, after the items already at that level, as a nested paste does: of 40 nested items under the default limit of 32, the 32nd to the 40th are siblings at depth 32. Pasting such a list keeps every item too.
+- `editor-blocks/tests/markdown_reader.rs` checks the order and depth under the default limit and under limits of 1, 2 and 5; `editor-formats/tests/import_limits.rs` now expects the lifted item. The fixture case `markdown-in/list-deeper-than-the-limit` runs again, and `paste/list-deeper-than-the-limit` is new. The specification (B12) says so.
+
 ## 2026-12-09: release candidate 1.0.0-rc.4
 
 - The `isonomic-editor` crate is at 1.0.0-rc.4, tagged `v1.0.0-rc.4`. The CHANGELOG section names what changed since 1.0.0-rc.3; `docs/integration.md` pins the new tag and keeps its list of what was fixed since 1.0.0-rc.3.

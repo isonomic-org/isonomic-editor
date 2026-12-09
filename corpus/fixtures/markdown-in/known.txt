@@ -4,4 +4,3 @@ link-encoded-parenthesis #152 an encoded parenthesis in an address is decoded
 heading-needs-a-space #153 a line starting with # that is not a heading ends the paragraph
 divider-forms #156 ----, - - - are not read as dividers
 marks-empty-pairs #156 **** is not read as a divider
-list-deeper-than-the-limit #157 items past the depth limit are dropped
