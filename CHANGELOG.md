@@ -2,6 +2,12 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Fixed
+
+- The Markdown reader takes a tab before a list marker as indent to the next multiple of four columns, so list items indented with tabs nest as items indented with spaces do, instead of reading as a paragraph (#184).
+
 ## 1.0.0-rc.5, 2026-12-09
 
 Fifth release candidate: Markdown keeps empty paragraphs, line breaks, dividers in every form, code spans with backticks, emphasis runs and link addresses through writing and reading; paste into a code block goes in as written; HTML export writes line breaks, and links whose `http`, `https` or `mailto` scheme is in any case; deeply nested values from other replicas are handled with bounded recursion.
