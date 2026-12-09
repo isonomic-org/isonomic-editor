@@ -7,8 +7,8 @@
 //! replica receives like any edit.
 
 use isonomic_editor::extend::{
-    BlockCx, BlockSchema, BlockSpec, BlockView, ChildPolicy, ContentKind, Extensions, MenuEntry,
-    PropDef, PropRule, PropType, PropValue, Props, RegisterError,
+    BlockCx, BlockSchema, BlockSpec, BlockView, ChildPolicy, ContentKind, ExtendError, Extensions,
+    MenuEntry, PropDef, PropRule, PropType, PropValue, Props,
 };
 use isonomic_editor::ui::component::Disableable as _;
 use isonomic_editor::ui::component::button::{Button, ButtonVariants as _};
@@ -76,6 +76,6 @@ impl BlockView for RatingView {
 }
 
 /// The demo's block types, for both editors.
-pub fn extensions() -> Result<Extensions, RegisterError> {
+pub fn extensions() -> Result<Extensions, ExtendError> {
     Extensions::new().block_with_view(Rating, RatingView).build()
 }

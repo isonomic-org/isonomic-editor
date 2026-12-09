@@ -9,6 +9,7 @@
 
 mod blocks;
 mod build;
+mod custom;
 mod drop;
 mod find;
 mod marks;
@@ -22,6 +23,10 @@ mod text;
 
 pub use blocks::{BlockRange, lift_selection, step_blocks};
 pub use build::block_ranges as selection_ranges;
+pub use custom::{
+    BlockCommand, CommandCx, CommandError, Commands, Edit, MOST_ARGS_BYTES, MOST_ARGS_DEPTH,
+    MOST_COMMANDS, args_fit,
+};
 pub use drop::{DropPlace, can_drop, move_blocks};
 pub use find::{find_text, replace_matches, replaceable_matches};
 pub use marks::{
@@ -34,7 +39,7 @@ pub use paste::{
     copy_fragment, duplicate_blocks, insert_block, insert_fragment, paste_as_written,
     pastes_as_written, restrict_fragment,
 };
-pub use rules::input_rule;
+pub use rules::{InputRule, MOST_PREFIX_BYTES, MOST_RULES, input_rule, input_rule_with};
 pub use structure::{
     convert_block, indent, move_down, move_up, outdent, select_all, set_prop, set_tune,
     split_block, toggle_todo,

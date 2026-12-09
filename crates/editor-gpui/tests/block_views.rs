@@ -14,7 +14,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use common::{markdown, selection, settle, type_text};
+use common::{keys, markdown, selection, settle, type_text};
 use editor_blocks::{BlockSpec, Specs};
 use editor_gpui::extend::{
     BlockCx, BlockHandle, BlockSelection, BlockView, BlockViews, Fault, FaultKind, ManualClock,
@@ -355,4 +355,96 @@ fn a_handle_refuses_what_the_block_may_not_hold_and_a_block_that_is_gone(cx: &mu
     settle(f.cx);
     assert!(!f.cx.update(|_, cx| handle.set_prop(cx, "count", 1)));
     assert!(!f.cx.update(|_, cx| handle.select(cx)));
+}
+
+#[ui::test]
+fn a_handle_whose_editor_is_gone_changes_nothing(cx: &mut TestAppContext) {
+    let f = open(cx, false);
+    let handle = f.handle();
+    let editor = f.state().downgrade();
+    let Fixture { view, cx, seen, _events, .. } = f;
+    // Close the window and let go of every strong reference to the
+    // view, so the editor it holds is dropped.
+    drop((view, _events, seen));
+    cx.update(|window, _| window.remove_window());
+    cx.run_until_parked();
+    assert!(editor.upgrade().is_none(), "the editor is gone");
+
+    let app: &mut TestAppContext = cx;
+    assert!(!app.update(|cx| handle.set_prop(cx, "count", 1)));
+    assert!(!app.update(|cx| handle.clear_prop(cx, "count")));
+    assert!(!app.update(|cx| handle.select(cx)));
+}
+
+/// Adds the number it is given to the target counter's count.
+struct Bump;
+
+impl editor_gpui::extend::BlockCommand for Bump {
+    fn name(&self) -> &str {
+        "acme.counter.bump"
+    }
+
+    fn run(
+        &self,
+        cx: &mut editor_gpui::extend::CommandCx<'_>,
+        args: &PropValue,
+    ) -> Option<editor_gpui::extend::Edit> {
+        let id = cx.target()?;
+        let now = cx.document().block_ref(id)?.prop("count")?.as_int()?;
+        let next = now + args.as_int()?;
+        Some(editor_gpui::extend::Edit::new().set_prop(id, "count", next))
+    }
+}
+
+#[ui::test]
+fn a_handle_edits_and_runs_commands_on_its_block(cx: &mut TestAppContext) {
+    let mut f = open(cx, false);
+    let commands = editor_gpui::extend::Commands::new(vec![std::sync::Arc::new(Bump)]).unwrap();
+    f.state().update(f.cx, |state, _| state.set_commands(commands));
+    let handle = f.handle();
+    let edit = |cx: &mut editor_gpui::extend::CommandCx<'_>| {
+        let id = cx.target()?;
+        assert!(cx.document().contains(id));
+        Some(editor_gpui::extend::Edit::new().set_prop(id, "count", 3))
+    };
+    assert!(f.cx.update(|_, cx| handle.edit(cx, edit)));
+    assert_eq!(f.stored_count(), Some(PropValue::Int(3)));
+    assert!(f.cx.update(|_, cx| handle.run(cx, "acme.counter.bump", 4)));
+    assert_eq!(f.stored_count(), Some(PropValue::Int(7)));
+
+    // No edit, an unknown command, a value the rule refuses: nothing.
+    assert!(!f.cx.update(|_, cx| handle.edit(cx, |_| None)));
+    assert!(!f.cx.update(|_, cx| handle.edit(cx, |_| panic!("the edit fails on purpose"))));
+    assert!(!f.cx.update(|_, cx| handle.run(cx, "acme.counter.other", 1)));
+    assert!(!f.cx.update(|_, cx| handle.run(cx, "acme.counter.bump", 500)));
+    assert_eq!(f.stored_count(), Some(PropValue::Int(7)));
+
+    // A new block's ID comes from the context.
+    let add = |cx: &mut editor_gpui::extend::CommandCx<'_>| {
+        let (id, at) = (cx.new_id(), cx.document().children(None).len());
+        let props = editor_model::Props::new();
+        Some(editor_gpui::extend::Edit::new().insert_block(None, at, id, "paragraph", props, "new"))
+    };
+    assert!(f.cx.update(|_, cx| handle.edit(cx, add)));
+    assert!(markdown(&f.view, f.cx).ends_with("new\n"));
+    keys(f.cx, "secondary-z");
+
+    // Each edit was one undo step.
+    keys(f.cx, "secondary-z");
+    assert_eq!(f.stored_count(), Some(PropValue::Int(3)));
+    keys(f.cx, "secondary-z");
+    assert_eq!(f.stored_count(), None);
+
+    // Read-only, or once the block is gone: nothing.
+    let state = f.state();
+    state.update(f.cx, |state, cx| state.set_preset(Preset::ReadOnly, cx));
+    assert!(!f.cx.update(|_, cx| handle.run(cx, "acme.counter.bump", 1)));
+    assert!(!f.cx.update(|_, cx| handle.edit(cx, edit)));
+    state.update(f.cx, |state, cx| state.set_preset(Preset::Document, cx));
+    let id = f.counter;
+    state.update(f.cx, |state, cx| {
+        let tx = Transaction::new(Intent::Command).op(Op::RemoveBlock { id });
+        assert!(state.apply(tx, cx));
+    });
+    assert!(!f.cx.update(|_, cx| handle.run(cx, "acme.counter.bump", 1)));
 }

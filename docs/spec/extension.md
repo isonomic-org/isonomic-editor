@@ -64,11 +64,11 @@ let extensions = Extensions::new()
     .command(ClosePoll)                 // B26
     .key("cmd-shift-p", "acme.poll.close", Scope::Kind("acme.poll"))
     .host(AppHost::new())               // B29
-    .build()?;                          // Result<Extensions, RegisterError>
+    .build()?;                          // Result<Extensions, ExtendError>
 let editor = Editor::open(&bytes, Options::new(replica).extensions(extensions.clone()), cx)?;
 ```
 
-`build` checks everything and names the first fault: a name that breaks the rule or is reserved, a name registered twice, a default that does not fit its own definition, a version of 0, a menu entry or input rule for another type, an input rule whose prefix a standard rule already has, a key that a standard binding already has, a count over a limit of B27. A built `Extensions` is immutable and cheap to clone; many editors share one. It is not `Send`, because views and the host are not; the headless half, `editor_blocks::Specs`, is. An editor's set never changes while it lives; `Editor::load` keeps it. The registry a store is made with is the standard set plus the app's specs.
+`build` checks everything and names the first fault: a name that breaks the rule or is reserved, a name registered twice, a default that does not fit its own definition, a version of 0, a menu entry or input rule for another type, an input rule whose prefix and a standard rule's or another rule's start one another, a key that typing may reach (no Control, platform key or Function; or Alt without the platform key or Function), a count over a limit of B27. A built `Extensions` is immutable and cheap to clone; many editors share one. It is not `Send`, because views and the host are not; the headless half, `editor_blocks::Specs`, is. An editor's set never changes while it lives; `Editor::load` keeps it. The registry a store is made with is the standard set plus the app's specs.
 
 **A type nobody registered** (the app is older, the plugin is gone, the document came from another app):
 
@@ -144,7 +144,7 @@ button("Close").on_click(move |_, _, cx| {
 | Typed prefix | A prefix that turns a paragraph into its type | `BlockSpec::rules`: `InputRule { prefix, props }`; its own undo step |
 | Block menu | Rows between the turn-into rows and the standard ones | `BlockView::menu`: `MenuItem { title, command, args, enabled, checked }`. A row runs a registered command with the block as its target |
 | Turn into | Its text types, in both directions | Offered when the type has text and the block being turned has text. Text and children carry over; properties are the target's `convert_from`, or its defaults |
-| Keys | A key for a command, in the whole editor or in blocks of one type | `Extensions::key`. A standard binding cannot be taken over |
+| Keys | A key for a command, in the whole editor or in blocks of one type | `Extensions::key`. A standard binding cannot be taken over: the editor's own bindings are dispatched first, and a key one of them takes never reaches the app |
 | Empty block | Placeholder text while the caret is in it | `BlockView::hint` |
 | Assistive technology | The row's name | `BlockView::label`; by default the type's first menu title |
 
@@ -195,9 +195,10 @@ pub trait BlockCommand: Send + Sync + 'static {
 ```
 
 - **Pure.** `CommandCx` gives the snapshot, the selection, the target block when the command was run from a block's menu or handle, the registry, and a source of new block IDs. The same inputs give the same `Edit`. A command reads nothing else and changes nothing: the editor applies what it returns.
-- **Arguments** are one `PropValue`, plain data, so a command can be run from a menu row, a key, a handle or the app: `editor.run(Command::Custom { name, args }, cx)`. In the stable `Command` enum, which is `Eq`, they are held as `CommandArgs`: the value's canonical JSON text, compared as bytes; `CommandArgs::new(value)` and `CommandArgs::value()` convert. The trait is `BlockCommand`, so it does not clash with the root `Command` when an app imports both. `run` returns `false` when the name is not registered, the command returns `None`, or the edit is refused.
+- **Arguments** are one `PropValue`, plain data, so a command can be run from a menu row, a key, a handle or the app: `editor.run(Command::Custom { name, args }, cx)`. In the stable `Command` enum, which is `Eq`, they are held as `CommandArgs`: the value's canonical JSON text, compared as bytes; `CommandArgs::new(value)` and `CommandArgs::value()` convert. The trait is `BlockCommand`, so it does not clash with the root `Command` when an app imports both. `run` returns `false` when the editor is read-only, the name is not registered, the arguments are past the limits, the command's `is_enabled` says no, the command returns `None` or panics, or the edit is refused.
 - **`Edit`** is the stable way to write a transaction: a builder over the primitive operations (insert, remove and move a block, set its type, set or clear a property or tune, replace text, add or remove a mark) plus the selection to show afterwards. The model's `Op` and `Transaction` stay outside the stable surface.
 - **Checks.** An `Edit` is applied whole or not at all, under every rule of the store: limits, checked writes (B23), positions on grapheme boundaries, IDs that exist. Normalization runs after it.
 - **Undo.** One applied `Edit` is one undo step. `edit_grouped(key, ...)` is for a run of small edits (a slider being dragged, a field written through on each keystroke): consecutive edits by this actor with the same key on the same block, with no other local transaction between them, are one step (remote merges do not break the group), as a run of typing is.
 - **Settling.** `settle` applies an `Edit` that is no undo step of its own: the result of something the user did not do by hand, such as an upload that finished (B29). Undo neither stops at it nor takes it back alone; undoing the step that made the block removes the block with what was settled into it.
+- **Built** in part with step 7: the trait, `CommandCx`, `Edit`, `Commands`, `Command::Custom`, `CommandArgs`, `BlockHandle::run` and `edit`.
 - **Later.** Commands are named and take plain data so that the agent tools of M5 can list and run them; that is not part of M4.
