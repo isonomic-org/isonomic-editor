@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: HTML export of headings, atoms and nested blocks
+
+- A heading whose level is below 1 is written as `<h1>`, as Markdown writes it as `#` (#43). An inline atom is written with its `label`, escaped, falling back to its kind, as in Markdown (#46).
+- A block written as `<p>`, a heading or `<pre>` that has children is now written inside a `<div>` with its children after its own element, so no block sits inside a `<p>` and the nesting survives an HTML parser (#47). List items and quotes still hold their children directly. The ignored tests in `editor-blocks/tests/html_export.rs` run, with new ones for the `div` and an escaped label.
+
 ## 2026-12-09: known issues after the Markdown fixes
 
 - The known issues of `docs/integration.md` drop the Markdown reader issues fixed today (#67, #68, #70, #71) and name the one still open (#128: a mark that starts or ends on a space reads back as literal delimiters).

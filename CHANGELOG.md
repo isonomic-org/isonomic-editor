@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- HTML export writes a heading level below 1 as `<h1>` (#43), an inline atom with its label (#46), and a paragraph, callout, toggle or other block that has children as a `<div>` holding the block's element and then its children, so no block is nested inside a `<p>` (#47).
 - Reading Markdown with a tagged fenced block whose ID the ID source produces later no longer drops a later block (#67).
 - A tagged fenced block in Markdown whose body is not a readable block is kept as a code block instead of being dropped (#70).
 - The Markdown reader keeps the first characters of code lines indented less than their fence (#68).
