@@ -71,11 +71,6 @@ impl<'s> Closers<'s> {
         self.find(close, true, after)
     }
 
-    /// The first `close` after the byte at `after`, escaped or not.
-    fn plain(&mut self, close: &'static str, after: usize) -> Option<usize> {
-        self.find(close, false, after)
-    }
-
     fn find(&mut self, close: &'static str, escapes: bool, after: usize) -> Option<usize> {
         let slot = self.memo.iter().position(|(kind, esc, ..)| *kind == close && *esc == escapes);
         if let Some(slot) = slot {
@@ -140,6 +135,39 @@ fn note_scanned(_bytes: usize) {
     SCANNED.with(|scanned| scanned.set(scanned.get() + _bytes));
 }
 
+/// A link's address, which starts at byte `start`, and the byte after
+/// the `)` that ends it. An address in angle brackets, `(<a b>)`, may
+/// hold spaces and parentheses; one without ends at the first `)` that
+/// is not escaped. A backslash before ASCII punctuation in either form
+/// is an escape; no other text in the address is decoded.
+fn address(closers: &mut Closers, start: usize) -> Option<(String, usize)> {
+    let source = closers.text;
+    if source[start..].starts_with('<')
+        && let Some(end) = closers.close(">", start)
+        && source[end + 1..].starts_with(')')
+    {
+        return Some((unescape(&source[start + 1..end]), end + 2));
+    }
+    let end = closers.close(")", start - 1)?;
+    Some((unescape(&source[start..end]), end + 1))
+}
+
+/// `text` with each backslash before ASCII punctuation taken out.
+fn unescape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(ch) = chars.next() {
+        match chars.peek() {
+            Some(next) if ch == '\\' && next.is_ascii_punctuation() => {
+                out.push(*next);
+                chars.next();
+            }
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
 /// Parses inline Markdown. A delimiter with no partner is literal.
 pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
     let mut plain = String::new();
@@ -185,12 +213,11 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
         }
         if ch == '['
             && let Some(mid) = closers.close("](", at)
-            && let Some(end) = closers.plain(")", mid + 1)
+            && let Some((url, end)) = address(&mut closers, mid + 2)
         {
             flush(&mut plain, out);
-            let url = source[mid + 2..end].replace("%29", ")");
             parse_inline(&source[at + 1..mid], &marks.clone().with(Mark::Link(url)), out);
-            rest = &source[end + 1..];
+            rest = &source[end..];
             continue;
         }
         if rest.starts_with("==")

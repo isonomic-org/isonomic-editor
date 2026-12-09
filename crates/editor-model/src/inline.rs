@@ -88,6 +88,11 @@ impl InlineText {
         &self.text
     }
 
+    /// The runs, for changing what they carry but not their lengths.
+    pub(crate) fn runs_mut(&mut self) -> &mut [Run] {
+        &mut self.runs
+    }
+
     pub fn runs(&self) -> &[Run] {
         &self.runs
     }

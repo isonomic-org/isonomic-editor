@@ -12,42 +12,25 @@ use serde_json::Value;
 use crate::FormatError;
 use crate::fit::{Imported, fit};
 use crate::json::draft_from;
-use crate::markdown::FENCE_TAG;
+use crate::markdown::{EMPTY_PARAGRAPH, FENCE_TAG};
 use crate::markdown_inline::parse_inline;
+use crate::markdown_lines::{after_marker, is_divider, list_item};
 
 fn rich(source: &str) -> InlineText {
     let mut out = InlineText::new();
-    parse_inline(source.trim(), &Marks::default(), &mut out);
+    parse_inline(source.trim_ascii(), &Marks::default(), &mut out);
     out
 }
 
-/// What follows `prefix` at the start of `body`, when it is followed by
-/// a space or by nothing: a bare marker is an item with no text.
-fn after_marker<'a>(body: &'a str, prefix: &str) -> Option<&'a str> {
-    let rest = body.strip_prefix(prefix)?;
-    if rest.is_empty() { Some(rest) } else { rest.strip_prefix(' ') }
-}
-
-/// A list line: its indent, its block type, a checkbox state and the
-/// item text. A marker with nothing after it, as the writer leaves an
-/// empty item at the end of a document, is an empty item.
-fn list_item(line: &str) -> Option<(usize, &'static str, Option<bool>, &str)> {
-    let body = line.trim_start_matches(' ');
-    let indent = line.len() - body.len();
-    let body = body.trim_end();
-    for (prefix, checked) in [("- [ ]", false), ("- [x]", true), ("- [X]", true)] {
-        if let Some(text) = after_marker(body, prefix) {
-            return Some((indent, kinds::TODO, Some(checked), text));
-        }
+/// A heading line, without the whitespace around it: its level and
+/// its text. Only a run of `#` followed by a space or by nothing is a
+/// heading, as for the input rules; `#tag` and `#` with a tab are not.
+fn heading(trimmed: &str) -> Option<(usize, &str)> {
+    let level = trimmed.bytes().take_while(|b| *b == b'#').count();
+    if level == 0 {
+        return None;
     }
-    for bullet in ["-", "*", "+"] {
-        if let Some(text) = after_marker(body, bullet) {
-            return Some((indent, kinds::BULLETED, None, text));
-        }
-    }
-    let digits = body.bytes().take_while(u8::is_ascii_digit).count();
-    let text = after_marker(body.get(digits..)?, ".")?;
-    (digits > 0 && digits < 10).then_some((indent, kinds::NUMBERED, None, text))
+    after_marker(trimmed, &trimmed[..level]).map(|title| (level, title))
 }
 
 /// Whether a line opens a fenced block: three or more backticks and an
@@ -108,8 +91,9 @@ impl Reader<'_> {
         let id = block.id;
         let index = self.doc.children(parent).len();
         let (block, shortened) = fit(block, self.doc.limits());
-        self.doc.apply(&Op::InsertBlock { parent, index, block }).ok()?;
-        if shortened {
+        self.doc.import(&Op::InsertBlock { parent, index, block }).ok()?;
+        // A block flagged now came in without a value nested too deep.
+        if shortened || self.doc.over_limit(id).is_some() {
             self.cut.push(id);
         }
         Some(id)
@@ -183,7 +167,9 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
     let mut quote: Vec<&str> = Vec::new();
     let mut lines = text.lines().peekable();
     while let Some(line) = lines.next() {
-        let trimmed = line.trim();
+        // Only ASCII whitespace is indent. Any other space, such as a
+        // non-breaking one, is text, so a marker after it is text too.
+        let trimmed = line.trim_ascii();
         let quoted = trimmed.strip_prefix('>').map(|rest| rest.strip_prefix(' ').unwrap_or(rest));
         if quoted.is_none() && !quote.is_empty() {
             reader.top(kinds::QUOTE, rich(&quote.join("\n")));
@@ -191,8 +177,10 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
         }
         let continues = !trimmed.is_empty()
             && quoted.is_none()
-            && !trimmed.starts_with('#')
+            && heading(trimmed).is_none()
             && !opens_fence(trimmed)
+            && trimmed != EMPTY_PARAGRAPH
+            && !is_divider(trimmed)
             && list_item(line).is_none();
         if !continues && !paragraph.is_empty() {
             reader.top(kinds::PARAGRAPH, rich(&paragraph.join(" ")));
@@ -203,21 +191,25 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
         } else if opens_fence(trimmed) {
             let ticks = trimmed.bytes().take_while(|b| *b == b'`').count();
             let (fence, info) = trimmed.split_at(ticks);
-            let pad = line.len() - line.trim_start().len();
+            let pad = line.len() - line.trim_ascii_start().len();
             let mut body: Vec<&str> = Vec::new();
             for inner in lines.by_ref() {
-                if inner.trim() == fence {
+                if inner.trim_ascii() == fence {
                     break;
                 }
                 body.push(dedent(inner, pad));
             }
             reader.fenced(info.trim(), &body.join("\n"));
-        } else if matches!(trimmed, "---" | "***" | "___") {
+        } else if is_divider(trimmed) {
             reader.top(kinds::DIVIDER, InlineText::new());
         } else if let Some((indent, kind, checked, item)) = list_item(line) {
             while reader.lists.last().is_some_and(|(open, _)| *open >= indent) {
                 reader.lists.pop();
             }
+            // An item nested past the depth limit goes in at the deepest
+            // level allowed, after the items already there, as a nested
+            // paste does, so nothing is dropped.
+            reader.lists.truncate(reader.doc.limits().depth.saturating_sub(1));
             let parent = reader.lists.last().map(|(_, id)| *id);
             let mut draft = BlockDraft::new(reader.fresh(), kind).text(rich(item));
             if let Some(checked) = checked {
@@ -226,19 +218,15 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
             if let Some(id) = reader.add(parent, draft) {
                 reader.lists.push((indent, id));
             }
-        } else if trimmed.starts_with('#') {
-            let level = trimmed.bytes().take_while(|b| *b == b'#').count();
+        } else if let Some((level, title)) = heading(trimmed) {
             // A heading with no text is written as its marker alone.
-            match after_marker(trimmed, &trimmed[..level]) {
-                Some(title) => {
-                    let draft = BlockDraft::new(reader.fresh(), kinds::HEADING)
-                        .text(rich(title))
-                        .prop("level", PropValue::Int(level.min(3) as i64));
-                    reader.lists.clear();
-                    reader.add(None, draft);
-                }
-                None => paragraph.push(trimmed),
-            }
+            let draft = BlockDraft::new(reader.fresh(), kinds::HEADING)
+                .text(rich(title))
+                .prop("level", PropValue::Int(level.min(3) as i64));
+            reader.lists.clear();
+            reader.add(None, draft);
+        } else if trimmed == EMPTY_PARAGRAPH {
+            reader.top(kinds::PARAGRAPH, InlineText::new());
         } else if !trimmed.is_empty() {
             paragraph.push(trimmed);
         }

@@ -14,6 +14,7 @@ mod json_inline;
 mod markdown;
 mod markdown_in;
 mod markdown_inline;
+mod markdown_lines;
 mod plain;
 
 use std::fmt;

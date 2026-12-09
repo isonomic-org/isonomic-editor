@@ -28,7 +28,9 @@ fn runs(content: &Content) -> usize {
 impl Document {
     /// The content limit a block is past, if any. Such a block came
     /// from another replica or from loaded bytes; edits here cannot
-    /// make it larger.
+    /// make it larger. A block that came in without a value nested past
+    /// the limit its source held ([`crate::Limits::value_depth`]) is
+    /// flagged as well.
     pub fn over_limit(&self, id: BlockId) -> Option<&'static str> {
         let block = self.get(id)?;
         let limits = self.limits();
@@ -40,6 +42,8 @@ impl Document {
             || held_bytes(&block.props, &block.tunes) > limits.text_bytes
         {
             Some(PROPS)
+        } else if self.dropped(id) {
+            Some(crate::nesting::NESTING)
         } else {
             None
         }
@@ -49,6 +53,7 @@ impl Document {
     /// and larger than it is. The operation has passed the checks of
     /// its blocks and ranges.
     pub(crate) fn bounds(&self, op: &Op) -> Result<(), ModelError> {
+        self.nesting(op)?;
         let limits = self.limits();
         let block = |id: &BlockId| self.get(*id).ok_or(ModelError::UnknownBlock(*id));
         // Refuses a property that would be one too many, or that would
