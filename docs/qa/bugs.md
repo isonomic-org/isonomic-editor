@@ -2,7 +2,7 @@
 
 Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run them with `cargo test -p editor-qa --test stress --test integration --no-fail-fast -- --ignored`, a run that fails while the defects stand. The large-document checks are a separate target that shows no defect and passes: `cargo test -p editor-qa --test scale -- --ignored`. Costs come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000` and are given as growth with size, or as a ratio to a comparable operation, because absolute times depend on the machine.
 
-Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-11, BUG-14, BUG-15 and BUG-19; the tests of BUG-03 to BUG-10, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 5 (0 high, 0 medium, 5 low). A fixed entry keeps its report and says what changed.
+Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-11, BUG-14, BUG-15, BUG-17 and BUG-19; the tests of BUG-03 to BUG-10, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 4 (0 high, 0 medium, 4 low). A fixed entry keeps its report and says what changed.
 
 | ID | Severity | Title |
 |---|---|---|
@@ -22,13 +22,13 @@ Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. W
 | BUG-14 | low | Copying or duplicating a block selection that names a block and its child does nothing (fixed) |
 | BUG-15 | low | A nested paste near the depth limit is dropped whole (fixed) |
 | BUG-16 | low | Concurrent trailing-paragraph repairs leave two empty paragraphs |
-| BUG-17 | low | The change summary carries no text ranges, which the specification promises |
+| BUG-17 | low | The change summary carries no text ranges, which the specification promises (fixed) |
 | BUG-18 | low | `from_markdown` and `from_plain_text` take no limits |
 | BUG-19 | low | Every recorded change sums the whole undo history (fixed) |
 
 ## High
 
-All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed.md`](bugs-fixed.md), with the fixed entries of lower severity.
+All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed-high.md`](bugs-fixed-high.md).
 
 ## Medium
 
@@ -36,7 +36,7 @@ BUG-11 is fixed too; its entry is in [`bugs-fixed.md`](bugs-fixed.md).
 
 ## Low
 
-BUG-14, BUG-15 and BUG-19 are fixed; their entries are in [`bugs-fixed.md`](bugs-fixed.md).
+BUG-14, BUG-15, BUG-17 and BUG-19 are fixed; their entries are in [`bugs-fixed.md`](bugs-fixed.md).
 
 ### BUG-12: Building or pasting many blocks in one transaction grows faster than linear
 
@@ -62,14 +62,6 @@ BUG-14, BUG-15 and BUG-19 are fixed; their entries are in [`bugs-fixed.md`](bugs
 - **Expected:** after both replicas turn the last block into a divider and sync, one paragraph to type in follows it.
 - **Actual:** two, one from each replica's repair. The document stays valid; it just grows an extra block each time this happens.
 - **Suggested fix:** let the repair remove a second empty trailing paragraph it did not create, deterministically (for example the one with the higher ID), after an import.
-
-### BUG-17: The change summary carries no text ranges
-
-- **Crate and place:** `editor-model`, `crates/editor-model/src/ops.rs` (`Changes`).
-- **Repro:** read the API: `Changes` lists blocks only.
-- **Expected:** the specification (B5) says a transaction emits blocks added, removed, moved and changed, and text ranges changed.
-- **Actual:** no ranges; a host that wants to redraw or re-index only the edited span cannot.
-- **Suggested fix:** add the ranges or change the specification.
 
 ### BUG-18: `from_markdown` and `from_plain_text` take no limits
 

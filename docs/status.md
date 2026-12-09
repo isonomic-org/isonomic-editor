@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: the change summary names the text that changed
+
+- `Changes::text` lists, for each changed block whose text differs, one span of its new text that covers everything that changed; the text before and after it is as it was, its ends are grapheme boundaries, and an empty span is where text was only taken out (BUG-17, #162). The store fills it for transactions, undo, redo and merges from other replicas, by trimming what the text before and after share at each end. Added and removed blocks have no span. The `isonomic-editor` crate does not expose it yet. The specification (B5) now says what the span means.
+- Tests: `editor-store/tests/text_spans.rs`, and unit tests of the trimming in `editor-store/src/store/spans.rs`.
+
 ## 2026-12-09: offsets inside a grapheme are refused
 
 - `ReplaceText`, `AddMark` and `RemoveMark` with a range end inside a grapheme cluster are refused with `ModelError::BadRange` and leave the document as it was, and `Store::anchor` returns `None` there, as the specification says (#48). An offset inside a UTF-8 character already was.
