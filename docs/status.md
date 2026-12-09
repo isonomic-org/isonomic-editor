@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: Markdown line breaks inside a paragraph
+
+- The Markdown writer writes a line break inside a paragraph as a backslash at the end of the line, and the reader reads a line that ends in an unescaped backslash, or in two spaces, as ending in a line break (#146). It used to read back as a space. The line after a break keeps the spaces it starts with; other line ends still read as one space. Line breaks at the end of a paragraph, and whitespace after them, are not written, as the reader drops them.
+- Code-marked text that holds a line break is written as one code span per line, with the break between them, so a line inside it never starts with text the reader could take for a block marker.
+- New tests in `editor-blocks/tests/markdown_lines.rs`, among them a seeded round trip over paragraphs with line breaks, spaces, backslashes, block markers and bold, italic and code ranges; new fixture cases `markdown-in/paragraph-line-breaks` and `markdown-out/paragraph-line-breaks`.
+
 ## 2026-12-09: known issues after the fixes since 1.0.0-rc.3
 
 - The known-issues table of `docs/integration.md` lists every open defect again: the two low ones left in the defect log (#134, #136), the anchor that can resolve inside a grapheme (#167), the Markdown, paste and HTML export defects the fixture cases found (#144 to #159), the rest of #45 and the platforms (#98).

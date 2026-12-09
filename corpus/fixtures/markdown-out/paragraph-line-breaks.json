@@ -1,0 +1,16 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "first line\n- not a list\n  indented",
+    "marks": []
+   },
+   "children": []
+  }
+ ]
+}

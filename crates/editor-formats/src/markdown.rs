@@ -124,9 +124,18 @@ fn run_text(text: &InlineText, span: Range<usize>, run: &Run) -> String {
             escape(&format!("@{label}"), &mut out);
         }
         (None, true) => {
-            out.push('`');
-            out.push_str(&text.text()[span].replace('`', "'"));
-            out.push('`');
+            // Each line is a span of its own, with the line break
+            // between them, so no line starts with code text the
+            // reader could take for a block marker.
+            let code = text.text()[span].replace('`', "'");
+            for (index, line) in code.split('\n').enumerate() {
+                if index > 0 {
+                    out.push('\n');
+                }
+                if !line.is_empty() {
+                    out.push_str(&format!("`{line}`"));
+                }
+            }
         }
         (None, false) => escape(&text.text()[span], &mut out),
     }
@@ -305,7 +314,16 @@ fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out:
     let flag = |key: &str| block.props.get(key).and_then(PropValue::as_bool).unwrap_or(false);
     let known = doc.registry().is_known(&block.kind);
     match block.kind.as_str() {
-        kinds::PARAGRAPH if known => out.push_str(&format!("{pad}{}\n\n", guard_start(&text))),
+        kinds::PARAGRAPH if known => {
+            // A line break is written as a backslash at the end of the
+            // line. Line breaks at the end, and whitespace after them,
+            // are dropped, as the reader drops them, so that no
+            // backslash is left last.
+            let kept = text.trim_end();
+            let text = if text[kept.len()..].contains('\n') { kept } else { &text };
+            let lines = guard_start(text).replace('\n', "\\\n");
+            out.push_str(&format!("{pad}{lines}\n\n"));
+        }
         kinds::HEADING if known => {
             let level = int("level").unwrap_or(1).clamp(1, 3) as usize;
             out.push_str(&format!("{pad}{} {text}\n\n", "#".repeat(level)));
