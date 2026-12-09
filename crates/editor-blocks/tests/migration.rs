@@ -180,3 +180,64 @@ fn a_block_from_a_newer_version_is_not_edited_here() {
     assert_eq!(doc.apply(&Op::MoveBlock { id, parent: None, index: 1 }), Ok(()));
     assert_eq!(doc.apply(&Op::RemoveBlock { id }), Ok(()));
 }
+
+/// A newer poll with text, then a paragraph with text.
+fn newer_and_paragraph() -> Document {
+    let mut doc = doc(false, &[(VERSION_KEY, PropValue::Int(3))]);
+    let text = Op::ReplaceText { id: BlockId(1), range: 0..0, with: InlineText::plain("poll") };
+    doc.import(&text).unwrap();
+    let para = BlockDraft::new(BlockId(2), kinds::PARAGRAPH).text(InlineText::plain("para"));
+    doc.apply(&Op::InsertBlock { parent: None, index: 1, block: para }).unwrap();
+    doc
+}
+
+#[test]
+fn the_text_and_marks_of_a_newer_block_are_not_edited_here() {
+    let mut doc = newer_and_paragraph();
+    let id = BlockId(1);
+    let refused = [
+        Op::ReplaceText { id, range: 0..1, with: InlineText::plain("P") },
+        Op::AddMark { id, range: 0..4, mark: Mark::Bold },
+        Op::RemoveMark { id, range: 0..4, kind: MarkKind::Bold },
+    ];
+    for op in refused {
+        assert_eq!(doc.apply(&op), Err(ModelError::Newer(id)), "{op:?}");
+    }
+    assert_eq!(doc.get(id).unwrap().content.text(), "poll", "nothing changed");
+    assert!(doc.is_newer(id));
+    assert!(!doc.is_newer(BlockId(2)));
+    assert!(!doc.is_newer(BlockId(99)), "a block that is not there");
+}
+
+#[test]
+fn a_selection_wide_mark_or_tune_skips_a_newer_block() {
+    let mut doc = newer_and_paragraph();
+    let (poll, para) = (BlockId(1), BlockId(2));
+    let bold = |doc: &Document, id| {
+        let Some(Content::Inline(inline)) = &doc.get(id).map(|block| &block.content) else {
+            panic!("text")
+        };
+        inline.range_has(0..4, MarkKind::Bold)
+    };
+    let text = Selection::Text { anchor: Position::new(poll, 0), head: Position::new(para, 4) };
+    let tx = cmd::toggle_mark(&doc, &text, MarkKind::Bold, None).expect("the paragraph takes it");
+    apply(&mut doc, tx);
+    assert!(bold(&doc, para) && !bold(&doc, poll));
+    assert!(cmd::selection_has(&doc, &text, MarkKind::Bold), "all the text it may edit has it");
+    let tx = cmd::toggle_mark(&doc, &text, MarkKind::Bold, None).expect("and loses it");
+    apply(&mut doc, tx);
+    assert!(!bold(&doc, para));
+    let tx = cmd::set_color(&doc, &text, Some("red")).expect("a color too");
+    apply(&mut doc, tx);
+    let tx = cmd::toggle_highlight(&doc, &text, "yellow").expect("and a highlight");
+    apply(&mut doc, tx);
+
+    let blocks = Selection::Blocks(vec![poll, para]);
+    let red = Some(PropValue::Text("red".into()));
+    let tx = cmd::set_tune(&doc, &blocks, "background", red.clone()).expect("the paragraph");
+    apply(&mut doc, tx);
+    assert_eq!(doc.get(para).unwrap().tunes.get("background"), red.as_ref());
+    assert_eq!(doc.get(poll).unwrap().tunes.get("background"), None);
+    // Only the newer block: nothing to do.
+    assert!(cmd::toggle_mark(&doc, &Selection::range(poll, 0, 4), MarkKind::Bold, None).is_none());
+}
