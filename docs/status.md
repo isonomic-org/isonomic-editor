@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: the table block is designed
+
+- Specification only, no code: `docs/spec/tables.md` (B32 to B35: the table in the model, its replicated form, the added operations, limits), `docs/spec/tables-view.md` (B36 to B39: read rules, selection, keys, undo, the view, grips, menus, commands) and `docs/spec/tables-formats.md` (B40 to B44: formats, copy and paste, compatibility, crates, build plan).
+- Changed in the existing specification, to agree with it: the header row and header column are properties of the table, not column settings (B4); the primitive operations gain seven for rows and columns (B5); `Selection` gains `CellText` (B7); a table is one row of the row index per table row, not a single row (B9); B19 points to the cell limits.
+- Next: step 0 of B44, which has to be in before 1.0.0 is tagged: `Content` and `Selection` marked `#[non_exhaustive]`, row and column IDs widened to 128 bits.
+
 ## 2026-12-09: the guide to adding block types
 
 - `docs/extending.md`: how an app adds block types: a spec and its properties, giving the set to an editor, a view for a type without text and one with text (`BlockCx::text`, `hint`, `frame`, `enter`), commands (`BlockCommand`, `Command::Custom`, handles, menu rows), keys and typed prefixes, faults and limits, data and versions. Its examples are compiled as tests of `isonomic-editor` with `extend-preview` (`ExtendingGuide`), as `docs/api.md`'s are without it; `docs/api.md` points to it. Sections for forms, tunes, declared blocks and the host follow as those land. Part of step 14 of the build plan.
