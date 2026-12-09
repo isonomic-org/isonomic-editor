@@ -73,6 +73,8 @@ Continues [part 1](tables.md) (B32 to B35) and [part 2](tables-view.md) (B36 to 
 | One text block | Text at the caret, or in place of the selected text. With `Cells` selected: into the anchor cell, replacing its text |
 | Anything else | The text of the pasted blocks, in document order, joined by line breaks, at the caret. A cell holds text, never blocks |
 
+Rows and columns a paste adds to a table get fresh IDs; only a whole table pasted as a block of its own keeps its IDs, since it is a new block with cells of its own.
+
 Paste as plain text puts the text in the cell as written. A paste that would pass a limit of B35 is refused whole and changes nothing. Each paste is one undo step; the selection ends as `Cells` over what was pasted, or as the caret after pasted text.
 
 **Paste outside a table.**
