@@ -1,6 +1,6 @@
 # Fixed defects
 
-The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here.
+The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here, and BUG-08 of medium severity.
 
 ### BUG-01: Many text or mark operations on one block take quadratic time
 
@@ -46,3 +46,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** the text is "kep". The rollback commits and calls the undo manager's undo once whenever an earlier operation was accepted; the accepted operation made no change in the replicated document, so the undo takes back the last typed character instead. The step list still counts that character, so later undos are off as well.
 - **Suggested fix:** roll back only when the commit changed the version (as for BUG-04), or keep the transaction uncommitted and revert it from the operations applied, without the undo manager.
 - **Fixed:** a refused transaction is rolled back with the undo manager only when its commit moved the document's version, so a refusal after operations that wrote nothing undoes nothing.
+
+### BUG-08: A remote edit can grow a block's text past the local limit
+
+- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe` and `Document::refresh` apply no limits). Already filed as issue #50.
+- **Repro:** `stress::limits::remote_text_past_the_local_limit`.
+- **Expected:** a block held to 64 bytes when the local limit is 64.
+- **Actual:** it holds 100 bytes.
+- **Suggested fix:** as in issue #50: check limits in `Document::refresh` and truncate or keep the old text.
+- **Fixed:** by design, with the store-correctness change: the specification (B19) now holds a block that another replica took past a content limit exactly as the replica holds it, so no replica's text differs from another's and offsets mean the same in all of them. Cutting it to 64 bytes, as this entry first asked, would have left this replica with other text than the rest. The block is flagged by `Document::over_limit`, an edit here that would grow it is refused, and past the ceiling (four times the limit) it is left out until another replica cuts it down. The same holds for marks and properties (issue #50). The test now checks this: `stress::limits::remote_text_past_the_local_limit` (no longer ignored), with the store's cases in `editor-store/tests/limits.rs` and `editor-store/tests/ceiling.rs`.
