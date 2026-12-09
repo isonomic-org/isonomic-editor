@@ -9,7 +9,7 @@ mod common;
 
 use common::{blocks, keys, markdown, open, selection, settle, type_text};
 use editor_gpui::{EditorView, Preset, SubmitPolicy};
-use editor_model::{BlockId, Position, Selection};
+use editor_model::{BlockId, Position, Selection, kinds};
 use ui::{Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
 
 fn set(view: &Entity<EditorView>, preset: Preset, cx: &mut VisualTestContext) {
@@ -55,10 +55,10 @@ fn a_compact_editor_offers_fewer_blocks_and_submits(cx: &mut TestAppContext) {
 
     // Neither the input rule nor the key makes a heading; a list is fine.
     type_text(cx, "# a");
-    assert_eq!(markdown(&view, cx), "hello\n\n# a\n", "kept as text");
+    assert_eq!(markdown(&view, cx), "hello\n\n\\# a\n", "kept as text");
     let word = if cfg!(target_os = "macos") { "cmd-alt" } else { "ctrl-alt" };
     keys(cx, &format!("{word}-1"));
-    assert_eq!(markdown(&view, cx), "hello\n\n# a\n", "no heading from the key");
+    assert_eq!(markdown(&view, cx), "hello\n\n\\# a\n", "no heading from the key");
     keys(cx, "home");
     keys(cx, "shift-end backspace");
     type_text(cx, "- item");
@@ -136,4 +136,56 @@ fn a_compact_paste_is_held_to_the_types_it_offers(app: &mut TestAppContext) {
         keys(cx, "secondary-z");
         assert_eq!(markdown(&view, cx), "x\n", "one undo step");
     }
+}
+
+#[ui::test]
+fn a_compact_editor_fires_only_the_input_rules_of_its_types(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "\n");
+    set(&view, Preset::Compact, cx);
+    let kind = |view: &Entity<EditorView>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, cx| {
+            let doc = view.state().read(cx).snapshot();
+            let ids = doc.flat();
+            (ids.len(), doc.get(ids[0]).unwrap().kind.as_str().to_owned())
+        })
+    };
+    // A heading or a divider is not offered: the prefix stays as text
+    // and no block is added.
+    for refused in ["# ", "## ", "### ", "---"] {
+        type_text(cx, refused);
+        assert_eq!(kind(&view, cx), (1, "paragraph".to_owned()), "{refused:?}");
+        let id = blocks(&view, cx)[0];
+        assert_eq!(selection(&view, cx), Selection::caret(id, refused.len()), "{refused:?}");
+        for _ in 0..refused.len() {
+            keys(cx, "backspace");
+        }
+        assert_eq!(markdown(&view, cx), "\n", "{refused:?}");
+    }
+    // The offered types still come from their prefixes.
+    for (offered, made) in [
+        ("- ", kinds::BULLETED),
+        ("* ", kinds::BULLETED),
+        ("1. ", kinds::NUMBERED),
+        ("[] ", kinds::TODO),
+        ("[x] ", kinds::TODO),
+        ("> ", kinds::QUOTE),
+        ("```", kinds::CODE),
+    ] {
+        type_text(cx, offered);
+        assert_eq!(kind(&view, cx), (1, made.to_owned()), "{offered:?}");
+        // Undo takes the rule back and leaves the prefix; clear it.
+        let undo = if cfg!(target_os = "macos") { "cmd-z" } else { "ctrl-z" };
+        keys(cx, undo);
+        assert_eq!(kind(&view, cx), (1, "paragraph".to_owned()), "{offered:?}");
+        let id = blocks(&view, cx)[0];
+        assert_eq!(selection(&view, cx), Selection::caret(id, offered.len()), "{offered:?}");
+        for _ in 0..offered.len() {
+            keys(cx, "backspace");
+        }
+        assert_eq!(markdown(&view, cx), "\n", "{offered:?}");
+    }
+    // In a document the same prefixes fire.
+    set(&view, Preset::Document, cx);
+    type_text(cx, "---");
+    assert_eq!(kind(&view, cx), (2, "divider".to_owned()));
 }

@@ -142,3 +142,14 @@ fn a_tagged_fence_with_an_unreadable_body_is_kept() {
         assert_eq!(again.get(again.root()[0]).unwrap().content.text(), body);
     }
 }
+
+#[test]
+fn an_indented_fence_keeps_lines_indented_less_than_it() {
+    let read = |text: &str| from_markdown(text, registry(), &mut SeqIds::new(7));
+    let doc = read("  ```\n  a\nbc\n\u{e9}\n   d\n \te\n  ```");
+    let code = doc.get(doc.root()[0]).unwrap();
+    assert!(code.kind.is(kinds::CODE));
+    assert_eq!(code.content.text(), "a\nbc\n\u{e9}\n d\ne");
+    let doc = read("    ```\n  x\n\u{3000}y\n    ```");
+    assert_eq!(doc.get(doc.root()[0]).unwrap().content.text(), "x\ny");
+}

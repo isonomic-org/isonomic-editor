@@ -9,6 +9,7 @@ use editor_model::{
 };
 use serde_json::Value;
 
+use crate::fit::fit;
 use crate::json::draft_from;
 use crate::markdown::FENCE_TAG;
 
@@ -21,33 +22,112 @@ const DELIMITERS: [(&str, &str, Option<Mark>); 6] = [
     ("_", "_", Some(Mark::Italic)),
 ];
 
-/// The byte index of the next unescaped `close` in `text`.
-fn find_close(text: &str, close: &str) -> Option<usize> {
-    let mut from = 0;
-    while let Some(found) = text[from..].find(close) {
-        let at = from + found;
-        let escaped = text[..at].chars().rev().take_while(|ch| *ch == '\\').count() % 2 == 1;
-        let doubled = close == "*" && text[at..].starts_with("**");
-        if !escaped && !doubled && at > 0 {
-            return Some(at);
+/// Finds closing delimiters in one stretch of inline Markdown.
+///
+/// A closer is an occurrence of the closing delimiter that is not
+/// escaped by an odd run of backslashes and, for `*`, is not part of
+/// `**`. Whether a position is a closer does not depend on where the
+/// search starts, so each kind remembers its last search: a kind with
+/// no closer after some point is not searched for again, and one found
+/// further on is reused until the reading passes it. Each kind is
+/// scanned once over the text, which keeps reading about linear even
+/// with many delimiters that have no partner.
+struct Closers<'s> {
+    text: &'s str,
+    /// Per kind: where the last search started and what it found.
+    memo: Vec<(&'static str, bool, usize, Option<usize>)>,
+}
+
+impl<'s> Closers<'s> {
+    fn new(text: &'s str) -> Self {
+        Self { text, memo: Vec::new() }
+    }
+
+    /// The first unescaped `close` after the byte at `after`.
+    fn close(&mut self, close: &'static str, after: usize) -> Option<usize> {
+        self.find(close, true, after)
+    }
+
+    /// The first `close` after the byte at `after`, escaped or not.
+    fn plain(&mut self, close: &'static str, after: usize) -> Option<usize> {
+        self.find(close, false, after)
+    }
+
+    fn find(&mut self, close: &'static str, escapes: bool, after: usize) -> Option<usize> {
+        let slot = self.memo.iter().position(|(kind, esc, ..)| *kind == close && *esc == escapes);
+        if let Some(slot) = slot {
+            let (_, _, start, found) = self.memo[slot];
+            if after >= start && found.is_none_or(|at| at > after) {
+                return found;
+            }
         }
-        from = at + if doubled { 2 } else { close.len() };
-        if from >= text.len() {
-            break;
+        let found = self.scan(close, escapes, after);
+        let entry = (close, escapes, after, found);
+        match slot {
+            Some(slot) => self.memo[slot] = entry,
+            None => self.memo.push(entry),
+        }
+        found
+    }
+
+    /// `after` is on a character boundary.
+    fn scan(&self, close: &str, escapes: bool, after: usize) -> Option<usize> {
+        let text = self.text;
+        let mut from = after;
+        loop {
+            let rest = text.get(from..)?;
+            let Some(found) = rest.find(close) else {
+                note_scanned(rest.len());
+                return None;
+            };
+            let at = from + found;
+            note_scanned(found + close.len());
+            if at == after {
+                from = at + 1;
+                continue;
+            }
+            if !escapes {
+                return Some(at);
+            }
+            let escaped = text[..at].bytes().rev().take_while(|b| *b == b'\\').count() % 2 == 1;
+            // A `*` touching another unescaped `*` belongs to a `**`,
+            // whichever side it is on, so it never closes italic.
+            let doubled = close == "*"
+                && (text[at..].starts_with("**")
+                    || (text[..at].ends_with('*')
+                        && text[..at - 1].bytes().rev().take_while(|b| *b == b'\\').count() % 2
+                            == 0));
+            if !escaped && !doubled {
+                return Some(at);
+            }
+            // Every closing delimiter starts with an ASCII byte.
+            from = at + 1;
         }
     }
-    None
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Bytes looked at by every search for a closer, for the tests.
+    pub(crate) static SCANNED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn note_scanned(_bytes: usize) {
+    #[cfg(test)]
+    SCANNED.with(|scanned| scanned.set(scanned.get() + _bytes));
 }
 
 /// Parses inline Markdown. A delimiter with no partner is literal.
 pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
     let mut plain = String::new();
+    let mut closers = Closers::new(source);
     let mut rest = source;
     let flush = |plain: &mut String, out: &mut InlineText| {
         out.append(&InlineText::styled(plain, marks.clone()));
         plain.clear();
     };
     'scan: while let Some(ch) = rest.chars().next() {
+        let at = source.len() - rest.len();
         if ch == '\\' {
             let mut chars = rest.chars();
             chars.next();
@@ -60,42 +140,43 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
             continue;
         }
         if ch == '`'
-            && let Some(end) = rest[1..].find('`')
+            && let Some(end) = closers.plain("`", at)
         {
             flush(&mut plain, out);
-            out.append(&InlineText::styled(&rest[1..1 + end], marks.clone().with(Mark::Code)));
-            rest = &rest[end + 2..];
+            let code = &source[at + 1..end];
+            out.append(&InlineText::styled(code, marks.clone().with(Mark::Code)));
+            rest = &source[end + 1..];
             continue;
         }
         if ch == '['
-            && let Some(mid) = find_close(rest, "](")
-            && let Some(end) = rest[mid..].find(')')
+            && let Some(mid) = closers.close("](", at)
+            && let Some(end) = closers.plain(")", mid + 1)
         {
             flush(&mut plain, out);
-            let url = rest[mid + 2..mid + end].replace("%29", ")");
-            parse_inline(&rest[1..mid], &marks.clone().with(Mark::Link(url)), out);
-            rest = &rest[mid + end + 1..];
+            let url = source[mid + 2..end].replace("%29", ")");
+            parse_inline(&source[at + 1..mid], &marks.clone().with(Mark::Link(url)), out);
+            rest = &source[end + 1..];
             continue;
         }
         if rest.starts_with("==")
-            && let Some(end) = find_close(&rest[2..], "==")
+            && let Some(end) = closers.close("==", at + 2)
         {
             flush(&mut plain, out);
             let mark = Mark::Highlight(DEFAULT_HIGHLIGHT.into());
-            parse_inline(&rest[2..2 + end], &marks.clone().with(mark), out);
-            rest = &rest[end + 4..];
+            parse_inline(&source[at + 2..end], &marks.clone().with(mark), out);
+            rest = &source[end + 2..];
             continue;
         }
         for (open, close, mark) in &DELIMITERS {
+            let inner = at + open.len();
             if rest.starts_with(open)
-                && !rest[open.len()..].starts_with(char::is_whitespace)
-                && let Some(end) = find_close(&rest[open.len()..], close)
+                && !source[inner..].starts_with(char::is_whitespace)
+                && let Some(end) = closers.close(close, inner)
                 && let Some(mark) = mark
             {
                 flush(&mut plain, out);
-                let inner = &rest[open.len()..open.len() + end];
-                parse_inline(inner, &marks.clone().with(mark.clone()), out);
-                rest = &rest[open.len() + end + close.len()..];
+                parse_inline(&source[inner..end], &marks.clone().with(mark.clone()), out);
+                rest = &source[end + close.len()..];
                 continue 'scan;
             }
         }
@@ -111,23 +192,32 @@ fn rich(source: &str) -> InlineText {
     out
 }
 
+/// What follows `prefix` at the start of `body`, when it is followed by
+/// a space or by nothing: a bare marker is an item with no text.
+fn after_marker<'a>(body: &'a str, prefix: &str) -> Option<&'a str> {
+    let rest = body.strip_prefix(prefix)?;
+    if rest.is_empty() { Some(rest) } else { rest.strip_prefix(' ') }
+}
+
 /// A list line: its indent, its block type, a checkbox state and the
-/// item text.
+/// item text. A marker with nothing after it, as the writer leaves an
+/// empty item at the end of a document, is an empty item.
 fn list_item(line: &str) -> Option<(usize, &'static str, Option<bool>, &str)> {
     let body = line.trim_start_matches(' ');
     let indent = line.len() - body.len();
-    for (prefix, checked) in [("- [ ] ", false), ("- [x] ", true), ("- [X] ", true)] {
-        if let Some(text) = body.strip_prefix(prefix) {
+    let body = body.trim_end();
+    for (prefix, checked) in [("- [ ]", false), ("- [x]", true), ("- [X]", true)] {
+        if let Some(text) = after_marker(body, prefix) {
             return Some((indent, kinds::TODO, Some(checked), text));
         }
     }
-    for bullet in ["- ", "* ", "+ "] {
-        if let Some(text) = body.strip_prefix(bullet) {
+    for bullet in ["-", "*", "+"] {
+        if let Some(text) = after_marker(body, bullet) {
             return Some((indent, kinds::BULLETED, None, text));
         }
     }
     let digits = body.bytes().take_while(u8::is_ascii_digit).count();
-    let text = body.get(digits..)?.strip_prefix(". ")?;
+    let text = after_marker(body.get(digits..)?, ".")?;
     (digits > 0 && digits < 10).then_some((indent, kinds::NUMBERED, None, text))
 }
 
@@ -138,6 +228,19 @@ fn children(value: &Value) -> impl Iterator<Item = &Value> {
 /// Whether `value` and every block under it can be read as a block.
 fn readable(value: &Value) -> bool {
     draft_from(value).is_ok() && children(value).all(readable)
+}
+
+/// `line` without the whitespace before it, up to `pad` bytes of it.
+/// Code text is never removed.
+fn dedent(line: &str, pad: usize) -> &str {
+    let mut cut = 0;
+    for ch in line.chars() {
+        if !ch.is_whitespace() || cut + ch.len_utf8() > pad {
+            break;
+        }
+        cut += ch.len_utf8();
+    }
+    &line[cut..]
 }
 
 struct Reader<'a> {
@@ -151,6 +254,7 @@ impl Reader<'_> {
     fn add(&mut self, parent: Option<BlockId>, block: BlockDraft) -> Option<BlockId> {
         let id = block.id;
         let index = self.doc.children(parent).len();
+        let block = fit(block, self.doc.limits());
         self.doc.apply(&Op::InsertBlock { parent, index, block }).ok().map(|()| id)
     }
 
@@ -228,9 +332,7 @@ pub fn from_markdown(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource
                 if inner.trim() == fence {
                     break;
                 }
-                body.push(
-                    inner.get(pad..).filter(|_| inner.len() >= pad).unwrap_or(inner.trim_start()),
-                );
+                body.push(dedent(inner, pad));
             }
             reader.fenced(info.trim(), &body.join("\n"));
         } else if matches!(trimmed, "---" | "***" | "___") {
@@ -249,7 +351,8 @@ pub fn from_markdown(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource
             }
         } else if trimmed.starts_with('#') {
             let level = trimmed.bytes().take_while(|b| *b == b'#').count();
-            match trimmed[level..].strip_prefix(' ') {
+            // A heading with no text is written as its marker alone.
+            match after_marker(trimmed, &trimmed[..level]) {
                 Some(title) => {
                     let draft = BlockDraft::new(reader.ids.next_id(), kinds::HEADING)
                         .text(rich(title))
@@ -270,4 +373,65 @@ pub fn from_markdown(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource
         reader.top(kinds::PARAGRAPH, rich(&paragraph.join(" ")));
     }
     reader.doc
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Bytes searched for closers while reading `source` inline.
+    fn work(source: &str) -> (usize, InlineText) {
+        SCANNED.with(|scanned| scanned.set(0));
+        let mut out = InlineText::new();
+        parse_inline(source, &Marks::default(), &mut out);
+        (SCANNED.with(std::cell::Cell::get), out)
+    }
+
+    #[test]
+    fn delimiters_without_a_partner_are_searched_for_once() {
+        let units = ["[ ", "[a", "<u>a ", "a<u>", "[a](b ", "[a]("];
+        for unit in units {
+            for count in [1_000, 4_000] {
+                let source = format!("x{}", unit.repeat(count));
+                let (scanned, out) = work(&source);
+                assert!(scanned <= 4 * source.len(), "{unit:?} x {count}: {scanned} bytes");
+                assert!(out.text() == source, "{unit:?} is literal");
+            }
+        }
+    }
+
+    #[test]
+    fn many_marked_spans_are_read_in_one_pass() {
+        let units = ["*a*b", "**a**b", "[a](b)c", "<u>a</u>b", "==a==b", "`a`b", "*a **b** c* "];
+        for unit in units {
+            let source = unit.repeat(4_000);
+            let (scanned, out) = work(&source);
+            assert!(scanned <= 4 * source.len(), "{unit:?}: {scanned} bytes");
+            assert!(out.runs().len() >= 4_000, "{unit:?} is marked");
+        }
+    }
+
+    #[test]
+    fn a_closer_does_not_depend_on_where_the_search_starts() {
+        let read = |source: &str| {
+            let mut out = InlineText::new();
+            parse_inline(source, &Marks::default(), &mut out);
+            out
+        };
+        // A bold star, as the writer writes it.
+        let bold = read("**\\***");
+        assert_eq!(bold.text(), "*");
+        assert!(bold.runs()[0].marks.bold);
+        // An escaped closer is skipped and a later one is used.
+        let italic = read("*a\\*b*");
+        assert_eq!(italic.text(), "a*b");
+        assert!(italic.runs()[0].marks.italic);
+        // A closer right after a character of several bytes.
+        let text = read("a**\u{1f469}**==\u{e9}==");
+        assert_eq!(text.text(), "a\u{1f469}\u{e9}");
+        assert!(text.runs()[1].marks.bold && text.runs()[2].marks.highlight.is_some());
+        // Two openers of one kind with one closer: the first one pairs.
+        let text = read("<u>a <u>b</u>");
+        assert_eq!(text.text(), "a <u>b");
+    }
 }
