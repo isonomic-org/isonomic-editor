@@ -245,8 +245,9 @@ impl Reader<'_> {
         let id = block.id;
         let index = self.doc.children(parent).len();
         let (block, shortened) = fit(block, self.doc.limits());
-        self.doc.apply(&Op::InsertBlock { parent, index, block }).ok()?;
-        if shortened {
+        self.doc.import(&Op::InsertBlock { parent, index, block }).ok()?;
+        // A block flagged now came in without a value nested too deep.
+        if shortened || self.doc.over_limit(id).is_some() {
             self.cut.push(id);
         }
         Some(id)
@@ -356,6 +357,10 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
             while reader.lists.last().is_some_and(|(open, _)| *open >= indent) {
                 reader.lists.pop();
             }
+            // An item nested past the depth limit goes in at the deepest
+            // level allowed, after the items already there, as a nested
+            // paste does, so nothing is dropped.
+            reader.lists.truncate(reader.doc.limits().depth.saturating_sub(1));
             let parent = reader.lists.last().map(|(_, id)| *id);
             let mut draft = BlockDraft::new(reader.fresh(), kind).text(rich(item));
             if let Some(checked) = checked {

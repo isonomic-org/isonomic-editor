@@ -71,3 +71,17 @@ fn text_that_would_write_a_divider_reads_back_as_written() {
         }
     }
 }
+
+#[test]
+fn a_bullet_starting_with_a_space_keeps_its_dashes_without_a_backslash() {
+    let registry = Arc::new(standard_registry());
+    // The reader trims an item's text, so the leading space goes; the
+    // dashes come back as written, with no stray backslash.
+    for (text, back) in [(" - -", "- -"), ("  ---", "---")] {
+        let mut doc = Document::new(registry.clone());
+        let block = BlockDraft::new(BlockId(1), kinds::BULLETED).text(InlineText::plain(text));
+        doc.apply(&Op::InsertBlock { parent: None, index: 0, block }).unwrap();
+        let written = to_markdown(&doc);
+        assert_eq!(shape(&read(&written)), blocks(&[(kinds::BULLETED, back)]), "wrote {written:?}");
+    }
+}

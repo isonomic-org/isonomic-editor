@@ -313,9 +313,13 @@ fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out:
         }
         kinds::BULLETED if known => {
             // An item whose line would read as a divider (`- - -`)
-            // has the dash its text starts with escaped.
-            let guard = if is_divider(&format!("- {text}")) { "\\" } else { "" };
-            out.push_str(&format!("{pad}- {guard}{text}\n"));
+            // has the first dash of its text escaped.
+            let text = if is_divider(&format!("- {text}")) {
+                text.replacen('-', "\\-", 1)
+            } else {
+                text.to_string()
+            };
+            out.push_str(&format!("{pad}- {text}\n"));
         }
         kinds::NUMBERED if known => out.push_str(&format!("{pad}{number}. {text}\n")),
         kinds::TODO if known => {
