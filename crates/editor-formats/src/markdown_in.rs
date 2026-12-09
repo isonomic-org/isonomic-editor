@@ -73,7 +73,12 @@ impl<'s> Closers<'s> {
     fn scan(&self, close: &str, escapes: bool, after: usize) -> Option<usize> {
         let text = self.text;
         let mut from = after;
-        while let Some(found) = text.get(from..)?.find(close) {
+        loop {
+            let rest = text.get(from..)?;
+            let Some(found) = rest.find(close) else {
+                note_scanned(rest.len());
+                return None;
+            };
             let at = from + found;
             note_scanned(found + close.len());
             if at == after {
@@ -84,14 +89,19 @@ impl<'s> Closers<'s> {
                 return Some(at);
             }
             let escaped = text[..at].bytes().rev().take_while(|b| *b == b'\\').count() % 2 == 1;
-            let doubled = close == "*" && text[at..].starts_with("**");
+            // A `*` touching another unescaped `*` belongs to a `**`,
+            // whichever side it is on, so it never closes italic.
+            let doubled = close == "*"
+                && (text[at..].starts_with("**")
+                    || (text[..at].ends_with('*')
+                        && text[..at - 1].bytes().rev().take_while(|b| *b == b'\\').count() % 2
+                            == 0));
             if !escaped && !doubled {
                 return Some(at);
             }
             // Every closing delimiter starts with an ASCII byte.
             from = at + 1;
         }
-        None
     }
 }
 
