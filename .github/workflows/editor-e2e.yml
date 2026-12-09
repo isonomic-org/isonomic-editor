@@ -1,11 +1,10 @@
 name: Editor end-to-end
 
-# The editor's end-to-end suite on Linux and Windows, every night and
-# by hand; macOS too when asked for by hand. It never starts on a pull
-# request: there the shared checks already run the headless suite on
-# Linux (they build every feature).
-# Each machine's runs/editor/ folder is an artifact for 7 days.
-# docs/qa/e2e.md describes the run.
+# The editor's end-to-end suite on Linux and Windows, every night and by
+# hand, through the organization's shared UI QA workflow. It never starts
+# on a pull request: there the shared checks already run the headless
+# suite on Linux (they build every feature). Each system's runs/editor/
+# folder is an artifact. docs/qa/e2e.md describes the run.
 
 on:
   schedule:
@@ -16,56 +15,24 @@ on:
         description: Also play every scenario in an ordinary window
         type: boolean
         default: false
-      macos:
-        description: Also run on macOS
-        type: boolean
-        default: false
+
+concurrency:
+  group: editor-e2e-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-
 jobs:
-  e2e:
-    strategy:
-      fail-fast: false
-      matrix:
-        # macOS only when asked for by hand; never on the nightly run.
-        os: ${{ fromJSON(inputs.macos && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    defaults:
-      run:
-        shell: bash
-    env:
-      EDITOR_E2E_WINDOW: ${{ inputs.window && '1' || '' }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Linux libraries and a virtual display
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq mesa-vulkan-drivers libvulkan-dev libxkbcommon-dev \
-            libxkbcommon-x11-dev libwayland-dev libxcb1-dev libx11-xcb-dev libfontconfig-dev \
-            libfreetype-dev xvfb
-      - name: Run
-        run: |
-          out="runs/editor/$RUNNER_OS"
-          if [ "$RUNNER_OS" = Linux ] && [ -n "$EDITOR_E2E_WINDOW" ]; then
-            xvfb-run -a -s "-screen 0 1280x720x24" qa/e2e/run.sh "$out"
-          else
-            qa/e2e/run.sh "$out"
-          fi
-      - name: Summary
-        if: always()
-        run: cat "runs/editor/$RUNNER_OS/status.md" >> "$GITHUB_STEP_SUMMARY" || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: editor-e2e-${{ runner.os }}
-          path: runs/editor
-          retention-days: 7
+  ui-qa:
+    # A full commit of isonomic-sdk main. Move it by hand after reading what
+    # changed in the shared workflow.
+    uses: isonomic-org/isonomic-sdk/.github/workflows/ui-qa-shared.yml@203d2f669c2fbf3d75ff9232b204078189a1db4c
+    with:
+      command: EDITOR_E2E_WINDOW=${{ inputs.window && '1' || '' }} qa/e2e/run.sh "runs/editor/$RUNNER_OS"
+      artifacts: runs/editor
+      virtual-display: ${{ inputs.window == true }}
+      linux: true
+      windows: true
+      macos: false
+      retention-days: 7
