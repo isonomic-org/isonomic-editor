@@ -401,8 +401,8 @@ impl EditorView {
             }
             if !swatches.is_empty() {
                 let strip = div().px_3().py_1().flex().flex_row().gap_1();
-                list = list.child(heading("Background")).child(strip.children(swatches.drain(..)));
-                list = list.child(heading("Block"));
+                // The block's background, under the block's own heading.
+                list = list.child(heading("Block")).child(strip.children(swatches.drain(..)));
             }
             list = list.child(row(index, title, action, cx));
         }

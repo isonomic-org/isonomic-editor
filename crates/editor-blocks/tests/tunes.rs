@@ -16,7 +16,7 @@ fn doc_of(kinds: &[&str]) -> Document {
     let mut doc = Document::new(Arc::new(standard_registry()));
     for (index, kind) in kinds.iter().enumerate() {
         let id = BlockId(index as u128 + 1);
-        let block = BlockDraft::new(id, *kind).text(InlineText::plain("text"));
+        let block = BlockDraft::new(id, kind).text(InlineText::plain("text"));
         doc.apply(&Op::InsertBlock { parent: None, index, block }).unwrap();
     }
     doc
