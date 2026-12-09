@@ -7,6 +7,10 @@ Newest first.
 - Reading a block's rich text from canonical JSON builds its runs in one sweep over the sorted ends of its marks and atoms, instead of one whole-text edit per entry (#49). A later entry of a kind still wins over an earlier one and one that does not fit the text is still skipped; a unit test checks the result against applying the entries one by one on 2,000 seeded inputs. One paragraph with 40,000 marks (1.7 MB) took 38 s in a release build and now reads, and is left out for the limit on runs, in well under a second; 40,000 atoms the same. New scale test `scale::canonical_json_with_many_marks_or_atoms_on_one_block`.
 - The reader no longer refuses a document the writer produced under a raised depth limit (#45, in part): it makes room for two levels of nesting per block level up to the depth limit (at most 512 block levels), plus 128 inside a block as before, and refuses anything deeper by a scan of the text before parsing, so hostile nesting cannot exhaust the stack. A property nested deeper than about 125 levels is still accepted by the model and refused by the reader; that half of #45 stays open, and its test stays ignored.
 
+## 2026-12-09: release candidate 1.0.0-rc.3
+
+- Version 1.0.0-rc.3, tagged `v1.0.0-rc.3` on its merge commit. Since 1.0.0-rc.2: remote edits to blocks left out for a limit no longer read the whole document, a block another replica takes past a limit is held as that replica holds it, deep pastes are lifted instead of dropped, copying a block with its child works, over-long imported paragraphs are cut instead of dropped, and the Markdown reader and writer keep marks, empty blocks, leading markers and fenced blocks as written and read in about linear time. `CHANGELOG.md` lists the changes; `docs/integration.md` and `docs/api.md` now speak of 1.0.0-rc.3.
+
 ## 2026-12-09: known issues after the Markdown fixes
 
 - The known issues of `docs/integration.md` drop the Markdown reader issues fixed today (#67, #68, #70, #71) and name the one still open (#128: a mark that starts or ends on a space reads back as literal delimiters).
