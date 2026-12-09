@@ -223,7 +223,8 @@ impl CustomRows {
                 view.frame(block)
             };
             if let Some(framed) = doc.get(id)
-                && let Some((frame, _)) = self.call(doc, framed, None, state, focus, window, cx, call)
+                && let Some((frame, _)) =
+                    self.call(doc, framed, None, state, focus, window, cx, call)
                 && frame != Frame::None
             {
                 frames.push((doc.depth(id).saturating_sub(1), frame));
@@ -292,11 +293,39 @@ fn row(
         return row.into_any_element();
     }
     row.on_mouse_down(MouseButton::Left, move |_, window, cx| {
-            cx.stop_propagation();
-            window.focus(&focus, cx);
-            state.update(cx, |state, cx| {
-                state.select(editor_model::Selection::Blocks(vec![id]), cx)
-            });
+        cx.stop_propagation();
+        window.focus(&focus, cx);
+        state.update(cx, |state, cx| state.select(editor_model::Selection::Blocks(vec![id]), cx));
+    })
+    .into_any_element()
+}
+
+/// What frames put on a row: a bar or a fill from where the text of the
+/// block giving each starts, `gutter` from the row's left plus `indent`
+/// for each level of its depth, behind the row's own content.
+pub(crate) fn frame_marks(
+    frames: &[(usize, Frame)],
+    gutter: ui::Pixels,
+    indent: ui::Pixels,
+    cx: &App,
+) -> Vec<AnyElement> {
+    let radius = cx.theme().radius;
+    frames
+        .iter()
+        .filter_map(|(depth, frame)| {
+            let left = gutter + indent * *depth as f32;
+            let mark = div().absolute().top_0().bottom_0().left(left);
+            Some(match frame {
+                Frame::Bar(name) => {
+                    let color = crate::colors::text_color(name, cx)?;
+                    mark.w_1().rounded(radius).bg(color).into_any_element()
+                }
+                Frame::Fill(name) => {
+                    let fill = crate::colors::background_color(name, cx)?;
+                    mark.right_0().bg(fill).into_any_element()
+                }
+                _ => return None,
+            })
         })
-        .into_any_element()
+        .collect()
 }

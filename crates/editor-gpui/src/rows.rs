@@ -13,11 +13,11 @@ use editor_model::{Block, BlockId, Document, kinds};
 use ui::base::text::editor_host::{BlockNode, FlowPosition, RenderContext};
 use ui::component::ActiveTheme as _;
 use ui::{
-    AnyElement, App, Entity, FocusHandle, Hsla, IntoElement as _, ParentElement as _,
-    SharedString, Styled as _, Window, div,
+    AnyElement, App, Entity, FocusHandle, Hsla, IntoElement as _, ParentElement as _, SharedString,
+    Styled as _, Window, div,
 };
 
-use crate::block_menu::{handle, row_with_handle};
+use crate::block_menu::{GUTTER_REMS, handle, row_with_handle};
 use crate::code::code_block;
 use crate::colors::Highlights;
 use crate::contents::{callout, table_of_contents};
@@ -220,7 +220,10 @@ impl Rows {
             Some(fill) => div().bg(fill).rounded(cx.theme().radius).child(node).into_any_element(),
             None => node,
         };
-        row_with_handle(id, node, grip, indent, &self.frame, window)
+        let frames = self.custom.frames(&self.doc, block, &self.state, &self.focus, window, cx);
+        let (gutter, step) = (window.rem_size() * GUTTER_REMS, window.rem_size() * INDENT_REMS);
+        let marks = crate::custom::frame_marks(&frames, gutter, step, cx);
+        row_with_handle(id, node, grip, indent, marks, &self.frame, window)
     }
 
     /// A row drawn by the editor itself: an unknown block (also one of

@@ -19,9 +19,7 @@ use editor_model::{
     Block, BlockId, BlockKind, BlockRef, Document, Intent, Op, PropValue, Selection, Transaction,
 };
 use ui::component::Theme;
-use ui::{
-    AnyElement, App, AppContext as _, Entity, FocusHandle, SharedString, WeakEntity, Window,
-};
+use ui::{AnyElement, App, AppContext as _, Entity, FocusHandle, SharedString, WeakEntity, Window};
 
 use crate::guard::Guard;
 pub use crate::guard::{
