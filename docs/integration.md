@@ -1,14 +1,14 @@
 # Integrating the editor
 
-How an app takes the editor in, end to end, as of version 1.0.0-rc.3. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
+How an app takes the editor in, end to end, as of version 1.0.0-rc.4. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
 
 ## 1. Setup
 
-1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.3` tag:
+1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.4` tag:
 
    ```toml
    [dependencies]
-   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.3" }
+   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.4" }
    ```
 
    The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
@@ -58,7 +58,7 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.3. The calls 
 
 ## 7. Limits
 
-Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.3 the limits are the defaults below and an app cannot change them through this crate.
+Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.4 the limits are the defaults below and an app cannot change them through this crate.
 
 | Limit | Default |
 |---|---|
