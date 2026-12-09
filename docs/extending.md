@@ -44,7 +44,7 @@ let set = Extensions::new().block(Poll).build().expect("a well-formed set");
 # let _ = set;
 ```
 
-`build` checks the whole set once and names the first fault: a name that breaks the rule, a type registered twice, a default that does not fit its own rule, a menu row for another type.
+`build` checks the whole set once and names the first fault (`ExtendError`): a name that breaks the rule, a type registered twice, a default that does not fit its own rule, a menu row for another type, a typed prefix that overlaps another rule's, a command misnamed, registered twice or one too many, a key refused or bound twice.
 
 ## Giving the types to an editor
 
@@ -68,7 +68,7 @@ fn open(bytes: &[u8], cx: &mut isonomic_editor::ui::App) -> Result<Editor, isono
 
 ## Drawing a block without text
 
-A type without text is drawn by its `BlockView`. `render` gets a read-only `BlockCx` for the call (the block and its properties, the document, the selection, focus, the mode, the theme's tokens, its depth, and the view's own state for the block) and returns an element. A view never changes the document itself: its event handlers keep a `BlockHandle` and edit through it, each edit one transaction and one undo step.
+A type without text is drawn by its `BlockView`. `render` gets a read-only `BlockCx` for the call (the block and its properties, the document, the selection, focus, the mode, the theme's tokens, its depth, and the view's own state for the block) and returns an element. A view never changes the document itself: its event handlers keep a `BlockHandle` and edit through it (`set_prop`, `clear_prop`, `select`), each edit one transaction and one undo step.
 
 ```rust
 use isonomic_editor::extend::*;
@@ -186,11 +186,11 @@ let set = Extensions::new().command(Vote).build().expect("a well-formed set");
 # let _ = (set, add_vote);
 ```
 
-A view adds rows to its block's menu with `BlockView::menu`, each a `MenuItem` that runs a command on the block; a handle runs one with `BlockHandle::run(cx, name, args)`, or applies an edit made on the spot with `BlockHandle::edit`.
+A view adds rows to its block's menu with `BlockView::menu`, each a `MenuItem` that runs a command on the block; a handle runs one with `BlockHandle::run(cx, name, args)`, or applies an edit with `BlockHandle::edit`, whose closure gets a `CommandCx` for the block and returns an `Edit`.
 
 ## Keys and typed prefixes
 
-A key runs a command, in the whole editor or only while the selection is in a block of one type, which the command then gets as its target. It needs Control, the platform key or Function, since typing reaches the rest; a key the editor binds itself never reaches the app. A typed prefix turns a paragraph into the type, as `# ` makes a heading; its prefix may not start, or be started by, any other rule's.
+A key runs a command, in the whole editor or only while the selection is in a block of one type, which the command then gets as its target. It needs Control, the platform key or Function, since typing reaches the rest; Alt without the platform key or Function is refused too, as it types characters on many layouts. A refused key, or one bound twice, makes `build` return `ExtendError::Key`. A key the editor binds itself never reaches the app. A typed prefix turns a paragraph into the type, as `# ` makes a heading; its prefix may not start, or be started by, any other rule's.
 
 ```rust
 use isonomic_editor::extend::*;
@@ -202,7 +202,8 @@ impl BlockSpec for Callout {
         "acme.callout"
     }
     fn schema(&self) -> BlockSchema {
-        BlockSchema::new("acme.callout", ContentKind::Inline, ChildPolicy::Any)
+        let pinned = PropDef::new("pinned", PropType::Bool, PropValue::Bool(false));
+        BlockSchema::new("acme.callout", ContentKind::Inline, ChildPolicy::Any).prop(pinned)
     }
     fn rules(&self) -> Vec<InputRule> {
         vec![InputRule::new("!! ", "acme.callout")]
@@ -235,4 +236,36 @@ No panic from app code leaves the editor. Each call of a view is timed by the ed
 
 ## Data and versions
 
-Canonical JSON, saved bytes, updates and the clipboard's typed payload never call app code, so a server, another app or an older version keeps every custom block. In Markdown a custom block is a tagged fence holding its canonical JSON, and reads back as itself. A type's schema has a version: a block written under an older one reads through the spec's `migrate`, and is written back only with its first edit; a block from a newer version is shown but not edited.
+Canonical JSON, saved bytes, updates and the clipboard's typed payload never call app code, so a server, another app or an older version keeps every custom block. In Markdown a custom block is a tagged fence holding its canonical JSON, and reads back as itself. A type's schema has a version, `BlockSchema::version`, starting at 1. A block written under an older one reads through the spec's `migrate(from, props)`, which is pure and total, and is written back only with its first edit; a block from a newer version is shown but not edited. Only declared properties are checked: a key the schema does not declare is kept as it is, so a later version's properties survive an earlier app.
+
+```rust
+use isonomic_editor::extend::*;
+
+struct Rating;
+
+impl BlockSpec for Rating {
+    fn name(&self) -> &'static str {
+        "acme.rating"
+    }
+
+    fn schema(&self) -> BlockSchema {
+        let stars = PropDef::new("stars", PropType::Int, PropValue::Int(0));
+        let mut schema = BlockSchema::new("acme.rating", ContentKind::None, ChildPolicy::None).prop(stars);
+        schema.version = 2;
+        schema
+    }
+
+    // Version 1 kept the score out of ten as `score`.
+    fn migrate(&self, from: u32, mut props: Props) -> Props {
+        if from < 2 {
+            if let Some(PropValue::Int(score)) = props.remove("score") {
+                props.insert("stars".into(), PropValue::Int(score / 2));
+            }
+        }
+        props
+    }
+}
+
+let set = Extensions::new().block(Rating).build().expect("a well-formed set");
+# let _ = set;
+```
