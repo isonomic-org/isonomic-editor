@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: Markdown escapes a block marker at the start of a paragraph (#61)
+
+- `to_markdown` escapes a `-`, `+`, `#` or `>` at the start of each line of a paragraph (after any leading spaces) and the `.` after leading digits, so a paragraph whose text starts with `- `, `1. `, `# `, `> ` or is `---` reads back as the same paragraph. The reader already turned these escapes back into the plain character. Other text is written as before; the golden files do not change. New tests in `editor-blocks/tests/markdown_markers.rs`; two view tests that type `> ` and `# ` into a paragraph now expect the marker escaped.
+
 ## 2026-12-09: remote text past the local limit is held as the replica holds it (BUG-08, #50)
 
 - A remote edit that takes a block's text, marks or properties past a limit of this replica is taken in as the replica holds it, as the specification (B19) now says: the snapshot and the replica, and every replica that holds the block, show the same text, so offsets mean the same everywhere. `Document::over_limit` names the limit; an edit made here that would grow the block is refused; past the ceiling of four times the limit the block is left out until another replica cuts it down. This was built with the store-correctness change below; the stress test that asked for the text to be cut to the local limit now checks this behaviour and is no longer ignored. Cutting the text instead would leave this replica's text different from the others' and every later offset wrong.
