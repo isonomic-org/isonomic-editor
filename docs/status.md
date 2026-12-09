@@ -22,6 +22,15 @@ Newest first.
 - Not yet: paste and drop of images and files, a preview while an image uploads, the export's reference function.
 - Tests: `editor-gpui/tests/uploads.rs` (a fake host: success with progress and one undo step; failure, retry, a reference past its limit; a block removed in mid-upload drops the future and a late answer; many files and the limit of running uploads; a host and a future that panic; no host offers nothing), `isonomic-editor/tests/host.rs` (`BlockCx::host`, host faults through `Editor::faults` and `Change::Faulted`).
 
+## 2026-12-09: extension API, step 8, first part: readable forms
+
+- `editor-formats`: `Forms` (`markdown`, `html`, `plain`, each given a `BlockRef`, for one block without its children), `FormSet` (by type, cheap to clone), `MarkdownMode` (`Lossless`, the default, and `Readable`), `to_markdown_with`, `to_html_with`, `to_plain_text_with`, `MOST_FORM_BYTES` (1 MiB). A form is called behind a catch of the unwind; a panic, nothing, or more than the limit gives the default form. Readable Markdown writes the form's lines indented to the block's depth, a blank line after, then the block's children; it is not read back as the block. Lossless Markdown is what it was.
+- `sanitize_html`: the allow-list for markup from elsewhere. It keeps a fixed set of tags (paragraphs, headings, lists, quotes, code, tables, inline marks) with no attributes, and `a` with an `href` of an allowed scheme (`https`, `http`, `mailto`), escaped. It leaves out every other tag and attribute, comments and declarations, and what scripts, styles, frames and templates hold. Text is escaped, entities kept. Its output is balanced: it closes only tags it opened, closes what is still open at the end, and opens no link inside a link, so a form cannot close or wrap what is around its block. Attributes are read once, in order, so its time grows with the input's length. A form's HTML goes through it; a form that gives only blank text is the default form too.
+- HTML of a block of an app's type without a form: `<div data-block-type="...">` around its text, children after it (B25); before, a paragraph. The fixture `html-out/childless-callout-toggle-unknown` changed accordingly.
+- `editor-blocks`: `BlockSpec::forms`, `Specs::forms`. `editor-gpui`: a copy's Markdown text is readable through the editor's forms; the typed payload stays lossless. `isonomic-editor`: `Editor::plain_text` and `html` use the forms; `Editor::readable_markdown` behind `extend-preview`; `Forms`, `MOST_FORM_BYTES` and `sanitize_html` in `extend`.
+- Not yet (step 8, second part): `BlockSpec::duplicate` on paste and duplicate.
+- Tests: `editor-blocks/tests/forms.rs` (readable and lossless Markdown, a form that panics or is too long, HTML through the allow-list and the default `div`, plain text, the allow-list on fixed cases and on every short string of awkward pieces) and the updated HTML export tests.
+
 ## 2026-12-09: the table block is designed
 
 - Specification only, no code: `docs/spec/tables.md` (B32 to B35: the table in the model, its replicated form, the added operations, limits), `docs/spec/tables-view.md` (B36 to B39: read rules, selection, keys, undo, the view, grips, menus, commands) and `docs/spec/tables-formats.md` (B40 to B44: formats, copy and paste, compatibility, crates, build plan).
@@ -62,5 +71,23 @@ Newest first.
 - The tune a key moved to (an alignment or a background) is ringed in the ring color; what the block has now is ringed in the muted color, so the two no longer look the same.
 - Test: `editor-gpui/tests/block_menu.rs` (`keys_scroll_the_moved_to_row_into_view`). Closes #197.
 - The row handle (`handle`, `row_with_handle`, `GUTTER_REMS`) moved from `block_menu.rs` to `block_handle.rs`, which keeps `block_menu.rs` under the size limit.
+
+## 2026-12-09: extension API, step 10: the host, and links through it
+
+- `editor_gpui::host` (re-exported as `isonomic_editor::host` behind `extend-preview`): the `Host` trait of B29 with every method defaulting to a denial (`open_link`, `open_file`, `open_mention` give `false`; `image` gives `ImageLoad::Denied`; `store` a ready `Err(HostError::Denied)`; `pick`, `preview_link`, `search_mentions` and `mention` nothing), `HostFuture`, `deny`, `none` and the data types (`Incoming` with `Source`, `Stored`, `Progress`, `Pick`, `LinkPreview`, `MentionHit`, `HostError`). Only `open_link` is called so far.
+- A command-click on a link, and the new `EditorView::open_link`, follow a link to a block of this document in the editor as before. Any other link must be a web or mail address (`openable`, as before; a bare domain becomes `https://`). With no host it opens through the platform, exactly as before; with a host it goes to `Host::open_link` with the normalized address, and the platform opens nothing, also when the host declines. A link to a block that is not here goes to the host when its address passes the list.
+- Every host call runs behind a catch of the unwind (`Hosted`); a panic counts as a denial and the editor goes on.
+- `isonomic-editor`: `ExtensionsBuilder::host(host)`; the view keeps the host across `Editor::load` (`EditorView::set_host`, `host`).
+- Not yet: host faults are not listed by `Editor::faults`; `store`, `pick`, `image` (step 11), mentions and link previews (step 12).
+- Tests: `editor-gpui/tests/host.rs` (a fake host gets clicks and keeps the list of schemes, a declining and a panicking host, links to blocks, no host opens through the platform, a host with no methods denies everything), `isonomic-editor/tests/host.rs` (through `Extensions`, kept across a load; no host and a set without one open as before), and the doc example in `host`.
+
+## 2026-12-09: a turn into with properties that do not fit changes nothing
+
+- `editor_commands::convert_block` gives `None` when the properties it is given do not fit what the target type declares (a value out of a rule's range, or of another type); no block of the selection changes, also those of the target's type already. Pinned by a test; `docs/spec/extension.md` (B24, Turn into) now says so, which it did not before; the code was not changed.
+- Test: `editor-blocks/tests/registry.rs` (`a_turn_into_whose_properties_do_not_fit_the_target_changes_nothing`).
+
+## 2026-12-09: a block handle outlives its editor safely
+
+- Test only: a `BlockHandle` used after its editor is dropped returns `false` from `set_prop`, `clear_prop` and `select` and does not panic (`editor-gpui/tests/block_views.rs`, `a_handle_whose_editor_is_gone_changes_nothing`).
 
 Earlier entries: [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
