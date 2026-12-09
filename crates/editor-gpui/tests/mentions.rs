@@ -186,8 +186,12 @@ fn the_menu_holds_its_limits_and_needs_a_host(cx: &mut TestAppContext) {
     let fake = hosted(&view, plain(), cx);
     type_text(cx, "@");
     let long = "é".repeat(200);
-    let many: Vec<MentionHit> =
-        (0..MOST_HITS + 5).map(|n| MentionHit::new("user", n.to_string(), long.clone())).collect();
+    let many: Vec<MentionHit> = (0..MOST_HITS + 5)
+        .map(|n| {
+            let hit = MentionHit::new("user", n.to_string(), long.clone());
+            hit.detail("d".repeat(1000)).icon("i".repeat(100))
+        })
+        .collect();
     give(&asked(&fake, "")[0].1, many, cx);
     for (_, slot) in &asked(&fake, "")[1..] {
         give(slot, vec![], cx);
@@ -198,6 +202,11 @@ fn the_menu_holds_its_limits_and_needs_a_host(cx: &mut TestAppContext) {
     });
     assert_eq!(count, MOST_HITS);
     assert!(longest <= editor_commands::MOST_LABEL_BYTES);
+    let (detail, icon) = state(&view, cx, |s| {
+        let hit = &s.mention_menu().unwrap().hits[0];
+        (hit.detail.clone().unwrap().len(), hit.icon.clone())
+    });
+    assert_eq!((detail, icon), (editor_gpui::MOST_DETAIL_BYTES, None));
     keys(cx, "escape");
     assert!(state(&view, cx, |s| s.mention_menu().is_none()));
 
@@ -285,4 +294,15 @@ fn a_closed_menu_drops_its_searches_and_hits_keep_to_their_kind(cx: &mut TestApp
         shown,
         [("user".to_owned(), "Not a person".to_owned()), ("user".into(), "Bea".into())]
     );
+}
+
+#[test]
+fn a_label_from_elsewhere_is_drawn_within_its_limit() {
+    // A mention read from a document keeps its label as stored; it is
+    // drawn cut to the limit a label chosen here is held to.
+    let mut atom = editor_commands::mention_atom("user", "u1", "Ada");
+    let long = "x".repeat(editor_commands::MOST_LABEL_BYTES * 2);
+    atom.attrs.insert("label".to_owned(), editor_model::PropValue::Text(long));
+    let drawn = editor_gpui::atom_label(&atom);
+    assert_eq!(drawn.len(), 1 + editor_commands::MOST_LABEL_BYTES);
 }

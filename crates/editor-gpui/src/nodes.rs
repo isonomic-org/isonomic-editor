@@ -121,7 +121,10 @@ fn mark(marks: &editor_model::Marks, highlight: Highlights) -> TextMark {
 /// the atom's kind.
 pub fn atom_label(atom: &editor_model::Atom) -> String {
     match editor_commands::mention_of(atom) {
-        Some((_, _, label)) if !label.is_empty() => format!("@{label}"),
+        // A label from elsewhere may be longer than one chosen here.
+        Some((_, _, label)) if !label.is_empty() => {
+            format!("@{}", editor_commands::cut_to(label, editor_commands::MOST_LABEL_BYTES))
+        }
         _ => atom.kind.clone(),
     }
 }

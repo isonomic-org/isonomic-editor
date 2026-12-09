@@ -28,8 +28,9 @@ Continues [part 1](extension.md) (B23 to B26).
 | Command arguments | 64 KiB as `PropValue::size` counts them (text and key bytes, 8 per number), nested 64 levels; no NaN or infinity | The command does not run |
 | Output of a form (B25) | The text limit, 1 MiB | The default form is written |
 | A reference from the host | 2,048 bytes | The result is treated as a failure |
-| Title, description of a link preview; label of a mention | 512 bytes, 2,048 bytes, 256 bytes | Cut on a grapheme boundary |
-| Mention hits shown | 50 | The rest are dropped |
+| Title, description of a link preview; label and detail of a mention | 512 bytes, 2,048 bytes, 256 bytes, 512 bytes | Cut on a grapheme boundary |
+| A mention's ID; its icon name | 2,048 bytes; 64 bytes | The hit is dropped; the icon is dropped |
+| Mention hits shown, of all kinds together | 50 | The rest are dropped |
 | Uploads running at once, per editor | 16 | The others wait their turn |
 
 **Render budget.** `render` runs on the drawing thread for each custom row in view, each frame. Its budget is 1 ms a row on the reference machine of B16, so a screen of custom blocks still fits a frame. The editor times each call with the clock it is given (a fixed one in tests):
@@ -123,7 +124,7 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 
 **Links.** A click that opens a link (B11) first passes the scheme allow-list (`https`, `http`, `mailto`), then goes to `open_link`. A link to a block of this document is followed by the editor itself; one to a block that is not here goes to the host when its address passes the list. The host gets the address as the list gives it (a bare domain with `https://` before it). When it declines, nothing opens.
 
-**Faults.** Every call and every poll of a host's future runs behind a guard. A panic counts as a denial (for `store`, a failure to retry) and is recorded as `FaultKind::Host` with a count and an empty type name; `Editor::faults` lists it and `Change::Faulted` tells it once.
+**Faults.** Every call, every poll of a host's future and every drop of one runs behind a guard, as does letting go of a host that is replaced with what it gave. A panic counts as a denial (for `store`, a failure to retry) and is recorded as `FaultKind::Host` with a count and an empty type name; `Editor::faults` lists it and `Change::Faulted` tells it once.
 
 **Built:** step 10, the trait, its data types, `ExtensionsBuilder::host`, `open_link`. Step 11: `store`, `pick`, `image`, `open_file`; `image` and `file` blocks (`editor_blocks::media`: `reference` of at most 2,048 bytes, `name`, `mime`, `bytes`, an image's `width`, `height`); Image and File menu rows, only with a host; guarded futures; `BlockCx::host`; host faults; at most 16 uploads at once; more files from one `pick` go into new blocks after it, one more undo step. Step 12: the mention menu and atoms, `mention_kind`, the `bookmark` block. Not yet: paste and drop, a preview while uploading, the export's reference function, live labels from `mention`.
 
@@ -134,7 +135,7 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 - Each change of the query calls `search_mentions(kind, query)` for each mention kind and drops the calls before it, as closing the menu does; hits are grouped by kind, each held to the kind it was asked for, and one whose ID is empty or over 2,048 bytes is dropped. The kinds are `user`, `page`, `date` and those the app registers with `Extensions::mention_kind(name, title)` (`acme.ticket`), named by the rule of B23.
 - Choosing a `MentionHit { kind, id, label, detail, icon }` inserts an inline atom holding kind, ID and label. The label is saved, so exports and an editor without a host still show it.
 - `mention(kind, id)` lets the view show the current label and state (a renamed person). What it returns is drawn, not written: a rename never edits documents.
-- `open_mention` is called for a click. The atom is `mention` with `kind`, `id` and `label` (cut to 256 bytes); `@` opens the menu at the start or after a space, outside code.
+- `open_mention` is called for a click. The atom is `mention` with `kind`, `id` and `label`, held to B27 when it is chosen here. One that arrives in a document, a paste or an update is kept as it came, within B19, and its label is drawn cut to 256 bytes; normalization does not cut it (a known gap); `@` opens the menu at the start or after a space, outside code.
 
 **Custom blocks** do not need the trait for their own work: a view is the app's code and calls the app's services itself, then writes results with `settle` or `edit`. `BlockCx::host()` is there so an app's block can store a file the same way the standard blocks do. The `embed` call sketched in B13 is gone: a block that hosts another engine is a `BlockView` registered by the adapter.
 

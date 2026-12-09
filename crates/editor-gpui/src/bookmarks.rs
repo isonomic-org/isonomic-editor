@@ -127,15 +127,13 @@ fn preview_edit(block: BlockId, url: &str, preview: &crate::host::LinkPreview) -
         (bookmark::DESCRIPTION, &preview.description, bookmark::MOST_DESCRIPTION_BYTES),
         (bookmark::SITE, &preview.site, bookmark::MOST_TITLE_BYTES),
     ];
+    // Every field is written, empty where this preview has none, so
+    // nothing of a preview for another address is left showing.
     let mut edit = Edit::new().set_prop(block, bookmark::PREVIEWED, url);
     for (key, value, most) in fields {
-        if let Some(value) = value.as_deref().filter(|v| !v.is_empty()) {
-            edit = edit.set_prop(block, key, cut_to(value, most).as_str());
-        }
+        let value = value.as_deref().map(|v| cut_to(v, most)).unwrap_or_default();
+        edit = edit.set_prop(block, key, value.as_str());
     }
     let image = preview.image.as_deref().filter(|r| r.len() <= media::MOST_REFERENCE_BYTES);
-    if let Some(image) = image.filter(|r| !r.is_empty()) {
-        edit = edit.set_prop(block, bookmark::IMAGE, image);
-    }
-    edit
+    edit.set_prop(block, bookmark::IMAGE, image.unwrap_or_default())
 }

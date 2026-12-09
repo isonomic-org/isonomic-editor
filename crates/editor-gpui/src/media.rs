@@ -83,10 +83,12 @@ impl Media {
         Box::new((work, self.search.take(), bookmarks))
     }
 
-    /// Forgets the images the host gave, as when another host is set.
+    /// Forgets what the host gave and was asked, as when another host
+    /// is set: its images, its previews under way, its mention search.
     #[must_use]
-    pub fn forget_images(&mut self) -> Box<dyn std::any::Any> {
-        Box::new(std::mem::take(&mut self.images))
+    pub fn forget_host(&mut self) -> Box<dyn std::any::Any> {
+        let previews = std::mem::take(&mut self.previews);
+        Box::new((std::mem::take(&mut self.images), previews, self.search.take()))
     }
 
     pub fn status(&self, block: BlockId) -> Option<UploadStatus> {

@@ -21,7 +21,14 @@ use crate::host::MentionHit;
 use crate::state::{EditorEvent, EditorState};
 use crate::view::EditorView;
 
-/// The most hits the menu shows (B27); the rest are dropped.
+/// The longest detail a hit shows, cut on a grapheme boundary (B27).
+pub const MOST_DETAIL_BYTES: usize = 512;
+
+/// The longest icon name a hit may give; a longer one is dropped.
+pub const MOST_ICON_BYTES: usize = 64;
+
+/// The most hits the menu shows, of all kinds together (B27); the rest
+/// are dropped.
 pub const MOST_HITS: usize = 50;
 
 /// The mention kinds every editor asks for, with their group titles.
@@ -119,6 +126,8 @@ impl EditorState {
         menu.hits = hits.into_iter().filter(fits).take(MOST_HITS).collect();
         for hit in &mut menu.hits {
             hit.label = cmd::cut_to(&hit.label, cmd::MOST_LABEL_BYTES);
+            hit.detail = hit.detail.take().map(|d| cmd::cut_to(&d, MOST_DETAIL_BYTES));
+            hit.icon = hit.icon.take().filter(|icon| icon.len() <= MOST_ICON_BYTES);
         }
         menu.selected = 0;
         cx.notify();

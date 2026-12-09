@@ -342,12 +342,15 @@ impl EditorView {
             (Some(old), Some(new)) => old.same(new),
             _ => false,
         };
-        if !same {
-            // Images were the old host's answers.
-            let forgotten = self.custom.media.borrow_mut().forget_images();
-            drop(forgotten);
-        }
-        self.custom.host = host.map(|host| host.attach(&self.custom.guard, view, cx));
+        let forgotten = (!same).then(|| self.custom.media.borrow_mut().forget_host());
+        let old = std::mem::replace(
+            &mut self.custom.host,
+            host.map(|host| host.attach(&self.custom.guard, view, cx)),
+        );
+        // What the old host gave (images that may draw themselves, its
+        // futures) and the host itself are app code: their drops are
+        // caught too.
+        let _ = catch_unwind(AssertUnwindSafe(move || drop((forgotten, old))));
         let takes = self.custom.host.is_some();
         self.state.update(cx, |state, _| state.has_host = takes);
         cx.notify();

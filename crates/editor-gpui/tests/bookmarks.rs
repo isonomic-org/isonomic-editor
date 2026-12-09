@@ -174,9 +174,28 @@ fn an_address_undone_before_its_preview_takes_none(cx: &mut TestAppContext) {
     let asked: Vec<String> = fake.0.borrow().iter().map(|(url, _)| url.clone()).collect();
     assert_eq!(asked, ["https://example.org/a", "https://example.org/b"]);
     let second = fake.0.borrow()[1].1.clone();
-    give(&second, LinkPreview::new().title("B"), cx);
+    give(&second, LinkPreview::new().title("B").image("ref-b"), cx);
     assert_eq!(text(&view, id, bookmark::TITLE, cx).as_deref(), Some("B"));
     assert_eq!(text(&view, id, bookmark::PREVIEWED, cx).as_deref(), Some("https://example.org/b"));
+
+    // A new address whose preview has only a site leaves nothing of B's.
+    edit(&view, cx, set("https://example.org/c"));
+    let third = fake.0.borrow()[2].1.clone();
+    give(&third, LinkPreview::new().site("C site"), cx);
+    assert_eq!(text(&view, id, bookmark::TITLE, cx).as_deref(), Some(""));
+    assert_eq!(text(&view, id, bookmark::IMAGE, cx).as_deref(), Some(""));
+    assert_eq!(text(&view, id, bookmark::SITE, cx).as_deref(), Some("C site"));
+}
+
+#[ui::test]
+fn another_host_drops_the_first_ones_question_and_is_asked_itself(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "notes\n");
+    let first = hosted(&view, cx);
+    insert(&view, "https://example.org/e", cx);
+    let slot = first.0.borrow()[0].1.clone();
+    let second = hosted(&view, cx);
+    assert!(slot.borrow().dropped, "the first host's question is dropped");
+    assert_eq!(second.0.borrow().len(), 1, "the new host is asked");
 }
 
 #[ui::test]
