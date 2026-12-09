@@ -9,10 +9,11 @@ license.workspace = true
 [dependencies]
 editor-model.workspace = true
 editor-commands.workspace = true
-editor-formats.workspace = true
 
 [dev-dependencies]
 editor-store.workspace = true
+# The tests read and write documents in the formats.
+editor-formats.workspace = true
 
 [lints]
 workspace = true
