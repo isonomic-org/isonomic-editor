@@ -140,10 +140,8 @@ fn set_valued(
         Some(value) => toggle_mark(doc, selection, kind, Some(value)),
         None => {
             let mut tx = Transaction::new(Intent::Command).select(selection.clone());
-            for (id, range) in block_ranges(doc, selection) {
-                if range.start < range.end && matches!(content(doc, id), Some(Content::Inline(_))) {
-                    tx.ops.push(Op::RemoveMark { id, range, kind });
-                }
+            for (id, range) in marked_ranges(doc, selection) {
+                tx.ops.push(Op::RemoveMark { id, range, kind });
             }
             (!tx.ops.is_empty()).then_some(tx)
         }

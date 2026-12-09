@@ -143,3 +143,20 @@ fn a_mark_on_a_selection_ending_inside_a_grapheme_takes_the_whole_grapheme() {
     };
     assert!(text.range_has(0..text.len(), MarkKind::Bold));
 }
+
+#[test]
+fn a_link_is_removed_from_a_selection_ending_inside_a_grapheme() {
+    let mut s = joined();
+    let len = s.text(0).len();
+    select(&mut s, 0..len);
+    let doc = s.doc();
+    assert!(s.run(cmd::set_link(&doc, &s.selection, Some("https://a.test"))));
+    select(&mut s, 0..7);
+    let doc = s.doc();
+    assert!(s.run(cmd::set_link(&doc, &s.selection, None)));
+    let doc = s.doc();
+    let Some(Content::Inline(text)) = doc.get(s.block(0)).map(|b| b.content.clone()) else {
+        panic!("not inline text")
+    };
+    assert!(!text.range_has(0..text.len(), MarkKind::Link));
+}
