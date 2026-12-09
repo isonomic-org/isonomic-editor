@@ -1,6 +1,6 @@
 # Fixed defects
 
-The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here.
+The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here, and BUG-07 of medium severity.
 
 ### BUG-01: Many text or mark operations on one block take quadratic time
 
@@ -46,3 +46,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** the text is "kep". The rollback commits and calls the undo manager's undo once whenever an earlier operation was accepted; the accepted operation made no change in the replicated document, so the undo takes back the last typed character instead. The step list still counts that character, so later undos are off as well.
 - **Suggested fix:** roll back only when the commit changed the version (as for BUG-04), or keep the transaction uncommitted and revert it from the operations applied, without the undo manager.
 - **Fixed:** a refused transaction is rolled back with the undo manager only when its commit moved the document's version, so a refusal after operations that wrote nothing undoes nothing.
+
+### BUG-07: Each remote edit to a block left out for a limit re-reads the whole document
+
+- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe`, for a block not in `by_node`).
+- **Repro:** `integration::remote::remote_edits_past_the_block_limit_do_not_re_read_everything`; `scale` example at 100,000 blocks, where the receiver is opened with the default 50,000-block limit ("remote key" makes 101 full reads).
+- **Expected:** an edit to a block the snapshot does not hold changes nothing locally and costs little.
+- **Actual:** the block is not in `by_node`, so every such update re-reads the whole document. Ten remote keystrokes give ten full reads. Related to issue #51.
+- **Suggested fix:** remember the nodes left out on load and ignore their events (or re-read only when the left-out set may change).
+- **Fixed:** the full read remembers the blocks it left out whatever they hold: past the limit on blocks or on depth, or under a block that is left out. A remote edit to one of them changes nothing in the snapshot and costs no full read; ten remote keystrokes in a block past the block limit now make none. A block removed, added or moved here while blocks are left out forgets that list, since a left-out block may fit again, and the next remote edit to one reads the document and brings it in. A block left out past the ceiling was already passed over the same way. Tests: `integration::remote::remote_edits_past_the_block_limit_do_not_re_read_everything` (no longer ignored) and `editor-store/tests/left_out.rs`. Still open: a change to the tree from another replica while any block is left out reads the whole document.

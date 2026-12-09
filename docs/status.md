@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: remote edits to blocks left out for the block or depth limit
+
+- An edit from another replica to a block this replica leaves out for the limit on blocks or on depth, or to a block under one that is left out, changes nothing here and no longer re-reads the whole document (BUG-07, #90): ten remote keystrokes in such a block cost no full read instead of ten. The last full read remembers which blocks it left out whatever they hold. Once a block is removed, added or moved here while blocks are left out, one of them may fit again, so the next remote edit to it reads the document again and brings it in. A change to the tree from another replica while blocks are left out still reads the whole document, as before.
+- A block inserted here after a block that is left out lands where it was put, in the replica as in the snapshot (#51; the store already placed it so, and now has the reported case as a test).
+- New tests: `editor-store/tests/left_out.rs` (edits past the depth limit, a left-out block coming in once there is room, an insert after a left-out block). `integration::remote::remote_edits_past_the_block_limit_do_not_re_read_everything` is no longer ignored.
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.
