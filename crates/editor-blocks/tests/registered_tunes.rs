@@ -8,6 +8,8 @@
 
 use editor_blocks::{BACKGROUND_TUNE, BlockSpec, Specs, standard_registry};
 use editor_commands as cmd;
+use std::sync::Arc;
+
 use editor_model::*;
 
 const CARD: &str = "acme.card";
@@ -104,4 +106,83 @@ fn a_tune_is_written_only_as_its_definition_and_the_type_allow() {
     // The command over a selection, as the block menu runs it.
     let tx = cmd::set_tune(&doc, &Selection::Blocks(vec![BlockId(1)]), STATUS, Some(text("open")));
     assert!(tx.is_some());
+}
+
+#[test]
+fn a_tune_is_set_synced_and_undone() {
+    use editor_store::Store;
+    let specs = specs();
+    let mut a = Store::new(specs.registry(), 1);
+    let id = a.ids().next_id();
+    let block = BlockDraft::new(id, CARD).text(InlineText::plain("x"));
+    let insert =
+        Transaction::new(Intent::Command).op(Op::InsertBlock { parent: None, index: 0, block });
+    a.apply(&insert, None).unwrap();
+    let mut b = Store::open(specs.registry(), 2, &a.export_snapshot().unwrap()).unwrap();
+    let set = |value: Option<PropValue>| {
+        Transaction::new(Intent::Command).op(Op::SetTune { id, key: STATUS.into(), value })
+    };
+    let tune = |store: &Store| store.snapshot().get(id)?.tunes.get(STATUS).cloned();
+    let done = Some(PropValue::Text("done".into()));
+    let before = b.version();
+    a.apply(&set(done.clone()), None).unwrap();
+    b.import(&a.export_since(&before).unwrap()).unwrap();
+    assert_eq!(tune(&b), done, "synced");
+    let before = b.version();
+    a.undo().unwrap();
+    assert_eq!(tune(&a), None, "undone");
+    b.import(&a.export_since(&before).unwrap()).unwrap();
+    assert_eq!(tune(&b), None, "the undo synced");
+
+    // From elsewhere, a value that does not fit is kept, not refused.
+    let mut remote = Document::new(Arc::new(Registry::new()));
+    let odd = BlockDraft::new(BlockId(77), PLAIN);
+    remote.apply(&Op::InsertBlock { parent: None, index: 0, block: odd }).unwrap();
+    remote
+        .apply(&Op::SetTune { id: BlockId(77), key: PINNED.into(), value: Some(PropValue::Int(3)) })
+        .unwrap();
+    let fragment = remote;
+    let mut ids = SeqIds::new(9);
+    let doc = a.snapshot();
+    let at = Selection::caret(id, 0);
+    let tx = cmd::insert_fragment(&doc, &at, &fragment, &mut ids).expect("a paste");
+    a.apply(&tx, None).expect("kept as it came");
+}
+
+#[test]
+fn a_switch_whose_default_is_on_turns_off_and_a_mixed_selection_is_refused_whole() {
+    let specs = Specs::with_tunes(
+        vec![Box::new(Type(CARD, TunePolicy::All)), Box::new(Type(PLAIN, TunePolicy::None))],
+        vec![TuneDef::new(PINNED, "Pinned", PropType::Bool, PropValue::Bool(true))],
+    )
+    .unwrap();
+    let mut doc = Document::new(specs.registry());
+    for (index, (id, kind)) in [(BlockId(1), CARD), (BlockId(2), PLAIN)].into_iter().enumerate() {
+        let block = BlockDraft::new(id, kind).text(InlineText::plain("x"));
+        doc.apply(&Op::InsertBlock { parent: None, index, block }).unwrap();
+    }
+    let off = Some(PropValue::Bool(false));
+    let tx =
+        cmd::set_tune(&doc, &Selection::Blocks(vec![BlockId(1)]), PINNED, off.clone()).unwrap();
+    for op in &tx.ops {
+        doc.apply(op).unwrap();
+    }
+    assert_eq!(doc.get(BlockId(1)).unwrap().tunes.get(PINNED), off.as_ref());
+    // One block takes it, one does not: nothing changes on either.
+    let both = Selection::Blocks(vec![BlockId(1), BlockId(2)]);
+    let on = Some(PropValue::Bool(true));
+    if let Some(tx) = cmd::set_tune(&doc, &both, PINNED, on) {
+        let mut copy = doc.clone();
+        let refused = tx.ops.iter().any(|op| copy.apply(op).is_err());
+        assert!(refused, "the type that does not take it refuses the transaction");
+    }
+}
+
+#[test]
+fn a_tune_the_menu_could_not_set_is_refused() {
+    let free = TuneDef::new("acme.note", "Note", PropType::Text, PropValue::Text(String::new()));
+    assert_eq!(
+        Specs::with_tunes(Vec::new(), vec![free]).err(),
+        Some(RegisterError::Tune("acme.note".into()))
+    );
 }

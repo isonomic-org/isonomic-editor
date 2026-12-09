@@ -42,7 +42,8 @@ fn open(cx: &mut TestAppContext) -> (Entity<EditorView>, &mut VisualTestContext)
         TuneDef::new("acme.status", "Status", PropType::Text, PropValue::Text("open".into()))
             .choice("open", "Open")
             .choice("done", "Done");
-    let specs = Specs::with_tunes(vec![Box::new(Note)], vec![pinned, status]).unwrap();
+    let shown = TuneDef::new("acme.shown", "Shown", PropType::Bool, PropValue::Bool(true));
+    let specs = Specs::with_tunes(vec![Box::new(Note)], vec![pinned, status, shown]).unwrap();
     let (view, vcx) = cx.add_window_view(move |window, cx| {
         let state = cx.new(|cx| EditorState::from_markdown_with(specs, "text\n", 1, cx));
         let view = EditorView::new(state, cx);
@@ -108,6 +109,13 @@ fn an_apps_tunes_are_rows_of_the_block_menu(cx: &mut TestAppContext) {
     let _ = self::rows(&view, paragraph, cx);
     assert!(choose(&view, action("Status: Done"), cx));
     assert_eq!(tune(&view, paragraph, "acme.status", cx), None);
+    // A switch that is on by default turns off, and back on as nothing.
+    let _ = self::rows(&view, paragraph, cx);
+    assert!(choose(&view, action("Shown"), cx));
+    assert_eq!(tune(&view, paragraph, "acme.shown", cx), Some(PropValue::Bool(false)));
+    let _ = self::rows(&view, paragraph, cx);
+    assert!(choose(&view, action("Shown"), cx));
+    assert_eq!(tune(&view, paragraph, "acme.shown", cx), None);
 }
 
 #[ui::test]

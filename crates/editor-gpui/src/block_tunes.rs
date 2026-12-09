@@ -118,26 +118,31 @@ pub(crate) fn app_tune_value(
 ) -> Option<(String, Option<PropValue>)> {
     let BlockAction::Tune(at, choice) = action else { return None };
     let tune = registry.tunes().get(at)?;
-    let now = block.tunes.get(tune.name()).filter(|value| tune.fits(value));
-    let value = match choice {
-        None => {
-            let on = now.or(Some(&tune.def.default)).and_then(PropValue::as_bool).unwrap_or(false);
-            (!on).then_some(PropValue::Bool(true))
-        }
+    let now = current(tune, block);
+    let wanted = match choice {
+        None => PropValue::Bool(!now.as_bool().unwrap_or(false)),
+        // A choice the block has already goes back to the default.
         Some(choice) => {
             let value = tune.choices.get(choice)?.value.clone();
-            (now != Some(&value)).then_some(value)
+            if *now == value { tune.def.default.clone() } else { value }
         }
     };
+    // The default is written as no value at all.
+    let value = (wanted != tune.def.default).then_some(wanted);
     Some((tune.name().to_owned(), value))
+}
+
+/// What `block` has for `tune`: what it holds when that fits, else the
+/// default.
+fn current<'a>(tune: &'a editor_model::TuneDef, block: &'a Block) -> &'a PropValue {
+    block.tunes.get(tune.name()).filter(|value| tune.fits(value)).unwrap_or(&tune.def.default)
 }
 
 /// Whether an app's tune row is what `block` has now: checked.
 pub(crate) fn app_tune_on(registry: &Registry, block: Option<&Block>, action: BlockAction) -> bool {
     let (Some(block), BlockAction::Tune(at, choice)) = (block, action) else { return false };
     let Some(tune) = registry.tunes().get(at) else { return false };
-    let now = block.tunes.get(tune.name()).filter(|value| tune.fits(value));
-    let now = now.unwrap_or(&tune.def.default);
+    let now = current(tune, block);
     match choice {
         None => now.as_bool().unwrap_or(false),
         Some(choice) => tune.choices.get(choice).is_some_and(|option| option.value == *now),

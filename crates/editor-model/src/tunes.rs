@@ -10,7 +10,8 @@
 
 use crate::{BlockKind, PropDef, PropType, PropValue, RegisterError, Registry, names};
 
-/// The most tunes registered, the standard ones included (B27).
+/// The most tunes an app registers, the standard ones not counted
+/// (B27).
 pub const MOST_TUNES: usize = 1024;
 
 /// One value a tune offers, with what the block menu calls it.
@@ -82,8 +83,8 @@ impl TunePolicy {
 impl Registry {
     /// Registers a tune, after checking it: its name is a standard or an
     /// app's name, not registered yet; its default and every choice fit
-    /// it; there are at most [`MOST_TUNES`]. A tune refused changes
-    /// nothing.
+    /// it; it is a `Bool` or has choices, so the block menu can set it;
+    /// an app has at most [`MOST_TUNES`]. A tune refused changes nothing.
     pub fn register_tune(&mut self, tune: TuneDef) -> Result<(), RegisterError> {
         let name = tune.name().to_owned();
         if !names::is_standard_name(&name) && !names::is_app_name(&name) {
@@ -92,7 +93,12 @@ impl Registry {
         let twice = self.tunes.iter().any(|known| known.name() == name);
         let fits = tune.def.fits(&tune.def.default)
             && tune.choices.iter().all(|choice| tune.def.fits(&choice.value));
-        if twice || !fits || self.tunes.len() >= MOST_TUNES {
+        // The block menu shows a switch or the choices: a tune with
+        // neither could not be set there.
+        let shown = tune.def.ty == PropType::Bool || !tune.choices.is_empty();
+        let apps = self.tunes.iter().filter(|known| known.name().contains('.')).count();
+        let over = name.contains('.') && apps >= MOST_TUNES;
+        if twice || !fits || !shown || over {
             return Err(RegisterError::Tune(name));
         }
         self.tunes.push(tune);
