@@ -89,7 +89,7 @@ impl EditorState {
     pub fn follow_block_link(&mut self, link: &str, cx: &mut Context<Self>) -> bool {
         let doc = self.snapshot();
         let Some(id) = linked_block(link).filter(|id| doc.contains(*id)) else { return false };
-        if doc.get(id).is_some_and(|block| block.content.has_text()) {
+        if doc.edits_text(id) {
             self.go_to_block(id, cx);
         } else {
             let mut at = doc.parent(id);
@@ -157,13 +157,7 @@ impl EditorState {
     pub(crate) fn block_menu_rows(&self) -> Vec<(&'static str, BlockAction)> {
         let Some(menu) = &self.block_menu else { return Vec::new() };
         let doc = self.snapshot();
-        let registry = doc.registry();
-        let kind = doc.get(menu.block).map(|block| &block.kind);
-        rows_of(
-            &self.specs,
-            registry,
-            kind.is_some_and(|kind| registry.content(kind) != ContentKind::None),
-        )
+        rows_of(&self.specs, doc.registry(), doc.edits_text(menu.block))
     }
 
     /// Moves the open block menu's row down or up by one, round from

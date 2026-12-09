@@ -16,8 +16,9 @@ fn misplaced(doc: &Document, id: BlockId) -> bool {
 /// empty for a valid document, so two replicas never fight.
 ///
 /// Rules: a document has at least one block; its last block carries
-/// text; a block its parent does not accept is lifted out, never
-/// deleted. Blocks of unknown types are left alone.
+/// text the editor edits (a block of an unknown type does not count);
+/// a block its parent does not accept is lifted out, never deleted.
+/// Blocks of unknown types are left alone.
 pub fn normalize(doc: &Document, changes: &Changes, ids: &mut dyn IdSource) -> Vec<Op> {
     let mut suspects: Vec<BlockId> = Vec::new();
     for id in changes.touched() {
@@ -41,7 +42,7 @@ pub fn normalize(doc: &Document, changes: &Changes, ids: &mut dyn IdSource) -> V
         }
     }
     let last = build.doc.root().last().and_then(|id| build.doc.get(*id));
-    if !last.is_some_and(|block| block.content.has_text()) {
+    if !last.is_some_and(|block| build.doc.registry().edits_text(block)) {
         let index = build.doc.root().len();
         let block = BlockDraft::new(ids.next_id(), kinds::PARAGRAPH);
         let _ = build.push(Op::InsertBlock { parent: None, index, block });

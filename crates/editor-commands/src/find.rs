@@ -16,6 +16,7 @@ use crate::build::past_grapheme;
 /// Every place `query` occurs, in document order, ignoring case. A
 /// match lies inside one block and never overlaps the one before it.
 /// Its ends are grapheme boundaries, so it can be selected as it is.
+/// The text of a block of an unknown type is never searched.
 pub fn find_text(doc: &Document, query: &str) -> Vec<(BlockId, Range<usize>)> {
     let needle: Vec<char> = query.chars().flat_map(fold).collect();
     let mut found = Vec::new();
@@ -23,7 +24,7 @@ pub fn find_text(doc: &Document, query: &str) -> Vec<(BlockId, Range<usize>)> {
         return found;
     }
     for id in doc.flat() {
-        let Some(block) = doc.get(id).filter(|block| block.content.has_text()) else { continue };
+        let Some(block) = doc.get(id).filter(|_| doc.edits_text(id)) else { continue };
         let text = block.content.text();
         let mut from = 0;
         while let Some(range) = next_match(text, from, &needle) {
@@ -69,7 +70,8 @@ fn fold(character: char) -> impl Iterator<Item = char> {
 
 /// The matches [`replace_matches`] would replace, by block in the
 /// order the blocks first appear and by offset within a block. A match
-/// is left out when its block is gone or holds no text, when it lies
+/// is left out when its block is gone or holds no text the editor
+/// edits (a block of an unknown type), when it lies
 /// outside the text or off a grapheme boundary, when it is empty, or
 /// when it overlaps the one kept before it.
 pub fn replaceable_matches(
@@ -89,7 +91,7 @@ pub fn replaceable_matches(
     }
     let mut out = Vec::new();
     for (id, mut ranges) in by_block {
-        let Some(block) = doc.get(id).filter(|block| block.content.has_text()) else { continue };
+        let Some(block) = doc.get(id).filter(|_| doc.edits_text(id)) else { continue };
         let text = block.content.text();
         ranges.sort_by_key(|range| (range.start, range.end));
         let mut kept: Vec<Range<usize>> = Vec::new();

@@ -59,8 +59,8 @@ pub enum Command {
     /// `with`, as an app filling in text would; an empty range inserts.
     /// The selection stays on the text it was on: text put in before
     /// the caret, or right at it, moves it on. Nothing happens when the
-    /// block holds no text, or an end of the range is past the text or
-    /// inside a character.
+    /// block holds no text (or is of a type the editor does not know),
+    /// or an end of the range is past the text or inside a character.
     ReplaceText {
         block: BlockId,
         range: Range<usize>,
@@ -79,7 +79,7 @@ pub(crate) fn replace_text(
     range: Range<usize>,
     with: &str,
 ) -> Option<Transaction> {
-    let text = doc.get(block).filter(|block| block.content.has_text())?.content.text();
+    let text = doc.get(block).filter(|b| doc.registry().edits_text(b))?.content.text();
     let fits = range.start <= range.end
         && is_grapheme_boundary(text, range.start)
         && is_grapheme_boundary(text, range.end);

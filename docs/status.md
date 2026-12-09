@@ -2,13 +2,15 @@
 
 Newest first.
 
-## 2026-12-09: extension API, step 2a: checked writes
 
-- `Document::apply`, and so `Store::apply`, refuses an `Op::SetProp` that sets a declared property of a registered type to a value that does not fit (`ModelError::Unfit`); the transaction is refused whole and nothing is written. An undeclared key is not checked, so properties of a later app version survive. Of the keys that start with `$`, an edit may only set `$version` (`editor_model::VERSION_KEY`) to the type's registered version, 1 for a type nobody registered.
-- Blocks inserted here, as a paste does, are not checked, and neither is what comes from elsewhere: `Document::import` and a store's reading back from its replica keep a value that does not fit, which reads as the default (`BlockRef::prop`).
-- `convert_block`, and a paste into an empty paragraph, now set the block's type before its properties, so the properties are checked against the type they belong to.
-- Migration on read and the upgrade on the first edit, the other half of step 2, wait on how a spec's `migrate` reaches the model, which holds only schemas.
-- Tests: `editor-model/tests/checked_writes.rs`, `editor-store/tests/checked_writes.rs` (two replicas on app versions with different rules).
+
+## 2026-12-09: extension API, step 3: the unknown block
+
+- A block whose type the document's registry does not know is kept whole, as before (ID, type, properties, tunes, text with its marks and atoms, children; normalization leaves it alone and it takes any child), and is now drawn as the *unknown block*: one row that names its type in muted text, with the first line of its text when it has any (`editor-gpui/src/unknown.rs`). Its children are drawn under it as usual and stay editable. Until now it was drawn, and edited, as text.
+- It behaves as a block without text: the caret steps over it, a press on its row selects it as a block, a text selection that crosses it takes it whole (copy carries it with its text). It moves, drags, copies, pastes, duplicates and deletes as a block; Delete at the end of the block before it removes it and keeps what is nested in it. It is not typed into, turned into another type (its block menu has no turn-into rows), or matched by find and replace.
+- `Registry::edits_text`, `Document::edits_text` and `Document::editable` (the content as the editor works with it: no text for an unknown type) are the one check. The commands read a block's content through it, so every text command (typing, deleting, splitting, marks, links, colors, paste, input rules, the insert menu, select-all, find and replace, `Command::ReplaceText`) refuses inside an unknown block; `convert_block` leaves it as it is. `Registry::content` is unchanged: an unknown type is still stored as rich text, so nothing of its text is reshaped or dropped.
+- Normalization now counts an unknown block like a divider at the end of a document: a paragraph follows it, so there is a place to type after it (`editor-commands/tests/normalize.rs` updated).
+- Tests: `editor-blocks/tests/unknown_block.rs` (commands refuse, find, convert, copy, duplicate, paste, round trips, normalization), `editor-gpui/tests/unknown_block.rs` (row, press, typing, caret, find, copy and paste), and the end-to-end scenario `an_unknown_block_is_a_block_without_text` (94 in all); `unknown_types_are_kept` now expects the row and the block selection.
 
 ## 2026-12-09: extension API, step 4 (second half): extensions in the embed crate
 

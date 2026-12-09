@@ -6,7 +6,7 @@
 //! default otherwise, so a value from another app version or a damaged
 //! document never fails a read.
 
-use crate::{Block, BlockId, BlockSchema, Document, PropValue, Props};
+use crate::{Block, BlockId, BlockSchema, Content, Document, PropValue, Props};
 
 /// A block together with its type's schema, for reading.
 #[derive(Clone, Copy, Debug)]
@@ -48,5 +48,22 @@ impl Document {
     pub fn block_ref(&self, id: BlockId) -> Option<BlockRef<'_>> {
         let block = self.get(id)?;
         Some(BlockRef::new(block, self.registry().get(&block.kind)))
+    }
+}
+
+impl Document {
+    /// Whether the editor edits the text of block `id`: it exists, its
+    /// type is registered and it holds text (`Registry::edits_text`).
+    pub fn edits_text(&self, id: BlockId) -> bool {
+        self.get(id).is_some_and(|block| self.registry().edits_text(block))
+    }
+
+    /// The content of block `id` as the editor works with it: the
+    /// block's own, or no text for a block of a type nobody registered,
+    /// whose stored text is kept but never edited.
+    pub fn editable(&self, id: BlockId) -> Option<&Content> {
+        static NO_TEXT: Content = Content::None;
+        let block = self.get(id)?;
+        Some(if self.registry().is_known(&block.kind) { &block.content } else { &NO_TEXT })
     }
 }

@@ -202,6 +202,12 @@ impl EditorView {
         self.frame.borrow().rows.get(&id).map(|(bounds, _)| *bounds)
     }
 
+    /// Where a block's row was drawn in the last frame, and where in it
+    /// what the row shows starts, past its handle and indent.
+    pub fn row_start(&self, id: BlockId) -> Option<(Bounds<Pixels>, Pixels)> {
+        self.frame.borrow().rows.get(&id).copied()
+    }
+
     /// The line where dragged blocks would go. It is worked out once
     /// the rows are laid out, so it is drawn over them, deferred.
     pub(crate) fn render_drop_line(&self, cx: &App) -> Option<AnyElement> {

@@ -45,6 +45,7 @@ mod sync;
 mod toggle;
 mod toolbar;
 mod units;
+mod unknown;
 mod view;
 
 pub use actions::*;
@@ -66,6 +67,7 @@ pub use preset::{COMPACT_KINDS, Preset};
 pub use projection::ProjectionCounts;
 pub use state::{EditorEvent, EditorState};
 pub use toolbar::{FORMAT_BUTTONS, FormatButton};
+pub use unknown::unknown_first_line;
 pub use view::EditorView;
 
 /// Registers the editor's key bindings. Call once at start-up.

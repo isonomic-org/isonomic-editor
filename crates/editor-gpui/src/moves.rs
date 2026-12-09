@@ -20,8 +20,7 @@ impl EditorState {
         let mut at = id;
         loop {
             at = if forward { doc.next_in_order(at)? } else { doc.prev_in_order(at)? };
-            if doc.get(at).is_some_and(|block| block.content.has_text()) && !self.is_hidden(doc, at)
-            {
+            if doc.edits_text(at) && !self.is_hidden(doc, at) {
                 return Some(at);
             }
         }
@@ -105,7 +104,7 @@ impl EditorState {
     pub fn move_to_document_edge(&mut self, end: bool, extend: bool, cx: &mut Context<Self>) {
         let doc = self.snapshot();
         let order = self.visible_order(&doc);
-        let has_text = |id: &&BlockId| doc.get(**id).is_some_and(|block| block.content.has_text());
+        let has_text = |id: &&BlockId| doc.edits_text(**id);
         let edge =
             if end { order.iter().rev().find(has_text) } else { order.iter().find(has_text) };
         let Some(id) = edge.copied() else { return };

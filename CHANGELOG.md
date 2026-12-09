@@ -4,6 +4,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Changed
+
+- A block whose type the document's registry does not know is drawn as one row that names its type, with the first line of its text, instead of as editable text. It is selected, moved, copied, pasted, duplicated and deleted as a block; it is no longer typed into, turned into another type or matched by find and replace, and its data (properties, tunes, text, marks, atoms, children) is kept as it came. Its children stay editable. Apps on 1.0 that showed such blocks as text now see them as non-editable rows; `Command::ReplaceText` into one does nothing. A paragraph follows one that ends a document. New in `editor-model`: `Registry::edits_text`, `Document::edits_text`, `Document::editable`.
+
 ### Added
 
 - While blocks dragged by their handle are held past the top or the bottom of the editor, the rows scroll, faster the further out the pointer is, and the line that shows where they would go follows the row at the edge.

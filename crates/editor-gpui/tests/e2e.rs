@@ -37,6 +37,7 @@ scenarios! {
     child_policies_refuse_and_accept,
     an_atom_is_one_character,
     unknown_types_are_kept,
+    an_unknown_block_is_a_block_without_text,
     props_have_defaults,
     each_block_has_its_revision,
     a_paste_is_one_transaction,
