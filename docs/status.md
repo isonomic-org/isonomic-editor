@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: hosts that link the component library by path
+
+- `editor-store` pins the parts of the replication crate (`loro-common`, `loro-delta`, `loro-internal`, `loro-kv-store`) at the versions the editor is tested with. The crate names them with open ranges, and a host resolving afresh got newer parts that do not build with it; such a host now resolves a working set with no lock pins of its own.
+- `docs/integration.md` setup gains a step for an app that takes the component library from a local copy: the patch that makes the editor use the same copy, and the oldest commit of it the editor builds with.
+
 ## 2026-12-08: the format toolbar leaves the search bar clear
 
 - While the search is open and the selection is its current match, the format toolbar does not show, so it no longer opens over the search field and the match count while typing a query or stepping through matches (UI-02, #95). Escape closes the search with the match still selected, and the toolbar then shows for it; text selected some other way while the search is open still gets the toolbar. New: `EditorState::selection_is_found`. The scenario `the_toolbar_leaves_the_search_field_clear` is no longer ignored, and now also steps to the next match and closes the search.
