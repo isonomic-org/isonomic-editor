@@ -28,6 +28,7 @@ mod position;
 mod schema;
 mod table;
 mod table_edit;
+mod tunes;
 mod value;
 
 pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
@@ -53,4 +54,5 @@ pub use schema::{
 pub use table::{
     Align, COLUMN_WIDTHS, CellKey, Column, ColumnSetting, Table, TableDraft, width_fits,
 };
+pub use tunes::{MOST_TUNES, TuneChoice, TuneDef, TunePolicy};
 pub use value::{PropValue, Props, props_size};

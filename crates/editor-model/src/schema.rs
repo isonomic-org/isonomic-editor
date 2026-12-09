@@ -131,6 +131,9 @@ pub enum RegisterError {
     /// has an empty or overlong prefix, takes a prefix a standard rule
     /// or another rule has, or is one of more than 16.
     Rule(String),
+    /// A tune misnamed, registered twice, with a default or a choice
+    /// that does not fit it, or one more than [`crate::MOST_TUNES`].
+    Tune(String),
 }
 
 impl std::fmt::Display for RegisterError {
@@ -149,6 +152,7 @@ impl std::fmt::Display for RegisterError {
             }
             Self::Menu(kind) => write!(f, "{kind}: a menu entry inserts another type"),
             Self::Rule(kind) => write!(f, "{kind}: an input rule is refused"),
+            Self::Tune(name) => write!(f, "the tune {name:?} is refused"),
         }
     }
 }
@@ -199,12 +203,22 @@ pub struct BlockSchema {
     /// What Enter does inside its text: [`Enter::default_for`] unless
     /// set with [`BlockSchema::enter`].
     pub enter: Enter,
+    /// Which registered tunes it takes; all unless set with
+    /// [`BlockSchema::tunes`].
+    pub tunes: crate::TunePolicy,
 }
 
 impl BlockSchema {
     pub fn new(kind: &str, content: ContentKind, children: ChildPolicy) -> Self {
         let enter = Enter::default_for(kind, content);
-        Self { kind: BlockKind::new(kind), content, children, props: Vec::new(), version: 1, enter }
+        let (props, tunes) = (Vec::new(), crate::TunePolicy::All);
+        Self { kind: BlockKind::new(kind), content, children, props, version: 1, enter, tunes }
+    }
+
+    /// Declares which registered tunes the type takes.
+    pub fn tunes(mut self, tunes: crate::TunePolicy) -> Self {
+        self.tunes = tunes;
+        self
     }
 
     /// Declares what Enter does inside the type's text.
@@ -227,6 +241,7 @@ impl BlockSchema {
 pub struct Registry {
     blocks: HashMap<BlockKind, BlockSchema>,
     pub(crate) migrations: HashMap<BlockKind, crate::Migrate>,
+    pub(crate) tunes: Vec<crate::TuneDef>,
     pub(crate) duplicates: HashMap<BlockKind, crate::Duplicate>,
 }
 
