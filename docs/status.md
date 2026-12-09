@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: tests for the canonical JSON reader on hostile input
+
+- `crates/editor-formats/tests/json.rs` and `crates/editor-formats/tests/json_inline.rs` cover the canonical JSON reader on malformed, repeated and over-limit input: what is not a document is refused, repeated keys take the last value, repeated IDs and blocks past a limit are left out with what is under them, malformed marks and atoms degrade, and what is read always writes and reads back the same.
+- A known defect is two tests marked ignored: a deeply nested property, or a document under a raised depth limit, is written but not read back (#45).
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.
