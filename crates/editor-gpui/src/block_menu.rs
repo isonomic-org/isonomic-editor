@@ -10,6 +10,7 @@ use editor_blocks::{BACKGROUND_TUNE, BACKGROUNDS, MenuEntry, search_menu, standa
 use editor_commands as cmd;
 use editor_model::{BlockId, BlockKind, ContentKind, PropValue, Registry, Selection};
 use ui::base::PressableExt as _;
+use ui::component::scroll::ScrollableElement as _;
 use ui::component::{
     ActiveTheme as _, Icon, IconName, PressTintExt as _, Sizable as _, ThemeStyled as _,
 };
@@ -26,6 +27,8 @@ use crate::view::EditorView;
 
 /// The narrowest the menu is drawn, in rems.
 const MENU_REMS: f32 = 14.;
+/// How much of the window's height the menu leaves free, in rems.
+const MENU_MARGIN_REMS: f32 = 2.;
 /// The width of the space left of every row where its handle shows.
 pub(crate) const GUTTER_REMS: f32 = 1.5;
 /// The group every row belongs to, so its handle shows on hover.
@@ -349,11 +352,16 @@ impl EditorView {
     }
 
     /// The open block menu, floating where its handle was pressed.
-    pub(crate) fn render_block_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn render_block_menu(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         self.block_menu_drawn.set(None);
         let drawn = self.block_menu_drawn.clone();
         let state = self.state.read(cx);
         let menu = state.block_menu()?.clone();
+        let most = window.viewport_size().height - window.rem_size() * MENU_MARGIN_REMS;
         let rows = state.block_menu_rows();
         let turns = rows.iter().filter(|(_, a)| matches!(a, BlockAction::TurnInto(_))).count();
         let (muted, active) = (cx.theme().muted_foreground, cx.theme().list_active);
@@ -382,6 +390,9 @@ impl EditorView {
             .occlude()
             .popover_style(cx)
             .min_w(rems(MENU_REMS))
+            // Never taller than the window: past that its rows scroll.
+            .max_h(most)
+            .overflow_y_scrollbar()
             .py_1()
             .flex()
             .flex_col();
@@ -412,9 +423,17 @@ impl EditorView {
             }))
             .child(
                 // Notes where the menu ended up, for tests and for hosts.
-                canvas(move |bounds, _, _| drawn.set(Some(bounds)), |_, _, _, _| {})
-                    .absolute()
-                    .size_full(),
+                // Its rows may run past what shows, which is held to
+                // `most`.
+                canvas(
+                    move |mut bounds, _, _| {
+                        bounds.size.height = bounds.size.height.min(most);
+                        drawn.set(Some(bounds))
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
             );
         let floating = anchored().position(menu.at).snap_to_window().child(list);
         Some(deferred(floating).into_any_element())
