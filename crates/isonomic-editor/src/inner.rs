@@ -31,11 +31,14 @@ impl Inner {
         state: Entity<EditorState>,
         mode: Mode,
         read_only: bool,
-        (specs, views, commands, keys): (
-            editor_blocks::Specs,
-            editor_gpui::extend::BlockViews,
-            editor_commands::Commands,
-            editor_gpui::extend::AppKeys,
+        ((specs, views, commands, keys), host): (
+            (
+                editor_blocks::Specs,
+                editor_gpui::extend::BlockViews,
+                editor_commands::Commands,
+                editor_gpui::extend::AppKeys,
+            ),
+            Option<editor_gpui::host::Hosted>,
         ),
         cx: &mut Context<Self>,
     ) -> Self {
@@ -45,6 +48,7 @@ impl Inner {
             let mut view = EditorView::new(state.clone(), cx);
             view.set_views(views, cx);
             view.set_keys(keys);
+            view.set_host(host);
             view
         });
         let events = Self::forward(&state, cx);

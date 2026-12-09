@@ -192,7 +192,7 @@ pub fn targets(doc: &Document, selection: &Selection) -> Vec<BlockId> {
         Selection::Text { .. } => {
             block_ranges(doc, selection).into_iter().map(|(id, _)| id).collect()
         }
-        Selection::Cells { .. } => Vec::new(),
+        _ => Vec::new(),
     };
     let chosen: HashSet<BlockId> = all.iter().copied().collect();
     let under_chosen = |id: BlockId| {

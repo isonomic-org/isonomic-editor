@@ -68,7 +68,7 @@ Each fault is recorded once per type and kind of fault. `Editor::faults(cx)` lis
 - It is never written back on load, so opening an old document on two machines makes no edits.
 - The first local edit to such a block writes it: the transaction that sets a property also sets every key migration changed, and `$version`. Two replicas on the same app version that upgrade the same block write the same values and converge. `migrate` must accept properties that already hold keys of a later version, written by a concurrent upgrade from a newer app, and leave those keys as they are. The upgrade writes only the keys whose migrated value differs from the stored one; keys migration drops are left in place, not cleared. "First local edit" means the first local transaction that sets a property or tune of the block; moves and text edits do not upgrade it. A `$version` that is not a whole number of at least 1 reads as 1. A user's write to a key that migration also writes can be lost to a concurrent upgrade, as any two writes to one key are (last writer wins).
 
-**A block newer than the app** (`$version` higher than registered) is drawn as an unknown block that says a newer version is needed; its children stay editable, as under an unknown type. It moves, copies, deletes and round-trips; nothing in it is edited or migrated. A local transaction may set `$version` only to the registered version.
+**A block newer than the app** (`$version` higher than registered) is drawn as an unknown block that says a newer version is needed; its children stay editable, as under an unknown type. It moves, copies, deletes and round-trips; nothing in it is edited or migrated. Setting a mark or a tune over a selection that holds it skips it and changes the rest; turning such a selection into another type is refused whole. A local transaction may set `$version` only to the registered version.
 
 **A type the app stopped registering** is an unknown type (B23). Bringing it back loses nothing.
 
@@ -121,7 +121,9 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 
 **Export.** `to_html` and `to_markdown` take an optional function from a reference to an address. Without one, or where it gives none, an image is written as its name and a file as its name: a reference is never written into an export as if it were an address.
 
-**Links.** A click that opens a link (B11) first passes the scheme allow-list (`https`, `http`, `mailto`), then goes to `open_link`. A link to a block of this document is followed by the editor itself; one to a block that is not here goes to the host. `preview_link` feeds the bookmark block: the editor asks once when the block is made, and settles `LinkPreview { title, description, site, image }` into its properties, so other replicas and later opens need no host. The image is a reference like any other.
+**Links.** A click that opens a link (B11) first passes the scheme allow-list (`https`, `http`, `mailto`), then goes to `open_link`. A link to a block of this document is followed by the editor itself; one to a block that is not here goes to the host when its address passes the list. The host gets the address as the list gives it (a bare domain with `https://` before it). When it declines, nothing opens.
+
+Built with step 10 of B31: the trait with every method's default and the data types, `ExtensionsBuilder::host`, and `open_link`. A host call is guarded as the view's are; a panic counts as a denial but is not yet listed by `Editor::faults`. The other methods are not called until steps 11 and 12. `preview_link` feeds the bookmark block: the editor asks once when the block is made, and settles `LinkPreview { title, description, site, image }` into its properties, so other replicas and later opens need no host. The image is a reference like any other.
 
 **Mentions.** Typing `@` opens the mention menu when the host answers at all.
 

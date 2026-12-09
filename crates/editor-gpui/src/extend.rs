@@ -297,6 +297,38 @@ impl BlockHandle {
         })
     }
 
+    /// As [`BlockHandle::edit`], but one undo step with the edits
+    /// before it through any handle of this block with the same `key`,
+    /// when no other local change came between: for a slider being
+    /// dragged, or a field written through on each keystroke.
+    pub fn edit_grouped(
+        &self,
+        cx: &mut App,
+        key: &str,
+        make: impl FnOnce(&mut CommandCx<'_>) -> Option<Edit>,
+    ) -> bool {
+        let Some(state) = self.state.upgrade() else { return false };
+        let id = self.id;
+        state.update(cx, |state, cx| {
+            state.snapshot().contains(id) && state.apply_grouped(id, key, make, cx)
+        })
+    }
+
+    /// As [`BlockHandle::edit`], but no undo step of its own (B26): for
+    /// what the person did not do by hand, such as an upload that
+    /// finished. Undo passes over it; undoing the step that made the
+    /// block removes the block with what was settled into it. It edits
+    /// only this block and what is under it, and clears redo.
+    pub fn settle(
+        &self,
+        cx: &mut App,
+        make: impl FnOnce(&mut CommandCx<'_>) -> Option<Edit>,
+    ) -> bool {
+        let Some(state) = self.state.upgrade() else { return false };
+        let id = self.id;
+        state.update(cx, |state, cx| state.settle_edit(id, make, cx))
+    }
+
     /// Runs the app's command `name` with `args` on this block, as its
     /// menu row would. `false` as for [`EditorState::run_command`].
     pub fn run(&self, cx: &mut App, name: &str, args: impl Into<PropValue>) -> bool {

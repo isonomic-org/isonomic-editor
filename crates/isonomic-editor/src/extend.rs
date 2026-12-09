@@ -89,6 +89,7 @@ pub use editor_gpui::extend::{
     KeyError, MOST_KEYS, MOST_MENU_ITEMS, MOST_PREFIX_BYTES, MOST_RULES, ManualClock, MenuItem,
     RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND, SystemClock,
 };
+use editor_gpui::host::{Host, Hosted};
 pub use editor_model::{
     BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, Enter, PropDef, PropRule, PropType,
     PropValue, Props, RegisterError,
@@ -102,6 +103,7 @@ pub use editor_model::{
 pub struct Extensions {
     pub(crate) specs: Specs,
     pub(crate) views: BlockViews,
+    pub(crate) host: Option<Hosted>,
     pub(crate) commands: Commands,
     pub(crate) keys: AppKeys,
 }
@@ -125,6 +127,7 @@ pub struct ExtensionsBuilder {
     keys: Vec<KeySpec>,
     clock: Option<Rc<dyn Clock>>,
     keep_slow: bool,
+    host: Option<Hosted>,
 }
 
 impl Extensions {
@@ -158,9 +161,10 @@ impl ExtensionsBuilder {
     }
 
     /// Binds `keystroke` (as `"ctrl-shift-p"`) to command `command` with
-    /// `args`, in the whole editor. It needs Control, Alt, the platform
-    /// key or Function; a keystroke the editor binds itself never
-    /// reaches it.
+    /// `args`, in the whole editor. It needs Control, the platform key
+    /// or Function; Alt without the platform key or Function types
+    /// characters on many layouts and is refused. A keystroke the editor
+    /// binds itself never reaches it.
     pub fn key(self, keystroke: &'static str, command: &str, args: impl Into<PropValue>) -> Self {
         self.bound(keystroke, None, command, args.into())
     }
@@ -203,6 +207,16 @@ impl ExtensionsBuilder {
         self
     }
 
+    /// What the editors given this set ask the app for when they need
+    /// the outside (B29). Without a host they open web and mail links
+    /// through the platform and nothing else; with one, every such
+    /// link goes to [`Host::open_link`]. A second host replaces the
+    /// first.
+    pub fn host(mut self, host: impl Host) -> Self {
+        self.host = Some(Hosted::new(host));
+        self
+    }
+
     /// The set, or the first fault in it: a type not named
     /// `namespace.name`, one registered twice, a schema the registry
     /// refuses, a menu entry that inserts another type, or a command
@@ -213,7 +227,7 @@ impl ExtensionsBuilder {
         let keys = AppKeys::new(self.keys).map_err(ExtendError::Key)?;
         let clock = self.clock.unwrap_or_else(|| Rc::new(SystemClock::default()));
         let views = BlockViews::new(self.views, clock, self.keep_slow);
-        Ok(Extensions { specs, views, commands, keys })
+        Ok(Extensions { specs, views, commands, keys, host: self.host })
     }
 }
 

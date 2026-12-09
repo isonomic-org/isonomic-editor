@@ -71,7 +71,7 @@ fn block_value(doc: &Document, block: &Block) -> Value {
     let content = match &block.content {
         Content::Inline(inline) => inline_json(inline),
         Content::Plain(text) => json!({ "text": text }),
-        Content::None => Value::Null,
+        _ => Value::Null,
     };
     let children: Vec<Value> = block
         .children

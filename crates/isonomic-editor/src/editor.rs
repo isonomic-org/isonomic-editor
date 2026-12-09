@@ -83,6 +83,15 @@ impl Options {
         editor_gpui::extend::BlockViews::default()
     }
 
+    /// The host of an editor made with these options, if it has one.
+    pub(crate) fn host(&self) -> Option<editor_gpui::host::Hosted> {
+        #[cfg(feature = "extend-preview")]
+        if let Some(extensions) = &self.extensions {
+            return extensions.host.clone();
+        }
+        None
+    }
+
     /// The keys of an app an editor made with these options reads.
     pub(crate) fn keys(&self) -> editor_gpui::extend::AppKeys {
         #[cfg(feature = "extend-preview")]
@@ -166,6 +175,7 @@ impl Editor {
     ) -> Self {
         let state = state(cx);
         let given = (options.specs(), options.views(), options.commands(), options.keys());
+        let given = (given, options.host());
         let (mode, read_only) = (options.mode, options.read_only);
         let inner = cx.new(|cx| Inner::new(state, mode, read_only, given, cx));
         Self { inner }
