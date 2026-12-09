@@ -15,12 +15,20 @@ const UNKNOWN: &str = "test.unknown";
 fn registry() -> Arc<Registry> {
     let mut registry = Registry::new();
     let only = |kind: &str| ChildPolicy::Only(vec![BlockKind::new(kind)]);
-    registry.register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any));
-    registry.register(BlockSchema::new(kinds::HEADING, ContentKind::Inline, ChildPolicy::None));
-    registry.register(BlockSchema::new(kinds::CODE, ContentKind::Plain, ChildPolicy::None));
-    registry.register(BlockSchema::new(kinds::DIVIDER, ContentKind::None, ChildPolicy::None));
-    registry.register(BlockSchema::new(LIST, ContentKind::None, only(ITEM)));
-    registry.register(BlockSchema::new(ITEM, ContentKind::Inline, only(LIST)));
+    registry
+        .register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any))
+        .unwrap();
+    registry
+        .register(BlockSchema::new(kinds::HEADING, ContentKind::Inline, ChildPolicy::None))
+        .unwrap();
+    registry
+        .register(BlockSchema::new(kinds::CODE, ContentKind::Plain, ChildPolicy::None))
+        .unwrap();
+    registry
+        .register(BlockSchema::new(kinds::DIVIDER, ContentKind::None, ChildPolicy::None))
+        .unwrap();
+    registry.register(BlockSchema::new(LIST, ContentKind::None, only(ITEM))).unwrap();
+    registry.register(BlockSchema::new(ITEM, ContentKind::Inline, only(LIST))).unwrap();
     Arc::new(registry)
 }
 

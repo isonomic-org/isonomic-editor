@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use crate::{BlockKind, PropValue, kinds};
+use crate::{BlockKind, PropValue, kinds, names};
 
 /// What kind of text a block carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,19 +35,113 @@ pub enum PropType {
     Any,
 }
 
-/// One declared property: its name, type and default.
+/// What a declared property's value must also satisfy, past its type.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PropRule {
+    /// An `Int` or `Float` from `min` to `max`, both included.
+    Range { min: f64, max: f64 },
+    /// `Text` of at most this many bytes.
+    MaxBytes(usize),
+    /// `Text` that is one of these.
+    OneOf(Vec<String>),
+    /// A `List` of at most `max` items, each of type `ty`.
+    Items { ty: PropType, max: usize },
+}
+
+/// One declared property: its name, type, default and rule.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropDef {
     pub name: String,
     pub ty: PropType,
     pub default: PropValue,
+    pub rule: Option<PropRule>,
 }
 
 impl PropDef {
     pub fn new(name: &str, ty: PropType, default: PropValue) -> Self {
-        Self { name: name.to_owned(), ty, default }
+        Self { name: name.to_owned(), ty, default, rule: None }
+    }
+
+    pub fn rule(mut self, rule: PropRule) -> Self {
+        self.rule = Some(rule);
+        self
+    }
+
+    /// Whether `value` has the declared type and passes the rule.
+    pub fn fits(&self, value: &PropValue) -> bool {
+        has_type(self.ty, value)
+            && match (&self.rule, value) {
+                (None, _) => true,
+                (Some(PropRule::Range { min, max }), PropValue::Int(n)) => {
+                    (*min..=*max).contains(&(*n as f64))
+                }
+                (Some(PropRule::Range { min, max }), PropValue::Float(n)) => {
+                    (*min..=*max).contains(n)
+                }
+                (Some(PropRule::MaxBytes(most)), PropValue::Text(text)) => text.len() <= *most,
+                (Some(PropRule::OneOf(choices)), PropValue::Text(text)) => choices.contains(text),
+                (Some(PropRule::Items { ty, max }), PropValue::List(items)) => {
+                    items.len() <= *max && items.iter().all(|item| has_type(*ty, item))
+                }
+                // A rule for another type than the value's never passes.
+                (Some(_), _) => false,
+            }
     }
 }
+
+/// Whether `value` is of type `ty`.
+pub fn has_type(ty: PropType, value: &PropValue) -> bool {
+    matches!(
+        (ty, value),
+        (PropType::Any, _)
+            | (PropType::Bool, PropValue::Bool(_))
+            | (PropType::Int, PropValue::Int(_))
+            | (PropType::Float, PropValue::Float(_))
+            | (PropType::Text, PropValue::Text(_))
+            | (PropType::List, PropValue::List(_))
+            | (PropType::Map, PropValue::Map(_))
+    )
+}
+
+/// Why a block type was not registered.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RegisterError {
+    /// The type's name is neither a standard nor an app's name.
+    Name(String),
+    /// A type of that name is registered already.
+    Twice(String),
+    /// A property's name is not one segment, or starts with `$`.
+    PropName { kind: String, prop: String },
+    /// A property is declared twice.
+    PropTwice { kind: String, prop: String },
+    /// A property's default does not fit its own definition.
+    Default { kind: String, prop: String },
+    /// The schema's version is 0; versions start at 1.
+    Version(String),
+    /// More properties than [`MOST_DECLARED_PROPS`].
+    TooManyProps(String),
+}
+
+impl std::fmt::Display for RegisterError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Name(kind) => write!(f, "{kind:?} is not a block type name"),
+            Self::Twice(kind) => write!(f, "{kind:?} is registered twice"),
+            Self::PropName { kind, prop } => write!(f, "{kind}: {prop:?} is not a property name"),
+            Self::PropTwice { kind, prop } => write!(f, "{kind}: {prop:?} is declared twice"),
+            Self::Default { kind, prop } => {
+                write!(f, "{kind}: the default of {prop:?} does not fit")
+            }
+            Self::Version(kind) => write!(f, "{kind}: versions start at 1"),
+            Self::TooManyProps(kind) => write!(f, "{kind}: more than 64 properties"),
+        }
+    }
+}
+
+impl std::error::Error for RegisterError {}
+
+/// The most properties a type declares (B27).
+pub const MOST_DECLARED_PROPS: usize = 64;
 
 /// A block type, as data.
 #[derive(Clone, Debug, PartialEq)]
@@ -82,8 +176,39 @@ impl Registry {
         Self::default()
     }
 
-    pub fn register(&mut self, schema: BlockSchema) {
+    /// Registers a block type, after checking it: its name is a
+    /// standard or an app's name (`crate::names`), not registered yet;
+    /// its version is at least 1; it declares at most
+    /// [`MOST_DECLARED_PROPS`] properties, each named by one segment,
+    /// once, with a default that fits. A type refused changes nothing.
+    pub fn register(&mut self, schema: BlockSchema) -> Result<(), RegisterError> {
+        let kind = schema.kind.as_str().to_owned();
+        if !names::is_standard_name(&kind) && !names::is_app_name(&kind) {
+            return Err(RegisterError::Name(kind));
+        }
+        if self.blocks.contains_key(&schema.kind) {
+            return Err(RegisterError::Twice(kind));
+        }
+        if schema.version == 0 {
+            return Err(RegisterError::Version(kind));
+        }
+        if schema.props.len() > MOST_DECLARED_PROPS {
+            return Err(RegisterError::TooManyProps(kind));
+        }
+        for (at, def) in schema.props.iter().enumerate() {
+            let prop = def.name.clone();
+            if !names::is_segment(&def.name) {
+                return Err(RegisterError::PropName { kind, prop });
+            }
+            if schema.props[..at].iter().any(|earlier| earlier.name == def.name) {
+                return Err(RegisterError::PropTwice { kind, prop });
+            }
+            if !def.fits(&def.default) {
+                return Err(RegisterError::Default { kind, prop });
+            }
+        }
         self.blocks.insert(schema.kind.clone(), schema);
+        Ok(())
     }
 
     pub fn get(&self, kind: &BlockKind) -> Option<&BlockSchema> {

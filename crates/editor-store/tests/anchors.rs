@@ -11,7 +11,9 @@ use editor_store::Store;
 
 fn registry() -> Arc<Registry> {
     let mut registry = Registry::new();
-    registry.register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any));
+    registry
+        .register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any))
+        .unwrap();
     Arc::new(registry)
 }
 

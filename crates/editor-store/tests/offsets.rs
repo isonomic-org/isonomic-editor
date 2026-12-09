@@ -15,8 +15,12 @@ const MIXED: &str = "e\u{301}👩‍👩‍👧漢字🇯🇵a👍🏽한글";
 
 fn registry() -> Arc<Registry> {
     let mut registry = Registry::new();
-    registry.register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any));
-    registry.register(BlockSchema::new(kinds::CODE, ContentKind::Plain, ChildPolicy::None));
+    registry
+        .register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any))
+        .unwrap();
+    registry
+        .register(BlockSchema::new(kinds::CODE, ContentKind::Plain, ChildPolicy::None))
+        .unwrap();
     Arc::new(registry)
 }
 

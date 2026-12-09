@@ -15,7 +15,9 @@ use super::Store;
 
 fn store(max: usize) -> Store {
     let mut registry = Registry::new();
-    registry.register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any));
+    registry
+        .register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any))
+        .unwrap();
     let mut store = Store::new(Arc::new(registry), 1);
     store.max_commits = max;
     store.undo.set_max_undo_steps(max);

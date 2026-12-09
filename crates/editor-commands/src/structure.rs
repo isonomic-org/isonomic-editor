@@ -3,7 +3,7 @@
 
 use editor_model::{
     BlockDraft, BlockId, BlockKind, Content, ContentKind, Document, IdSource, InlineText, Intent,
-    Op, PropType, PropValue, Props, Selection, Transaction, kinds,
+    Op, PropValue, Props, Selection, Transaction, kinds,
 };
 
 use crate::build::{
@@ -248,16 +248,7 @@ pub fn set_prop(doc: &Document, id: BlockId, key: &str, value: PropValue) -> Opt
     let block = doc.get(id)?;
     let schema = doc.registry().get(&block.kind)?;
     let def = schema.props.iter().find(|def| def.name == key)?;
-    let fits = matches!(
-        (def.ty, &value),
-        (PropType::Any, _)
-            | (PropType::Bool, PropValue::Bool(_))
-            | (PropType::Int, PropValue::Int(_))
-            | (PropType::Float, PropValue::Float(_))
-            | (PropType::Text, PropValue::Text(_))
-            | (PropType::List, PropValue::List(_))
-            | (PropType::Map, PropValue::Map(_))
-    );
+    let fits = def.fits(&value);
     let current = block.props.get(key).unwrap_or(&def.default);
     if !fits || *current == value {
         return None;

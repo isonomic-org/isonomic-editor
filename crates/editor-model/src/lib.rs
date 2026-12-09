@@ -9,6 +9,7 @@
 //! a [`ModelError`].
 
 mod block;
+mod block_ref;
 mod bounds;
 mod doc;
 mod error;
@@ -16,6 +17,7 @@ mod ids;
 mod inline;
 mod limits;
 mod marks;
+pub mod names;
 mod nesting;
 mod nodes;
 mod ops;
@@ -24,6 +26,7 @@ mod schema;
 mod value;
 
 pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
+pub use block_ref::BlockRef;
 pub use doc::Document;
 pub use error::ModelError;
 pub use ids::{BlockId, ColumnId, IdSource, RowId, SeqIds};
@@ -35,5 +38,8 @@ pub use limits::Limits;
 pub use marks::{DEFAULT_HIGHLIGHT, Mark, MarkKind, Marks};
 pub use ops::{Changes, Intent, Normalizer, Op, Transaction};
 pub use position::{Affinity, Position, Selection};
-pub use schema::{BlockSchema, ChildPolicy, ContentKind, PropDef, PropType, Registry};
+pub use schema::{
+    BlockSchema, ChildPolicy, ContentKind, MOST_DECLARED_PROPS, PropDef, PropRule, PropType,
+    RegisterError, Registry, has_type,
+};
 pub use value::{PropValue, Props, props_size};

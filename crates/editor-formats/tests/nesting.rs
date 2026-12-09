@@ -121,7 +121,7 @@ fn a_block_carried_in_markdown_loses_only_the_value_too_deep() {
 fn with_note() -> std::sync::Arc<editor_model::Registry> {
     use editor_model::{BlockSchema, ChildPolicy, ContentKind};
     let mut registry = (*registry()).clone();
-    registry.register(BlockSchema::new("note", ContentKind::Inline, ChildPolicy::Any));
+    registry.register(BlockSchema::new("note", ContentKind::Inline, ChildPolicy::Any)).unwrap();
     std::sync::Arc::new(registry)
 }
 

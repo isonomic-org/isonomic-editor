@@ -15,9 +15,15 @@ use editor_model::{
 
 pub fn registry() -> Arc<Registry> {
     let mut registry = Registry::new();
-    registry.register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any));
-    registry.register(BlockSchema::new(kinds::CODE, ContentKind::Plain, ChildPolicy::None));
-    registry.register(BlockSchema::new(kinds::DIVIDER, ContentKind::None, ChildPolicy::None));
+    registry
+        .register(BlockSchema::new(kinds::PARAGRAPH, ContentKind::Inline, ChildPolicy::Any))
+        .unwrap();
+    registry
+        .register(BlockSchema::new(kinds::CODE, ContentKind::Plain, ChildPolicy::None))
+        .unwrap();
+    registry
+        .register(BlockSchema::new(kinds::DIVIDER, ContentKind::None, ChildPolicy::None))
+        .unwrap();
     Arc::new(registry)
 }
 
