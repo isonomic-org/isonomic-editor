@@ -34,15 +34,27 @@ pub fn replace(id: BlockId, range: std::ops::Range<usize>, text: &str) -> Op {
     Op::ReplaceText { id, range, with: InlineText::plain(text) }
 }
 
-/// The snapshot must equal what a fresh replica reads from the bytes.
-pub fn assert_matches_bytes(store: &Store) {
-    let reopened = Store::open(registry(), 99, &store.export_snapshot().unwrap()).unwrap();
-    let (a, b) = (store.snapshot(), reopened.snapshot());
+/// Both documents hold the same blocks, in the same places.
+pub fn assert_same(a: &Document, b: &Document) {
     assert_eq!(a.flat(), b.flat());
     for id in a.flat() {
         assert_eq!(a.get(id), b.get(id), "block {id}");
-        assert_eq!(a.parent(id), b.parent(id));
+        assert_eq!(a.parent(id), b.parent(id), "parent of {id}");
     }
+}
+
+/// The snapshot must equal what a fresh replica reads from the bytes.
+pub fn assert_matches_bytes(store: &Store) {
+    let reopened = Store::open(registry(), 99, &store.export_snapshot().unwrap()).unwrap();
+    assert_same(&store.snapshot(), &reopened.snapshot());
+}
+
+/// The snapshot must equal what a fresh replica with the same limits
+/// reads from the bytes.
+pub fn assert_matches_limits(store: &Store, limits: &Limits) {
+    let mut fresh = Store::with_limits(registry(), 99, limits.clone());
+    fresh.import(&store.export_snapshot().unwrap()).unwrap();
+    assert_same(&store.snapshot(), &fresh.snapshot());
 }
 
 pub fn sync(a: &mut Store, b: &mut Store) {
