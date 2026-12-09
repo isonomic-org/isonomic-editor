@@ -92,3 +92,30 @@ fn inserted_and_imported_blocks_keep_what_does_not_fit() {
     );
     assert_eq!(doc.get(BlockId(1)).unwrap().props.get("votes"), Some(&PropValue::Int(-3)));
 }
+
+#[test]
+fn a_property_is_checked_against_the_type_the_block_has_by_then() {
+    // Two types share a property name with different rules: setting the
+    // type first, then the value, goes through.
+    let mut registry = Registry::new();
+    let a = BlockSchema::new("acme.a", ContentKind::Inline, ChildPolicy::None).prop(
+        PropDef::new("size", PropType::Int, PropValue::Int(0))
+            .rule(PropRule::Range { min: 0., max: 1. }),
+    );
+    let b = BlockSchema::new("acme.b", ContentKind::Inline, ChildPolicy::None).prop(
+        PropDef::new("size", PropType::Int, PropValue::Int(0))
+            .rule(PropRule::Range { min: 0., max: 9. }),
+    );
+    registry.register(a).unwrap();
+    registry.register(b).unwrap();
+    let mut doc = Document::new(Arc::new(registry));
+    doc.apply(&Op::InsertBlock {
+        parent: None,
+        index: 0,
+        block: BlockDraft::new(BlockId(1), "acme.a"),
+    })
+    .unwrap();
+    assert!(doc.apply(&set("size", PropValue::Int(5))).is_err(), "too big for acme.a");
+    doc.apply(&Op::SetKind { id: BlockId(1), kind: BlockKind::new("acme.b") }).unwrap();
+    assert_eq!(doc.apply(&set("size", PropValue::Int(5))), Ok(()));
+}

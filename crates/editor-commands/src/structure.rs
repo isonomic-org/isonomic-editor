@@ -215,10 +215,12 @@ pub fn convert_block(
     let mut build = Builder::new(doc);
     for id in targets(doc, selection) {
         let block = doc.get(id)?;
-        retype_props(&mut build, id, props)?;
+        // The type first, so that the new properties are checked
+        // against the type they belong to.
         if !block.kind.is(kind) {
             build.push(Op::SetKind { id, kind: BlockKind::new(kind) })?;
         }
+        retype_props(&mut build, id, props)?;
     }
     let selection = match selection.head() {
         Some(head) if content(&build.doc, head.block).is_some_and(|c| c.len() < head.offset) => {

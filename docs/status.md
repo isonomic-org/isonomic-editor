@@ -6,6 +6,7 @@ Newest first.
 
 - `Document::apply`, and so `Store::apply`, refuses an `Op::SetProp` that sets a declared property of a registered type to a value that does not fit (`ModelError::Unfit`); the transaction is refused whole and nothing is written. An undeclared key is not checked, so properties of a later app version survive. Of the keys that start with `$`, an edit may only set `$version` (`editor_model::VERSION_KEY`) to the type's registered version, 1 for a type nobody registered.
 - Blocks inserted here, as a paste does, are not checked, and neither is what comes from elsewhere: `Document::import` and a store's reading back from its replica keep a value that does not fit, which reads as the default (`BlockRef::prop`).
+- `convert_block`, and a paste into an empty paragraph, now set the block's type before its properties, so the properties are checked against the type they belong to.
 - Migration on read and the upgrade on the first edit, the other half of step 2, wait on how a spec's `migrate` reaches the model, which holds only schemas.
 - Tests: `editor-model/tests/checked_writes.rs`, `editor-store/tests/checked_writes.rs` (two replicas on app versions with different rules).
 
