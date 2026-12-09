@@ -199,6 +199,17 @@ impl Store {
                 }
             }
             let placed = if self.exact { None } else { self.placed(&op) };
+            if !self.exact
+                && matches!(
+                    op,
+                    Op::InsertBlock { .. } | Op::RemoveBlock { .. } | Op::MoveBlock { .. }
+                )
+            {
+                // The snapshot's shape changed: a node left out for the
+                // limit on blocks or depth may now fit, so an edit to it
+                // calls for a full read again.
+                self.shut.clear();
+            }
             write::apply(&self.tree, &mut self.handles, placed.as_ref().unwrap_or(&op), kept)
                 .map_err(replication)?;
             for gone in doomed {

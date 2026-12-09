@@ -1,6 +1,6 @@
 # Fixed defects
 
-The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here.
+The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here, then the fixed ones of medium and of low severity.
 
 ### BUG-01: Many text or mark operations on one block take quadratic time
 
@@ -46,3 +46,57 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** the text is "kep". The rollback commits and calls the undo manager's undo once whenever an earlier operation was accepted; the accepted operation made no change in the replicated document, so the undo takes back the last typed character instead. The step list still counts that character, so later undos are off as well.
 - **Suggested fix:** roll back only when the commit changed the version (as for BUG-04), or keep the transaction uncommitted and revert it from the operations applied, without the undo manager.
 - **Fixed:** a refused transaction is rolled back with the undo manager only when its commit moved the document's version, so a refusal after operations that wrote nothing undoes nothing.
+
+### BUG-06: Undo and redo of any structural change re-read the whole document
+
+- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe` falls back to `rebuild` when the tree changed).
+- **Repro:** `integration::remote::undo_of_enter_does_not_re_read_everything`; `scale` example ("undo enter", "undo the paste").
+- **Expected:** undo of Enter costs about what Enter costs.
+- **Actual:** a full read, about 300 times the cost of Enter at 10,000 blocks and growing with the document (about 6 times as long at 50,000 and 15 times at 100,000); the same for undo of a paste. The same path runs for a remote update that moves, adds or removes a block.
+- **Suggested fix:** read the tree events' diffs (created, moved, deleted nodes) and apply them to the snapshot, keeping `rebuild` for what cannot be mapped.
+- **Fixed:** undo, redo and imports apply what the replica reports (blocks added, removed, moved, changed) to the snapshot block by block; a full read is kept for what cannot be mapped. The test runs with the others.
+
+### BUG-09: Property values have no size limit
+
+- **Crate and place:** `editor-model`, `crates/editor-model/src/limits.rs` (`Limits::props`), `crates/editor-model/src/doc.rs` (`check_props`).
+- **Repro:** `stress::limits::a_huge_property_value_is_refused`. Steps: `SetProp` with a 4 MiB text value.
+- **Expected:** refused; the specification (B19) sets 64 KiB of properties per block.
+- **Actual:** accepted. `Limits::props` is 256 and counts keys only; neither the bytes of a value nor nesting inside a list or map is bounded, on any path (local, load or remote).
+- **Suggested fix:** add a byte measure of props and tunes (encoded size) to `Limits` and check it in `Document::check` and on load; fix the specification or the code so both say the same unit.
+- **Fixed:** an edit made on this replica counts the bytes of a block's properties and tunes together and is refused when it would take them past the limit (`text_bytes`, 1 MiB by default) and make them larger; `Document::over_limit` reports it, and a block from elsewhere is held up to a ceiling of four times the limits. Properties are bounded both by count (256) and by bytes; the limits table in `docs/spec/integration.md` gives the bound. The test runs with the others.
+
+### BUG-14: Copying or duplicating a block selection that names a block and its child does nothing
+
+- **Crate and place:** `editor-commands`, `crates/editor-commands/src/paste.rs` (`copy_fragment`, `duplicate_blocks`).
+- **Repro:** `integration::paste::copying_a_parent_and_its_child`.
+- **Expected:** the parent is copied once, with the child under it.
+- **Actual:** `copy_fragment` returns `None` (the child is visited twice and the second insert fails with a duplicate ID), and `duplicate_blocks` does nothing.
+- **Suggested fix:** pass the blocks through `targets` first, or skip a block already copied.
+- **Fixed:** `copy_fragment` takes a block selection through `targets` first, so a selected block under another selected block is copied once, under its parent; `duplicate_blocks` works on the same blocks. Test: `integration::paste::copying_a_parent_and_its_child` (no longer ignored), which checks that the parent is copied once with its child under it.
+
+### BUG-15: A nested paste near the depth limit is dropped whole
+
+- **Crate and place:** `editor-commands`, `crates/editor-commands/src/paste.rs` (`place_copies`, called by `insert_fragment`).
+- **Repro:** `integration::paste::pasting_nested_blocks_near_the_depth_limit`.
+- **Expected:** the paste goes in, with the blocks that would pass the depth limit lifted to fit.
+- **Actual:** `insert_fragment` returns `None`; nothing is pasted and nothing says why.
+- **Suggested fix:** clamp each block's parent to the deepest allowed ancestor when placing copies.
+- **Fixed:** `place_copies` puts a copy that would go past the depth limit at the deepest level allowed, after the blocks already placed under its nearest copied ancestor that may still take children (or after the other top-level copies when there is none), so the paste goes in in document order with nothing dropped. The specification (B19) now says so for paste. Tests: `integration::paste::pasting_nested_blocks_near_the_depth_limit` (no longer ignored; checks every block went in and none passes the limit) and `integration::paste::pasting_nested_blocks_at_the_depth_limit` (pasting at the limit itself: the nested blocks follow the copy at that level, in order).
+
+### BUG-07: Each remote edit to a block left out for a limit re-reads the whole document
+
+- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe`, for a block not in `by_node`).
+- **Repro:** `integration::remote::remote_edits_past_the_block_limit_do_not_re_read_everything`; `scale` example at 100,000 blocks, where the receiver is opened with the default 50,000-block limit ("remote key" makes 101 full reads).
+- **Expected:** an edit to a block the snapshot does not hold changes nothing locally and costs little.
+- **Actual:** the block is not in `by_node`, so every such update re-reads the whole document. Ten remote keystrokes give ten full reads. Related to issue #51.
+- **Suggested fix:** remember the nodes left out on load and ignore their events (or re-read only when the left-out set may change).
+- **Fixed:** the full read remembers the blocks it left out whatever they hold: past the limit on blocks or on depth, or under a block that is left out. A remote edit to one of them changes nothing in the snapshot and costs no full read; ten remote keystrokes in a block past the block limit now make none. A block removed, added or moved here while blocks are left out forgets that list, since a left-out block may fit again, and the next remote edit to one reads the document and brings it in. A block left out past the ceiling was already passed over the same way. Tests: `integration::remote::remote_edits_past_the_block_limit_do_not_re_read_everything` (no longer ignored) and `editor-store/tests/left_out.rs`. Still open: a change to the tree from another replica while any block is left out reads the whole document.
+
+### BUG-08: A remote edit can grow a block's text past the local limit
+
+- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe` and `Document::refresh` apply no limits). Already filed as issue #50.
+- **Repro:** `stress::limits::remote_text_past_the_local_limit`.
+- **Expected:** a block held to 64 bytes when the local limit is 64.
+- **Actual:** it holds 100 bytes.
+- **Suggested fix:** as in issue #50: check limits in `Document::refresh` and truncate or keep the old text.
+- **Fixed:** by design, with the store-correctness change: the specification (B19) now holds a block that another replica took past a content limit exactly as the replica holds it, so no replica's text differs from another's and offsets mean the same in all of them. Cutting it to 64 bytes, as this entry first asked, would have left this replica with other text than the rest. The block is flagged by `Document::over_limit`, an edit here that would grow it is refused, and past the ceiling (four times the limit) it is left out until another replica cuts it down. The same holds for marks and properties (issue #50). The test now checks this: `stress::limits::remote_text_past_the_local_limit` (no longer ignored), with the store's cases in `editor-store/tests/limits.rs` and `editor-store/tests/ceiling.rs`.
