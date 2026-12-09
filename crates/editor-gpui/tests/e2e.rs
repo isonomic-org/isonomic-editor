@@ -123,7 +123,6 @@ scenarios! {
     typing_replaces_a_dragged_selection,
     a_triple_click_then_typing_replaces_the_block,
     shift_click_across_blocks_then_backspace,
-    #[ignore = "UI-04"]
     cut_and_paste_whole_blocks,
     delete_removes_selected_blocks,
     select_all_then_type_replaces_everything,
