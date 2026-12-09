@@ -74,12 +74,12 @@ pub use editor_blocks::{BlockSpec, MenuEntry};
 pub use editor_gpui::Preset;
 use editor_gpui::extend::BlockViews;
 pub use editor_gpui::extend::{
-    BlockCx, BlockHandle, BlockSelection, BlockView, Clock, Fault, FaultKind, ManualClock,
+    BlockCx, BlockHandle, BlockSelection, BlockView, Clock, Fault, FaultKind, Frame, ManualClock,
     RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND, SystemClock,
 };
 use editor_gpui::host::{Host, Hosted};
 pub use editor_model::{
-    BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, PropDef, PropRule, PropType,
+    BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, Enter, PropDef, PropRule, PropType,
     PropValue, Props, RegisterError,
 };
 
@@ -130,9 +130,8 @@ impl ExtensionsBuilder {
         self
     }
 
-    /// Adds a block type drawn by `view`. So far a view draws only a
-    /// type without text (`ContentKind::None`); a type with text keeps
-    /// the editor's own drawing.
+    /// Adds a block type drawn by `view`. A type with text gets the
+    /// element of its text to place (`BlockCx::text`).
     pub fn block_with_view(mut self, spec: impl BlockSpec, view: impl BlockView) -> Self {
         self.views.push((spec.schema().kind, Rc::new(view)));
         self.block(spec)

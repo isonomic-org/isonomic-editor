@@ -7,6 +7,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Added
 
 - Behind `extend-preview`: `host::Host`, what an editor asks the app for when it needs the outside, every method denying by default, given with `ExtensionsBuilder::host`. With a host, a command-click on a web or mail link goes to `Host::open_link` instead of the platform; without one, links open as before. A host that panics counts as a denial. Step 10 of the extension API.
+- Behind `extend-preview`: views for an app's types with text (extension API step 6). A view places the element of the block's text, `BlockCx::text`, anywhere in what it draws, and the editor edits it as any text: caret, selection, input methods, marks, undo, paste. Text the view does not place is drawn under its element. `BlockSelection::Text` tells a view where the selection is in its text; `BlockView::hint` is what an empty block says; `BlockView::frame` draws a bar or a fill across the block and its children's rows (`Frame`). A view of a type with text that panics leaves the block drawn as its text alone. `BlockSchema::enter` and `Enter` say what Enter does in the type's text (`Registry::enter`); the standard types keep what they do.
 
 ## 1.0.0-rc.6, 2026-12-09
 
