@@ -5,6 +5,7 @@ use crate::{BlockId, ColumnId, RowId};
 
 /// Which side a position leans to when it sits on a wrap or run edge.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Affinity {
     Before,
     #[default]
@@ -28,6 +29,7 @@ impl Position {
 
 /// What is selected in a document view.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Selection {
     /// A text range, which may span blocks. Collapsed when both ends
     /// are equal.

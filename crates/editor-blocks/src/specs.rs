@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use editor_model::{Migrate, RegisterError, Registry, names};
+use editor_model::{Duplicate, Migrate, Props, RegisterError, Registry, names};
 
 use crate::{BlockSpec, MenuEntry, search_menu, standard};
 
@@ -76,6 +76,9 @@ impl Specs {
         // spec's migration.
         for at in first_app..specs.len() {
             let schema = specs[at].schema();
+            let all = specs.clone();
+            let duplicate = Duplicate(Arc::new(move |props: &mut Props| all[at].duplicate(props)));
+            registry.set_duplicate(&schema.kind, duplicate);
             if schema.version > 1 {
                 let all = specs.clone();
                 let migrate = Migrate(Arc::new(move |from, props| all[at].migrate(from, props)));

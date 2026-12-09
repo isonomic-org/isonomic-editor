@@ -69,6 +69,7 @@ impl<'de> Deserialize<'de> for BlockKind {
 
 /// A block's own text.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum Content {
     Inline(InlineText),
     Plain(String),
