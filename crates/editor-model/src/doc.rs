@@ -497,10 +497,12 @@ fn check_range(content: &Content, start: usize, end: usize) -> Result<(), ModelE
         Content::None => return Err(ModelError::NoText),
         other => other.text(),
     };
+    // Offsets are grapheme boundaries: an end inside a grapheme would
+    // move part of it, or leave a mark boundary inside it.
     let ok = start <= end
         && end <= text.len()
-        && text.is_char_boundary(start)
-        && text.is_char_boundary(end);
+        && crate::is_grapheme_boundary(text, start)
+        && crate::is_grapheme_boundary(text, end);
     if ok { Ok(()) } else { Err(ModelError::BadRange) }
 }
 

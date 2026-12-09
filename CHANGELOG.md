@@ -15,6 +15,8 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - `InlineText::from_runs` refuses runs whose lengths overflow instead of panicking in a debug build or accepting runs that do not cover the text in a release build (#57).
 - Find matches a word-final sigma whatever its case: a search for `οδος` finds `ΟΔΟΣ`, and the other way round (#53).
 - Fixture replay tests: small input files with expected outputs under `corpus/fixtures/` for the Markdown reader and writer, paste, input rules and HTML export, updated with `UPDATE_GOLDEN=1`, with open defects listed by issue (#76).
+- Text operations and `Store::anchor` refuse offsets inside a grapheme cluster; commands given such a selection by an input method replace just the selected part, and Enter inside a grapheme splits after it (#48).
+
 
 ## 1.0.0-rc.3, 2026-12-09
 

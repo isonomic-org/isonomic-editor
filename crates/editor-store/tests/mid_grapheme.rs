@@ -11,7 +11,6 @@ use editor_model::*;
 use editor_store::Store;
 
 #[test]
-#[ignore = "issue #48"]
 fn offsets_inside_a_grapheme_are_refused() {
     // Offset 1 is between a letter and its combining accent; offset 4
     // is between a person and the joiner after it in an emoji sequence.
