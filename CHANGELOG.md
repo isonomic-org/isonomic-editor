@@ -15,6 +15,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Fixed
 
 - A property, tune or atom attribute value nests at most 64 levels (`Limits::value_depth`). An edit that would hold a deeper value is refused with `ModelError::Limit("value nesting")`; on load, remote update and import such a value is left out, the block and all its text are kept, and `Document::over_limit` flags the block. Every document the model holds is written to canonical JSON that reads back under the same limits, at up to 128 block levels (#45). `Limits` has a new field, so a `Limits { .. }` literal without `..Limits::default()` needs `value_depth`; readers that take in blocks from elsewhere can use the new `Document::import`.
+- An anchor resolves to the start of a grapheme when a remote edit joined the text around it into one, instead of to an offset inside it; a decoded anchor whose position marker now falls inside a grapheme is moved the same way instead of refused (#167).
 - A local edit that removes or moves blocks brings in at once a block left out for the limit on blocks or depth that now fits, as a fresh load of the same bytes would (#127).
 - Recording an undo step takes the same work however long the history is; it used to add up the whole history each time (#135).
 - `InlineText::from_runs` refuses runs whose lengths overflow instead of panicking in a debug build or accepting runs that do not cover the text in a release build (#57).
