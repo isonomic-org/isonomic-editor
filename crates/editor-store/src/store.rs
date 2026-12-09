@@ -24,7 +24,7 @@ use loro::{
 };
 
 use self::refresh::Watch;
-use crate::convert::ATOM_KEY;
+use crate::convert::{ATOM_KEY, MOST_VALUE_LEVELS};
 use crate::error::{StoreError, replication};
 use crate::read::{self, Handles};
 
@@ -113,6 +113,11 @@ impl Store {
     }
 
     fn assemble(doc: LoroDoc, registry: Arc<Registry>, limits: Limits) -> Self {
+        // Values are read from the replica at most `MOST_VALUE_LEVELS`
+        // deep; holding the nesting limit below that makes a value cut
+        // there one past the limit, so it is left out and flagged.
+        let value_depth = limits.value_depth.min(MOST_VALUE_LEVELS - 1);
+        let limits = Limits { value_depth, ..limits };
         let tree = doc.get_tree(TREE);
         tree.enable_fractional_index(0);
         let mut undo = UndoManager::new(&doc);

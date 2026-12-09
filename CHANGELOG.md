@@ -6,7 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
-- Deeply nested values from other replicas or loaded bytes are handled without unbounded recursion: a property, tune or atom attribute value is read at most 256 levels deep, and one nested deeper is left out with its block kept and flagged, as for any value past the nesting limit.
+- Deeply nested values from other replicas or loaded bytes are handled without unbounded recursion: a property, tune or atom attribute value is read at most 256 levels deep, and one nested deeper is left out with its block kept and flagged, as for any value past the nesting limit. A store holds `Limits::value_depth` to at most 255.
 - The Markdown reader, and so Markdown paste, keeps list items nested past the depth limit: they go in at the deepest level allowed, after the items already there, instead of being dropped (#157).
 - The Markdown reader reads `----`, `****`, `- - -` and `* * *` as dividers, as it read `---`, `***` and `___` (#156), and a divider line right after a paragraph line comes after that paragraph instead of before it (#144).
 - The Markdown reader treats a non-breaking space at the start of a line as text, so a heading, quote, fence or divider marker after it is text, as a list marker already was (#150); a line that starts with `#` but is not a heading (`#Tag`) continues the paragraph above it (#153).

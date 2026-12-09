@@ -96,3 +96,17 @@ fn a_deep_value_merged_from_another_replica_is_left_out() {
     fresh.import(&store.export_snapshot().unwrap()).unwrap();
     assert_eq!(the_block(&fresh).1, block);
 }
+
+#[test]
+fn a_deep_value_is_left_out_also_under_a_raised_nesting_limit() {
+    let (doc, meta, _) = raw();
+    meta.insert("p:deep", deep(1000)).unwrap();
+    meta.insert("t:deep", deep(LEVELS)).unwrap();
+    doc.commit();
+    let limits = Limits { value_depth: 300, ..Limits::default() };
+    let mut store = Store::with_limits(registry(), 9, limits);
+    store.import(&doc.export(ExportMode::Snapshot).unwrap()).unwrap();
+    let (id, block) = the_block(&store);
+    assert!(!block.props.contains_key("deep") && !block.tunes.contains_key("deep"));
+    assert!(store.snapshot().over_limit(id).is_some(), "flagged");
+}
