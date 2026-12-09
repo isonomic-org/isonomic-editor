@@ -38,7 +38,8 @@ impl Anchor {
         out.extend_from_slice(&self.block.0.to_le_bytes());
         out.push(match self.affinity {
             Affinity::Before => 0,
-            Affinity::After => 1,
+            // After, and any later affinity, which reads back as After.
+            _ => 1,
         });
         out.extend_from_slice(&(self.offset as u64).to_le_bytes());
         out.extend_from_slice(&(marker.len() as u32).to_le_bytes());

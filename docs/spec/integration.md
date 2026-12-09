@@ -93,7 +93,7 @@ Documents can come from other people. Each limit is enforced on load, paste, imp
 | Marks per block | 10,000 |
 | Nesting of a property, tune or atom attribute value | 64 levels |
 | Ceiling on what a block from elsewhere holds | Four times each of the three limits above; its properties and tunes together hold no more bytes than its text may (4 MiB) |
-| Table size | 10,000 rows, 200 columns |
+| Table size | 10,000 rows, 200 columns; cells as in B35 |
 | Third-party view per block | The views engine's own limits on nodes, depth and render time |
 | Paste or import size | 16 MiB |
 | Normalization work per transaction | Bounded; the rest runs at idle |
@@ -102,7 +102,7 @@ Links open only for allow-listed schemes. Images and files resolve only through 
 
 ## B20. Change feed, comments, synced blocks
 
-- **Change feed.** Every transaction's change summary is also a stream, keyed by block ID, for engine-side consumers: the full-text index, embeddings for semantic search, backlinks, the outline, word count. No consumer re-reads the whole document on an edit.
+- **Change feed.** Every transaction's change summary is also a stream, keyed by block ID, for engine-side consumers: the full-text index, embeddings for semantic search, backlinks, the outline, word count. No consumer re-reads the whole document on an edit. Text changed inside a table's cells is listed apart, per cell (`Changes::cells`, B34), and a consumer that indexes text reads both.
 - **Comments.** Threads are stored beside the document, not in it. A thread holds anchors to a range or a block; the editor shows it as a decoration and a margin marker. Resolving or deleting a thread never edits the text.
 - **Synced blocks.** A synced block's content is its own replicated document; a page holds a reference block with its ID. Editing in one place edits all. Permissions follow the referenced document.
 - **Find and replace** runs over the snapshot, shows hits as decorations, and replaces in one transaction (`editor_commands::replace_matches`). It runs on the main thread today; moving the search off it, for documents where it shows in the frame time, is still to do.

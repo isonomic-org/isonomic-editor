@@ -62,7 +62,8 @@ pub fn insert_fragment(
     }
     let parent = build.doc.parent(target);
     // At the start of a block with text, the blocks go in where the
-    // caret is: before it, so a cut and paste puts back what was cut.
+    // caret is: before it, so a cut and paste puts the blocks back where
+    // they were cut.
     let before = start.offset == 0
         && content(&build.doc, target).is_some_and(|text| text.has_text() && !text.is_empty());
     let base = build.doc.index_in_parent(target)? + usize::from(!before);
@@ -104,7 +105,8 @@ fn place_copies(
         let draft = BlockDraft {
             id,
             kind: block.kind.clone(),
-            props: block.props.clone(),
+            // What must not exist twice is cleared by the type (B25).
+            props: build.doc.registry().duplicated(&block.kind, &block.props),
             tunes: block.tunes.clone(),
             text: block.content.to_inline(),
         };
@@ -127,7 +129,12 @@ fn place_copies(
                 Op::InsertBlock { parent, index, block: draft }
             }
         };
-        build.push(op)?;
+        // A copy the type's hook took past a limit goes in as it was.
+        if build.push(op.clone()).is_none() {
+            let Op::InsertBlock { parent, index, mut block } = op else { return None };
+            block.props = fragment.get(old)?.props.clone();
+            build.push(Op::InsertBlock { parent, index, block })?;
+        }
         if build.doc.registry().edits_text(block) {
             caret = Some(Selection::caret(id, block.content.len()));
         }
@@ -220,7 +227,7 @@ pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> 
             .flat_map(|id| doc.subtree(id))
             .map(|id| (id, whole(id)))
             .collect(),
-        Selection::Cells { .. } => Vec::new(),
+        _ => Vec::new(),
     };
     // A block of an unknown type that the selection crosses comes
     // whole: its text is not the editor's to cut.

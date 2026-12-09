@@ -60,7 +60,7 @@ pub fn patched(
     let model = match content {
         Content::Inline(inline) => inline.slice(span.clone()),
         Content::Plain(plain) => InlineText::plain(plain.get(span.clone()).unwrap_or_default()),
-        Content::None => InlineText::new(),
+        _ => InlineText::new(),
     };
     if model == stored {
         return Ok(None);
