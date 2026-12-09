@@ -18,7 +18,7 @@ fn props_too_deep(props: &Props, limit: usize) -> bool {
     props.values().any(|value| value.depth() > limit)
 }
 
-fn text_too_deep(text: &InlineText, limit: usize) -> bool {
+pub(crate) fn text_too_deep(text: &InlineText, limit: usize) -> bool {
     text.runs()
         .iter()
         .filter_map(|run| run.atom.as_ref())

@@ -60,6 +60,8 @@ pub fn patched(
     let model = match content {
         Content::Inline(inline) => inline.slice(span.clone()),
         Content::Plain(plain) => InlineText::plain(plain.get(span.clone()).unwrap_or_default()),
+        // A table has no text of its own.
+        Content::None | Content::Table(_) => InlineText::new(),
         _ => InlineText::new(),
     };
     if model == stored {
@@ -240,7 +242,7 @@ pub fn materialize(tree: &LoroTree, registry: &Arc<Registry>, limits: &Limits) -
             continue;
         };
         let kind = kind.unwrap_or_else(|| registry.default_kind().to_string());
-        let draft = BlockDraft { id, kind: BlockKind::new(&kind), props, tunes, text: inline };
+        let draft = BlockDraft::new(id, &kind).props(props).tunes(tunes).text(inline);
         let index = doc.children(parent).len();
         match doc.adopt(&Op::InsertBlock { parent, index, block: draft }) {
             Ok(()) => {}

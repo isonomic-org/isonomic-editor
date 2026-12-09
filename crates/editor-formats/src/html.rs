@@ -136,6 +136,8 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], forms: &FormSet, out: &
                 escape(text, out);
                 out.push_str("</code>");
             }
+            // No text of its own; a table's cells are not written here.
+            Content::None | Content::Table(_) => {}
             _ => {}
         }
         if wrap {

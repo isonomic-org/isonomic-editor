@@ -9,7 +9,7 @@ mod check;
 mod rng;
 mod session;
 
-pub use check::{assert_valid, fingerprint, problems, reopened};
+pub use check::{assert_valid, fingerprint, problems, reopened, table_problems};
 pub use rng::Rng;
 pub use session::{Session, flat_paragraphs, registry, sync, sync_all};
 
