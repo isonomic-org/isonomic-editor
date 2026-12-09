@@ -47,6 +47,17 @@ fn scrolled_on(probe: Probe) -> Result<(), String> {
     if ix > 30 { Ok(()) } else { Err(format!("the head is at block {ix}")) }
 }
 
+/// Whether the first paragraph was dropped past the 30th block.
+fn first_moved_down(probe: Probe) -> Result<(), String> {
+    let doc = probe.0.state().read(probe.1).snapshot();
+    let flat = doc.flat();
+    let ix = flat
+        .iter()
+        .position(|id| doc.get(*id).is_some_and(|block| block.content.text() == "Paragraph 0"))
+        .ok_or("no first paragraph")?;
+    if ix > 30 { Ok(()) } else { Err(format!("the first paragraph is at block {ix}")) }
+}
+
 fn ibeam((view, _): Probe) -> Result<(), String> {
     cursor(view, CursorStyle::IBeam)
 }
@@ -182,6 +193,14 @@ pub fn scenarios() -> Vec<Scenario> {
             .then(Step::Pause(1500))
             .expect(Check::Custom("scrolled", scrolled_on))
             .then(Step::Release(Target::Point(400., 698.))),
+        Scenario::new("a_block_dragged_past_the_bottom_scrolls", &[70], many(80))
+            .then(Step::Press(Target::Handle(0)))
+            .then(Step::MoveHeld(Target::InRow(1, 0.75)))
+            .then(Step::MoveHeld(Target::Point(400., 690.)))
+            .then(Step::MoveHeld(Target::Point(400., 698.)))
+            .then(Step::Pause(1500))
+            .then(Step::Release(Target::Point(400., 698.)))
+            .expect(Check::Custom("dropped far down", first_moved_down)),
         Scenario::new(
             "a_block_dragged_by_its_handle_moves",
             &[70, 80, 92],
