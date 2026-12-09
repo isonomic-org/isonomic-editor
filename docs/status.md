@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: a redo that never returns, logged
+
+- BUG-20 in `docs/qa/bugs.md`: after seed 12972 of the seeded table runs, a redo on the second replica at step 139 never returns; the call that spins is the replication library's redo of one commit. `editor-store/tests/tables/redo_hang.rs` replays it, ignored (`BUG-20`), in a thread that fails after 120 s instead of hanging. Not fixed.
+
 ## 2026-12-09: the table block, step 2b: limits on load and remote update
 
 - `editor-store` holds tables to the limits of B35 on load and remote update, by the rules now in B36: rows past `table_rows` and columns past `table_columns`, in list order, are left out with their cells and come in when an edit here or elsewhere makes room (a local removal reads the lists again). Filled cells count in document, row and column order; one past the table's or the document's cell limit is held back (reads as empty, takes no edit) and comes in when room is made, also when the room is made in another table. A cell past its limits on text or marks is held as it is and flagged; past four times a limit it is held back. An atom attribute nested past `cell_value_depth` in a cell is left out alone.

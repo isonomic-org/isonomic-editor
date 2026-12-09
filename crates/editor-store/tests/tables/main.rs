@@ -10,6 +10,7 @@ mod edits;
 mod limits;
 mod merges;
 mod raw;
+mod redo_hang;
 mod room;
 mod seeded;
 mod stale;
