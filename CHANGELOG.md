@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
+- Pasting and dropping images and files. With a host, images pasted from the clipboard, files pasted or dropped from outside the app, make an image or file block each where they go, one undo step for all, and are kept through `Host::store` as the insert menu's choices are. A drag from outside shows where the files would go. At most 32 come in at once and a pasted image of more than 32 MiB is left out; text, and a copy from an editor, paste as before. Without a host nothing changes.
 - Live mention labels. A mention in view asks the host's `Host::mention` for its current label, once per kind and ID while the editor lives, and shows it in place of the saved label; the document keeps the saved label, so exports and editors without a host still show it, and an answer makes no edit. `None`, an empty label or a panic keeps the saved label. An editor asks about at most 4,096 different mentions.
 - Reading rich text: `model::RichText` reads a block's text (`RichText::of_block`) or a table cell's (`RichText::of_cell`, or `RichText::new` over any `InlineText`) without copying it. `spans` gives the text in stretches with their marks (`model::Span`: `range`, `text`, `has`, `value`, `marks`, `is_plain`, `atom`), `ranges` the longest ranges where one mark holds, joined across overlapping marks, and `atoms` the inline atoms, such as mentions, with their attributes (`model::InlineAtom`: `kind`, `range`, `attr`, `attrs`). Offsets are UTF-8 bytes of the text.
 

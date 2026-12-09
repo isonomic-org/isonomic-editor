@@ -14,8 +14,10 @@
 //! Image and File, which make an empty block and call [`Host::pick`];
 //! the chosen file goes to [`Host::store`], and the reference and facts
 //! it gives back are settled into the block with no undo step of their
-//! own. Image blocks are drawn from [`Host::image`]; a click on a file
-//! block calls [`Host::open_file`]. Typing `@` opens the mention menu
+//! own. Pasted images and files, and files dropped from outside the
+//! app, go to [`Host::store`] the same way. Image blocks are drawn
+//! from [`Host::image`]; a click on a file block calls
+//! [`Host::open_file`]. Typing `@` opens the mention menu
 //! from [`Host::search_mentions`], for the standard kinds and those of
 //! `ExtensionsBuilder::mention_kind`; a mention in view shows the label
 //! [`Host::mention`] gives for it, asked once per kind and ID, without

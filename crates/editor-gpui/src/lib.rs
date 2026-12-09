@@ -34,6 +34,7 @@ mod drag;
 #[cfg(feature = "e2e")]
 pub mod e2e;
 pub mod extend;
+mod files_in;
 mod find;
 mod guard;
 pub mod host;
@@ -73,6 +74,7 @@ pub use code::{CODE_LANGUAGES, code_language, language_label};
 pub use colors::TEXT_COLORS;
 pub use contents::NO_HEADINGS;
 pub use drag::BlockDrag;
+pub use files_in::{MOST_FILES_IN, MOST_PASTED_BYTES, clipboard_files, path_file};
 pub use find::{Find, REPLACE_BUTTONS, ReplaceButton};
 pub use keys::SubmitPolicy;
 pub use labels::MOST_LIVE_LABELS;
