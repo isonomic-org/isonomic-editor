@@ -1,0 +1,11 @@
+paragraph
+  | "text"
+divider
+paragraph
+  | "more"
+divider
+bulleted_list
+  | "a"
+divider
+bulleted_list
+  | "b"

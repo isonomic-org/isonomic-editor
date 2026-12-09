@@ -53,9 +53,14 @@ impl EditorState {
     }
 
     /// Pastes Markdown at the selection: one line goes in as text,
-    /// anything more as blocks.
+    /// anything more as blocks. In a code block the text goes in as it
+    /// is written.
     pub fn paste(&mut self, markdown: &str, cx: &mut Context<Self>) {
         let doc = self.snapshot();
+        if cmd::pastes_as_written(&doc, &self.selection) {
+            self.run(cmd::paste_as_written(&doc, &self.selection, markdown), cx);
+            return;
+        }
         let (registry, limits) = (doc.registry().clone(), doc.limits().clone());
         let read =
             editor_formats::from_markdown_with_limits(markdown, registry, self.store.ids(), limits);
@@ -87,9 +92,13 @@ impl EditorState {
 
     /// Pastes text as it is: no Markdown is read, so nothing in it
     /// becomes a mark or a block type. One line goes in as text, more
-    /// as paragraphs.
+    /// as paragraphs; in a code block, all of it goes in as its text.
     pub fn paste_plain(&mut self, text: &str, cx: &mut Context<Self>) {
         let doc = self.snapshot();
+        if cmd::pastes_as_written(&doc, &self.selection) {
+            self.run(cmd::paste_as_written(&doc, &self.selection, text), cx);
+            return;
+        }
         let (registry, limits) = (doc.registry().clone(), doc.limits().clone());
         let read =
             editor_formats::from_plain_text_with_limits(text, registry, self.store.ids(), limits);

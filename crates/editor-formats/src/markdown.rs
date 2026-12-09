@@ -8,6 +8,12 @@ use editor_model::{
 };
 
 use crate::json::{block_to_json, prop_text};
+use crate::markdown_lines::is_divider;
+
+/// The line an empty paragraph is written as, which most Markdown
+/// readers show as an empty line. A paragraph line with this text is
+/// written escaped.
+pub(crate) const EMPTY_PARAGRAPH: &str = "&nbsp;";
 
 /// The info-string prefix of a fenced block that carries a block
 /// with no Markdown form, as canonical JSON.
@@ -39,7 +45,7 @@ fn guard_start(text: &str) -> String {
         let body = line.trim_start();
         out.push_str(&line[..line.len() - body.len()]);
         let digits = body.bytes().take_while(u8::is_ascii_digit).count();
-        if body.starts_with(['-', '+', '#', '>']) {
+        if body.starts_with(['-', '+', '#', '>']) || body.trim() == EMPTY_PARAGRAPH {
             out.push('\\');
             out.push_str(body);
         } else if digits > 0 && body[digits..].starts_with('.') {
@@ -328,12 +334,29 @@ fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out:
     let flag = |key: &str| block.props.get(key).and_then(PropValue::as_bool).unwrap_or(false);
     let known = doc.registry().is_known(&block.kind);
     match block.kind.as_str() {
-        kinds::PARAGRAPH if known => out.push_str(&format!("{pad}{}\n\n", guard_start(&text))),
+        kinds::PARAGRAPH if known => {
+            // A blank line would be no paragraph at all.
+            let line = if text.trim_ascii().is_empty() {
+                EMPTY_PARAGRAPH.into()
+            } else {
+                guard_start(&text)
+            };
+            out.push_str(&format!("{pad}{line}\n\n"));
+        }
         kinds::HEADING if known => {
             let level = int("level").unwrap_or(1).clamp(1, 3) as usize;
             out.push_str(&format!("{pad}{} {text}\n\n", "#".repeat(level)));
         }
-        kinds::BULLETED if known => out.push_str(&format!("{pad}- {text}\n")),
+        kinds::BULLETED if known => {
+            // An item whose line would read as a divider (`- - -`)
+            // has the first dash of its text escaped.
+            let text = if is_divider(&format!("- {text}")) {
+                text.replacen('-', "\\-", 1)
+            } else {
+                text.to_string()
+            };
+            out.push_str(&format!("{pad}- {text}\n"));
+        }
         kinds::NUMBERED if known => out.push_str(&format!("{pad}{number}. {text}\n")),
         kinds::TODO if known => {
             let mark = if flag("checked") { "x" } else { " " };
@@ -392,11 +415,31 @@ fn write_blocks(doc: &Document, ids: &[BlockId], indent: usize, out: &mut String
     }
 }
 
+/// The top-level blocks to write: all of them, less the empty
+/// paragraph that normalization puts back at the end of a document
+/// (as its only block, or after a block with no text), so that a
+/// document is not written with an empty line it gets back anyway.
+fn written_root(doc: &Document) -> &[BlockId] {
+    let root = doc.root();
+    let Some((last, rest)) = root.split_last() else {
+        return root;
+    };
+    let repaired = doc.get(*last).is_some_and(|block| {
+        block.kind.is(kinds::PARAGRAPH)
+            && block.content.text().is_empty()
+            && doc.children(Some(*last)).is_empty()
+    }) && rest
+        .last()
+        .and_then(|id| doc.get(*id))
+        .is_none_or(|before| !before.content.has_text());
+    if repaired { rest } else { root }
+}
+
 /// Markdown for the document. Blocks with no Markdown form are
 /// written as tagged fenced blocks so they survive a round trip.
 pub fn to_markdown(doc: &Document) -> String {
     let mut out = String::new();
-    write_blocks(doc, doc.root(), 0, &mut out);
+    write_blocks(doc, written_root(doc), 0, &mut out);
     let trimmed = out.trim_end().len();
     out.truncate(trimmed);
     out.push('\n');
