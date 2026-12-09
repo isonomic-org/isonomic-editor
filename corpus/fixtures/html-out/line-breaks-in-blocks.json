@@ -1,0 +1,57 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "a line\nand the next",
+    "marks": []
+   },
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000002",
+   "type": "heading",
+   "props": {
+    "level": 2
+   },
+   "tunes": {},
+   "content": {
+    "text": "heading\nsecond",
+    "marks": []
+   },
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000003",
+   "type": "bulleted_list",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "item <co\nde>",
+    "marks": [
+     {
+      "type": "code",
+      "start": 5,
+      "end": 12
+     }
+    ]
+   },
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000004",
+   "type": "code",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "code keeps\nits newline",
+    "marks": []
+   },
+   "children": []
+  }
+ ]
+}

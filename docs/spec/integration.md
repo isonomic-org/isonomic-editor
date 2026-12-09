@@ -10,7 +10,7 @@
   - An inline atom is written as `@` and its `label`, or `@` and its kind when it has no label, and reads back as that text.
   - A heading level is read and written clamped to 1–3; a missing level is 1.
   - A line right after a list item or a quote line that has no marker of its own starts a new paragraph; it does not continue the item or the quote.
-- **HTML**: export for publishing and clipboard; import through the allow-list.
+- **HTML**: export for publishing and clipboard; import through the allow-list. A line break in block text is written as `<br>`, except in code blocks, whose `<pre>` keeps newlines. Links are written only for the schemes `https`, `http` and `mailto`, matched in any case; any other link is written as its text.
 - **Importers**: a JSON block format at M4, so existing content moves over.
 
 ## B13. Host

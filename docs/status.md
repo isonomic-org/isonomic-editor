@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: HTML export: line breaks and link schemes
+
+- HTML export writes a line break inside a block's text as `<br>` (#154): a quote, paragraph, heading or list item on two lines used to show as one line in a browser. Code blocks keep their newlines inside `<pre>`.
+- A link's scheme is matched without regard to case (#159): `HTTPS://`, `Http://` and `MAILTO:` are written as links, with the address as it is; other schemes are still written as text.
+- The golden `corpus/tour.html` now shows its two-line quote with `<br>`. The known cases `html-out/quote-lines` and `html-out/link-schemes` run; new case `html-out/line-breaks-in-blocks` and two tests in `editor-blocks/tests/html_export.rs`.
+
 ## 2026-12-09: known issues after the fixes since 1.0.0-rc.3
 
 - The known-issues table of `docs/integration.md` lists every open defect again: the two low ones left in the defect log (#134, #136), the anchor that can resolve inside a grapheme (#167), the Markdown, paste and HTML export defects the fixture cases found (#144 to #159), the rest of #45 and the platforms (#98).
