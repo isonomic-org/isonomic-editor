@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 7, last part: grouped and settled edits
+
+- `BlockHandle::edit_grouped(cx, key, make)` and `EditorState::apply_grouped`: an edit that follows one with the same key on the same block, with no other local change between (the state counts local changes; merges from other replicas are not counted), joins its undo step through the store's `join_next`. A slider dragged or a field written through on each keystroke is one undo step.
+- `BlockHandle::settle(cx, make)` and `EditorState::settle_edit`: applied with `Store::apply_unrecorded`, so it is no undo step; undo passes over it, and undoing the step that made the block removes the block with what was settled into it. The selection stays, and it does not break a run of grouped edits. Both take a `CommandCx` with the block as target and run behind a guard.
+- Step 7 of the build plan is done.
+- Tests: `editor-gpui/tests/block_views.rs` (a run of three grouped edits undone at once, a run broken by another key and by another change; a settled value that undo passes over and that goes with its block).
+
 ## 2026-12-09: extension API, step 7, third part: keys and input rules
 
 - `editor-commands`: `InputRule { prefix, kind, props }` (`InputRule::new`, `prop`, `prefix_fits`), `input_rule_with`, which tries an app's rules after the standard ones. An app's rule fires in a paragraph whose text up to the caret is its prefix: the prefix goes and the block takes the rule's type and properties, as one `InputRule` transaction and undo step. A type without text takes it only when the prefix is all the paragraph holds, with a paragraph after it for the caret. `MOST_RULES` (16 per type), `MOST_PREFIX_BYTES` (16).
