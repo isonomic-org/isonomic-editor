@@ -2,6 +2,12 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Added
+
+- Canonical JSON writes and reads tables: a `table` block carries its rows, columns and cells in the reserved property `$table`, with `content: null`. Reading takes damaged values without error, passing over what it cannot read, and leaves out rows, columns and cells past the table limits. A reader without a table type keeps the block, `$table` included, and writes it back unchanged. No standard block type holds a table yet.
+
 ## 1.0.0-rc.8, 2026-12-09
 
 Eighth release candidate: the extension API is stable and always built. Breaking for apps that turned on the `extend-preview` feature, which is gone, and for apps that build or match on the types now `#[non_exhaustive]` (see Breaking). Documents keep tables in their saved bytes and updates; no standard block type holds a table yet. Mentions, bookmarks, image and file blocks work through an app's host.
