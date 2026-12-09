@@ -170,7 +170,7 @@ fn ragged_list_indents_attach_to_the_nearest_shallower_item() {
 
 #[test]
 fn lines_that_only_look_like_list_items_are_paragraphs() {
-    for source in ["-a", "1.a", "1) a", "1234567890. a", "-", "+", "- [x]done"] {
+    for source in ["-a", "1.a", "1) a", "1234567890. a", "- [x]done"] {
         let doc = read(source);
         assert_eq!(doc.len(), 1, "{source}");
         if source != "- [x]done" {
@@ -206,7 +206,6 @@ fn a_delimiter_with_no_partner_is_literal() {
         "~~a",
         "a\\",
         "#tag",
-        "####",
     ] {
         let doc = read(source);
         assert_eq!(doc.len(), 1, "{source}");
@@ -299,7 +298,8 @@ fn headings_clamp_their_level_and_need_a_space() {
     assert_eq!(text_of(&doc, 3), "seven");
     assert!(block(&doc, 4).kind.is(kinds::PARAGRAPH));
     assert_eq!(text_of(&doc, 4), "#none");
-    assert_eq!(text_of(&doc, 5), "#");
+    assert!(block(&doc, 5).kind.is(kinds::HEADING));
+    assert_eq!(text_of(&doc, 5), "");
     assert_stable("# one\n## two\n### three\n####### seven\n#none\n\n#\n");
 }
 
@@ -316,17 +316,19 @@ fn line_endings_and_blank_input_are_accepted() {
 }
 
 #[test]
-fn the_text_limit_leaves_the_block_out_and_keeps_its_neighbours() {
+fn the_text_limit_cuts_the_block_and_keeps_its_neighbours() {
     let limits = Limits::default();
     let fits = "x".repeat(limits.text_bytes);
     let doc = read(&format!("- a\n\n{fits}\n\nb"));
     assert_eq!(doc.len(), 3);
     assert_eq!(text_of(&doc, 1).len(), limits.text_bytes);
     let doc = read(&format!("- a\n\n{fits}x\n\nb"));
-    assert_eq!(doc.len(), 2);
-    assert_eq!(text_of(&doc, 1), "b");
+    assert_eq!(doc.len(), 3);
+    assert_eq!(text_of(&doc, 1), fits);
+    assert_eq!(text_of(&doc, 2), "b");
     let doc = read(&format!("```\n{fits}x\n```\n\nb"));
-    assert_eq!(doc.len(), 1);
+    assert_eq!(doc.len(), 2);
+    assert_eq!(text_of(&doc, 0), fits);
 }
 
 #[test]
