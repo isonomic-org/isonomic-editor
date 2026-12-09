@@ -10,8 +10,9 @@ use editor_model::{BlockDraft, BlockId, Document, Limits, is_grapheme_boundary, 
 pub struct Imported {
     /// The document, held to the limits it was read under.
     pub doc: Document,
-    /// The blocks whose text was cut to the text limit, in the order
-    /// they were read.
+    /// The blocks whose text was cut to the text limit, or that came
+    /// in without a property nested past the limit on that
+    /// ([`Limits::value_depth`]), in the order they were read.
     pub cut: Vec<BlockId>,
 }
 

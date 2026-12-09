@@ -1610,7 +1610,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "editor-blocks"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "editor-commands",
  "editor-formats",
@@ -1620,14 +1620,14 @@ dependencies = [
 
 [[package]]
 name = "editor-commands"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "editor-model",
 ]
 
 [[package]]
 name = "editor-formats"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "editor-model",
  "serde_json",
@@ -1635,7 +1635,7 @@ dependencies = [
 
 [[package]]
 name = "editor-gpui"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "editor-blocks",
  "editor-commands",
@@ -1647,7 +1647,7 @@ dependencies = [
 
 [[package]]
 name = "editor-model"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -1656,7 +1656,7 @@ dependencies = [
 
 [[package]]
 name = "editor-qa"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "editor-blocks",
  "editor-commands",
@@ -1667,7 +1667,7 @@ dependencies = [
 
 [[package]]
 name = "editor-store"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "editor-model",
  "loro",
@@ -1685,7 +1685,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "embed"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "isonomic-editor",
 ]
@@ -3932,7 +3932,7 @@ dependencies = [
 
 [[package]]
 name = "isonomic-editor"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "editor-formats",
  "editor-gpui",
@@ -7977,7 +7977,7 @@ dependencies = [
 
 [[package]]
 name = "ui"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "isonomic-ui",
 ]
@@ -9495,7 +9495,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "1.0.0-rc.3"
+version = "1.0.0-rc.4"
 dependencies = [
  "serde_json",
 ]

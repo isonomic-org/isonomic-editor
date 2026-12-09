@@ -5,8 +5,41 @@ Newest first.
 ## 2026-12-09: empty paragraphs through Markdown
 
 - The Markdown writer writes an empty paragraph, or one with only spaces and tabs, as a line `&nbsp;`, which most Markdown readers show as an empty line; the reader reads that line, on its own, as an empty paragraph (#145). An empty paragraph between, before or after other blocks now survives writing and reading back. A paragraph whose line is that text is written escaped (`\&nbsp;`) and reads back as text.
-- A document that ends in an empty paragraph, such as the one after a divider, now ends its Markdown with `&nbsp;`; tests and end-to-end scenarios that compare a document's Markdown say so.
+- The empty paragraph a document ends with as its only block, or after a block with no text such as a divider, is not written, since normalization puts it back on reading; so a blank document is still written as an empty line. An empty paragraph after text at the end is written as `&nbsp;`.
 - New tests in `editor-blocks/tests/markdown_empty.rs` and the fixture case `markdown-out/empty-paragraphs`. The specification (B12) gives the form.
+
+## 2026-12-09: Markdown line starts: indent is ASCII whitespace, and a heading needs a space
+
+- The Markdown reader takes only spaces and tabs as a line's indent. A non-breaking space, or any other space, at the start of a line is text, so a `#`, `>`, fence or divider after it is text too, as a list marker after it already was (#150). Such a paragraph keeps its leading space through writing and reading back.
+- A line that starts with `#` but is not a heading (`#Tag`, `##` and a tab) continues the paragraph above it instead of ending it (#153). Only a `#` run followed by a space or by nothing is a heading, as for the input rules.
+- New tests in `editor-blocks/tests/markdown_line_start.rs` and the fixture case `markdown-in/non-breaking-space-before-a-marker`; the case `heading-needs-a-space` runs again. The specification (B12) says which whitespace is indent: spaces and tabs, except that a list marker is read only after spaces.
+
+## 2026-12-09: Markdown dividers in every form, where they were written
+
+- The Markdown reader takes a line of three or more `-`, `*` or `_`, all the same character, with spaces or nothing between them, as a divider: `----`, `****`, `- - -` and `* * *` read as one divider each, as `---`, `***` and `___` did (#156). A divider line right after a paragraph line ends the paragraph, so the divider comes after it instead of before it (#144).
+- The writer escapes the first dash of a bulleted item whose line would read as a divider (an item with the text `- -` is written `- \- -`), so it reads back as the same item. When the text starts with a space, the escape still goes on its first dash, so no backslash is left in the text read back. The line-start rules the reader and writer share moved into `editor-formats/src/markdown_lines.rs`.
+- New tests in `editor-blocks/tests/markdown_dividers.rs` and the fixture case `markdown-in/divider-after-a-line`; the cases `divider-forms` and `marks-empty-pairs` run again.
+
+## 2026-12-09: Markdown lists nested past the depth limit
+
+- The Markdown reader no longer drops list items nested deeper than the depth limit (#157). Each goes in at the deepest level allowed, after the items already at that level, as a nested paste does: of 40 nested items under the default limit of 32, the 32nd to the 40th are siblings at depth 32. Pasting such a list keeps every item too.
+- `editor-blocks/tests/markdown_reader.rs` checks the order and depth under the default limit and under limits of 1, 2 and 5; `editor-formats/tests/import_limits.rs` now expects the lifted item. The fixture case `markdown-in/list-deeper-than-the-limit` runs again, and `paste/list-deeper-than-the-limit` is new. The specification (B12) says so.
+
+## 2026-12-09: release candidate 1.0.0-rc.4
+
+- The `isonomic-editor` crate is at 1.0.0-rc.4, tagged `v1.0.0-rc.4`. The CHANGELOG section names what changed since 1.0.0-rc.3; `docs/integration.md` pins the new tag and keeps its list of what was fixed since 1.0.0-rc.3.
+
+## 2026-12-09: a limit on how deep property values nest
+
+- `Limits::value_depth` (64 by default) bounds how deep a property, tune or atom attribute value nests; `PropValue::depth` measures it without recursion (#45). An edit that would hold a deeper value (a new block, `SetProp`, `SetTune`, text with such an atom) is refused with `ModelError::Limit("value nesting")` and changes nothing.
+- On load and remote update (`Document::adopt`, `refresh`, `set_text`) and on import (`Document::import`, used by the canonical JSON reader and for blocks carried in Markdown fences) only the value nested too deep is left out; the block, its text and its atoms stay, and `Document::over_limit` flags it. The ceiling is still measured on what the replica holds. The same bytes and limits always make the same document; a replica keeps the value and it comes in once another replica brings it within the limit. Markdown import names such blocks in `Imported::cut`.
+- The canonical JSON reader now makes room for exactly the nesting a document written under its limits needs (two levels per block level, at most 128, plus four around a value nested as deep as `value_depth` allows, at most 128). A document of 128 block levels with values nested 64 deep in every block writes and reads back on a 2 MiB stack in a debug build. B19 in the spec gains the rule; the ignored test for #45 is replaced by tests in `editor-model/tests/nesting.rs`, `editor-formats/tests/nesting.rs` and `editor-store/tests/value_depth.rs`.
+
+## 2026-12-09: anchors always resolve to a grapheme boundary
+
+- `Store::resolve` moves an anchor back to the start of its grapheme when an edit joined the text around it into one, for instance a remote edit that removes the letter between another letter and its accent (#167). Before, the anchor kept pointing between the letter and the accent. This holds for the position an anchor reaches by following its text through a split too.
+- `Store::decode_anchor` does the same for a position marker that now falls inside a grapheme of the receiver's text, instead of giving `None`. Without a marker, an offset off a grapheme boundary is still refused. The specification (B5) says so. The issue leaves the known-issues table of `docs/integration.md`.
+- New tests in `editor-store/tests/anchor_graphemes.rs`: combining marks, joined emoji, flags and variation selectors for held and decoded anchors, and a seeded run of random edits on two replicas around anchors in which every resolved anchor is on a grapheme boundary.
 
 ## 2026-12-09: known issues after the fixes since 1.0.0-rc.3
 
