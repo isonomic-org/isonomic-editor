@@ -25,6 +25,7 @@ mod nodes;
 mod ops;
 mod position;
 mod schema;
+mod tunes;
 mod value;
 
 pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
@@ -46,4 +47,5 @@ pub use schema::{
     BlockSchema, ChildPolicy, ContentKind, Enter, MOST_DECLARED_PROPS, PropDef, PropRule, PropType,
     RegisterError, Registry, has_type,
 };
+pub use tunes::{MOST_TUNES, TuneChoice, TuneDef, TunePolicy};
 pub use value::{PropValue, Props, props_size};

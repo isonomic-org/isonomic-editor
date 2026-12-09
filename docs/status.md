@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 9: registered tunes
+
+- `editor-model` (`tunes.rs`): `TuneDef { def: PropDef, title, choices }` (`TuneDef::new`, `choice`, `fits`: the type and rule, and one of the choices when there are any), `TuneChoice`, `TunePolicy` (`All`, the default, `None`, `Only(names)`; `BlockSchema::tunes`), `MOST_TUNES` (1,024). `Registry::register_tune` checks the name (standard or an app's), that it is new, and that its default and every choice fit (`RegisterError::Tune`). `Registry::tunes`, `tune`, `takes_tune` (a type nobody registered takes every tune), `tunes_of`.
+- Checked tune writes: a local `SetTune` of a registered tune on a block whose type does not take it, or to a value that does not fit, is refused whole with `ModelError::Unfit`; clearing one is always allowed, and a tune nobody registered is kept and not checked, as an undeclared property is. Values from elsewhere are not refused.
+- `editor-blocks`: `standard_tunes` (`align` and `background`, with their choices and titles, `ALIGN_TITLES`, `BACKGROUND_TITLES`), registered with every registry the crate makes; `Specs::with_tunes` adds an app's tunes, each named by the rule for an app's names.
+- The block menu shows the standard tunes only when the block's type takes them, then an app's tunes the type takes: a switch row for a `Bool` tune and a row per choice for another (`BlockAction::Tune`), checked when the block has it. A switch turns over; a choice is set, or cleared when the block has it already; one `set_tune` transaction and undo step. Only the app's own views draw an app's tune.
+- `isonomic-editor`, behind `extend-preview`: `ExtensionsBuilder::tune`, re-exports of `TuneDef`, `TuneChoice`, `TunePolicy`, `MOST_TUNES`.
+- Tests: `editor-blocks/tests/registered_tunes.rs` (the standard tunes; refused tunes; writes checked by definition and by type; clearing; an unregistered tune kept), `editor-gpui/tests/app_tunes.rs` (rows, switch, choices, a type that takes only some tunes).
+
 ## 2026-12-09: the block menu scrolls to the row the keys move to
 
 - Up and Down in the block menu scroll the moved-to row into view when the menu is held shorter than its rows (`EditorView` keeps the menu's scroll; it starts at the top each time the menu opens). The space above the first row and below the last is a row of its own rather than padding, so a row scrolled to an edge is not drawn under it. `block_menu_bounds` stays where the menu is, however far it has scrolled.

@@ -8,8 +8,10 @@
 //! concern and is not described here.
 
 mod specs;
+mod tunes;
 
 pub use specs::Specs;
+pub use tunes::{ALIGN_TITLES, BACKGROUND_TITLES, standard_tunes};
 
 use editor_model::{
     BlockSchema, ChildPolicy, ContentKind, Normalizer, PropDef, PropType, PropValue, Props,
@@ -220,6 +222,7 @@ pub fn try_registry_of(specs: &[Box<dyn BlockSpec>]) -> Result<Registry, Registe
     for spec in specs {
         registry.register(spec.schema())?;
     }
+    tunes::register_standard_tunes(&mut registry);
     Ok(registry)
 }
 
@@ -232,6 +235,7 @@ pub fn registry_of(specs: &[Box<dyn BlockSpec>]) -> Registry {
         // Refused, it changes nothing: the spec is left out.
         let _ = registry.register(spec.schema());
     }
+    tunes::register_standard_tunes(&mut registry);
     registry
 }
 

@@ -61,6 +61,9 @@ pub enum BlockAction {
     /// Sets how the block's text sits in its width to this of
     /// [`editor_blocks::ALIGNMENTS`]; the first, start, clears it.
     Align(usize),
+    /// Sets or turns over this of the registered tunes
+    /// (`Registry::tunes`), an app's: a switch when the choice is none.
+    Tune(usize, Option<usize>),
     /// Runs the command of this row its view gave
     /// ([`crate::extend::MenuItem`]) on the block.
     Custom(usize),
@@ -122,14 +125,16 @@ pub fn turn_into_entries_of(specs: &Specs, registry: &Registry) -> Vec<MenuEntry
 /// width, then what can be done to any block. A code block's menu,
 /// which has no alignment rows, is not described here.
 pub fn block_menu_rows(registry: &Registry, holds_text: bool) -> Vec<(SharedString, BlockAction)> {
-    rows_of(&Specs::standard(), registry, holds_text, holds_text, &[])
+    let kind = BlockKind::new(editor_model::kinds::PARAGRAPH);
+    rows_of(&Specs::standard(), registry, (&kind, holds_text, holds_text), &[])
 }
 
+/// The rows for a block of `kind` that holds text (`holds_text`) and is
+/// aligned (`aligns`), with the rows its view gave.
 fn rows_of(
     specs: &Specs,
     registry: &Registry,
-    holds_text: bool,
-    aligns: bool,
+    (kind, holds_text, aligns): (&BlockKind, bool, bool),
     items: &[crate::extend::MenuItem],
 ) -> Vec<(SharedString, BlockAction)> {
     let turn = turn_into_entries_of(specs, registry).into_iter().enumerate();
@@ -139,8 +144,12 @@ fn rows_of(
     // A view's rows go between the types and the editor's own.
     let shown = items.iter().take(crate::extend::MOST_MENU_ITEMS).enumerate();
     let custom = shown.map(|(at, item)| (item.title.clone(), BlockAction::Custom(at)));
-    let tunes = crate::block_tunes::tune_rows(aligns);
+    // The standard tunes the type takes, then an app's.
+    let takes = |tune| registry.takes_tune(kind, tune);
+    let aligns = aligns && takes(editor_blocks::ALIGN_TUNE);
+    let tunes = crate::block_tunes::tune_rows(aligns, takes(editor_blocks::BACKGROUND_TUNE));
     let tunes = tunes.map(|(title, action)| (SharedString::new_static(title), action));
+    let tunes = tunes.chain(crate::block_tunes::app_tune_rows(registry, kind));
     let actions = [
         ("Duplicate", BlockAction::Duplicate),
         ("Move up", BlockAction::MoveUp),
@@ -168,9 +177,10 @@ impl EditorState {
         let Some(menu) = &self.block_menu else { return Vec::new() };
         let doc = self.snapshot();
         let holds_text = doc.edits_text(menu.block);
-        let aligns = doc.get(menu.block).is_some_and(crate::block_tunes::aligns);
+        let Some(block) = doc.get(menu.block) else { return Vec::new() };
+        let aligns = holds_text && crate::block_tunes::aligns(block);
         let items = menu.items.as_deref().unwrap_or_default();
-        rows_of(&self.specs, doc.registry(), holds_text, holds_text && aligns, items)
+        rows_of(&self.specs, doc.registry(), (&block.kind, holds_text, aligns), items)
     }
 
     /// Moves the open block menu's row down or up by one, round from
@@ -239,6 +249,12 @@ impl EditorState {
             // Changes nothing in the document; the view writes the link.
             BlockAction::CopyLink => None,
             BlockAction::Custom(_) => None,
+            BlockAction::Tune(..) => {
+                let Some(block) = doc.get(menu.block) else { return false };
+                let tune = crate::block_tunes::app_tune_value(doc.registry(), block, action);
+                let Some((tune, value)) = tune else { return false };
+                cmd::set_tune(&doc, &selection, &tune, value)
+            }
             BlockAction::Background(_) | BlockAction::Align(_) => {
                 let Some((tune, value)) = crate::block_tunes::tune_value(action) else {
                     return false;
@@ -294,6 +310,7 @@ impl EditorView {
         let turns = rows.iter().filter(|(_, a)| matches!(a, BlockAction::TurnInto(_))).count();
         let (muted, active) = (cx.theme().muted_foreground, cx.theme().list_active);
         let items = menu.items.clone().unwrap_or_default();
+        let snapshot = state.snapshot();
         let row = |index: usize, title: SharedString, action, cx: &mut Context<Self>| {
             let on = menu.selected == Some(index);
             let item = match action {
@@ -301,10 +318,12 @@ impl EditorView {
                 _ => None,
             };
             let off = item.is_some_and(|item| !item.enabled);
-            let title = match item {
-                Some(item) if item.checked => SharedString::from(format!("\u{2713} {title}")),
-                _ => title,
-            };
+            // A checked row of a view, or an app's tune the block has.
+            let block = snapshot.get(menu.block);
+            let checked = item.is_some_and(|item| item.checked)
+                || crate::block_tunes::app_tune_on(snapshot.registry(), block, action);
+            let title =
+                if checked { SharedString::from(format!("\u{2713} {title}")) } else { title };
             div()
                 .id(("block-menu-row", index))
                 .debug_selector(move || format!("block-menu-row-{index}"))

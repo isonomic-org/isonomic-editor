@@ -11,7 +11,7 @@
 //! checked: a value that does not fit is kept and reads as the default.
 //! A block written by a newer version of its type is not edited here.
 
-use crate::{Document, ModelError, Op, PropValue, names};
+use crate::{BlockId, Document, ModelError, Op, PropValue, names};
 
 /// The key a block records its type's version in (B28).
 pub const VERSION_KEY: &str = "$version";
@@ -19,6 +19,9 @@ pub const VERSION_KEY: &str = "$version";
 impl Document {
     pub(crate) fn checked(&self, op: &Op) -> Result<(), ModelError> {
         self.not_newer(op)?;
+        if let Op::SetTune { id, key, value } = op {
+            return self.checked_tune(*id, key, value.as_ref());
+        }
         let Op::SetProp { id, key, value: Some(value) } = op else { return Ok(()) };
         let Some(block) = self.get(*id) else { return Ok(()) };
         let schema = self.registry().get(&block.kind);
@@ -32,6 +35,26 @@ impl Document {
             Some(def) if !def.fits(value) => Err(ModelError::Unfit(key.clone())),
             _ => Ok(()),
         }
+    }
+
+    /// A registered tune may be set only on a block whose type takes it,
+    /// and only to a value that fits it; clearing one is always allowed.
+    /// A tune nobody registered is not checked.
+    fn checked_tune(
+        &self,
+        id: BlockId,
+        key: &str,
+        value: Option<&PropValue>,
+    ) -> Result<(), ModelError> {
+        let (Some(block), Some(tune), Some(value)) =
+            (self.get(id), self.registry().tune(key), value)
+        else {
+            return Ok(());
+        };
+        if !self.registry().takes_tune(&block.kind, key) || !tune.fits(value) {
+            return Err(ModelError::Unfit(key.to_owned()));
+        }
+        Ok(())
     }
 
     /// Refuses an edit of what a block written by a newer version of

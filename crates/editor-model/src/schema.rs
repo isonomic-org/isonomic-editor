@@ -128,6 +128,9 @@ pub enum RegisterError {
     /// has an empty or overlong prefix, takes a prefix a standard rule
     /// or another rule has, or is one of more than 16.
     Rule(String),
+    /// A tune misnamed, registered twice, with a default or a choice
+    /// that does not fit it, or one more than [`crate::MOST_TUNES`].
+    Tune(String),
 }
 
 impl std::fmt::Display for RegisterError {
@@ -146,6 +149,7 @@ impl std::fmt::Display for RegisterError {
             }
             Self::Menu(kind) => write!(f, "{kind}: a menu entry inserts another type"),
             Self::Rule(kind) => write!(f, "{kind}: an input rule is refused"),
+            Self::Tune(name) => write!(f, "the tune {name:?} is refused"),
         }
     }
 }
