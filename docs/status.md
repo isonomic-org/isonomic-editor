@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: copying a block with its child selected (BUG-14, #93)
+
+- `editor_commands::copy_fragment` drops a selected block whose ancestor is selected too, as other block commands do, so copying or duplicating a selection that names a block and one of its children copies the block once, with the child under it. It used to give nothing.
+- Un-ignored test: `integration::paste::copying_a_parent_and_its_child`, which now also checks the copy's shape.
+
 ## 2026-12-09: release candidate 1.0.0-rc.2
 
 - Version 1.0.0-rc.2, tagged `v1.0.0-rc.2` on its merge commit. Since 1.0.0-rc.1: the five defects of high severity and the three found in the window are fixed, undo, redo and imports follow changes block by block, a block's properties have a byte limit, and `editor-store` pins the replication crate's parts so a host resolves a working set without the editor's lock file. `CHANGELOG.md` lists the changes; `docs/integration.md` and `docs/api.md` now speak of 1.0.0-rc.2.

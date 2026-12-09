@@ -1,6 +1,6 @@
 # Fixed defects
 
-The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here, then the fixed ones of medium severity.
+The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here, then the fixed ones of medium and of low severity.
 
 ### BUG-01: Many text or mark operations on one block take quadratic time
 
@@ -64,3 +64,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** accepted. `Limits::props` is 256 and counts keys only; neither the bytes of a value nor nesting inside a list or map is bounded, on any path (local, load or remote).
 - **Suggested fix:** add a byte measure of props and tunes (encoded size) to `Limits` and check it in `Document::check` and on load; fix the specification or the code so both say the same unit.
 - **Fixed:** an edit made on this replica counts the bytes of a block's properties and tunes together and is refused when it would take them past the limit (`text_bytes`, 1 MiB by default) and make them larger; `Document::over_limit` reports it, and a block from elsewhere is held up to a ceiling of four times the limits. Properties are bounded both by count (256) and by bytes; the limits table in `docs/spec/integration.md` gives the bound. The test runs with the others.
+
+### BUG-14: Copying or duplicating a block selection that names a block and its child does nothing
+
+- **Crate and place:** `editor-commands`, `crates/editor-commands/src/paste.rs` (`copy_fragment`, `duplicate_blocks`).
+- **Repro:** `integration::paste::copying_a_parent_and_its_child`.
+- **Expected:** the parent is copied once, with the child under it.
+- **Actual:** `copy_fragment` returns `None` (the child is visited twice and the second insert fails with a duplicate ID), and `duplicate_blocks` does nothing.
+- **Suggested fix:** pass the blocks through `targets` first, or skip a block already copied.
+- **Fixed:** `copy_fragment` takes a block selection through `targets` first, so a selected block under another selected block is copied once, under its parent; `duplicate_blocks` works on the same blocks. Test: `integration::paste::copying_a_parent_and_its_child` (no longer ignored), which checks that the parent is copied once with its child under it.
