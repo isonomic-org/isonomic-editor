@@ -13,11 +13,11 @@ use editor_model::{Block, BlockId, Document, kinds};
 use ui::base::text::editor_host::{BlockNode, FlowPosition, RenderContext};
 use ui::component::ActiveTheme as _;
 use ui::{
-    AnyElement, App, Entity, FocusHandle, Hsla, IntoElement as _, ParentElement as _, Styled as _,
-    Window, div,
+    AnyElement, App, Entity, FocusHandle, Hsla, IntoElement as _, ParentElement as _, SharedString,
+    Styled as _, Window, div,
 };
 
-use crate::block_menu::{handle, row_with_handle};
+use crate::block_menu::{GUTTER_REMS, handle, row_with_handle};
 use crate::code::code_block;
 use crate::colors::Highlights;
 use crate::contents::{callout, table_of_contents};
@@ -121,20 +121,27 @@ impl Rows {
 
     /// The node for a block, from earlier frames when nothing it is
     /// made from changed.
-    fn node(&self, block: &Block) -> Rc<BlockNode> {
+    fn node(&self, block: &Block, window: &mut Window, cx: &mut App) -> Rc<BlockNode> {
         let key = self.keys.borrow_mut().of(block.id);
-        let (number, hint) = (self.number(block.id), self.hint(block));
+        let (number, hint) = (self.number(block.id), self.hint(block, window, cx));
         self.projection.borrow_mut().node(&self.doc, block, key, number, self.highlight, hint)
     }
 
     /// An empty block of text with the caret in it says what can be
-    /// typed there.
-    fn hint(&self, block: &Block) -> Option<&'static str> {
-        (self.caret_in == Some(block.id)
+    /// typed there: the standard type's name, or what an app's view
+    /// gives.
+    fn hint(&self, block: &Block, window: &mut Window, cx: &mut App) -> Option<SharedString> {
+        let shown = self.caret_in == Some(block.id)
             && block.content.is_empty()
-            && self.doc.registry().is_known(&block.kind))
-        .then(|| hint_for(block))
-        .flatten()
+            && self.doc.edits_text(block.id);
+        if !shown {
+            return None;
+        }
+        if let Some(hint) = hint_for(block) {
+            return Some(SharedString::new_static(hint));
+        }
+        let (doc, state, focus) = (&self.doc, &self.state, &self.focus);
+        self.custom.hint(doc, block, state, focus, window, cx)
     }
 
     /// The element for the row at `ix`.
@@ -143,14 +150,14 @@ impl Rows {
         let Some((id, block)) = block else { return div().into_any_element() };
         let key = self.keys.borrow_mut().of(id);
         self.drawn.borrow_mut().insert(ix, (key, id));
-        let node = self.node(block);
-        let hint = self.hint(block);
+        let node = self.node(block, window, cx);
+        let hint = self.hint(block, window, cx);
         // Spacing depends on what comes before, so build that too.
         let before = ix
             .checked_sub(1)
             .and_then(|at| self.order.get(at))
             .and_then(|id| self.doc.get(*id))
-            .map(|block| self.node(block));
+            .map(|block| self.node(block, window, cx));
         let last = ix + 1 == self.order.len();
         let flow = match &before {
             Some(before) => FlowPosition::at(&[before, &node], 1, last),
@@ -188,33 +195,27 @@ impl Rows {
             false => div().into_any_element(),
         };
         let known = self.doc.registry().is_known(&block.kind);
-        let node = match block.kind.as_str() {
-            _ if !known => unknown_block(&self.doc, block, key, &self.state, &self.focus, cx),
-            _ if self.custom.draws(&self.doc, block) => {
-                let (doc, state, focus) = (&self.doc, &self.state, &self.focus);
-                match self.custom.render(doc, block, key, state, focus, window, cx) {
-                    Some(row) => row,
-                    None => unknown_block(doc, block, key, state, focus, cx),
-                }
+        let (doc, state, focus) = (&self.doc, &self.state, &self.focus);
+        // An app's view draws its block; a block with text gets the
+        // element of its text to place. One whose view is not called or
+        // panicked is drawn as an unknown block, or as its text alone.
+        let custom = known && self.custom.draws(block);
+        let text = custom && doc.edits_text(id);
+        // A type without text that has a view is never drawn as text,
+        // also while its view is not called.
+        let opaque = known && self.custom.has_view(&block.kind) && !doc.edits_text(id);
+        let drawn = match custom {
+            true => {
+                let element = text.then(|| {
+                    node.render_with_id(("editor-block", key as usize), flow, &rcx, window, cx)
+                });
+                self.custom.render(doc, block, key, element, state, focus, window, cx)
             }
-            kinds::TABLE_OF_CONTENTS => {
-                table_of_contents(&self.doc, key, &self.state, &self.frame, cx)
-            }
-            kind => {
-                let node =
-                    node.render_with_id(("editor-block", key as usize), flow, &rcx, window, cx);
-                match kind {
-                    kinds::CALLOUT => callout(block, node, cx),
-                    kinds::CODE => code_block(block, key, node, &self.state, &self.frame, cx),
-                    kinds::TOGGLE => {
-                        let collapsed = self.state.read(cx).is_collapsed(id);
-                        let open = disclosure(id, key, collapsed, &self.state, window, cx);
-                        let text = div().flex_1().min_w_0().child(node);
-                        div().flex().flex_row().child(open).child(text).into_any_element()
-                    }
-                    _ => node,
-                }
-            }
+            false => None,
+        };
+        let node = match drawn {
+            Some(row) => row,
+            None => self.standard(block, node, flow, &rcx, opaque, window, cx),
         };
         // A background tune colors the whole row, from where its text starts.
         let background = block.tunes.get(editor_blocks::BACKGROUND_TUNE).and_then(|v| v.as_text());
@@ -222,6 +223,49 @@ impl Rows {
             Some(fill) => div().bg(fill).rounded(cx.theme().radius).child(node).into_any_element(),
             None => node,
         };
-        row_with_handle(id, node, grip, indent, &self.frame, window)
+        let frames = self.custom.frames(&self.doc, block, &self.state, &self.focus, window, cx);
+        let (gutter, step) = (window.rem_size() * GUTTER_REMS, window.rem_size() * INDENT_REMS);
+        let marks = crate::custom::frame_marks(&frames, gutter, step, cx);
+        self.frame.borrow_mut().marks.insert(id, marks.len());
+        row_with_handle(id, node, grip, indent, marks, &self.frame, window)
+    }
+
+    /// A row drawn by the editor itself: an unknown block (also one of
+    /// an app's types whose view did not draw it), a table of contents,
+    /// or the block's node.
+    #[allow(clippy::too_many_arguments)]
+    fn standard(
+        &self,
+        block: &Block,
+        node: Rc<BlockNode>,
+        flow: FlowPosition,
+        rcx: &RenderContext,
+        unknown: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let (id, key) = (block.id, self.keys.borrow_mut().of(block.id));
+        let (doc, state, focus) = (&self.doc, &self.state, &self.focus);
+        match block.kind.as_str() {
+            _ if unknown || !doc.registry().is_known(&block.kind) => {
+                unknown_block(doc, block, key, state, focus, cx)
+            }
+            kinds::TABLE_OF_CONTENTS => table_of_contents(doc, key, state, &self.frame, cx),
+            kind => {
+                let node =
+                    node.render_with_id(("editor-block", key as usize), flow, rcx, window, cx);
+                match kind {
+                    kinds::CALLOUT => callout(block, node, cx),
+                    kinds::CODE => code_block(block, key, node, state, &self.frame, cx),
+                    kinds::TOGGLE => {
+                        let collapsed = state.read(cx).is_collapsed(id);
+                        let open = disclosure(id, key, collapsed, state, window, cx);
+                        let text = div().flex_1().min_w_0().child(node);
+                        div().flex().flex_row().child(open).child(text).into_any_element()
+                    }
+                    _ => node,
+                }
+            }
+        }
     }
 }
