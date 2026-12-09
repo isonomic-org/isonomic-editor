@@ -7,6 +7,22 @@ Newest first.
 - The Markdown reader no longer drops list items nested deeper than the depth limit (#157). Each goes in at the deepest level allowed, after the items already at that level, as a nested paste does: of 40 nested items under the default limit of 32, the 32nd to the 40th are siblings at depth 32. Pasting such a list keeps every item too.
 - `editor-blocks/tests/markdown_reader.rs` checks the order and depth under the default limit and under limits of 1, 2 and 5; `editor-formats/tests/import_limits.rs` now expects the lifted item. The fixture case `markdown-in/list-deeper-than-the-limit` runs again, and `paste/list-deeper-than-the-limit` is new. The specification (B12) says so.
 
+## 2026-12-09: release candidate 1.0.0-rc.4
+
+- The `isonomic-editor` crate is at 1.0.0-rc.4, tagged `v1.0.0-rc.4`. The CHANGELOG section names what changed since 1.0.0-rc.3; `docs/integration.md` pins the new tag and keeps its list of what was fixed since 1.0.0-rc.3.
+
+## 2026-12-09: a limit on how deep property values nest
+
+- `Limits::value_depth` (64 by default) bounds how deep a property, tune or atom attribute value nests; `PropValue::depth` measures it without recursion (#45). An edit that would hold a deeper value (a new block, `SetProp`, `SetTune`, text with such an atom) is refused with `ModelError::Limit("value nesting")` and changes nothing.
+- On load and remote update (`Document::adopt`, `refresh`, `set_text`) and on import (`Document::import`, used by the canonical JSON reader and for blocks carried in Markdown fences) only the value nested too deep is left out; the block, its text and its atoms stay, and `Document::over_limit` flags it. The ceiling is still measured on what the replica holds. The same bytes and limits always make the same document; a replica keeps the value and it comes in once another replica brings it within the limit. Markdown import names such blocks in `Imported::cut`.
+- The canonical JSON reader now makes room for exactly the nesting a document written under its limits needs (two levels per block level, at most 128, plus four around a value nested as deep as `value_depth` allows, at most 128). A document of 128 block levels with values nested 64 deep in every block writes and reads back on a 2 MiB stack in a debug build. B19 in the spec gains the rule; the ignored test for #45 is replaced by tests in `editor-model/tests/nesting.rs`, `editor-formats/tests/nesting.rs` and `editor-store/tests/value_depth.rs`.
+
+## 2026-12-09: anchors always resolve to a grapheme boundary
+
+- `Store::resolve` moves an anchor back to the start of its grapheme when an edit joined the text around it into one, for instance a remote edit that removes the letter between another letter and its accent (#167). Before, the anchor kept pointing between the letter and the accent. This holds for the position an anchor reaches by following its text through a split too.
+- `Store::decode_anchor` does the same for a position marker that now falls inside a grapheme of the receiver's text, instead of giving `None`. Without a marker, an offset off a grapheme boundary is still refused. The specification (B5) says so. The issue leaves the known-issues table of `docs/integration.md`.
+- New tests in `editor-store/tests/anchor_graphemes.rs`: combining marks, joined emoji, flags and variation selectors for held and decoded anchors, and a seeded run of random edits on two replicas around anchors in which every resolved anchor is on a grapheme boundary.
+
 ## 2026-12-09: known issues after the fixes since 1.0.0-rc.3
 
 - The known-issues table of `docs/integration.md` lists every open defect again: the two low ones left in the defect log (#134, #136), the anchor that can resolve inside a grapheme (#167), the Markdown, paste and HTML export defects the fixture cases found (#144 to #159), the rest of #45 and the platforms (#98).

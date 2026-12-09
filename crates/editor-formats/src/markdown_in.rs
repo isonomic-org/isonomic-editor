@@ -273,8 +273,9 @@ impl Reader<'_> {
         let id = block.id;
         let index = self.doc.children(parent).len();
         let (block, shortened) = fit(block, self.doc.limits());
-        self.doc.apply(&Op::InsertBlock { parent, index, block }).ok()?;
-        if shortened {
+        self.doc.import(&Op::InsertBlock { parent, index, block }).ok()?;
+        // A block flagged now came in without a value nested too deep.
+        if shortened || self.doc.over_limit(id).is_some() {
             self.cut.push(id);
         }
         Some(id)
