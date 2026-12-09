@@ -11,15 +11,28 @@ use editor_model::{
 
 /// The document's text, one block per line, children indented.
 pub fn to_plain_text(doc: &Document) -> String {
+    to_plain_text_with(doc, &crate::FormSet::default())
+}
+
+/// Plain text for the document: each block's text, or its type's form
+/// in `forms` where it has one, one line per line, indented by depth.
+pub fn to_plain_text_with(doc: &Document, forms: &crate::FormSet) -> String {
     let mut out = String::new();
     for id in doc.flat() {
         let Some(block) = doc.get(id) else { continue };
+        let indent = "  ".repeat(doc.depth(id).saturating_sub(1));
+        if let Some(form) = forms.give(doc, id, crate::forms::Form::Plain) {
+            for line in form.lines() {
+                out.push_str(&indent);
+                out.push_str(line);
+                out.push('\n');
+            }
+            continue;
+        }
         if !block.content.has_text() {
             continue;
         }
-        for _ in 1..doc.depth(id) {
-            out.push_str("  ");
-        }
+        out.push_str(&indent);
         out.extend(block.content.text().chars().filter(|ch| *ch != ATOM_CHAR));
         out.push('\n');
     }

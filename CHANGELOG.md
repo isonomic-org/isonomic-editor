@@ -11,10 +11,12 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Changed
 
+- HTML export writes a block of an app's type (a name with a dot) as `<div data-block-type="...">` around its text, its children after it, instead of a paragraph. Markdown copied to the clipboard is readable where the type has a form; the typed payload stays lossless.
 - Marks and tunes set over a selection that holds a block from a newer version of its type skip that block and change the rest, instead of refusing the whole selection (`Document::is_newer`). Turning such a selection into another type is still refused whole.
 
 ### Added
 
+- Behind `extend-preview`: readable forms for an app's types. `BlockSpec::forms` gives `editor_formats::Forms`, used by `Editor::readable_markdown`, `plain_text` and `html`. Form HTML passes an allow-list (`sanitize_html`); a failing form gives way to the default. Saved files stay lossless.
 - `docs/extending.md`: the guide to adding block types (specs, views with and without text, commands, keys and typed prefixes, faults, data and versions), its examples compiled as tests with the `extend-preview` feature.
 - Behind `extend-preview`: `BlockSpec::duplicate` clears, in the properties of a pasted or duplicated block of the type, what must not exist twice (a vote count, an outside ID); the block it came from keeps them. `Registry::set_duplicate` and `Registry::duplicated` in `editor-model`. A hook that panics leaves the copy as it was. Extension API step 8 is complete.
 - Behind `extend-preview`: `host::Host`, what an editor asks the app for when it needs the outside, every method denying by default, given with `ExtensionsBuilder::host`. With a host, a command-click on a web or mail link goes to `Host::open_link` instead of the platform; without one, links open as before. A host that panics counts as a denial. Step 10 of the extension API.

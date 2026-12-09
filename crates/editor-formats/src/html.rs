@@ -3,6 +3,8 @@
 
 use editor_model::{Block, Content, Document, InlineText, PropValue, kinds};
 
+use crate::FormSet;
+use crate::forms::Form;
 use crate::json::prop_text;
 
 fn escape(text: &str, out: &mut String) {
@@ -31,11 +33,7 @@ fn escape_text(text: &str, out: &mut String) {
 
 /// Links are written only for schemes that are safe to follow. A
 /// scheme is matched in any case, as browsers match it.
-fn safe_link(url: &str) -> bool {
-    ["https://", "http://", "mailto:"].iter().any(|scheme| {
-        url.get(..scheme.len()).is_some_and(|start| start.eq_ignore_ascii_case(scheme))
-    })
-}
+use crate::sanitize::safe_link;
 
 fn inline(text: &InlineText, out: &mut String) {
     for (span, run) in text.spans() {
@@ -82,7 +80,7 @@ fn list_tag(block: &Block) -> Option<&'static str> {
     }
 }
 
-fn blocks(doc: &Document, ids: &[editor_model::BlockId], out: &mut String) {
+fn blocks(doc: &Document, ids: &[editor_model::BlockId], forms: &FormSet, out: &mut String) {
     let mut open: Option<&'static str> = None;
     for block in ids.iter().filter_map(|id| doc.get(*id)) {
         let list = list_tag(block);
@@ -110,6 +108,10 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], out: &mut String) {
                 continue;
             }
             kinds::CODE => "pre",
+            _ if block.kind.as_str().contains('.') => {
+                custom(doc, block, forms, out);
+                continue;
+            }
             _ if list.is_some() => "li",
             _ => "p",
         };
@@ -138,12 +140,12 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], out: &mut String) {
         }
         if wrap {
             out.push_str(&format!("</{tag}>\n"));
-            blocks(doc, &block.children, out);
+            blocks(doc, &block.children, forms, out);
             out.push_str("</div>\n");
         } else {
             if !block.children.is_empty() {
                 out.push('\n');
-                blocks(doc, &block.children, out);
+                blocks(doc, &block.children, forms, out);
             }
             out.push_str(&format!("</{tag}>\n"));
         }
@@ -155,8 +157,37 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], out: &mut String) {
 
 /// HTML for publishing and the clipboard. Text is escaped and links
 /// are limited to safe schemes.
+/// A block of an app's type: its form, held to the allow-list, or a
+/// `div` naming its type around its text; its children after it.
+fn custom(doc: &Document, block: &Block, forms: &FormSet, out: &mut String) {
+    match forms.give(doc, block.id, Form::Html) {
+        Some(markup) => {
+            out.push_str(&crate::sanitize_html(&markup));
+            out.push('\n');
+        }
+        None => {
+            out.push_str("<div data-block-type=\"");
+            escape(block.kind.as_str(), out);
+            out.push_str("\">");
+            if let Content::Inline(text) = &block.content {
+                inline(text, out);
+            } else if let Content::Plain(text) = &block.content {
+                escape_text(text, out);
+            }
+            out.push_str("</div>\n");
+        }
+    }
+    blocks(doc, &block.children, forms, out);
+}
+
 pub fn to_html(doc: &Document) -> String {
+    to_html_with(doc, &FormSet::default())
+}
+
+/// HTML for the document, an app's blocks through their type's form in
+/// `forms` where it has one.
+pub fn to_html_with(doc: &Document, forms: &FormSet) -> String {
     let mut out = String::new();
-    blocks(doc, doc.root(), &mut out);
+    blocks(doc, doc.root(), forms, &mut out);
     out
 }
