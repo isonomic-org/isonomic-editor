@@ -185,13 +185,17 @@ pub fn block_ranges(doc: &Document, selection: &Selection) -> Vec<(BlockId, Rang
 const SORT_BY_PATH: usize = 16;
 
 /// The blocks a command acts on: the selected blocks, minus any whose
-/// ancestor is also selected, in document order.
+/// ancestor is also selected, in document order. A selection inside a
+/// table names no block: the commands that act on blocks (turn into,
+/// indent, move, tunes) do not reach through a cell to its table, which
+/// Escape selects as a block.
 pub fn targets(doc: &Document, selection: &Selection) -> Vec<BlockId> {
     let all: Vec<BlockId> = match selection {
         Selection::Blocks(ids) => ids.iter().copied().filter(|id| doc.contains(*id)).collect(),
         Selection::Text { .. } => {
             block_ranges(doc, selection).into_iter().map(|(id, _)| id).collect()
         }
+        Selection::CellText { .. } | Selection::Cells { .. } => Vec::new(),
         _ => Vec::new(),
     };
     let chosen: HashSet<BlockId> = all.iter().copied().collect();

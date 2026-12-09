@@ -90,12 +90,23 @@ pub(crate) fn join_forward(doc: &Document, id: BlockId) -> Option<Transaction> {
 }
 
 /// Enter. Splits the block at the caret; in an empty styled or nested
-/// block it leaves the container instead.
+/// block it leaves the container instead. In a cell it goes to the
+/// cell below, and with cells selected to the end of the head cell.
 pub fn split_block(
     doc: &Document,
     selection: &Selection,
     ids: &mut dyn IdSource,
 ) -> Option<Transaction> {
+    match selection {
+        Selection::CellText { .. } => {
+            return crate::table_keys::table_cell_below(doc, selection, ids);
+        }
+        Selection::Cells { .. } => {
+            let caret = crate::table_keys::table_enter_cells(doc, selection)?;
+            return Some(Transaction::new(Intent::Command).select(caret));
+        }
+        _ => {}
+    }
     let (start, end) = ordered(doc, selection)?;
     let mut build = Builder::new(doc);
     delete_range(&mut build, start, end)?;
@@ -308,9 +319,14 @@ pub fn set_tune(
 }
 
 /// Select-all grows in steps: the block's text, then the block, then
-/// every top-level block.
+/// every top-level block. In a table: the cell's text, then every
+/// cell, then every top-level block.
 pub fn select_all(doc: &Document, selection: &Selection) -> Option<Selection> {
     match selection {
+        Selection::CellText { .. } | Selection::Cells { .. } => {
+            crate::cell::select_all(doc, selection)
+                .or_else(|| Some(Selection::Blocks(doc.root().to_vec())))
+        }
         Selection::Text { .. } => {
             let (start, end) = ordered(doc, selection)?;
             let len = content(doc, end.block)?.len();

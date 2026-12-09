@@ -97,7 +97,8 @@ fn a_table_past_a_limit_is_not_inserted_here() {
     assert_eq!(insert(draft(1, 3)), Err(ModelError::Limit("table columns")));
     assert_eq!(insert(draft(3, 2)), Err(ModelError::Limit("table cells")));
     let long = draft(1, 1).cell(key(0, 0), InlineText::plain("123456789"));
-    let long = TableDraft { cells: long.cells[1..].to_vec(), ..long };
+    let mut long = long;
+    long.cells.remove(0);
     assert_eq!(insert(long), Err(ModelError::Limit("text per cell")));
     let mut doc = doc_limited(2, 2, SMALL);
     let block = BlockDraft::new(BlockId(11), "table").table(draft(3, 2));

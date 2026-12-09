@@ -123,7 +123,9 @@ impl EditorView {
                     [anchor, head].iter().all(|at| doc.get(at.block).is_some())
                 }
                 Selection::Blocks(ids) => ids.iter().all(|id| doc.get(*id).is_some()),
-                Selection::Cells { table, .. } => doc.get(*table).is_some(),
+                Selection::Cells { table, .. } | Selection::CellText { table, .. } => {
+                    doc.get(*table).is_some()
+                }
                 _ => false,
             };
             if fits {

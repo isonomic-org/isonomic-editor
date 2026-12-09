@@ -51,6 +51,12 @@ impl EditorState {
                     blocks.iter().copied().filter(|b| !doc.is_ancestor(id, *b)).collect();
                 self.select(if kept.is_empty() { end } else { Selection::Blocks(kept) }, cx);
             }
+            // A table folded away takes the selection in its cells along.
+            Selection::Cells { table, .. } | Selection::CellText { table, .. }
+                if doc.is_ancestor(id, *table) =>
+            {
+                self.select(end, cx);
+            }
             _ => {}
         }
         cx.notify();
@@ -119,7 +125,7 @@ impl EditorState {
         let ends: Vec<BlockId> = match &self.selection {
             Selection::Text { anchor, head } => vec![anchor.block, head.block],
             Selection::Blocks(blocks) => blocks.clone(),
-            Selection::Cells { table, .. } => vec![*table],
+            Selection::Cells { table, .. } | Selection::CellText { table, .. } => vec![*table],
             _ => Vec::new(),
         };
         for id in ends {
