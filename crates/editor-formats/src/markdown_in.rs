@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::FormatError;
 use crate::fit::{Imported, fit};
 use crate::json::draft_from;
-use crate::markdown::FENCE_TAG;
+use crate::markdown::{EMPTY_PARAGRAPH, FENCE_TAG};
 use crate::markdown_lines::{after_marker, is_divider, list_item};
 
 const DELIMITERS: [(&str, &str, Option<Mark>); 6] = [
@@ -344,6 +344,7 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
             && quoted.is_none()
             && heading(trimmed).is_none()
             && !trimmed.starts_with("```")
+            && trimmed != EMPTY_PARAGRAPH
             && !is_divider(trimmed)
             && list_item(line).is_none();
         if !continues && !paragraph.is_empty() {
@@ -389,6 +390,8 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
                 .prop("level", PropValue::Int(level.min(3) as i64));
             reader.lists.clear();
             reader.add(None, draft);
+        } else if trimmed == EMPTY_PARAGRAPH {
+            reader.top(kinds::PARAGRAPH, InlineText::new());
         } else if !trimmed.is_empty() {
             paragraph.push(trimmed);
         }

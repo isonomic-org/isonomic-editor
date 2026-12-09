@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: empty paragraphs through Markdown
+
+- The Markdown writer writes an empty paragraph, or one with only spaces and tabs, as a line `&nbsp;`, which most Markdown readers show as an empty line; the reader reads that line, on its own, as an empty paragraph (#145). An empty paragraph between, before or after other blocks now survives writing and reading back. A paragraph whose line is that text is written escaped (`\&nbsp;`) and reads back as text.
+- The empty paragraph a document ends with as its only block, or after a block with no text such as a divider, is not written, since normalization puts it back on reading; so a blank document is still written as an empty line. An empty paragraph after text at the end is written as `&nbsp;`.
+- New tests in `editor-blocks/tests/markdown_empty.rs` and the fixture case `markdown-out/empty-paragraphs`. The specification (B12) gives the form.
+
 ## 2026-12-09: Markdown line starts: indent is ASCII whitespace, and a heading needs a space
 
 - The Markdown reader takes only spaces and tabs as a line's indent. A non-breaking space, or any other space, at the start of a line is text, so a `#`, `>`, fence or divider after it is text too, as a list marker after it already was (#150). Such a paragraph keeps its leading space through writing and reading back.

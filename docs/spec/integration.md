@@ -9,6 +9,7 @@
   - Text color has no Markdown form and is dropped; a highlight is written as `==text==` with the default color.
   - An inline atom is written as `@` and its `label`, or `@` and its kind when it has no label, and reads back as that text.
   - A heading level is read and written clamped to 1–3; a missing level is 1.
+  - An empty paragraph, or one with only spaces and tabs, is written as a line `&nbsp;`, and that line on its own reads as an empty paragraph. A paragraph line with that text is written as `\&nbsp;`. The empty paragraph a document ends with after a block with no text, or as its only block, is not written; reading puts it back.
   - Spaces and tabs at the start of a line are indent, except before a list marker: a list marker is read only after spaces, and a line with a tab before one is a paragraph line. A line that starts with any other space, such as a non-breaking one, is a paragraph line whatever follows, and the space is part of its text. Only a run of `#` followed by a space or by nothing is a heading; any other line that starts with `#` is a paragraph line and continues the paragraph above it.
   - A list item nested past the depth limit is read at the deepest level allowed, after the items already at that level, as a nested paste puts blocks (B19).
   - A line right after a list item or a quote line that has no marker of its own starts a new paragraph; it does not continue the item or the quote.
