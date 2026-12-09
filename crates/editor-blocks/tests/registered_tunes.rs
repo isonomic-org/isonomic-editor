@@ -151,31 +151,36 @@ fn a_tune_is_set_synced_and_undone() {
 
 #[test]
 fn a_switch_whose_default_is_on_turns_off_and_a_mixed_selection_is_refused_whole() {
+    use editor_store::Store;
     let specs = Specs::with_tunes(
         vec![Box::new(Type(CARD, TunePolicy::All)), Box::new(Type(PLAIN, TunePolicy::None))],
         vec![TuneDef::new(PINNED, "Pinned", PropType::Bool, PropValue::Bool(true))],
     )
     .unwrap();
-    let mut doc = Document::new(specs.registry());
+    let mut store = Store::new(specs.registry(), 1);
     for (index, (id, kind)) in [(BlockId(1), CARD), (BlockId(2), PLAIN)].into_iter().enumerate() {
         let block = BlockDraft::new(id, kind).text(InlineText::plain("x"));
-        doc.apply(&Op::InsertBlock { parent: None, index, block }).unwrap();
+        let tx =
+            Transaction::new(Intent::Command).op(Op::InsertBlock { parent: None, index, block });
+        store.apply(&tx, None).unwrap();
     }
+    let pinned =
+        |store: &Store, id| store.snapshot().get(id).and_then(|b| b.tunes.get(PINNED).cloned());
     let off = Some(PropValue::Bool(false));
+    let doc = store.snapshot();
     let tx =
         cmd::set_tune(&doc, &Selection::Blocks(vec![BlockId(1)]), PINNED, off.clone()).unwrap();
-    for op in &tx.ops {
-        doc.apply(op).unwrap();
-    }
-    assert_eq!(doc.get(BlockId(1)).unwrap().tunes.get(PINNED), off.as_ref());
-    // One block takes it, one does not: nothing changes on either.
+    store.apply(&tx, None).unwrap();
+    assert_eq!(pinned(&store, BlockId(1)), off);
+    // One block takes it, one does not: the whole transaction is
+    // refused, and neither block changes.
     let both = Selection::Blocks(vec![BlockId(1), BlockId(2)]);
-    let on = Some(PropValue::Bool(true));
-    if let Some(tx) = cmd::set_tune(&doc, &both, PINNED, on) {
-        let mut copy = doc.clone();
-        let refused = tx.ops.iter().any(|op| copy.apply(op).is_err());
-        assert!(refused, "the type that does not take it refuses the transaction");
-    }
+    let doc = store.snapshot();
+    let tx =
+        cmd::set_tune(&doc, &both, PINNED, Some(PropValue::Bool(true))).expect("a transaction");
+    assert!(store.apply(&tx, None).is_err());
+    assert_eq!(pinned(&store, BlockId(1)), off);
+    assert_eq!(pinned(&store, BlockId(2)), None);
 }
 
 #[test]

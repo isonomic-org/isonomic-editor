@@ -83,7 +83,8 @@ impl TunePolicy {
 impl Registry {
     /// Registers a tune, after checking it: its name is a standard or an
     /// app's name, not registered yet; its default and every choice fit
-    /// it; it is a `Bool` or has choices, so the block menu can set it;
+    /// it; it is a `Bool` without choices or has choices, so the block
+    /// menu can set it;
     /// an app has at most [`MOST_TUNES`]. A tune refused changes nothing.
     pub fn register_tune(&mut self, tune: TuneDef) -> Result<(), RegisterError> {
         let name = tune.name().to_owned();
@@ -95,7 +96,8 @@ impl Registry {
             && tune.choices.iter().all(|choice| tune.def.fits(&choice.value));
         // The block menu shows a switch or the choices: a tune with
         // neither could not be set there.
-        let shown = tune.def.ty == PropType::Bool || !tune.choices.is_empty();
+        // A switch has no choices; anything else has some.
+        let shown = (tune.def.ty == PropType::Bool) == tune.choices.is_empty();
         let apps = self.tunes.iter().filter(|known| known.name().contains('.')).count();
         let over = name.contains('.') && apps >= MOST_TUNES;
         if twice || !fits || !shown || over {
