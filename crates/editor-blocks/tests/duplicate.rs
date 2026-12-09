@@ -171,5 +171,7 @@ fn a_nested_copy_and_a_copy_from_the_typed_payload_are_cleared() {
     let tx = cmd::insert_fragment(&target, &at, &read, &mut SeqIds::new(6)).unwrap();
     apply(&mut target, &tx);
     let copy = copies(&target, BlockId(1));
-    assert!(!copy.is_empty() && copy.iter().all(|props| props.get("votes").is_none()));
+    assert_eq!(copy.len(), 1);
+    assert_eq!(copy[0].get("votes"), None);
+    assert_eq!(copy[0].get("question"), Some(&PropValue::Text("kept".into())));
 }
