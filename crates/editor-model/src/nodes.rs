@@ -13,6 +13,9 @@ pub(crate) struct Node {
     pub block: Arc<Block>,
     pub parent: Option<BlockId>,
     pub rev: u64,
+    /// The block came in without a value nested past the limit
+    /// ([`crate::Limits::value_depth`]) that its source held.
+    pub dropped: bool,
 }
 
 /// How many pieces the node table is split into. A snapshot shares

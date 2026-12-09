@@ -8,6 +8,12 @@ use editor_model::{
 };
 
 use crate::json::{block_to_json, prop_text};
+use crate::markdown_lines::is_divider;
+
+/// The line an empty paragraph is written as, which most Markdown
+/// readers show as an empty line. A paragraph line with this text is
+/// written escaped.
+pub(crate) const EMPTY_PARAGRAPH: &str = "&nbsp;";
 
 /// The info-string prefix of a fenced block that carries a block
 /// with no Markdown form, as canonical JSON.
@@ -39,7 +45,7 @@ fn guard_start(text: &str) -> String {
         let body = line.trim_start();
         out.push_str(&line[..line.len() - body.len()]);
         let digits = body.bytes().take_while(u8::is_ascii_digit).count();
-        if body.starts_with(['-', '+', '#', '>']) {
+        if body.starts_with(['-', '+', '#', '>']) || body.trim() == EMPTY_PARAGRAPH {
             out.push('\\');
             out.push_str(body);
         } else if digits > 0 && body[digits..].starts_with('.') {
@@ -51,6 +57,25 @@ fn guard_start(text: &str) -> String {
         }
     }
     out
+}
+
+/// A link's address as it is written between the parentheses. One
+/// that holds whitespace, a parenthesis, an angle bracket or a
+/// backslash is written in angle brackets, with each angle bracket and
+/// backslash in it escaped; the reader takes the escapes out again.
+fn address(url: &str, out: &mut String) {
+    if !url.contains(|ch: char| ch.is_whitespace() || "()<>\\".contains(ch)) {
+        out.push_str(url);
+        return;
+    }
+    out.push('<');
+    for ch in url.chars() {
+        if "<>\\".contains(ch) {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out.push('>');
 }
 
 /// A mark written as a pair of delimiters around its text.
@@ -99,7 +124,11 @@ impl Wrap {
 
     fn close(&self, underscore: bool, out: &mut String) {
         match self {
-            Wrap::Link(url) => out.push_str(&format!("]({})", url.replace(')', "%29"))),
+            Wrap::Link(url) => {
+                out.push_str("](");
+                address(url, out);
+                out.push(')');
+            }
             Wrap::Underline => out.push_str("</u>"),
             other => other.open(underscore, out),
         }
@@ -110,28 +139,38 @@ enum Token {
     Open(Wrap),
     Close(Wrap),
     Text(String),
+    /// Code text as it is, written as one code span.
+    Code(String),
+}
+
+/// A code span: between a run of backticks longer than any in `code`,
+/// with a space inside each end when `code` starts or ends with a
+/// backtick, or starts and ends with a space, since the reader takes
+/// one space off each end of such a span.
+fn code_span(code: &str, out: &mut String) {
+    let longest = code.split(|ch| ch != '`').map(str::len).max().unwrap_or(0);
+    let fence = "`".repeat(longest + 1);
+    let spaced = code.starts_with(' ') && code.ends_with(' ') && code.bytes().any(|b| b != b' ');
+    let pad = if code.starts_with('`') || code.ends_with('`') || spaced { " " } else { "" };
+    out.push_str(&format!("{fence}{pad}{code}{pad}{fence}"));
 }
 
 fn is_bold(token: Option<&Token>) -> bool {
     matches!(token, Some(Token::Open(Wrap::Bold) | Token::Close(Wrap::Bold)))
 }
 
-/// A run's text, escaped.
-fn run_text(text: &InlineText, span: Range<usize>, run: &Run) -> String {
+/// A run's text: escaped, or as code.
+fn run_text(text: &InlineText, span: Range<usize>, run: &Run) -> Token {
     let mut out = String::new();
     match (&run.atom, run.marks.code) {
         (Some(atom), _) => {
             let label = atom.attrs.get("label").map(prop_text).unwrap_or_else(|| atom.kind.clone());
             escape(&format!("@{label}"), &mut out);
         }
-        (None, true) => {
-            out.push('`');
-            out.push_str(&text.text()[span].replace('`', "'"));
-            out.push('`');
-        }
+        (None, true) => return Token::Code(text.text()[span].to_owned()),
         (None, false) => escape(&text.text()[span], &mut out),
     }
-    out
+    Token::Text(out)
 }
 
 /// The italic and bold pairs among `tokens`: where each opens and
@@ -244,7 +283,8 @@ fn tidy(tokens: Vec<Token>) -> Vec<Token> {
             (Token::Close(wrap), Some(Token::Open(open))) if wrap == open => {
                 out.pop();
             }
-            (Token::Text(text), Some(Token::Text(before))) => before.push_str(text),
+            (Token::Text(text), Some(Token::Text(before)))
+            | (Token::Code(text), Some(Token::Code(before))) => before.push_str(text),
             _ => out.push(token),
         }
     }
@@ -265,12 +305,12 @@ fn move_out(tokens: Vec<Token>, trim: fn(&str) -> &str, opening: bool) -> (Vec<T
         let is_delimiter = |token: &Token| match token {
             Token::Open(_) => opening,
             Token::Close(_) => !opening,
-            Token::Text(_) => false,
+            Token::Text(_) | Token::Code(_) => false,
         };
         let count = out.iter().rev().take_while(|token| is_delimiter(token)).count();
         let flanked = out[out.len() - count..].iter().any(|token| match token {
             Token::Open(wrap) | Token::Close(wrap) => wrap.flanked(),
-            Token::Text(_) => false,
+            Token::Text(_) | Token::Code(_) => false,
         });
         let kept = trim(&text);
         if !flanked || kept.len() == text.len() {
@@ -323,7 +363,7 @@ pub(crate) fn inline(text: &InlineText) -> String {
             tokens.push(Token::Open(wanted[index].clone()));
             open.push(wanted[index].clone());
         }
-        tokens.push(Token::Text(run_text(text, span, run)));
+        tokens.push(run_text(text, span, run));
     }
     tokens.extend(open.drain(..).rev().map(Token::Close));
     let tokens = flank(tokens);
@@ -333,6 +373,7 @@ pub(crate) fn inline(text: &InlineText) -> String {
             Token::Open(wrap) => wrap.open(underscore, &mut out),
             Token::Close(wrap) => wrap.close(underscore, &mut out),
             Token::Text(text) => out.push_str(text),
+            Token::Code(code) => code_span(code, &mut out),
         }
     }
     out
@@ -354,12 +395,29 @@ fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out:
     let flag = |key: &str| block.props.get(key).and_then(PropValue::as_bool).unwrap_or(false);
     let known = doc.registry().is_known(&block.kind);
     match block.kind.as_str() {
-        kinds::PARAGRAPH if known => out.push_str(&format!("{pad}{}\n\n", guard_start(&text))),
+        kinds::PARAGRAPH if known => {
+            // A blank line would be no paragraph at all.
+            let line = if text.trim_ascii().is_empty() {
+                EMPTY_PARAGRAPH.into()
+            } else {
+                guard_start(&text)
+            };
+            out.push_str(&format!("{pad}{line}\n\n"));
+        }
         kinds::HEADING if known => {
             let level = int("level").unwrap_or(1).clamp(1, 3) as usize;
             out.push_str(&format!("{pad}{} {text}\n\n", "#".repeat(level)));
         }
-        kinds::BULLETED if known => out.push_str(&format!("{pad}- {text}\n")),
+        kinds::BULLETED if known => {
+            // An item whose line would read as a divider (`- - -`)
+            // has the first dash of its text escaped.
+            let text = if is_divider(&format!("- {text}")) {
+                text.replacen('-', "\\-", 1)
+            } else {
+                text.to_string()
+            };
+            out.push_str(&format!("{pad}- {text}\n"));
+        }
         kinds::NUMBERED if known => out.push_str(&format!("{pad}{number}. {text}\n")),
         kinds::TODO if known => {
             let mark = if flag("checked") { "x" } else { " " };
@@ -418,11 +476,31 @@ fn write_blocks(doc: &Document, ids: &[BlockId], indent: usize, out: &mut String
     }
 }
 
+/// The top-level blocks to write: all of them, less the empty
+/// paragraph that normalization puts back at the end of a document
+/// (as its only block, or after a block with no text), so that a
+/// document is not written with an empty line it gets back anyway.
+fn written_root(doc: &Document) -> &[BlockId] {
+    let root = doc.root();
+    let Some((last, rest)) = root.split_last() else {
+        return root;
+    };
+    let repaired = doc.get(*last).is_some_and(|block| {
+        block.kind.is(kinds::PARAGRAPH)
+            && block.content.text().is_empty()
+            && doc.children(Some(*last)).is_empty()
+    }) && rest
+        .last()
+        .and_then(|id| doc.get(*id))
+        .is_none_or(|before| !before.content.has_text());
+    if repaired { rest } else { root }
+}
+
 /// Markdown for the document. Blocks with no Markdown form are
 /// written as tagged fenced blocks so they survive a round trip.
 pub fn to_markdown(doc: &Document) -> String {
     let mut out = String::new();
-    write_blocks(doc, doc.root(), 0, &mut out);
+    write_blocks(doc, written_root(doc), 0, &mut out);
     let trimmed = out.trim_end().len();
     out.truncate(trimmed);
     out.push('\n');

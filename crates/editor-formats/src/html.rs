@@ -18,9 +18,23 @@ fn escape(text: &str, out: &mut String) {
     }
 }
 
-/// Links are written only for schemes that are safe to follow.
+/// Block text, escaped, with each line break written as `<br>`, since
+/// a browser shows a bare newline in text as a space.
+fn escape_text(text: &str, out: &mut String) {
+    for (index, line) in text.split('\n').enumerate() {
+        if index > 0 {
+            out.push_str("<br>");
+        }
+        escape(line, out);
+    }
+}
+
+/// Links are written only for schemes that are safe to follow. A
+/// scheme is matched in any case, as browsers match it.
 fn safe_link(url: &str) -> bool {
-    ["https://", "http://", "mailto:"].iter().any(|scheme| url.starts_with(scheme))
+    ["https://", "http://", "mailto:"].iter().any(|scheme| {
+        url.get(..scheme.len()).is_some_and(|start| start.eq_ignore_ascii_case(scheme))
+    })
 }
 
 fn inline(text: &InlineText, out: &mut String) {
@@ -49,7 +63,7 @@ fn inline(text: &InlineText, out: &mut String) {
                     atom.attrs.get("label").map(prop_text).unwrap_or_else(|| atom.kind.clone());
                 escape(&format!("@{label}"), out);
             }
-            None => escape(&text.text()[span], out),
+            None => escape_text(&text.text()[span], out),
         }
         for (_, tag) in tags.iter().rev().filter(|(on, _)| *on) {
             out.push_str(&format!("</{tag}>"));

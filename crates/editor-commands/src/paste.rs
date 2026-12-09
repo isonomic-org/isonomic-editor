@@ -12,6 +12,28 @@ use crate::build::{
     Builder, caret_after_insert, content, delete_range, ordered, replace_op, targets,
 };
 
+/// Whether text pasted at the selection goes in as it is written: when
+/// the selection starts in a block that holds plain text, such as a
+/// code block, no Markdown is read and no block is made.
+pub fn pastes_as_written(doc: &Document, selection: &Selection) -> bool {
+    ordered(doc, selection)
+        .is_some_and(|(start, _)| matches!(content(doc, start.block), Some(Content::Plain(_))))
+}
+
+/// Pastes `text` at the selection as it is written, line breaks
+/// included, replacing the selection if it is a range. Line ends are
+/// made `\n`. Text longer than the paste limit is refused, and so is
+/// text that would take the block past its text limit.
+pub fn paste_as_written(doc: &Document, selection: &Selection, text: &str) -> Option<Transaction> {
+    if text.len() > doc.limits().paste_bytes {
+        return None;
+    }
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let mut tx = crate::insert_text(doc, selection, &text, None)?;
+    tx.intent = Intent::Paste;
+    Some(tx)
+}
+
 /// Pastes a fragment at the selection. One childless text block goes
 /// in as text; anything else goes in as blocks, with fresh IDs: before
 /// the current block when the caret is at the start of its text, and

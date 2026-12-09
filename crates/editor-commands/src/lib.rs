@@ -31,7 +31,8 @@ pub use menu::{MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
 pub use normalize::normalize;
 pub use outline::{OutlineEntry, outline};
 pub use paste::{
-    copy_fragment, duplicate_blocks, insert_block, insert_fragment, restrict_fragment,
+    copy_fragment, duplicate_blocks, insert_block, insert_fragment, paste_as_written,
+    pastes_as_written, restrict_fragment,
 };
 pub use rules::input_rule;
 pub use structure::{

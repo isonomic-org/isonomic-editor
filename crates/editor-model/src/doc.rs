@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use crate::nesting::{trim_props, trim_text};
 use crate::nodes::{Node, Nodes};
 use crate::{
     Block, BlockDraft, BlockId, BlockKind, Content, ContentKind, InlineText, Limits, ModelError,
@@ -231,12 +232,33 @@ impl Document {
             Op::InsertBlock { block, .. } => {
                 let content = shape(&self.inner.registry, &block.kind, block.text.clone());
                 self.ceiling(&content, &block.props, &block.tunes)?;
+                // Measured against the ceiling as the replica holds
+                // it; a value nested past the limit is then left out.
+                if let Some(fitted) = self.fitted(op) {
+                    self.perform(&fitted)?;
+                    self.set_dropped(block.id, true);
+                    return Ok(());
+                }
             }
             Op::RemoveBlock { .. } | Op::MoveBlock { .. } | Op::SetKind { .. } => {}
             // Edits of content are bound as edits made here.
             _ => self.bounds(op)?,
         }
         self.perform(op)
+    }
+
+    /// Whether the block came in without a value nested past the
+    /// limit that its source held.
+    pub(crate) fn dropped(&self, id: BlockId) -> bool {
+        self.inner.nodes.get(&id).is_some_and(|node| node.dropped)
+    }
+
+    pub(crate) fn set_dropped(&mut self, id: BlockId, dropped: bool) {
+        if self.dropped(id) != dropped
+            && let Some(node) = Arc::make_mut(&mut self.inner).nodes.get_mut(&id)
+        {
+            node.dropped = dropped;
+        }
     }
 
     fn perform(&mut self, op: &Op) -> Result<(), ModelError> {
@@ -253,9 +275,10 @@ impl Document {
                     content,
                     children: Vec::new(),
                 };
-                inner
-                    .nodes
-                    .insert(block.id, Node { block: Arc::new(new), parent: *parent, rev: 0 });
+                inner.nodes.insert(
+                    block.id,
+                    Node { block: Arc::new(new), parent: *parent, rev: 0, dropped: false },
+                );
                 inner.children_mut(*parent).insert(*index, block.id);
                 inner.touch(block.id);
             }
@@ -330,9 +353,12 @@ impl Document {
 
     /// Overwrites a block's text with what a store read back. Meant
     /// for stores; editing goes through [`Document::apply`].
-    pub fn set_text(&mut self, id: BlockId, text: InlineText) -> Result<(), ModelError> {
+    pub fn set_text(&mut self, id: BlockId, mut text: InlineText) -> Result<(), ModelError> {
         if !self.contains(id) {
             return Err(ModelError::UnknownBlock(id));
+        }
+        if trim_text(&mut text, self.inner.limits.value_depth) {
+            self.set_dropped(id, true);
         }
         let inner = Arc::make_mut(&mut self.inner);
         inner.revision += 1;
@@ -353,16 +379,25 @@ impl Document {
         &mut self,
         id: BlockId,
         kind: BlockKind,
-        props: crate::Props,
-        tunes: crate::Props,
-        text: InlineText,
+        mut props: crate::Props,
+        mut tunes: crate::Props,
+        mut text: InlineText,
     ) -> Result<bool, ModelError> {
         let old = self.get(id).ok_or(ModelError::UnknownBlock(id))?;
+        // Measured against the ceiling as the replica holds it (an
+        // atom's attributes do not count); a value nested past the
+        // limit is then left out.
+        let limit = self.inner.limits.value_depth;
+        let deep_text = trim_text(&mut text, limit);
         let content = shape(&self.inner.registry, &kind, text);
         self.ceiling(&content, &props, &tunes)?;
-        if old.kind == kind && old.props == props && old.tunes == tunes && old.content == content {
+        let dropped = trim_props(&mut props, limit) | trim_props(&mut tunes, limit) | deep_text;
+        let flag = dropped != self.dropped(id);
+        let same = old.kind == kind && old.props == props && old.tunes == tunes;
+        if same && old.content == content && !flag {
             return Ok(false);
         }
+        self.set_dropped(id, dropped);
         let inner = Arc::make_mut(&mut self.inner);
         inner.revision += 1;
         let block = inner.block_mut(id);

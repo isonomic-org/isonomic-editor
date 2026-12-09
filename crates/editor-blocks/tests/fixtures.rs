@@ -85,12 +85,17 @@ fn paste() {
         let [(how, text)] = rest.as_slice() else { panic!("one section to paste") };
         let doc = store.snapshot();
         let registry = doc.registry().clone();
-        let fragment = match how.as_str() {
-            "markdown" => from_markdown(body(text), registry, store.ids()),
-            "plain" => editor_formats::from_plain_text(body(text), registry, store.ids()),
-            other => panic!("unknown paste {other}"),
+        // As the editor does: in a code block the text goes in as written.
+        let tx = if cmd::pastes_as_written(&doc, &selection) {
+            cmd::paste_as_written(&doc, &selection, body(text))
+        } else {
+            let fragment = match how.as_str() {
+                "markdown" => from_markdown(body(text), registry, store.ids()),
+                "plain" => editor_formats::from_plain_text(body(text), registry, store.ids()),
+                other => panic!("unknown paste {other}"),
+            };
+            cmd::insert_fragment(&doc, &selection, &fragment, store.ids())
         };
-        let tx = cmd::insert_fragment(&doc, &selection, &fragment, store.ids());
         let mut out = String::new();
         if !run(&mut store, &mut selection, tx) {
             out.push_str("nothing pasted\n");
