@@ -81,8 +81,9 @@ pub use editor_commands::{
 pub use editor_gpui::Preset;
 use editor_gpui::extend::BlockViews;
 pub use editor_gpui::extend::{
-    BlockCx, BlockHandle, BlockSelection, BlockView, Clock, Fault, FaultKind, Frame, ManualClock,
-    RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND, SystemClock,
+    BlockCx, BlockHandle, BlockSelection, BlockView, Clock, Fault, FaultKind, Frame,
+    MOST_MENU_ITEMS, ManualClock, MenuItem, RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND,
+    SystemClock,
 };
 pub use editor_model::{
     BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, Enter, PropDef, PropRule, PropType,
