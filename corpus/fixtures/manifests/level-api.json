@@ -1,6 +1,6 @@
 {
  "manifest": 1,
- "api_level": 2,
+ "api_level": 99,
  "type": "acme.poll",
  "content": "inline",
  "children": "any"
