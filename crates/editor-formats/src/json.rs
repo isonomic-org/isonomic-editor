@@ -4,13 +4,14 @@
 use std::sync::Arc;
 
 use editor_model::{
-    Block, BlockDraft, BlockId, Content, Document, InlineText, Limits, Mark, MarkKind, Op,
-    PropValue, Props, Registry,
+    Block, BlockDraft, BlockId, Content, ContentKind, Document, InlineText, Limits, Mark, MarkKind,
+    Op, PropValue, Props, Registry, TABLE_KEY,
 };
 use serde_json::{Map, Value, json};
 
 use crate::FormatError;
 use crate::json_inline::inline_from;
+use crate::json_table::{AROUND_CELL_VALUES, MOST_CELL_VALUE_LEVELS, table_from, table_json};
 
 /// The format tag every canonical document carries.
 pub const FORMAT: &str = "isonomic.doc/1";
@@ -20,6 +21,12 @@ fn props_json(props: &Props) -> Value {
 }
 
 fn inline_json(inline: &InlineText) -> Value {
+    inline_json_within(inline, usize::MAX)
+}
+
+/// As [`inline_json`], with every atom attribute nested deeper than
+/// `depth` left out.
+fn inline_json_within(inline: &InlineText, depth: usize) -> Value {
     let mut marks: Vec<Value> = Vec::new();
     for kind in MarkKind::ALL {
         let mut open: Option<(usize, usize, Mark)> = None;
@@ -45,7 +52,9 @@ fn inline_json(inline: &InlineText) -> Value {
         .spans()
         .filter_map(|(span, run)| {
             let atom = run.atom.as_ref()?;
-            Some(json!({ "at": span.start, "kind": atom.kind, "attrs": props_json(&atom.attrs) }))
+            let mut attrs = atom.attrs.clone();
+            attrs.retain(|_, value| value.depth() <= depth);
+            Some(json!({ "at": span.start, "kind": atom.kind, "attrs": props_json(&attrs) }))
         })
         .collect();
     let mut out = Map::new();
@@ -69,12 +78,22 @@ fn mark_json((start, end, mark): (usize, usize, Mark)) -> Value {
 
 fn block_value(doc: &Document, block: &Block) -> Value {
     let content = match &block.content {
+        // A block that holds `$table` as stored, and no text, is a
+        // table a reader that knows none kept: written as it came.
+        Content::Inline(inline) if inline.is_empty() && block.props.contains_key(TABLE_KEY) => {
+            Value::Null
+        }
         Content::Inline(inline) => inline_json(inline),
         Content::Plain(text) => json!({ "text": text }),
         // A table has no text of its own: its `content` is null.
         Content::None | Content::Table(_) => Value::Null,
         _ => Value::Null,
     };
+    let mut props = props_json(&block.props);
+    if let (Content::Table(table), Value::Object(props)) = (&block.content, &mut props) {
+        let cell = |text: &InlineText| inline_json_within(text, MOST_CELL_VALUE_LEVELS);
+        props.insert(TABLE_KEY.into(), table_json(table, cell));
+    }
     let children: Vec<Value> = block
         .children
         .iter()
@@ -84,7 +103,7 @@ fn block_value(doc: &Document, block: &Block) -> Value {
     json!({
         "id": block.id.to_string(),
         "type": block.kind.as_str(),
-        "props": props_json(&block.props),
+        "props": props,
         "tunes": props_json(&block.tunes),
         "content": content,
         "children": children,
@@ -137,6 +156,28 @@ pub(crate) fn props_from(value: Option<&Value>) -> Props {
     value.and_then(|value| serde_json::from_value(value.clone()).ok()).unwrap_or_default()
 }
 
+/// Reads one block object into a draft, without its children, as a
+/// block to add to `doc`. A `table` lifts `$table` out of its
+/// properties into its rows, columns and cells, ignores its `content`,
+/// and is an empty table when it has no `$table`; on a block of any
+/// other type `$table` is a property like any other.
+pub(crate) fn block_draft(value: &Value, doc: &Document) -> Result<BlockDraft, FormatError> {
+    let draft = draft_from(value)?;
+    if doc.registry().content(&draft.kind) != ContentKind::Table {
+        return Ok(draft);
+    }
+    let props = value.get("props").and_then(Value::as_object).map(|props| {
+        let others = props.iter().filter(|(key, _)| *key != TABLE_KEY);
+        Value::Object(others.map(|(key, value)| (key.clone(), value.clone())).collect())
+    });
+    let raw = value.get("props").and_then(|props| props.get(TABLE_KEY));
+    let room = doc.limits().document_cells.saturating_sub(doc.filled_cells());
+    let table = table_from(raw, doc.limits(), room);
+    let mut draft = draft.props(props_from(props.as_ref())).table(table);
+    draft.text = InlineText::new();
+    Ok(draft)
+}
+
 /// Reads one block object into a draft, without its children.
 pub(crate) fn draft_from(value: &Value) -> Result<BlockDraft, FormatError> {
     let field = |key: &str| value.get(key).and_then(Value::as_str);
@@ -160,7 +201,8 @@ const MOST_VALUE_LEVELS: usize = 128;
 
 /// The levels of JSON inside a block around the deepest property
 /// value: the content object, its list of atoms, an atom and its
-/// attributes.
+/// attributes. An atom attribute in a table's cell has
+/// [`AROUND_CELL_VALUES`] around it.
 const AROUND_VALUES: usize = 4;
 
 /// The deepest nesting of arrays and objects in `text`, strings
@@ -188,14 +230,16 @@ pub(crate) fn nesting(text: &str) -> usize {
 /// `limits` can be written: two levels per block level (the block and
 /// its list of children) up to the depth limit, the document's own
 /// object, and inside a block [`AROUND_VALUES`] around a value nested
-/// as deep as the limit on that allows. Deeper input is refused before
-/// it is parsed.
+/// as deep as the limit on that allows, or a table's around an atom
+/// attribute in a cell nested as deep as written. Deeper input is
+/// refused before it is parsed.
 /// A fence body, one block subtree with no document object, fits the
 /// same bound.
 pub(crate) fn parse(text: &str, limits: &Limits) -> Result<Value, FormatError> {
     let levels = limits.depth.clamp(1, MOST_BLOCK_LEVELS);
     let values = limits.value_depth.min(MOST_VALUE_LEVELS);
-    if nesting(text) > levels * 2 + 1 + AROUND_VALUES + values {
+    let inside = (AROUND_VALUES + values).max(AROUND_CELL_VALUES + MOST_CELL_VALUE_LEVELS);
+    if nesting(text) > levels * 2 + 1 + inside {
         return Err(FormatError::Syntax("nested too deeply".into()));
     }
     let syntax = |error: serde_json::Error| FormatError::Syntax(error.to_string());
@@ -237,7 +281,7 @@ pub fn from_json(
     let mut stack: Vec<(Option<BlockId>, &Value)> =
         blocks.iter().rev().map(|block| (None, block)).collect();
     while let Some((parent, value)) = stack.pop() {
-        let block = draft_from(value)?;
+        let block = block_draft(value, &doc)?;
         let id = block.id;
         let index = doc.children(parent).len();
         if doc.import(&Op::InsertBlock { parent, index, block }).is_err() {

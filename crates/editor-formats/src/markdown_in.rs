@@ -11,7 +11,7 @@ use serde_json::Value;
 
 use crate::FormatError;
 use crate::fit::{Imported, fit};
-use crate::json::draft_from;
+use crate::json::{block_draft, draft_from};
 use crate::markdown::{EMPTY_PARAGRAPH, FENCE_TAG};
 use crate::markdown_inline::parse_inline;
 use crate::markdown_lines::{after_marker, is_divider, list_item};
@@ -151,7 +151,7 @@ impl Reader<'_> {
     /// A block carried as canonical JSON. It keeps its ID unless that
     /// ID is already taken. Its ID, or `None` when it was not added.
     fn embedded(&mut self, parent: Option<BlockId>, value: &Value) -> Option<BlockId> {
-        let mut draft = draft_from(value).ok()?;
+        let mut draft = block_draft(value, &self.doc).ok()?;
         if self.doc.contains(draft.id) {
             draft.id = self.fresh();
         }
