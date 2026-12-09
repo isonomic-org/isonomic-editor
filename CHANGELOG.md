@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- A nested paste that would go past the depth limit goes in, with the blocks past the limit lifted to the deepest level allowed; it used to be dropped whole (#94).
 - Copying or duplicating a block selection that names a block and one of its children copies the block once, with the child under it; it used to do nothing (#93).
 
 ## 1.0.0-rc.2, 2026-12-09

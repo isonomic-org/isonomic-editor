@@ -73,3 +73,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** `copy_fragment` returns `None` (the child is visited twice and the second insert fails with a duplicate ID), and `duplicate_blocks` does nothing.
 - **Suggested fix:** pass the blocks through `targets` first, or skip a block already copied.
 - **Fixed:** `copy_fragment` takes a block selection through `targets` first, so a selected block under another selected block is copied once, under its parent; `duplicate_blocks` works on the same blocks. Test: `integration::paste::copying_a_parent_and_its_child` (no longer ignored), which checks that the parent is copied once with its child under it.
+
+### BUG-15: A nested paste near the depth limit is dropped whole
+
+- **Crate and place:** `editor-commands`, `crates/editor-commands/src/paste.rs` (`place_copies`, called by `insert_fragment`).
+- **Repro:** `integration::paste::pasting_nested_blocks_near_the_depth_limit`.
+- **Expected:** the paste goes in, with the blocks that would pass the depth limit lifted to fit.
+- **Actual:** `insert_fragment` returns `None`; nothing is pasted and nothing says why.
+- **Suggested fix:** clamp each block's parent to the deepest allowed ancestor when placing copies.
+- **Fixed:** `place_copies` puts a copy that would go past the depth limit at the deepest level allowed, after the blocks already placed under its nearest copied ancestor that may still take children (or after the other top-level copies when there is none), so the paste goes in in document order with nothing dropped. The specification (B19) now says so for paste. Tests: `integration::paste::pasting_nested_blocks_near_the_depth_limit` (no longer ignored; checks every block went in and none passes the limit) and `integration::paste::pasting_nested_blocks_at_the_depth_limit` (pasting at the limit itself: the nested blocks follow the copy at that level, in order).
