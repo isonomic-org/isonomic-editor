@@ -1,6 +1,6 @@
 # Fixed defects
 
-The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here, and BUG-14 of low severity.
+The entries of `bugs.md` that are fixed, with their reports as found and what changed. All five of high severity are here, then the fixed ones of medium and of low severity.
 
 ### BUG-01: Many text or mark operations on one block take quadratic time
 
@@ -46,6 +46,24 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** the text is "kep". The rollback commits and calls the undo manager's undo once whenever an earlier operation was accepted; the accepted operation made no change in the replicated document, so the undo takes back the last typed character instead. The step list still counts that character, so later undos are off as well.
 - **Suggested fix:** roll back only when the commit changed the version (as for BUG-04), or keep the transaction uncommitted and revert it from the operations applied, without the undo manager.
 - **Fixed:** a refused transaction is rolled back with the undo manager only when its commit moved the document's version, so a refusal after operations that wrote nothing undoes nothing.
+
+### BUG-06: Undo and redo of any structural change re-read the whole document
+
+- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe` falls back to `rebuild` when the tree changed).
+- **Repro:** `integration::remote::undo_of_enter_does_not_re_read_everything`; `scale` example ("undo enter", "undo the paste").
+- **Expected:** undo of Enter costs about what Enter costs.
+- **Actual:** a full read, about 300 times the cost of Enter at 10,000 blocks and growing with the document (about 6 times as long at 50,000 and 15 times at 100,000); the same for undo of a paste. The same path runs for a remote update that moves, adds or removes a block.
+- **Suggested fix:** read the tree events' diffs (created, moved, deleted nodes) and apply them to the snapshot, keeping `rebuild` for what cannot be mapped.
+- **Fixed:** undo, redo and imports apply what the replica reports (blocks added, removed, moved, changed) to the snapshot block by block; a full read is kept for what cannot be mapped. The test runs with the others.
+
+### BUG-09: Property values have no size limit
+
+- **Crate and place:** `editor-model`, `crates/editor-model/src/limits.rs` (`Limits::props`), `crates/editor-model/src/doc.rs` (`check_props`).
+- **Repro:** `stress::limits::a_huge_property_value_is_refused`. Steps: `SetProp` with a 4 MiB text value.
+- **Expected:** refused; the specification (B19) sets 64 KiB of properties per block.
+- **Actual:** accepted. `Limits::props` is 256 and counts keys only; neither the bytes of a value nor nesting inside a list or map is bounded, on any path (local, load or remote).
+- **Suggested fix:** add a byte measure of props and tunes (encoded size) to `Limits` and check it in `Document::check` and on load; fix the specification or the code so both say the same unit.
+- **Fixed:** an edit made on this replica counts the bytes of a block's properties and tunes together and is refused when it would take them past the limit (`text_bytes`, 1 MiB by default) and make them larger; `Document::over_limit` reports it, and a block from elsewhere is held up to a ceiling of four times the limits. Properties are bounded both by count (256) and by bytes; the limits table in `docs/spec/integration.md` gives the bound. The test runs with the others.
 
 ### BUG-14: Copying or duplicating a block selection that names a block and its child does nothing
 
