@@ -13,6 +13,14 @@ Newest first.
 - Not yet: paste and drop of images and files, a preview while an image uploads, the export's reference function.
 - Tests: `editor-gpui/tests/uploads.rs` (a fake host: success with progress and one undo step; failure, retry, a reference past its limit; a block removed in mid-upload drops the future and a late answer; many files and the limit of running uploads; a host and a future that panic; no host offers nothing), `isonomic-editor/tests/host.rs` (`BlockCx::host`, host faults through `Editor::faults` and `Change::Faulted`).
 
+## 2026-12-09: extension API, step 7, last part: grouped and settled edits
+
+- `BlockHandle::edit_grouped(cx, key, make)` and `EditorState::apply_grouped`: an edit that follows one with the same key on the same block, with no other local change between (the state counts local changes; merges from other replicas are not counted), joins its undo step through the store's `join_next`. A slider dragged or a field written through on each keystroke is one undo step.
+- `BlockHandle::settle(cx, make)` and `EditorState::settle_edit`: applied with `Store::apply_unrecorded`, so it is no undo step; undo passes over it, and undoing the step that made the block removes the block with what was settled into it. The selection stays, and it does not break a run of grouped edits. Both take a `CommandCx` with the block as target and run behind a guard.
+- Only an edit that wrote something starts or goes on with a run, so a first event at the value already there joins nothing. A settled edit reaches only its block and what is under it; one that touches any other block is refused whole. Like any change, it clears redo (B26 says so).
+- Step 7 of the build plan is done.
+- Tests: `editor-gpui/tests/handle_edits.rs` (a run undone at once, kept across a settled edit, broken by another key and by another change; a first edit that changes nothing; a settled value that undo passes over and that goes with its block; a settled edit outside its block, and one that panics, refused).
+
 ## 2026-12-09: selection-wide marks and tunes skip a block from a newer version
 
 - `editor_commands::set_tune` and the mark commands (`toggle_mark`, `toggle_highlight`, `set_link`, `set_color`, and `selection_has` and `selection_value`, which the toolbar reads) leave a block from a newer version out and change the rest of the selection, instead of making a transaction that `Store::apply` refuses whole. `Document::is_newer` (new, in `editor-model`) tells such a block; the check in `Document::apply` uses it. `docs/spec/extension-host.md` (B28) says so.
@@ -42,14 +50,6 @@ Newest first.
 ## 2026-12-09: a block handle outlives its editor safely
 
 - Test only: a `BlockHandle` used after its editor is dropped returns `false` from `set_prop`, `clear_prop` and `select` and does not panic (`editor-gpui/tests/block_views.rs`, `a_handle_whose_editor_is_gone_changes_nothing`).
-
-## 2026-12-09: extension API, step 7, last part: grouped and settled edits
-
-- `BlockHandle::edit_grouped(cx, key, make)` and `EditorState::apply_grouped`: an edit that follows one with the same key on the same block, with no other local change between (the state counts local changes; merges from other replicas are not counted), joins its undo step through the store's `join_next`. A slider dragged or a field written through on each keystroke is one undo step.
-- `BlockHandle::settle(cx, make)` and `EditorState::settle_edit`: applied with `Store::apply_unrecorded`, so it is no undo step; undo passes over it, and undoing the step that made the block removes the block with what was settled into it. The selection stays, and it does not break a run of grouped edits. Both take a `CommandCx` with the block as target and run behind a guard.
-- Only an edit that wrote something starts or goes on with a run, so a first event at the value already there joins nothing. A settled edit reaches only its block and what is under it; one that touches any other block is refused whole. Like any change, it clears redo (B26 says so).
-- Step 7 of the build plan is done.
-- Tests: `editor-gpui/tests/handle_edits.rs` (a run undone at once, kept across a settled edit, broken by another key and by another change; a first edit that changes nothing; a settled value that undo passes over and that goes with its block; a settled edit outside its block, and one that panics, refused).
 
 ## 2026-12-09: extension API, step 7, third part: keys and input rules
 
