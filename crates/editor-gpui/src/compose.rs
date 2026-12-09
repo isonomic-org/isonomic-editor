@@ -78,7 +78,8 @@ impl EditorState {
     /// opens the insert menu.
     pub(crate) fn typed(&mut self, text: &str, cx: &mut Context<Self>) {
         let doc = self.snapshot();
-        let rule = cmd::input_rule(&doc, &self.selection, self.store.ids());
+        let rules = self.specs.rules();
+        let rule = cmd::input_rule_with(&doc, &self.selection, self.store.ids(), rules);
         self.run(rule.filter(|tx| self.offers_tx(tx)), cx);
         self.open_menu_if_triggered(text, cx);
     }

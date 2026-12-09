@@ -106,6 +106,7 @@ pub fn has_type(ty: PropType, value: &PropValue) -> bool {
 
 /// Why a block type was not registered.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RegisterError {
     /// The type's name is neither a standard nor an app's name.
     Name(String),
@@ -123,6 +124,10 @@ pub enum RegisterError {
     TooManyProps(String),
     /// A menu entry of the type's spec inserts another type.
     Menu(String),
+    /// An input rule of the type's spec turns text into another type,
+    /// has an empty or overlong prefix, takes a prefix a standard rule
+    /// or another rule has, or is one of more than 16.
+    Rule(String),
 }
 
 impl std::fmt::Display for RegisterError {
@@ -140,6 +145,7 @@ impl std::fmt::Display for RegisterError {
                 write!(f, "{kind}: more than {MOST_DECLARED_PROPS} properties")
             }
             Self::Menu(kind) => write!(f, "{kind}: a menu entry inserts another type"),
+            Self::Rule(kind) => write!(f, "{kind}: an input rule is refused"),
         }
     }
 }
