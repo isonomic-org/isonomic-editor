@@ -7,10 +7,11 @@
 
 use crate::e2e::script::{Check, Probe, Scenario, Step, Target};
 
-/// The format toolbar and the search bar's row do not overlap.
+/// The search bar's row is drawn, and the format toolbar, if it
+/// shows, does not overlap it.
 fn toolbar_clear_of_search((view, _): Probe) -> Result<(), String> {
-    let bar = view.format_toolbar_bounds().ok_or("no toolbar")?;
     let row = view.replace_button_bounds(crate::ReplaceButton::One).ok_or("no search bar")?;
+    let Some(bar) = view.format_toolbar_bounds() else { return Ok(()) };
     let (top, bottom) = (bar.origin.y, bar.origin.y + bar.size.height);
     let (row_top, row_bottom) = (row.origin.y, row.origin.y + row.size.height);
     if bottom <= row_top || top >= row_bottom {
@@ -111,7 +112,13 @@ pub fn scenarios() -> Vec<Scenario> {
         )
         .keys("secondary-f")
         .typed("cat")
-        .expect(Check::Custom("the search field is not covered", toolbar_clear_of_search)),
+        .expect(Check::Selected("cat".to_owned()))
+        .expect(Check::Custom("the search field is not covered", toolbar_clear_of_search))
+        .keys("enter")
+        .expect(Check::Selected("cat".to_owned()))
+        .expect(Check::Custom("the search field is not covered", toolbar_clear_of_search))
+        .keys("escape")
+        .expect(Check::ToolbarShown(true)),
         Scenario::new("undo_after_a_click_on_a_todo_box", &[31, 13], "- [ ] one\n")
             .click(Target::Before(0, 12.))
             .click(Target::End(0))

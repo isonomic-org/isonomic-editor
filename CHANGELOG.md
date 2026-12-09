@@ -7,6 +7,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Fixed
 
 - Blocks pasted with the caret at the start of a block go in before it, so blocks cut and pasted at the start of the block that follows go back where they were (#97).
+- A host that adds the editor without the editor's lock file resolves replication crates that build: `editor-store` pins their versions. `docs/integration.md` says how an app that takes the component library by path links one copy of it.
+- A transaction applied by the app that changes nothing no longer records an undo step, and a refused transaction no longer takes back part of the edit before it (#87, #88).
+- A replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86).
+- Replace-all with thousands of matches in one block, many mark changes in one transaction, and commands on a selection of tens of thousands of blocks take time about linear in their size instead of seconds (#84, #85). Replace-all still makes one edit per match, so edits another replica makes between matches at the same time are kept.
 
 ## 1.0.0-rc.1, 2026-12-08
 

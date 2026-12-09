@@ -129,7 +129,6 @@ scenarios! {
     a_slash_inside_a_word_opens_no_menu,
     enter_in_a_heading_and_backspace_at_its_start,
     read_only_ignores_paste_and_cut,
-    #[ignore = "UI-02"]
     the_toolbar_leaves_the_search_field_clear,
     undo_after_a_click_on_a_todo_box,
     word_motion_over_emoji_and_cjk,

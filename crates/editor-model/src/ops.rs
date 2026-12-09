@@ -1,6 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use std::collections::HashSet;
 use std::ops::Range;
 
 use crate::{
@@ -146,6 +147,29 @@ impl Changes {
         };
         if !list.contains(&id) {
             list.push(id);
+        }
+    }
+
+    /// Records applied operations in order, as [`Changes::record`] does
+    /// for each, in time linear in what is recorded.
+    pub fn record_all<'a>(&mut self, ops: impl IntoIterator<Item = &'a Op>) {
+        let mut seen: HashSet<(u8, BlockId)> = HashSet::new();
+        for (list, ids) in
+            [&self.added, &self.removed, &self.moved, &self.changed].iter().enumerate()
+        {
+            seen.extend(ids.iter().map(|id| (list as u8, *id)));
+        }
+        for op in ops {
+            let id = op.target();
+            let (place, list) = match op {
+                Op::InsertBlock { .. } => (0, &mut self.added),
+                Op::RemoveBlock { .. } => (1, &mut self.removed),
+                Op::MoveBlock { .. } => (2, &mut self.moved),
+                _ => (3, &mut self.changed),
+            };
+            if seen.insert((place, id)) {
+                list.push(id);
+            }
         }
     }
 

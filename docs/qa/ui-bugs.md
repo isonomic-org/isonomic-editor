@@ -9,7 +9,7 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 | Bug | Title | Severity | Status |
 |---|---|---|---|
 | UI-01 | A remote insert before the caret leaves the caret at its old offset | high | fixed |
-| UI-02 | The format toolbar covers the search field | medium | open |
+| UI-02 | The format toolbar covers the search field | medium | fixed |
 | UI-03 | A remote split before the caret sends the caret to the start of the block | medium | open |
 | UI-04 | Blocks pasted at the start of a block land after it | medium | fixed |
 | UI-05 | A composition while a remote change arrives writes over the wrong text | high | fixed |
@@ -26,6 +26,8 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 - **Cause (before the fix):** `EditorState::refresh` after `Store::import` only checked that the selection was still valid; it was a raw offset, not an anchor. `EditorState::merge` now keeps the selection as an anchor through an import.
 
 ## UI-02: The format toolbar covers the search field
+
+- **Status:** fixed. The toolbar does not show while the selection is the search's current match, the selection the search made; it shows again for that text once the search closes, and for any other text selected while the search is open. The scenario now also checks that stepping to the next match keeps the search row clear and that Escape brings the toolbar back, and is no longer ignored.
 
 - **Severity:** medium. **Platform:** Linux aarch64, headless window and an ordinary window.
 - **Scenario:** `the_toolbar_leaves_the_search_field_clear`. **Clip:** `UI-02-the_toolbar_leaves_the_search_field_clear.mp4`.
