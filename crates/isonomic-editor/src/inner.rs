@@ -30,12 +30,13 @@ impl Inner {
         mode: Mode,
         read_only: bool,
         specs: editor_blocks::Specs,
-        views: editor_gpui::extend::BlockViews,
+        (views, host): (editor_gpui::extend::BlockViews, Option<editor_gpui::host::Hosted>),
         cx: &mut Context<Self>,
     ) -> Self {
         let view = cx.new(|cx| {
             let mut view = EditorView::new(state.clone(), cx);
             view.set_views(views, cx);
+            state.update(cx, |state, _| state.set_host(host));
             view
         });
         let events = Self::forward(&state, cx);

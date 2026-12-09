@@ -1,0 +1,62 @@
+# Changelog: 1.0.0-rc.1 to 1.0.0-rc.3
+
+The earlier entries of [`CHANGELOG.md`](../CHANGELOG.md), newest first.
+
+## 1.0.0-rc.3, 2026-12-09
+
+Third release candidate: the defects of medium severity in sync, paste and import that reach the embedding surface are fixed, and the Markdown reader and writer keep what they write.
+
+### Fixed
+
+- Reading Markdown with a tagged fenced block whose ID the ID source produces later no longer drops a later block (#67).
+- A tagged fenced block in Markdown whose body is not a readable block is kept as a code block instead of being dropped (#70).
+- The Markdown reader keeps the first characters of code lines indented less than their fence (#68).
+- Reading Markdown with many delimiters that have no partner takes time about linear in its length instead of growing with its square (#71).
+- A Markdown or plain-text paragraph longer than the text limit (1 MiB) is cut to the limit, on a grapheme boundary, instead of dropped (#92).
+- Text that is both bold and italic, italic inside bold, bold inside italic, or italic next to bold keeps its text and marks when written to Markdown and read back; it used to come back with literal asterisks and marks lost or moved, more with each round trip (#59).
+- An empty heading, and an empty bulleted, numbered or to-do item at the end of a document, read back from Markdown with their type instead of as a paragraph of marker characters: the reader takes a marker with nothing after it (`##`, `-`, `2.`, `- [ ]`) as an empty block of that type (#63, #64).
+- A paragraph whose text starts with a block marker (`- `, `+ `, `1. `, `# `, `> `, `---`) is written to Markdown with the marker escaped, so it reads back as a paragraph with the same text instead of a list item, heading, quote or divider (#61).
+- A block another replica takes past a limit on text, marks or properties is held as that replica holds it, so all replicas show the same text; `Document::over_limit` names the limit, edits here cannot grow it, and past four times the limit it is left out until cut down (#50).
+- An edit from another replica to a block left out for the limit on blocks or depth no longer reads the whole document again; it changes nothing here until the block fits (#90). A block inserted after a block that is left out lands where it was put (#51).
+- A nested paste that would go past the depth limit goes in, with the blocks past the limit lifted to the deepest level allowed; it used to be dropped whole (#94).
+- Copying or duplicating a block selection that names a block and one of its children copies the block once, with the child under it; it used to do nothing (#93).
+
+## 1.0.0-rc.2, 2026-12-09
+
+Second release candidate: the defects found in 1.0.0-rc.1 of high severity and in the window are fixed, and hosts resolve a working set of dependencies without the editor's lock file.
+
+### Changed
+
+- The move-up and move-down keys move every selected block, keeping their order, as one undo step; they used to move only the first.
+
+### Fixed
+
+- While a search is open, the format toolbar no longer opens over the search field for the match the search selected (#95).
+- Undo and redo of a structural change, and imports of remote changes, follow the changes block by block instead of reading the whole document again (#89). Edits made on this replica count the bytes of a block's properties and tunes and are refused past the limit, and a block from elsewhere past a limit is held as the replica holds it, up to a ceiling (#91).
+- When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96).
+- Blocks pasted with the caret at the start of a block go in before it, so blocks cut and pasted at the start of the block that follows go back where they were (#97).
+- A host that adds the editor without the editor's lock file resolves replication crates that build: `editor-store` pins their versions. `docs/integration.md` says how an app that takes the component library by path links one copy of it.
+- A transaction applied by the app that changes nothing no longer records an undo step, and a refused transaction no longer takes back part of the edit before it (#87, #88).
+- A replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86).
+- Replace-all with thousands of matches in one block, many mark changes in one transaction, and commands on a selection of tens of thousands of blocks take time about linear in their size instead of seconds (#84, #85). Replace-all still makes one edit per match, so edits another replica makes between matches at the same time are kept.
+
+## 1.0.0-rc.1, 2026-12-08
+
+First release candidate of the embedding surface.
+
+### Added
+
+- `isonomic-editor`, one crate for apps to embed the editor. An `Editor` handle is made empty, from Markdown or from saved bytes, and gives its element to put in a window. It saves and loads bytes; exchanges a `Version` and updates with other replicas (`version`, `updates_since`, `apply_update`); sends `Change`s to subscribers (`Edited`, `Merged`, `Loaded`, `Selection`, `Submitted`); runs `Command`s (text, newline, deletion, indentation, marks, to-dos, replacing a range of a block's text, undo, redo, select all); reads and moves the selection; switches between `Mode::Document` and `Mode::Compact` and in and out of read-only; and gives the document as Markdown, plain text, HTML or canonical JSON. `theme` switches light and dark and edits the theme the editor draws with. Every fallible call returns `isonomic_editor::Error`.
+- `docs/api.md`, the guide to embedding, whose examples are compiled as tests.
+- `docs/integration.md`, the checklist for an app taking the editor in: setup, loading and saving, sync, commands, events, theming, the limits in force and the known issues of this release.
+- `examples/embed`, a small app over the new crate: two replicas of one document side by side that follow each other's edits, Save and Load through a file, a button that ticks the line with the caret, a read-only switch and a light or dark switch. `cargo run -p embed`.
+- `EditorState::merge`, which merges another replica's updates and sends the new `EditorEvent::Merged` in place of `Edited`; `EditorState::store`, `can_redo`, and `apply`, which applies a command's transaction as one undo step and, when the transaction names no selection, keeps a text selection on the text it was on. `merge` keeps it on its text too, so text another replica puts in before the caret moves the caret on.
+- `Editor::run` returns `true` when the command changed the document, `false` when it was refused or changed nothing.
+
+### Changed
+
+- Every crate in the workspace is at version 1.0.0-rc.1.
+
+### Known issues
+
+- Listed in `docs/integration.md`. The ones that put text in an unexpected place: a caret does not follow its text when another replica splits its block before it; blocks cut and pasted at the start of a block go in after it; a transaction applied by the app that changes nothing makes the next undo take back one step too many; a replica reopening its own saved bytes may give out the ID of a block it deleted.

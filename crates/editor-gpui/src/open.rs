@@ -107,8 +107,12 @@ impl EditorView {
     /// place of its preview. The selection carries over where its
     /// blocks are in the new document.
     pub fn set_state(&mut self, state: Entity<EditorState>, cx: &mut Context<Self>) {
-        let selection = self.state.read(cx).selection().clone();
+        let (selection, host) = {
+            let old = self.state.read(cx);
+            (old.selection().clone(), old.host.clone())
+        };
         state.update(cx, |state, cx| {
+            state.host = host;
             let doc = state.snapshot();
             let fits = match &selection {
                 Selection::Text { anchor, head } => {

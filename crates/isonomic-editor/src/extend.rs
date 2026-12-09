@@ -77,6 +77,7 @@ pub use editor_gpui::extend::{
     BlockCx, BlockHandle, BlockSelection, BlockView, Clock, Fault, FaultKind, ManualClock,
     RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND, SystemClock,
 };
+use editor_gpui::host::{Host, Hosted};
 pub use editor_model::{
     BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, PropDef, PropRule, PropType,
     PropValue, Props, RegisterError,
@@ -90,6 +91,7 @@ pub use editor_model::{
 pub struct Extensions {
     pub(crate) specs: Specs,
     pub(crate) views: BlockViews,
+    pub(crate) host: Option<Hosted>,
 }
 
 /// Two sets are equal when they are the same set, built once and
@@ -109,6 +111,7 @@ pub struct ExtensionsBuilder {
     views: Vec<(BlockKind, Rc<dyn BlockView>)>,
     clock: Option<Rc<dyn Clock>>,
     keep_slow: bool,
+    host: Option<Hosted>,
 }
 
 impl Extensions {
@@ -149,6 +152,16 @@ impl ExtensionsBuilder {
         self
     }
 
+    /// What the editors given this set ask the app for when they need
+    /// the outside (B29). Without a host they open web and mail links
+    /// through the platform and nothing else; with one, every such
+    /// link goes to [`Host::open_link`]. A second host replaces the
+    /// first.
+    pub fn host(mut self, host: impl Host) -> Self {
+        self.host = Some(Hosted::new(host));
+        self
+    }
+
     /// The set, or the first fault in it: a type not named
     /// `namespace.name`, one registered twice, a schema the registry
     /// refuses, or a menu entry that inserts another type.
@@ -156,6 +169,6 @@ impl ExtensionsBuilder {
         let specs = Specs::with(self.blocks)?;
         let clock = self.clock.unwrap_or_else(|| Rc::new(SystemClock::default()));
         let views = BlockViews::new(self.views, clock, self.keep_slow);
-        Ok(Extensions { specs, views })
+        Ok(Extensions { specs, views, host: self.host })
     }
 }

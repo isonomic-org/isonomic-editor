@@ -83,6 +83,15 @@ impl Options {
         editor_gpui::extend::BlockViews::default()
     }
 
+    /// The host of an editor made with these options, if it has one.
+    pub(crate) fn host(&self) -> Option<editor_gpui::host::Hosted> {
+        #[cfg(feature = "extend-preview")]
+        if let Some(extensions) = &self.extensions {
+            return extensions.host.clone();
+        }
+        None
+    }
+
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self
@@ -147,9 +156,9 @@ impl Editor {
         state: impl FnOnce(&mut App) -> Entity<EditorState>,
     ) -> Self {
         let state = state(cx);
-        let (specs, views) = (options.specs(), options.views());
+        let (specs, views, host) = (options.specs(), options.views(), options.host());
         let (mode, read_only) = (options.mode, options.read_only);
-        let inner = cx.new(|cx| Inner::new(state, mode, read_only, specs, views, cx));
+        let inner = cx.new(|cx| Inner::new(state, mode, read_only, specs, (views, host), cx));
         Self { inner }
     }
 

@@ -159,17 +159,12 @@ impl Rows {
         let depth = self.doc.depth(id).saturating_sub(1);
         // Left alone, a click on a link would open whatever it points
         // at. Here it takes the command modifier: a link to a block of
-        // this document goes to it, and only web and mail addresses open.
+        // this document goes to it, and only web and mail addresses open,
+        // through the app's host when it gave one.
         let state = self.state.clone();
         let mut rcx = RenderContext::from_app(cx).on_link_click(move |url, event, _, cx| {
-            if !event.modifiers().secondary(cx) {
-                return;
-            }
-            if state.update(cx, |state, cx| state.follow_block_link(url, cx)) {
-                return;
-            }
-            if let Some(url) = crate::openable(url) {
-                cx.open_url(&url);
+            if event.modifiers().secondary(cx) {
+                crate::host::open_link(&state, url, cx);
             }
         });
         if let Some(hint) = hint {
