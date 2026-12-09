@@ -7,7 +7,7 @@
 //! a known defect, so that run passes. Timings are in the `scale` example.
 
 use editor_commands as cmd;
-use editor_model::{Selection, kinds};
+use editor_model::{InlineText, Intent, Mark, MarkKind, Op, Selection, Transaction, kinds};
 use editor_qa::{Session, assert_valid, fingerprint, flat_paragraphs, reopened, sync};
 
 const BLOCKS: usize = 10_000;
@@ -105,4 +105,51 @@ fn a_mebibyte_of_text_in_one_block() {
         &Default::default(),
     ));
     assert_valid(&session.doc(), "as code");
+}
+
+#[test]
+#[ignore = "large: 10,000 blocks; run with --test scale -- --ignored"]
+fn commands_on_every_block_at_scale() {
+    let mut session = big_session();
+    let before = fingerprint(&session.doc());
+    let doc = session.doc();
+    let all = Selection::Blocks(doc.root().to_vec());
+    let props = Default::default();
+    assert!(session.run(cmd::convert_block(&doc, &all, kinds::QUOTE, &props)));
+    let doc = session.doc();
+    assert!(session.run(cmd::indent(&doc, &Selection::Blocks(doc.root()[1..BLOCKS].to_vec()))));
+    assert_eq!(session.doc().root().len(), 2);
+    assert_valid(&session.doc(), "indented");
+    let doc = session.doc();
+    assert!(session.run(cmd::delete_selection(&doc, &Selection::Blocks(doc.flat()))));
+    assert!(session.doc().len() < 3);
+    while session.undo() {}
+    assert_eq!(fingerprint(&session.doc()), before);
+}
+
+#[test]
+#[ignore = "large: 1 MiB of text; run with --test scale -- --ignored"]
+fn replace_all_and_many_marks_in_a_mebibyte() {
+    let mut session = Session::new(1);
+    let id = session.doc().root()[0];
+    // A match every 120 bytes: about 8,700 in the block.
+    let text = format!("ab cd {}", "w".repeat(114)).repeat((1 << 20) / 120 - 10);
+    let tx = Transaction::new(Intent::Command).op(Op::ReplaceText {
+        id,
+        range: 0..0,
+        with: InlineText::plain(&text),
+    });
+    session.store.apply(&tx, None).unwrap();
+    let mut marks = Transaction::new(Intent::Command);
+    for start in (0..text.len() / 2).step_by(120).take(4_000) {
+        let mark = Mark::new(MarkKind::Bold, None);
+        marks.ops.push(Op::AddMark { id, range: start..start + 4, mark });
+    }
+    session.store.apply(&marks, None).unwrap();
+    let doc = session.doc();
+    let found = cmd::find_text(&doc, "cd");
+    assert!(session.run(cmd::replace_matches(&doc, &found, "X")));
+    assert_eq!(session.doc().get(id).unwrap().content.text(), text.replace("cd", "X"));
+    assert_valid(&session.doc(), "replaced");
+    assert_eq!(fingerprint(&reopened(&session.store, 2)), fingerprint(&session.doc()));
 }

@@ -12,10 +12,12 @@
 
 mod anchor;
 mod convert;
+mod error;
 mod read;
 mod store;
 mod write;
 
 pub use anchor::Anchor;
 pub use editor_model::Normalizer;
-pub use store::{Store, StoreError, Undone};
+pub use error::StoreError;
+pub use store::{Store, Undone};
