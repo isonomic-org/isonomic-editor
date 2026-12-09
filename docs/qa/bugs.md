@@ -2,7 +2,7 @@
 
 Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run them with `cargo test -p editor-qa --test stress --test integration --no-fail-fast -- --ignored`, a run that fails while the defects stand. The large-document checks are a separate target that shows no defect and passes: `cargo test -p editor-qa --test scale -- --ignored`. Costs come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000` and are given as growth with size, or as a ratio to a comparable operation, because absolute times depend on the machine.
 
-Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-10, BUG-14, BUG-15 and BUG-19; the tests of BUG-03 to BUG-10, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 6 (0 high, 1 medium, 5 low). A fixed entry keeps its report and says what changed.
+Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-11, BUG-14, BUG-15 and BUG-19; the tests of BUG-03 to BUG-10, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 5 (0 high, 0 medium, 5 low). A fixed entry keeps its report and says what changed.
 
 | ID | Severity | Title |
 |---|---|---|
@@ -16,7 +16,7 @@ Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. W
 | BUG-08 | medium | A remote edit can grow a block's text past the local limit (issue #50) (fixed) |
 | BUG-09 | medium | Property values have no size limit; `Limits::props` counts keys (fixed) |
 | BUG-10 | medium | Markdown and plain-text import drop an over-long paragraph without a trace (fixed) |
-| BUG-11 | medium | `Store::open` always uses the default limits |
+| BUG-11 | medium | `Store::open` always uses the default limits (fixed) |
 | BUG-12 | low | Building or pasting many blocks in one transaction grows faster than linear |
 | BUG-13 | low | Anchors cannot be serialized, so they cannot travel as presence |
 | BUG-14 | low | Copying or duplicating a block selection that names a block and its child does nothing (fixed) |
@@ -32,14 +32,7 @@ All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed.md`](bu
 
 ## Medium
 
-
-### BUG-11: `Store::open` always uses the default limits
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`Store::open`).
-- **Repro:** steps: create a store with `Store::with_limits(.., Limits { blocks: 100_000, .. })`, save 60,000 blocks, `Store::open` the bytes: 10,000 blocks are left out. The `scale` example at 100,000 blocks shows it.
-- **Expected:** an embedder that raises or lowers a limit can open saved bytes with it.
-- **Actual:** there is no way to pass limits when opening; the opened store also refuses edits the saving store allowed.
-- **Suggested fix:** add `Store::open_with_limits` (and make `open` call it with the defaults).
+BUG-11 is fixed too; its entry is in [`bugs-fixed.md`](bugs-fixed.md).
 
 ## Low
 

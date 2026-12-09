@@ -149,13 +149,24 @@ impl Store {
     }
 
     /// Opens a document from bytes written by [`Store::export_snapshot`]
-    /// or [`Store::export_since`].
+    /// or [`Store::export_since`], under the default limits.
     pub fn open(registry: Arc<Registry>, replica: u64, bytes: &[u8]) -> Result<Self, StoreError> {
+        Self::open_with_limits(registry, replica, bytes, Limits::default())
+    }
+
+    /// Opens a document as [`Store::open`] does, under `limits`: blocks
+    /// past them are left out of the snapshot, and edits are held to them.
+    pub fn open_with_limits(
+        registry: Arc<Registry>,
+        replica: u64,
+        bytes: &[u8],
+        limits: Limits,
+    ) -> Result<Self, StoreError> {
         // Bytes are read before anything listens to the document, so
         // opening does not compute a change event for every block.
         let doc = Self::blank(replica);
         doc.import(bytes).map_err(replication)?;
-        let mut store = Self::assemble(doc, registry, Limits::default());
+        let mut store = Self::assemble(doc, registry, limits);
         store.rebuild();
         store.observe_every_id();
         Ok(store)
@@ -268,6 +279,7 @@ impl Store {
             // drops the origin set above.
             return Ok(changes);
         }
+        let changes = self.make_room(changes);
         self.undone.clear();
         if !record {
             return Ok(changes);

@@ -56,8 +56,14 @@ impl Session {
 
     /// Another replica that starts from this one's saved bytes.
     pub fn join(&self, replica: u64) -> Self {
+        self.join_with_limits(replica, Limits::default())
+    }
+
+    /// Another replica that starts from this one's saved bytes, opened
+    /// under `limits`.
+    pub fn join_with_limits(&self, replica: u64, limits: Limits) -> Self {
         let bytes = self.store.export_snapshot().expect("export");
-        let mut store = Store::open(registry(), replica, &bytes).expect("open");
+        let mut store = Store::open_with_limits(registry(), replica, &bytes, limits).expect("open");
         store.set_normalizer(normalizer());
         let first = store.snapshot().root()[0];
         Self { store, selection: Selection::caret(first, 0), clipboard: None }
