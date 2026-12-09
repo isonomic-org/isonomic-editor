@@ -4,7 +4,7 @@ Newest first.
 
 ## 2026-12-09: editor-qa takes editor-formats only for its tests
 
-- `editor-qa`'s library (`tests/support`) does not use `editor-formats`; it is now a dev-dependency, used by the stress and integration tests only.
+- `editor-qa`'s library (`tests/support`) does not use `editor-formats`; it is now a dev-dependency, used by the integration and scale tests only.
 
 ## 2026-12-09: the table block, step 4: tables in canonical JSON
 
