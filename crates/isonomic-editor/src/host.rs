@@ -8,10 +8,17 @@
 //! denies, so a host is written only as far as the app has something
 //! to offer; it is given with [`crate::extend::ExtensionsBuilder::host`].
 //!
-//! So far links go through it: a click on a web or mail address, with
-//! the command modifier, goes to [`Host::open_link`] instead of the
-//! platform. Links to blocks of the document are followed by the
-//! editor. The other methods are not called yet.
+//! Links go through it: a click on a web or mail address, with the
+//! command modifier, goes to [`Host::open_link`] instead of the
+//! platform; links to blocks of the document are followed by the
+//! editor. So do images and files: with a host, the insert menu offers
+//! Image and File, which make an empty block and call [`Host::pick`];
+//! the chosen file goes to [`Host::store`], and the reference and facts
+//! it gives back are settled into the block with no undo step of their
+//! own. Image blocks are drawn from [`Host::image`]; a click on a file
+//! block calls [`Host::open_file`]. Mentions and link previews are not
+//! asked for yet. A host call, or its future, that panics counts as a
+//! denial and is reported by `Editor::faults` as `FaultKind::Host`.
 //!
 //! ```
 //! use std::cell::RefCell;
@@ -26,7 +33,7 @@
 //! }
 //!
 //! impl Host for AppHost {
-//!     fn open_link(&self, url: &str) -> bool {
+//!     fn open_link(&self, url: &str, _: &mut isonomic_editor::ui::App) -> bool {
 //!         self.opened.borrow_mut().push(url.to_owned());
 //!         true
 //!     }

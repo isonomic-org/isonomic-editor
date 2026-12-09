@@ -253,6 +253,9 @@ impl Rows {
                 unknown_block(doc, block, key, state, focus, cx)
             }
             kinds::TABLE_OF_CONTENTS => table_of_contents(doc, key, state, &self.frame, cx),
+            kinds::IMAGE | kinds::FILE => {
+                crate::media_rows::media_row(block, key, &self.custom, state, cx)
+            }
             kind => {
                 let node =
                     node.render_with_id(("editor-block", key as usize), flow, rcx, window, cx);

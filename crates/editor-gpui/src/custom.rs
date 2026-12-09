@@ -34,6 +34,8 @@ pub(crate) struct Custom {
     pub host: Option<Hosted>,
     /// The app's keys.
     pub(crate) keys: crate::app_keys::AppKeys,
+    /// Uploads under way and the images the host gave.
+    pub(crate) media: Rc<RefCell<crate::media::Media>>,
 }
 
 impl Custom {
@@ -42,6 +44,8 @@ impl Custom {
         self.guard.borrow_mut().begin_frame(doc);
         let mut rows = CustomRows::new(self.views.clone(), self.guard.clone());
         rows.view = Some(view);
+        rows.host = self.host.clone();
+        rows.media = self.media.clone();
         rows
     }
 }
@@ -52,7 +56,11 @@ impl EditorView {
     pub fn set_views(&mut self, views: BlockViews, cx: &mut Context<Self>) {
         let guard = Rc::new(RefCell::new(Guard::new(views.keep_slow)));
         let keys = std::mem::take(&mut self.custom.keys);
-        self.custom = Custom { views, guard, host: self.custom.host.take(), keys };
+        // The host's faults go to the new record.
+        let view = cx.weak_entity();
+        let host = self.custom.host.take().map(|host| host.attach(&guard, view, cx));
+        let media = self.custom.media.clone();
+        self.custom = Custom { views, guard, host, keys, media };
         cx.notify();
     }
 
@@ -116,12 +124,15 @@ pub(crate) struct CustomRows {
     frames: RefCell<std::collections::HashMap<BlockId, Frame>>,
     /// The view the rows are drawn by, which holds the host.
     pub view: Option<WeakEntity<EditorView>>,
+    pub host: Option<Hosted>,
+    pub media: Rc<RefCell<crate::media::Media>>,
 }
 
 impl CustomRows {
     pub fn new(views: BlockViews, guard: Rc<RefCell<Guard>>) -> Self {
         let frames = RefCell::default();
-        Self { views, guard, theme: RefCell::new(None), frames, view: None }
+        let (host, media) = (None, Rc::default());
+        Self { views, guard, theme: RefCell::new(None), frames, view: None, host, media }
     }
 
     fn theme(&self, cx: &App) -> Rc<Theme> {
@@ -175,6 +186,7 @@ impl CustomRows {
             depth: doc.depth(block.id).saturating_sub(1),
             handle: BlockHandle { id: block.id, state: state.downgrade(), focus: focus.clone() },
             guard: &self.guard,
+            host: self.host.as_ref(),
             text: RefCell::new(text),
         };
         let start = self.views.clock.now();

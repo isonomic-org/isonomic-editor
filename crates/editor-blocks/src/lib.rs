@@ -145,7 +145,46 @@ fn tier_two() -> Vec<Standard> {
         NoChildren,
         vec![entry("Table of contents", &["toc", "contents", "outline"], kinds::TABLE_OF_CONTENTS)],
     );
-    vec![callout, toggles, contents]
+    vec![callout, toggles, contents, media(kinds::IMAGE), media(kinds::FILE)]
+}
+
+/// The properties of an image or file block (B29). A block without a
+/// reference is empty: being uploaded, failed, or waiting to be chosen.
+pub mod media {
+    /// What the host issued for the file, which only it can read.
+    pub const REFERENCE: &str = "reference";
+    /// The file's name, as it came in.
+    pub const NAME: &str = "name";
+    pub const MIME: &str = "mime";
+    /// The size in bytes.
+    pub const BYTES: &str = "bytes";
+    /// An image's size in pixels; zero when not known.
+    pub const WIDTH: &str = "width";
+    pub const HEIGHT: &str = "height";
+    /// The longest reference a host may issue (B27).
+    pub const MOST_REFERENCE_BYTES: usize = 2048;
+}
+
+/// An image or file block: no text, no children, the facts of B29.
+fn media(kind: &'static str) -> Standard {
+    use editor_model::PropRule;
+    let text = |name| PropDef::new(name, PropType::Text, PropValue::Text(String::new()));
+    let count = |name| {
+        PropDef::new(name, PropType::Int, PropValue::Int(0))
+            .rule(PropRule::Range { min: 0.0, max: i64::MAX as f64 })
+    };
+    let reference = text(media::REFERENCE).rule(PropRule::MaxBytes(media::MOST_REFERENCE_BYTES));
+    let mut props = vec![reference, text(media::NAME), text(media::MIME), count(media::BYTES)];
+    let entry = match kind {
+        kinds::IMAGE => {
+            props.extend([count(media::WIDTH), count(media::HEIGHT)]);
+            entry("Image", &["image", "picture", "photo"], kinds::IMAGE)
+        }
+        _ => entry("File", &["file", "attachment", "upload"], kinds::FILE),
+    };
+    let mut spec = spec(kind, ContentKind::None, ChildPolicy::None, vec![entry]);
+    spec.props = props;
+    spec
 }
 
 /// The standard blocks: tier 1 (paragraph, headings, lists, to-do,

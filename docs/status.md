@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 11: images and files through the host
+
+- Standard `image` and `file` blocks (`kinds::IMAGE`, `kinds::FILE`): no text, no children, properties in `editor_blocks::media` (`reference`, at most 2,048 bytes; `name`, `mime`, `bytes`; an image's `width` and `height`). The insert menu offers Image and File only to an editor with a host.
+- Choosing one makes the empty block as one undo step (`EditorEvent::Choose`), then the view calls `Host::pick`. The first file chosen goes into the block, the others into new blocks after it (one more step). Each goes to `Host::store`; its `Progress` wakes the view to draw it. The `Stored` reference and facts are settled into the block with `EditorState::settle_edit`, no undo step of their own. On failure, or a reference that is empty or too long, the row offers Retry and Remove. At most 16 uploads run per editor (`MOST_UPLOADS`); the others wait. An upload into a block that leaves the document is dropped with its future, and a late result is dropped. `EditorView::upload`, `retry_upload`, `choose_for`, `upload_status` (`UploadStatus`).
+- An image block with a reference is drawn from `Host::image`, asked once per reference; a pending answer is awaited. A file block shows its name and size; a click calls `Host::open_file`. With no host, both show a placeholder.
+- The host's calls that act at once take the app context (`store`, `pick`, `open_file`, `open_link`, `open_mention`). `Hosted` polls the host's futures behind a guard as well. A panic counts as a denial and is recorded as `FaultKind::Host` (empty type name), listed by `Editor::faults` and sent once as `Change::Faulted`. `BlockCx::host` gives a view the editor's host. `EditorView::set_host` takes the context.
+- Built on `EditorState::settle_edit` from the grouped and settled edits, merged into this branch ahead of it.
+- Not yet: paste and drop of images and files, a preview while an image uploads, the export's reference function.
+- Tests: `editor-gpui/tests/uploads.rs` (a fake host: success with progress and one undo step; failure, retry, a reference past its limit; a block removed in mid-upload drops the future and a late answer; many files and the limit of running uploads; a host and a future that panic; no host offers nothing), `isonomic-editor/tests/host.rs` (`BlockCx::host`, host faults through `Editor::faults` and `Change::Faulted`).
+
 ## 2026-12-09: extension API, step 10: the host, and links through it
 
 - `editor_gpui::host` (re-exported as `isonomic_editor::host` behind `extend-preview`): the `Host` trait of B29 with every method defaulting to a denial (`open_link`, `open_file`, `open_mention` give `false`; `image` gives `ImageLoad::Denied`; `store` a ready `Err(HostError::Denied)`; `pick`, `preview_link`, `search_mentions` and `mention` nothing), `HostFuture`, `deny`, `none` and the data types (`Incoming` with `Source`, `Stored`, `Progress`, `Pick`, `LinkPreview`, `MentionHit`, `HostError`). Only `open_link` is called so far.

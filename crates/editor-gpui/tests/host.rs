@@ -28,7 +28,7 @@ struct FakeHost {
 }
 
 impl Host for FakeHost {
-    fn open_link(&self, url: &str) -> bool {
+    fn open_link(&self, url: &str, _: &mut ui::App) -> bool {
         self.opened.borrow_mut().push(url.to_owned());
         self.opens
     }
@@ -38,7 +38,7 @@ impl Host for FakeHost {
 struct PanickingHost;
 
 impl Host for PanickingHost {
-    fn open_link(&self, _: &str) -> bool {
+    fn open_link(&self, _: &str, _: &mut ui::App) -> bool {
         panic!("the host fails");
     }
 }
@@ -49,7 +49,7 @@ struct Silent;
 impl Host for Silent {}
 
 fn give_host(view: &Entity<EditorView>, host: Option<Hosted>, cx: &mut VisualTestContext) {
-    view.update(cx, |view, _| view.set_host(host));
+    view.update(cx, |view, cx| view.set_host(host, cx));
 }
 
 fn fake(
@@ -159,19 +159,21 @@ fn a_host_that_panics_denies_and_the_editor_goes_on(cx: &mut TestAppContext) {
     assert!(markdown(&view, vcx).contains('!'));
 }
 
-#[test]
-fn a_host_that_offers_nothing_denies_everything() {
+#[ui::test]
+fn a_host_that_offers_nothing_denies_everything(cx: &mut TestAppContext) {
     let host = Silent;
-    assert!(!host.open_link("https://example.org"));
-    assert!(!host.open_mention("user", "u1"));
-    assert!(matches!(host.image("ref"), ImageLoad::Denied));
-    let file = Incoming::new("a.txt", "text/plain", Source::Bytes(Arc::from(&b"a"[..])));
-    assert_eq!(ready(host.store(file, Progress::default())), Err(HostError::Denied));
-    assert!(ready(host.pick(Pick::Image)).is_empty());
+    cx.update(|cx| {
+        assert!(!host.open_link("https://example.org", cx));
+        assert!(!host.open_mention("user", "u1", cx));
+        assert!(matches!(host.image("ref"), ImageLoad::Denied));
+        let file = Incoming::new("a.txt", "text/plain", Source::Bytes(Arc::from(&b"a"[..])));
+        assert_eq!(ready(host.store(file, Progress::default(), cx)), Err(HostError::Denied));
+        assert!(ready(host.pick(Pick::Image, cx)).is_empty());
+        assert!(!Hosted::new(Silent).open_link("https://example.org", cx));
+    });
     assert_eq!(ready(host.preview_link("https://example.org")), None);
     assert!(ready(host.search_mentions("user", "a")).is_empty());
     assert_eq!(ready(host.mention("user", "u1")), None);
-    assert!(!Hosted::new(Silent).open_link("https://example.org"));
 
     let progress = Progress::default();
     progress.set(2.0);

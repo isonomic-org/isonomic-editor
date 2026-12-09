@@ -88,21 +88,21 @@ The editor never opens a URL, reads a path or fetches anything. What needs the o
 // editor-gpui, re-exported as isonomic_editor::host
 pub trait Host: 'static {
     fn image(&self, _reference: &str) -> ImageLoad { ImageLoad::Denied }
-    fn store(&self, _file: Incoming, _progress: Progress) -> HostFuture<Result<Stored, HostError>> { deny() }
-    fn pick(&self, _what: Pick) -> HostFuture<Vec<Incoming>> { none() }
-    fn open_file(&self, _file: &Stored) -> bool { false }
-    fn open_link(&self, _url: &str) -> bool { false }
+    fn store(&self, _file: Incoming, _progress: Progress, _cx: &mut App) -> HostFuture<Result<Stored, HostError>> { deny() }
+    fn pick(&self, _what: Pick, _cx: &mut App) -> HostFuture<Vec<Incoming>> { none() }
+    fn open_file(&self, _file: &Stored, _cx: &mut App) -> bool { false }
+    fn open_link(&self, _url: &str, _cx: &mut App) -> bool { false }
     fn preview_link(&self, _url: &str) -> HostFuture<Option<LinkPreview>> { none() }
     fn search_mentions(&self, _kind: &str, _query: &str) -> HostFuture<Vec<MentionHit>> { none() }
     fn mention(&self, _kind: &str, _id: &str) -> HostFuture<Option<MentionHit>> { none() }
-    fn open_mention(&self, _kind: &str, _id: &str) -> bool { false }
+    fn open_mention(&self, _kind: &str, _id: &str, _cx: &mut App) -> bool { false }
 }
 pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 ```
 
 **Rules for every call.**
 
-- Calls come on the main thread and return at once; the work is in the future, which the host runs wherever it likes. The editor polls it on the main thread and names no runtime.
+- Calls come on the main thread and return at once; those that act at once (`store`, `pick` and the `open_` calls) get the app context, so a host can open a window or a dialog. The work is in the future, which the host runs wherever it likes. The editor polls it on the main thread and names no runtime.
 - Dropping a future cancels it. The editor drops one when its block is removed, its menu closes, or a newer query replaces it.
 - A result for a block that is gone is dropped. Every result is held to the limits of B27 before it reaches the document.
 - The document holds *references*, never bytes: a reference is a string the host issued and only the host can read. The headless crates treat it as text.
@@ -122,7 +122,11 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 
 **Links.** A click that opens a link (B11) first passes the scheme allow-list (`https`, `http`, `mailto`), then goes to `open_link`. A link to a block of this document is followed by the editor itself; one to a block that is not here goes to the host when its address passes the list. The host gets the address as the list gives it (a bare domain with `https://` before it). When it declines, nothing opens.
 
-Built with step 10 of B31: the trait with every method's default and the data types, `ExtensionsBuilder::host`, and `open_link`. A host call is guarded as the view's are; a panic counts as a denial but is not yet listed by `Editor::faults`. The other methods are not called until steps 11 and 12. `preview_link` feeds the bookmark block: the editor asks once when the block is made, and settles `LinkPreview { title, description, site, image }` into its properties, so other replicas and later opens need no host. The image is a reference like any other.
+**Faults.** Every call and every poll of a host's future runs behind a guard. A panic counts as a denial (`false`, nothing, `Denied`; for `store`, a failure the row can retry) and is recorded as `FaultKind::Host`, once per editor with a count, with an empty type name since it is no block's; `Editor::faults` lists it and subscribers get `Change::Faulted` the first time.
+
+**Built** with step 10 of B31: the trait, its data types, `ExtensionsBuilder::host`, `open_link`. With step 11: `store`, `pick`, `image`, `open_file`; the `image` and `file` blocks (no text or children; `reference` of at most 2,048 bytes, `name`, `mime`, `bytes`, an image's `width` and `height`: `editor_blocks::media`); Image and File menu rows, only with a host; guarded futures; `BlockCx::host`; host faults. At most 16 uploads run per editor; the rest wait. More files from one `pick` go into new blocks after it, one more undo step. Not yet: paste and drop, a preview while uploading, the export's reference function (Markdown keeps both blocks in a tagged fence, the reference as data).
+
+**Bookmarks.** `preview_link` feeds the bookmark block: the editor asks once when the block is made, and settles `LinkPreview { title, description, site, image }` into its properties, so other replicas and later opens need no host. The image is a reference like any other.
 
 **Mentions.** Typing `@` opens the mention menu when the host answers at all.
 

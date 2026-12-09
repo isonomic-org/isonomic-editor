@@ -17,6 +17,7 @@ use editor_model::{Intent, Limits, Selection, Transaction};
 use editor_store::{Store, StoreError};
 use ui::{App, AppContext as _, Context, Entity, Subscription, Task};
 
+use crate::state::EditorEvent;
 use crate::{EditorState, EditorView};
 
 impl EditorState {
@@ -107,8 +108,14 @@ impl EditorView {
     /// place of its preview. The selection carries over where its
     /// blocks are in the new document.
     pub fn set_state(&mut self, state: Entity<EditorState>, cx: &mut Context<Self>) {
-        let selection = self.state.read(cx).selection().clone();
+        let (selection, takes_files) = {
+            let old = self.state.read(cx);
+            (old.selection().clone(), old.takes_files)
+        };
+        // Uploads were for the blocks of the old document.
+        self.custom.media.borrow_mut().clear();
         state.update(cx, |state, cx| {
+            state.takes_files = takes_files;
             let doc = state.snapshot();
             let fits = match &selection {
                 Selection::Text { anchor, head } => {
@@ -131,14 +138,16 @@ impl EditorView {
 
     /// Redraws on every change of `state`.
     pub(crate) fn watch(state: &Entity<EditorState>, cx: &mut Context<Self>) -> Subscription {
-        cx.observe(state, |this, state, cx| {
+        let events = cx.subscribe(state, |this, _, event: &EditorEvent, cx| this.heard(event, cx));
+        let observe = cx.observe(state, |this, state, cx| {
             if this.upstream.as_ref() != Some(state.read(cx).selection()) {
                 this.upstream = None;
             }
             // Any change shows the caret and starts its blink over.
             this.restart_blink(cx);
             cx.notify();
-        })
+        });
+        Subscription::join(observe, events)
     }
 }
 

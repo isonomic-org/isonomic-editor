@@ -153,7 +153,9 @@ pub fn node_for(
             _ => leaf(),
         },
         // Drawn by the view as a list of headings, with no text leaf.
-        kinds::TABLE_OF_CONTENTS => BlockNode::Paragraph(Paragraph::default()),
+        kinds::TABLE_OF_CONTENTS | kinds::IMAGE | kinds::FILE => {
+            BlockNode::Paragraph(Paragraph::default())
+        }
         kinds::QUOTE => BlockNode::Blockquote { children: vec![leaf()], span: None },
         kinds::DIVIDER => BlockNode::HorizontalRule { span: None },
         kinds::CODE => {
