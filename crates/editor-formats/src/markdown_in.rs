@@ -22,6 +22,31 @@ fn rich(source: &str) -> InlineText {
     out
 }
 
+/// A paragraph's lines as one text. A line that ends in a backslash
+/// that is not escaped, or in two spaces, ends in a line break, and the
+/// line after it keeps the spaces it starts with. Any other line end
+/// reads as one space, with the spaces around it dropped.
+fn join_lines(lines: &[&str]) -> String {
+    let mut out = String::new();
+    let mut hard = false;
+    for (index, line) in lines.iter().enumerate() {
+        let line = if hard { line } else { line.trim_ascii_start() };
+        let body = line.trim_ascii_end();
+        let slashes = body.bytes().rev().take_while(|b| *b == b'\\').count();
+        hard = slashes % 2 == 1 || line.ends_with("  ");
+        if index + 1 == lines.len() {
+            out.push_str(body);
+        } else if slashes % 2 == 1 {
+            out.push_str(&body[..body.len() - 1]);
+            out.push('\n');
+        } else {
+            out.push_str(body);
+            out.push(if hard { '\n' } else { ' ' });
+        }
+    }
+    out
+}
+
 /// A heading line, without the whitespace around it: its level and
 /// its text. Only a run of `#` followed by a space or by nothing is a
 /// heading, as for the input rules; `#tag` and `#` with a tab are not.
@@ -183,7 +208,7 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
             && !is_divider(trimmed)
             && list_item(line).is_none();
         if !continues && !paragraph.is_empty() {
-            reader.top(kinds::PARAGRAPH, rich(&paragraph.join(" ")));
+            reader.top(kinds::PARAGRAPH, rich(&join_lines(&paragraph)));
             paragraph.clear();
         }
         if let Some(rest) = quoted {
@@ -228,14 +253,14 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
         } else if trimmed == EMPTY_PARAGRAPH {
             reader.top(kinds::PARAGRAPH, InlineText::new());
         } else if !trimmed.is_empty() {
-            paragraph.push(trimmed);
+            paragraph.push(line);
         }
     }
     if !quote.is_empty() {
         reader.top(kinds::QUOTE, rich(&quote.join("\n")));
     }
     if !paragraph.is_empty() {
-        reader.top(kinds::PARAGRAPH, rich(&paragraph.join(" ")));
+        reader.top(kinds::PARAGRAPH, rich(&join_lines(&paragraph)));
     }
     Imported { doc: reader.doc, cut: reader.cut }
 }
