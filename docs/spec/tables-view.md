@@ -38,7 +38,7 @@ pub enum Selection {
 |---|---|
 | Tab | Caret to the end of the next cell, in row order then down. In the last cell: appends a row and goes to its first cell (one undo step) |
 | Shift-Tab | Caret to the end of the cell before. In the first cell: nothing |
-| Enter | Caret to the cell below, same column. In the last row: appends a row when the row has any text; when the last row is empty and is not the only row, removes it and puts the caret in the block after the table (leaving a container, B8) |
+| Enter | Caret to the end of the cell below, same column. In the last row: appends a row when the row has any text or is the only row; when the last row is empty and is not the only row, removes it and puts the caret in the block after the table, in a new paragraph when that block has no text (leaving a container, B8) |
 | Shift-Enter | A line break in the cell |
 | Left, Right | At the start or end of the cell's text: to the end of the cell before or the start of the next. From the first cell Left goes to the end of the block before the table; from the last cell Right goes to the block after |
 | Up, Down | On the cell's first or last visual line: to the cell above or below, at the same horizontal place. From the first row Up goes to the block above the table; from the last row Down goes below |
@@ -47,6 +47,8 @@ pub enum Selection {
 | Select all | The cell's text; again, every cell; again, the document |
 
 **Keys with cells selected.** Arrows move the selection to the neighbouring cell; Backspace and Delete clear the text of the selected cells and leave rows and columns in place (one undo step); typed text replaces the anchor cell's text and leaves the caret there; a mark key toggles the mark over all text of the selected cells in one transaction; copy and cut are in B41. Tab and Shift-Tab go to the next and previous cell.
+
+Commands that act on whole blocks (turn into, indent, move, tunes) do nothing while the selection is in a table: Escape, twice, selects the table as a block for them.
 
 **Keys around a table.** Right at the end of the block before goes to the start of the first cell, Left at the start of the block after to the end of the last cell, Down and Up into the first and last row at the caret's horizontal place. Backspace at the start of the block after a table selects the table as a block, as before any block without text. Tab indents nothing inside a table. A compact editor (B11) offers no table; one pasted there becomes a paragraph per row, its cells joined by tabs.
 
@@ -100,7 +102,7 @@ pub enum Selection {
 | Block menu of the table | Header row and header column (switches), then the standard rows: background, duplicate, copy link, delete. No turn-into rows |
 | Insert menu | Table: three rows and three columns, a header row, the caret in the first cell |
 
-**Commands.** The table's commands are `BlockCommand`s of the standard set (B26): pure functions of the snapshot, the selection, the target and their arguments to an `Edit`. Standard names have no dot. Arguments are one map; IDs are 32 hex digits; a command with no `rows` or `columns` argument acts on those of the selection.
+**Commands.** The table's commands are `BlockCommand`s of the standard set (B26): pure functions of the snapshot, the selection, the target and their arguments to an `Edit`. Standard names have no dot. Arguments are one map; IDs are 32 hex digits; a command with no `rows` or `columns` argument acts on those of the selection. With no `at`, the first selected row or column is taken for `before` and the last for `after` (the default side); `count` is 1. `table_set_column` with no `column` sets every selected column; `table_clear` without one of `rows` and `columns` takes the selection's, or all when the selection is not in the table. The table is the command's target, else the selection's.
 
 | Command | Arguments | Does |
 |---|---|---|
@@ -108,12 +110,12 @@ pub enum Selection {
 | `table_insert_rows` | `at` (a row), `side` (`before`, `after`), `count` | New empty rows |
 | `table_insert_columns` | `at`, `side`, `count` | New columns, with the alignment of `at` and no width |
 | `table_remove_rows`, `table_remove_columns` | `rows` or `columns` | Removes them; removes the table when none would be left |
-| `table_move_rows`, `table_move_columns` | `rows` or `columns`, `to` (an index) or `by` (-1, 1) | Moves them, keeping their order |
+| `table_move_rows`, `table_move_columns` | `rows` or `columns`, `to` (an index among the others) or `by` (-1, 1, from the first of them) | Moves them together, keeping their order |
 | `table_duplicate_rows`, `table_duplicate_columns` | `rows` or `columns` | Copies with new IDs, after the last of them |
 | `table_clear` | `rows`, `columns` | Empties the cells where they cross |
 | `table_set_column` | `column`, `width`, `align` (null clears) | Column settings, one `SetColumn` for each given |
 | `table_next_cell`, `table_previous_cell`, `table_cell_below` | none | The moves of Tab, Shift-Tab and Enter, with the rows they add or remove |
 
-An app runs them with `editor.run(Command::Custom { name, args }, cx)` or writes its own with the table methods of `Edit` (B34). The header switches are `set_prop`. Every command returns `None`, and changes nothing, when its target is not a table, an ID is not in the table, or the result would pass a limit.
+An app runs them with `editor.run(Command::Custom { name, args }, cx)` or writes its own with the table methods of `Edit` (B34). A move of Tab, Shift-Tab or Enter that adds or removes no row is an edit that only selects, which `Command::Custom` does not apply (B26 runs edits that change the document); the view runs those moves as keys. The header switches are `set_prop`. Every command returns `None`, and changes nothing, when its target is not a table, an ID is not in the table, or the result would pass a limit.
 
 **The spec.** `TableSpec` is a `BlockSpec` of the standard set (B23): the schema of B32, one insert-menu row, no input rule, no migration, and `forms` for the readable Markdown, HTML and plain text of B40. Its view is the editor's own: a `BlockView` draws one row (B24), and a table is many.

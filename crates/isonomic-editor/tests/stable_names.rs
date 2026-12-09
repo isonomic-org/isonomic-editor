@@ -22,7 +22,9 @@ use isonomic_editor::host::{
     Host, HostError, HostFuture, Hosted, ImageLoad, Incoming, LinkPreview, MentionHit, Pick,
     Progress, Source, Stored, deny, none,
 };
-use isonomic_editor::model::{MarkKind, TextMark};
+use isonomic_editor::model::{
+    Align, CellKey, Column, ColumnSetting, MarkKind, Selection, TableDraft, TextMark,
+};
 use isonomic_editor::{Change, Command, Editor, Options};
 
 /// The traits, as an app implements them with nothing but what they
@@ -88,9 +90,27 @@ fn view_reach(block: &BlockCx<'_>, handle: &BlockHandle, cx: &mut isonomic_edito
     };
 }
 
-fn command_reach(cx: &CommandCx<'_>) {
+fn command_reach(cx: &mut CommandCx<'_>) {
     let _: bool = cx.is_known("acme.names");
     let _: Option<&BlockSchema> = cx.schema("acme.names");
+    let (id, row, column) = (cx.new_id(), cx.new_row(), cx.new_column());
+    let cell = CellKey::new(row, column);
+    let table = TableDraft::new(vec![row], vec![Column::new(column)]);
+    let _ = |mark: TextMark, kind: MarkKind| {
+        Edit::new()
+            .insert_table(None, 0, id, table.cell(cell, Default::default()), Props::new())
+            .insert_row(id, 1, row)
+            .move_row(id, row, 0)
+            .remove_row(id, row)
+            .insert_column(id, 1, Column::new(column))
+            .move_column(id, column, 0)
+            .set_column(id, column, ColumnSetting::Align(Some(Align::Left)))
+            .remove_column(id, column)
+            .replace_cell_text(id, cell, 0..0, "a")
+            .add_cell_mark(id, cell, 0..1, mark)
+            .remove_cell_mark(id, cell, 0..1, kind)
+            .select(Selection::cell_caret(id, cell, 1))
+    };
 }
 
 #[test]

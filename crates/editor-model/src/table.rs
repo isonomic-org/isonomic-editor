@@ -85,8 +85,10 @@ pub enum ColumnSetting {
     Align(Option<Align>),
 }
 
-/// The table a block is inserted with.
+/// The table a block is inserted with. Built with [`TableDraft::new`]
+/// and [`TableDraft::cell`].
 #[derive(Clone, Debug, Default, PartialEq)]
+#[non_exhaustive]
 pub struct TableDraft {
     pub rows: Vec<RowId>,
     pub columns: Vec<Column>,

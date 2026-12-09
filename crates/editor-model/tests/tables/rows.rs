@@ -31,7 +31,8 @@ fn a_table_without_a_draft_is_empty_and_empty_cells_are_no_cells() {
     assert!(table(&doc).columns().is_empty());
     let mut doc = Document::new(registry());
     let draft = draft(1, 1).cell(key(0, 1), InlineText::new());
-    let draft = TableDraft { columns: vec![Column::new(col(0)), Column::new(col(1))], ..draft };
+    let mut draft = draft;
+    draft.columns = vec![Column::new(col(0)), Column::new(col(1))];
     insert_table(&mut doc, draft).unwrap();
     assert_eq!(table(&doc).filled(), 1);
     assert_eq!(table(&doc).cell(key(0, 1)), None);
