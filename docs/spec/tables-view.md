@@ -15,6 +15,18 @@ Continues [part 1](tables.md) (B32 to B35); [part 3](tables-formats.md) has form
 5. A block of type `table` without the lists (its type was set by a damaged or hostile update) reads as an empty table, and is edited like one (B33). A block of another type ignores table objects it carries.
 6. A `table` block that carries the property `$table` in the replica reads as an unknown block (B42).
 
+**Limits on load and remote update** (B35). What is left out is decided by order alone, so every replica reads the same bytes alike:
+
+- Rows after the 10,000th in list order, and columns after the 200th, each counted at its first place, are left out of the document with their cells. They stay in the replica and come in as soon as an edit, here or elsewhere, makes room.
+- Cells count in document order, then row order, then column order. A filled cell is taken while both its table and the document are under their cell limits; the rest are *held back*: a held-back cell reads as empty, `Table::held_back` says so, and the view marks it. It counts toward neither limit, so the cells read never pass one. Its text stays in the replica. No edit of a held-back cell is accepted, since its offsets would not be the replica's. It comes in when room is made.
+- The store keeps a count of filled cells per table and for the document as it reads and re-reads (the snapshot's and the held-back ones, so counting walks no cell), and works out anew which cells are held back only when a count, or the order of rows, columns or blocks, changes while a count is past a limit or cells are held back. A cell cleared in one table can so release a held-back cell in a later one; a keystroke in a filled cell works nothing out.
+- A table whose replica holds more than twice `table_cell_objects` (400,000) cell objects is left out of the document, as a block past the ceiling is (B19), and stays in the replica; changes to it cost no full read. Replicas that keep the limit pass it only by working apart for long: each adds at most the difference between 200,000 and the count they last shared.
+- A cell whose text or marks another replica took past the cell's limits is held exactly as the replica holds it and flagged; it can be changed in place, cut down or cleared, not grown. Past four times a limit (`Limits::ceiling`) it is held back and its text is not decoded.
+- An atom attribute nested too deep in a cell is left out alone, as in B19, and the table is flagged.
+- `Document::over_limit` flags the table block with `table rows` or `table columns` while its replica lists more than the document holds, and `table cells` while cells are held back, a cell is past a cell's limits, or the replica holds `table_cell_objects` cell objects or more.
+
+**Cold opens, measured in step 2b** (`cargo run --release -p editor-store --example table_open`, on a machine where 10,000 paragraphs open in 166 ms against their 150 ms budget): one table of 50,000 filled cells opens in about 450 ms against 150 ms, and four such tables, 200,000 cells, in about 2.2 s against 1 s. Reading every cell's text object from the saved bytes takes about 300 ms of the first; the store adds the rest. Neither budget can be met while every cell is read at open: before tables ship (step 6), either the cells of rows off screen are read later, or the limits come down to about 15,000 filled cells per table and 90,000 per document.
+
 ## B37. Selection, keys and undo
 
 ```rust
