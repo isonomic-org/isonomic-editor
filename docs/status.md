@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: Markdown bold and italic runs, underscores inside words
+
+- The Markdown reader reads a run of three or more asterisks that ends bold and italic together as closing both: `**bold *both***` is bold "bold " and bold italic "both" (#147); it used to read bold "bold *both" and a literal `*`. Inside such a run, the marks still open inside close first and what is left opens what follows (`*a***b**`, `*a **b*****c**`); bold opened by such a run whose text would leave an italic open is read as italic around bold (`***a** b*`).
+- An underscore after a letter or digit does not open italic or bold, and one before a letter or digit does not close it, so `snake_case_name` stays as text (#148).
+- The writer writes italic that touches bold as `_a_` only where no letter or digit stands outside it; failing that, the bold it touches as `__a__` where none stands outside that; and otherwise with asterisks that run together, which the reader now pairs as written. The case `markdown-out/marks-overlapping` changes to `**ab*cd***_ef_`.
+- New tests in `editor-blocks/tests/markdown_emphasis.rs`, among them a seeded round trip over bold, italic, strikethrough and link ranges on text with no spaces (letters, digits, `_` and `*`), so every delimiter stands next to a word: text and marks read back, and a second round writes the same; new fixture cases `markdown-in/marks-bold-ending-in-italic`, `markdown-in/underscores-inside-words` and `markdown-out/italic-then-bold-inside-a-word`.
+
 ## 2026-12-09: inline Markdown reader in its own file
 
 - The reader of inline Markdown (marks, links and code spans inside a block's text) moves from `editor-formats/src/markdown_in.rs` to `markdown_inline.rs`, unchanged, so that fixes to it keep both files under the size limit.
