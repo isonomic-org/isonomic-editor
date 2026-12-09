@@ -283,6 +283,33 @@ fn word_count(editor: &Editor, cx: &App) -> usize {
 # fn main() {}
 ```
 
+`model::RichText` reads a block's or a table cell's rich text: `spans` gives the text in stretches with their marks (an inline atom, such as a mention, is a stretch of its own), `ranges` where one mark holds, and `atoms` the inline atoms with their attributes. Offsets are UTF-8 bytes of `text`.
+
+```rust
+use isonomic_editor::model::{Document, MarkKind, RichText};
+
+/// Every link's text and address, and every mention's label, in
+/// paragraphs and in table cells.
+fn links_and_mentions(doc: &Document) -> Vec<String> {
+    let mut out = Vec::new();
+    for block in doc.flat().into_iter().filter_map(|id| doc.get(id)) {
+        let mut texts: Vec<RichText<'_>> = RichText::of_block(block).into_iter().collect();
+        if let Some(table) = block.content.table() {
+            texts.extend(table.filled_cells().into_iter().map(|(_, text)| RichText::new(text)));
+        }
+        for text in texts {
+            for (range, url) in text.ranges(MarkKind::Link) {
+                out.push(format!("{} <{}>", &text.text()[range], url.unwrap_or_default()));
+            }
+            let labels = text.atoms().filter(|atom| atom.kind() == "mention");
+            out.extend(labels.filter_map(|atom| Some(format!("@{}", atom.attr("label")?.as_text()?))));
+        }
+    }
+    out
+}
+# fn main() {}
+```
+
 ## Theme
 
 The editor draws with the component library's theme and has no colors, sizes or durations of its own, so an app that themes itself themes the editor. `isonomic_editor::theme` holds the calls for it; every window redraws after each.
@@ -315,6 +342,6 @@ An app adds block types of its own, and gives the editor a host for what needs t
 
 From 1.0, everything this crate names keeps working across minor versions: `Editor` and its methods, `Options`, `Mode`, `Change`, `Command`, `Mark`, `Version`, `Error`, the `theme` module, the `model` types, `init`, and the `extend` and `host` modules. Enums, `Options` and the structs of `extend` and `host` are `#[non_exhaustive]`: new cases and fields may come in a minor version, so match with a wildcard arm and build values with their constructors and setters (`Options::new`, `BlockSchema::new`, `PropDef::new`, `MenuEntry::new`, `TuneDef::new`, `Stored::new`, `MentionHit::new`, ...). Traits (`BlockSpec`, `BlockView`, `BlockCommand`, `Forms`, `Host`) gain only methods with defaults. `BlockCx`, `CommandCx` and `BlockRef` are opaque and read through their methods. Saved bytes and updates from 1.0 stay readable by later 1.x versions.
 
-The stable names of `extend`: `Extensions`, `ExtensionsBuilder`, `ExtendError`, `RegisterError`, `CommandError`, `KeyError`, `ManifestError`, `BlockSpec`, `BlockSchema`, `BlockKind`, `ContentKind`, `ChildPolicy`, `TunePolicy`, `Enter`, `PropDef`, `PropType`, `PropRule`, `PropValue`, `Props`, `TuneDef`, `TuneChoice`, `MenuEntry`, `InputRule`, `Forms`, `sanitize_html`, `BlockRef`, `BlockView`, `BlockCx`, `BlockSelection`, `BlockHandle`, `MenuItem`, `Frame`, `Preset`, `BlockCommand`, `CommandCx`, `CommandArgs`, `Edit`, `Fault`, `FaultKind`, `Clock`, `SystemClock`, `ManualClock`, `DeclaredSpec`, `read_manifest`, `API_LEVEL`, `MANIFEST_FORMAT`, and the limits named `MOST_*`, `RENDER_BUDGET`, `RENDER_STRIKE` and `STRIKES_TO_SUSPEND`. Of `host`: `Host`, `Hosted` (the editor's opaque handle on the host, as `BlockCx::host` gives it), `HostFuture`, `deny`, `none`, `HostError`, `ImageLoad`, `Incoming`, `Source`, `Stored`, `Progress`, `Pick`, `LinkPreview`, `MentionHit`. With them, `Command::Custom`, `Change::Faulted`, the marks an `Edit` adds or removes, `model::TextMark` and `model::MarkKind`, and what its table methods take, `model::TableDraft` and `model::ColumnSetting`. Items marked `#[doc(hidden)]` are not covered: they are the crates' own plumbing (such as `Document::apply`, `InlineText::from_runs`, `CommandCx::new`, `BlockRef::new`) and may change in any release. A test names each one (`crates/isonomic-editor/tests/stable_names.rs`).
+The stable names of `extend`: `Extensions`, `ExtensionsBuilder`, `ExtendError`, `RegisterError`, `CommandError`, `KeyError`, `ManifestError`, `BlockSpec`, `BlockSchema`, `BlockKind`, `ContentKind`, `ChildPolicy`, `TunePolicy`, `Enter`, `PropDef`, `PropType`, `PropRule`, `PropValue`, `Props`, `TuneDef`, `TuneChoice`, `MenuEntry`, `InputRule`, `Forms`, `sanitize_html`, `BlockRef`, `BlockView`, `BlockCx`, `BlockSelection`, `BlockHandle`, `MenuItem`, `Frame`, `Preset`, `BlockCommand`, `CommandCx`, `CommandArgs`, `Edit`, `Fault`, `FaultKind`, `Clock`, `SystemClock`, `ManualClock`, `DeclaredSpec`, `read_manifest`, `API_LEVEL`, `MANIFEST_FORMAT`, and the limits named `MOST_*`, `RENDER_BUDGET`, `RENDER_STRIKE` and `STRIKES_TO_SUSPEND`. Of `host`: `Host`, `Hosted` (the editor's opaque handle on the host, as `BlockCx::host` gives it), `HostFuture`, `deny`, `none`, `HostError`, `ImageLoad`, `Incoming`, `Source`, `Stored`, `Progress`, `Pick`, `LinkPreview`, `MentionHit`. With them, `Command::Custom`, `Change::Faulted`, the marks an `Edit` adds or removes, `model::TextMark` and `model::MarkKind`, what its table methods take, `model::TableDraft` and `model::ColumnSetting`, and the reader of rich text, `model::RichText`, `model::Span` and `model::InlineAtom`. Items marked `#[doc(hidden)]` are not covered: they are the crates' own plumbing (such as `Document::apply`, `InlineText::from_runs`, `CommandCx::new`, `BlockRef::new`) and may change in any release. A test names each one (`crates/isonomic-editor/tests/stable_names.rs`).
 
-Not in 1.0, and planned: opening a long document in the background without holding up the first frame, which the crates underneath already do and this crate does not yet offer; reading a block's text run by run with its marks and its inline atoms (mentions), beyond `InlineText::text`, `marks_at` and `range_has`; live mention labels from `Host::mention`, which is not asked yet (a mention shows the label saved with it); paste and drop of images and files; dates and page links as atoms of their own; presence and remote carets; and the agent tools. The view crate's other public items (its state, its view and their methods) are not covered and may change.
+Not in 1.0, and planned: opening a long document in the background without holding up the first frame, which the crates underneath already do and this crate does not yet offer; live mention labels from `Host::mention`, which is not asked yet (a mention shows the label saved with it); paste and drop of images and files; dates and page links as atoms of their own; presence and remote carets; and the agent tools. The view crate's other public items (its state, its view and their methods) are not covered and may change.
