@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: text alignment from the block menu
+
+- The component library is pinned at `ef4cf32` (was `60d3866`), which aligns the rows of a paragraph (`ParagraphAlign`, `Paragraph::with_align`) and keeps carets, hit tests and selection on the aligned rows.
+- The `align` tune (`editor_blocks::ALIGN_TUNE`, `ALIGNMENTS`: `start`, `center`, `end`, `justify`) sets how a block's text sits in its width. The view reads it for every block whose text has marks (paragraphs, headings, list items, to-dos, quotes, callouts, toggles); code keeps its own layout, and a name it does not know is the start. Start and end follow the text's direction; a justified block stretches the spaces of every row that ends at a soft wrap, and its last row sits at the start.
+- The block menu shows the alignments as a strip above the background swatches, under its "Block" heading, with the block's own ringed. Choosing one is one `set_tune` transaction and one undo step; start clears the tune. A code block's menu has no alignment rows.
+- The tune rows moved to `editor-gpui/src/block_tunes.rs`, keeping `block_menu.rs` under the size limit.
+- Tests: `editor-gpui/tests/align.rs` (the menu, undo and redo; carets and clicks on centered, end and justified text, the last justified row at the start).
+
 ## 2026-12-09: blocks from a newer version are not edited
 
 - `Document::apply`, and so `Store::apply` and every command, refuses a local `SetKind`, `SetProp`, `SetTune`, `ReplaceText`, `AddMark` or `RemoveMark` on a block whose `$version` is past its type's registered version (`ModelError::Newer`). Moving, copying and removing it still work, and updates from other replicas are taken in as before. `$version` itself stays under the check of the editor's own keys.
