@@ -2,7 +2,9 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
-## Unreleased
+## 1.0.0-rc.7, 2026-12-09
+
+Seventh release candidate. Breaking for apps that match on the model's enums: `Content`, `Selection` and `Affinity` are open for later cases, and table row and column IDs hold 128 bits (see Breaking). Markdown copied to the clipboard is readable for an app's types that give a readable form, HTML export writes an app's block as a `div` naming its type, and marks and tunes over a selection skip a block from a newer version. The extension API's steps 6 to 10 and 13, and the guide to it (`docs/extending.md`), are in the `isonomic-editor` crate only behind the `extend-preview` feature, which is not part of the stable surface.
 
 ### Breaking
 
@@ -27,6 +29,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - Behind `extend-preview`: `BlockView::menu` gives a block's menu rows (`MenuItem`: title, command, arguments, enabled, checked), shown between the types to turn into and the editor's own rows, at most 32 (`MOST_MENU_ITEMS`). A row runs its command on the block as one undo step, by pointer or by Up, Down and Enter; a row not enabled, or whose command is not registered or says it cannot run, is muted and does nothing. The block menu's rows now carry their titles as `SharedString` (`block_menu_rows`), and `EditorState::open_block_menu_rows` gives the open menu's.
 - Behind `extend-preview`: an app's keys and input rules (extension API step 7). `ExtensionsBuilder::key(keystroke, command, args)` binds a keystroke to a command in the whole editor, `key_in(kind, ...)` only while the selection is in a block of that type, which the command gets as its target; a key needs Control, Alt, the platform key or Function, and one the editor binds itself never reaches the app (`KeyError`, `ExtendError::Key`). `BlockSpec::rules` gives typed prefixes (`InputRule`) that turn a paragraph into the type, one undo step, checked when the set is made (`RegisterError::Rule`, which is now `#[non_exhaustive]`).
 - Behind `extend-preview`: `BlockHandle::edit_grouped(key, ...)` makes a run of edits with the same key on the same block one undo step, until another local change comes between (merges from other replicas do not break it); `BlockHandle::settle` applies an edit that is no undo step of its own, which undo passes over and which goes with its block when the step that made the block is undone. Extension API step 7 is complete.
+
+### Fixed
+
+- Up and Down in the block menu scroll the row they move to into view when the menu is too short to show all its rows, so Enter never acts on a row that does not show; the tune they move to is ringed differently from what the block has now (#197).
 
 ## 1.0.0-rc.6, 2026-12-09
 
@@ -53,7 +59,6 @@ Sixth release candidate: a block of a type the app does not register is drawn as
 
 ### Fixed
 
-- Up and Down in the block menu scroll the row they move to into view when the menu is too short to show all its rows, so Enter never acts on a row that does not show; the tune they move to is ringed differently from what the block has now (#197).
 - The Markdown reader takes a tab before a list marker as indent to the next multiple of four columns, so list items indented with tabs nest as items indented with spaces do, instead of reading as a paragraph (#184).
 - Blocks carried in a Markdown fence read back as blocks also when they nest deeply and hold values as deep as the limit allows: the fence is read under the same limits on nesting as the canonical JSON reader, instead of a fixed one that turned such a fence into a code block (#183).
 - Code spans bind before bold, italic, strikethrough, underline and highlight in Markdown: a delimiter inside code that sits in such a mark is code and no longer closes the mark early, and asterisks in code no longer count when a run of three closes bold and italic together (#185). A link address that holds a backtick is written in angle brackets with the backtick escaped, so it starts no code span.
