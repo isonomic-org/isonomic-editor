@@ -10,7 +10,8 @@ mod common;
 use common::{read, registry, sound, wrap};
 use editor_formats::{FormatError, from_json, from_markdown_with_limits, to_json, to_json_string};
 use editor_model::{
-    Atom, BlockDraft, BlockId, Document, InlineText, Limits, Marks, Op, PropValue, Props, SeqIds,
+    Atom, BlockDraft, BlockId, BlockKind, Document, InlineText, Limits, Marks, Op, PropValue,
+    Props, SeqIds,
 };
 
 /// Lists nested `levels` deep, around a number.
@@ -113,4 +114,41 @@ fn a_block_carried_in_markdown_loses_only_the_value_too_deep() {
     assert_eq!(held.content.text(), "carried");
     assert_eq!(held.props.keys().collect::<Vec<_>>(), ["ok"]);
     assert_eq!(read.cut, [id]);
+}
+
+/// The test registry with a block type that has no Markdown form, so
+/// it is carried in a fence.
+fn with_note() -> std::sync::Arc<editor_model::Registry> {
+    use editor_model::{BlockSchema, ChildPolicy, ContentKind};
+    let mut registry = (*registry()).clone();
+    registry.register(BlockSchema::new("note", ContentKind::Inline, ChildPolicy::Any));
+    std::sync::Arc::new(registry)
+}
+
+#[test]
+fn deeply_nested_blocks_carried_in_markdown_keep_their_structure() {
+    // 31 levels of blocks with values as deep as the default limit:
+    // the fence that carries them nests past what a JSON reader takes
+    // by default, and must still read as blocks under these limits.
+    let limits = Limits::default();
+    let mut doc = Document::with_limits(with_note(), limits.clone());
+    let mut parent = None;
+    for n in 1..=31u128 {
+        let mut block = block(n, limits.value_depth);
+        block.kind = BlockKind::new("note");
+        doc.apply(&Op::InsertBlock { parent, index: 0, block }).unwrap();
+        parent = Some(BlockId(n));
+    }
+    let markdown = editor_formats::to_markdown(&doc);
+    let read = small_stack(move || {
+        from_markdown_with_limits(&markdown, with_note(), &mut SeqIds::new(100), limits).unwrap()
+    });
+    assert_eq!(read.doc.flat().len(), 31, "every block comes back");
+    assert!(read.cut.is_empty());
+    for n in 1..=31u128 {
+        let (ours, theirs) = (doc.get(BlockId(n)).unwrap(), read.doc.get(BlockId(n)).unwrap());
+        assert_eq!(ours.props, theirs.props, "block {n}");
+        assert_eq!(ours.content, theirs.content, "block {n}");
+        assert_eq!(doc.depth(BlockId(n)), read.doc.depth(BlockId(n)));
+    }
 }

@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: deeply nested blocks carried in Markdown
+
+- The Markdown reader reads the canonical JSON in a tagged fence with the canonical reader's parser, under the document's limits on block depth and value nesting (#183). Before, the fence was parsed with a fixed nesting limit of 128, so 31 levels of blocks without a Markdown form, each holding a value 64 levels deep, came back as one code block holding their JSON.
+- New test in `editor-formats/tests/nesting.rs`: 31 levels of such blocks write to Markdown and read back with their IDs, depths, properties and text, on a 2 MiB stack.
+
 ## 2026-12-09: release candidate 1.0.0-rc.5
 
 - The `isonomic-editor` crate is at 1.0.0-rc.5, tagged `v1.0.0-rc.5`. The CHANGELOG section names what changed since 1.0.0-rc.4; `docs/integration.md` pins the new tag and keeps its list of what was fixed since 1.0.0-rc.4.

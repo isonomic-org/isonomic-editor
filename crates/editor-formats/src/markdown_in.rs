@@ -135,7 +135,7 @@ impl Reader<'_> {
         // A tagged fence that does not hold a readable block stays as
         // a code block with its info string, so nothing is lost.
         if info.starts_with(FENCE_TAG)
-            && let Ok(value) = serde_json::from_str::<Value>(body)
+            && let Ok(value) = crate::json::parse(body, self.doc.limits())
             && readable(&value)
             && self.embedded(None, &value).is_some()
         {
