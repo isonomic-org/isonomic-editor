@@ -4,8 +4,13 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Changed
+
+- Marks and tunes set over a selection that holds a block from a newer version of its type skip that block and change the rest, instead of refusing the whole selection (`Document::is_newer`). Turning such a selection into another type is still refused whole.
+
 ### Added
 
+- Behind `extend-preview`: `host::Host`, what an editor asks the app for when it needs the outside, every method denying by default, given with `ExtensionsBuilder::host`. With a host, a command-click on a web or mail link goes to `Host::open_link` instead of the platform; without one, links open as before. A host that panics counts as a denial. Step 10 of the extension API.
 - Behind `extend-preview`: views for an app's types with text (extension API step 6). A view places the element of the block's text, `BlockCx::text`, anywhere in what it draws, and the editor edits it as any text: caret, selection, input methods, marks, undo, paste. Text the view does not place is drawn under its element. `BlockSelection::Text` tells a view where the selection is in its text; `BlockView::hint` is what an empty block says; `BlockView::frame` draws a bar or a fill across the block and its children's rows (`Frame`). A view of a type with text that panics leaves the block drawn as its text alone. `BlockSchema::enter` and `Enter` say what Enter does in the type's text (`Registry::enter`); the standard types keep what they do.
 - Behind `extend-preview`: an app's commands (extension API step 7, first part). `BlockCommand` is a pure function from a `CommandCx` (snapshot, selection, target block, new IDs) and plain-data arguments to an `Edit`, a builder over the document's primitive operations and the selection to show. `ExtensionsBuilder::command` adds one, named by the rule for type names; `Command::Custom { name, args }` runs it on the selection, with `CommandArgs` holding the value as canonical JSON. `BlockHandle::run` runs one on the handle's block and `BlockHandle::edit` applies an edit made from the snapshot. Each is one undo step; a command that panics, makes no edit, is not registered or is given arguments past 64 KiB or 64 levels changes nothing. `ExtensionsBuilder::build` now returns `ExtendError` (`Block` or `Command`) instead of `RegisterError`.
 - Behind `extend-preview`: `BlockView::menu` gives a block's menu rows (`MenuItem`: title, command, arguments, enabled, checked), shown between the types to turn into and the editor's own rows, at most 32 (`MOST_MENU_ITEMS`). A row runs its command on the block as one undo step, by pointer or by Up, Down and Enter; a row not enabled, or whose command is not registered or says it cannot run, is muted and does nothing. The block menu's rows now carry their titles as `SharedString` (`block_menu_rows`), and `EditorState::open_block_menu_rows` gives the open menu's.
@@ -37,6 +42,7 @@ Sixth release candidate: a block of a type the app does not register is drawn as
 
 ### Fixed
 
+- Up and Down in the block menu scroll the row they move to into view when the menu is too short to show all its rows, so Enter never acts on a row that does not show; the tune they move to is ringed differently from what the block has now (#197).
 - The Markdown reader takes a tab before a list marker as indent to the next multiple of four columns, so list items indented with tabs nest as items indented with spaces do, instead of reading as a paragraph (#184).
 - Blocks carried in a Markdown fence read back as blocks also when they nest deeply and hold values as deep as the limit allows: the fence is read under the same limits on nesting as the canonical JSON reader, instead of a fixed one that turned such a fence into a code block (#183).
 - Code spans bind before bold, italic, strikethrough, underline and highlight in Markdown: a delimiter inside code that sits in such a mark is code and no longer closes the mark early, and asterisks in code no longer count when a run of three closes bold and italic together (#185). A link address that holds a backtick is written in angle brackets with the backtick escaped, so it starts no code span.

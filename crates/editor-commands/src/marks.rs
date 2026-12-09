@@ -16,12 +16,16 @@ fn covers(doc: &Document, ranges: &[(BlockId, Range<usize>)], kind: MarkKind) ->
     })
 }
 
-/// The text the selection covers in blocks that hold marks.
+/// The text the selection covers in blocks that hold marks. A block
+/// from a newer version is left out: it is not edited here, and the
+/// rest of the selection still takes or loses the mark.
 fn marked_ranges(doc: &Document, selection: &Selection) -> Vec<(BlockId, Range<usize>)> {
     block_ranges(doc, selection)
         .into_iter()
         .filter(|(id, range)| {
-            range.start < range.end && matches!(content(doc, *id), Some(Content::Inline(_)))
+            range.start < range.end
+                && matches!(content(doc, *id), Some(Content::Inline(_)))
+                && !doc.is_newer(*id)
         })
         .map(|(id, range)| {
             // An end inside a grapheme takes in the whole grapheme.

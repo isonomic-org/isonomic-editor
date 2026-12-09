@@ -37,6 +37,8 @@ mod editor;
 mod error;
 #[cfg(feature = "extend-preview")]
 pub mod extend;
+#[cfg(feature = "extend-preview")]
+pub mod host;
 mod inner;
 pub mod theme;
 

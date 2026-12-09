@@ -208,6 +208,9 @@ pub fn move_down(doc: &Document, selection: &Selection) -> Option<Transaction> {
 /// Changes the type of the selected blocks, replacing their
 /// properties with `props`. A block of a type the document does not
 /// know is left as it is: what its properties mean is not known.
+/// `None`, and nothing changes, when `props` do not fit what `kind`
+/// declares: the whole selection is refused, not only the blocks of
+/// another type.
 pub fn convert_block(
     doc: &Document,
     selection: &Selection,
@@ -270,7 +273,8 @@ pub fn set_prop(doc: &Document, id: BlockId, key: &str, value: PropValue) -> Opt
 
 /// Sets a tune, a setting any block can carry such as its background,
 /// on every block of the selection; `None` clears it. `None` when no
-/// block changes. The selection does not move; one undo step.
+/// block changes. A block from a newer version of its type is skipped.
+/// The selection does not move; one undo step.
 pub fn set_tune(
     doc: &Document,
     selection: &Selection,
@@ -279,7 +283,9 @@ pub fn set_tune(
 ) -> Option<Transaction> {
     let mut tx = Transaction::new(Intent::Command);
     for id in targets(doc, selection) {
-        if doc.get(id)?.tunes.get(key) != value.as_ref() {
+        // A block from a newer version is not edited here: the rest of
+        // the selection still takes the tune.
+        if doc.get(id)?.tunes.get(key) != value.as_ref() && !doc.is_newer(id) {
             // The first edit to a block of an older version writes its
             // upgrade.
             tx.ops.extend(doc.upgrade_ops(id));
