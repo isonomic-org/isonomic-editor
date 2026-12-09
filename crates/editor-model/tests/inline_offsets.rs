@@ -157,7 +157,6 @@ fn runs_must_fit_the_characters() {
 }
 
 #[test]
-#[ignore = "issue #57"]
 fn a_run_longer_than_any_text_is_refused() {
     let run = |len, marks| Run { len, marks, atom: None };
     let bold = Marks::default().with(Mark::Bold);

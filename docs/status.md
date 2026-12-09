@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: rich text from runs with a huge length
+
+- `InlineText::from_runs` refuses runs whose lengths add up past the largest offset with `ModelError::BadRuns`, on every build. A debug build used to panic on them, and a release build could accept runs that no longer cover the text (#57). The test in `editor-model/tests/inline_offsets.rs` is no longer ignored.
+
 ## 2026-12-09: recording a change takes constant work (BUG-19, #135)
 
 - Recording an undo step no longer adds up the commits of the whole history (up to 100,000) to know whether to trim it: the store keeps the count as steps are recorded, joined, undone, redone and trimmed, and drops the oldest step from the front of a `VecDeque`. What the history keeps is unchanged. New unit tests in `editor-store/src/store/tests.rs`.
@@ -52,7 +56,7 @@ Newest first.
 ## 2026-12-09: tests for byte offsets over wide text
 
 - `crates/editor-model/tests/inline_offsets.rs`, `crates/editor-store/tests/offsets.rs` and `crates/editor-store/tests/remote_text.rs` cover byte offsets over emoji sequences, combining marks, CJK and atoms: grapheme boundaries, inserts, deletes and marks at every boundary, anchors, undo, and text edited by another replica.
-- Two known defects are tests marked ignored: offsets inside a grapheme cluster are accepted (#48, `crates/editor-store/tests/mid_grapheme.rs`), and a run length that overflows makes `InlineText::from_runs` panic (#57).
+- Two known defects are tests marked ignored: offsets inside a grapheme cluster are accepted (#48, `crates/editor-store/tests/mid_grapheme.rs`), and a run length that overflows makes `InlineText::from_runs` panic (#57, since fixed).
 
 ## 2026-12-09: tests for the input rules at their edges
 
