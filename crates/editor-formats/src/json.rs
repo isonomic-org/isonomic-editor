@@ -191,6 +191,8 @@ fn nesting(text: &str) -> usize {
 /// object, and inside a block [`AROUND_VALUES`] around a value nested
 /// as deep as the limit on that allows. Deeper input is refused before
 /// it is parsed.
+/// A fence body, one block subtree with no document object, fits the
+/// same bound.
 pub(crate) fn parse(text: &str, limits: &Limits) -> Result<Value, FormatError> {
     let levels = limits.depth.clamp(1, MOST_BLOCK_LEVELS);
     let values = limits.value_depth.min(MOST_VALUE_LEVELS);
