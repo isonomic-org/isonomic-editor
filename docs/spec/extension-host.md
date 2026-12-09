@@ -15,6 +15,7 @@ Continues [part 1](extension.md) (B23 to B26).
 | Types in a `ChildPolicy::Only` list | 64 |
 | Tunes, commands and keys an app registers | 1,024 each |
 | Insert menu rows and input rules per type | 16 each |
+| Prefix of an input rule | 16 bytes |
 | Name of a type, tune, command or mention kind | 64 bytes |
 | Menu title | 128 bytes |
 

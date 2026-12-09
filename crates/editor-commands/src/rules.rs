@@ -27,9 +27,6 @@ const RULES: &[Rule] = &[
     ("---", kinds::DIVIDER, None),
 ];
 
-/// Call after text is typed. If the text before the caret is a known
-/// prefix, returns the transaction that converts
-/// the block. Each firing is its own undo step.
 /// The most input rules a type has (B27).
 pub const MOST_RULES: usize = 16;
 
@@ -56,10 +53,17 @@ impl InputRule {
     }
 
     /// Whether the prefix may be a rule's: not empty, at most
-    /// [`MOST_PREFIX_BYTES`], and not one a standard rule has.
+    /// [`MOST_PREFIX_BYTES`], and clear of every standard rule's.
     pub fn prefix_fits(&self) -> bool {
-        let standard = RULES.iter().any(|(prefix, ..)| *prefix == self.prefix);
+        let standard = RULES.iter().any(|(prefix, ..)| self.overlaps(prefix));
         !self.prefix.is_empty() && self.prefix.len() <= MOST_PREFIX_BYTES && !standard
+    }
+
+    /// Whether this rule's prefix and `other` start one another, so
+    /// that the one that fires first would hide the other: rules fire as
+    /// soon as the text before the caret is a prefix.
+    pub fn overlaps(&self, other: &str) -> bool {
+        self.prefix.starts_with(other) || other.starts_with(self.prefix.as_str())
     }
 }
 
@@ -105,6 +109,9 @@ pub fn input_rule_with(
     Some(Transaction { ops: build.ops, selection: Some(caret), intent: Intent::InputRule })
 }
 
+/// Call after text is typed. If the text before the caret is a known
+/// prefix, returns the transaction that converts
+/// the block. Each firing is its own undo step.
 pub fn input_rule(
     doc: &Document,
     selection: &Selection,

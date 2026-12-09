@@ -72,8 +72,8 @@ fn open<'a>(
     ])
     .unwrap();
     let keys = AppKeys::new(vec![
-        ("ctrl-alt-p", None, "acme.append".into(), PropValue::Text("+".into())),
-        ("ctrl-alt-p", Some(BlockKind::new(NOTE)), "acme.append".into(), "*".into()),
+        ("ctrl-shift-p", None, "acme.append".into(), PropValue::Text("+".into())),
+        ("ctrl-shift-p", Some(BlockKind::new(NOTE)), "acme.append".into(), "*".into()),
         // The editor binds this one; it never reaches the app.
         (
             if cfg!(target_os = "macos") { "cmd-b" } else { "ctrl-b" },
@@ -130,9 +130,17 @@ fn a_typed_prefix_turns_a_paragraph_into_the_apps_type(cx: &mut TestAppContext) 
 
     // A type without text takes it only when the prefix is all there
     // is, with a paragraph after it for the caret.
+    // A type without text takes no prefix with text after the caret.
+    keys(cx, "secondary-a backspace");
+    type_text(cx, "x");
+    keys(cx, "home");
+    type_text(cx, ":::");
+    assert_eq!(kinds(&view, cx), ["paragraph"]);
     keys(cx, "secondary-a backspace");
     type_text(cx, ":::");
     assert_eq!(kinds(&view, cx), [RULE, "paragraph"]);
+    keys(cx, "secondary-z");
+    assert_eq!(kinds(&view, cx), ["paragraph"], "one undo step");
 }
 
 #[ui::test]
@@ -140,7 +148,7 @@ fn keys_run_commands_and_a_types_key_comes_first(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, "alpha\n\nbeta\n");
     let ids = blocks(&view, cx);
     select(&view, cx, Selection::caret(ids[0], 0));
-    keys(cx, "ctrl-alt-p");
+    keys(cx, "ctrl-shift-p");
     assert!(markdown(&view, cx).starts_with("alpha+\n"), "{}", markdown(&view, cx));
 
     // In a note, the note's key, on the note.
@@ -148,7 +156,7 @@ fn keys_run_commands_and_a_types_key_comes_first(cx: &mut TestAppContext) {
     select(&view, cx, Selection::caret(note, 0));
     type_text(cx, "!! ");
     assert_eq!(kinds(&view, cx), ["paragraph", NOTE]);
-    keys(cx, "ctrl-alt-p");
+    keys(cx, "ctrl-shift-p");
     let text = view.read_with(cx, |view, cx| {
         view.state().read(cx).snapshot().get(note).unwrap().content.text().to_owned()
     });
@@ -162,7 +170,7 @@ fn keys_run_commands_and_a_types_key_comes_first(cx: &mut TestAppContext) {
     // A read-only editor runs no key.
     view.update(cx, |view, cx| view.state().update(cx, |s, cx| s.set_preset(Preset::ReadOnly, cx)));
     select(&view, cx, Selection::caret(ids[0], 0));
-    keys(cx, "ctrl-alt-p");
+    keys(cx, "ctrl-shift-p");
     assert!(markdown(&view, cx).starts_with("**alpha**+\n"));
 }
 
@@ -178,5 +186,12 @@ fn keys_that_typing_would_reach_or_that_repeat_are_refused() {
         AppKeys::new(vec![key("ctrl-p"), key("ctrl-p")]).err(),
         Some(KeyError::Twice("ctrl-p".into()))
     );
-    assert!(AppKeys::new(vec![key("ctrl-p"), key("alt-p")]).is_ok());
+    // Alt, and Control with Alt, type characters on many layouts.
+    for typing in ["alt-p", "ctrl-alt-p", "alt-shift-p"] {
+        assert_eq!(
+            AppKeys::new(vec![key(typing)]).err(),
+            Some(KeyError::Unmodified(typing.into()))
+        );
+    }
+    assert!(AppKeys::new(vec![key("ctrl-p"), key("ctrl-shift-p")]).is_ok());
 }
