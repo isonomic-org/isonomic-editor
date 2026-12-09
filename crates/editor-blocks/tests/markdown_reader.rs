@@ -282,12 +282,18 @@ fn marks_on_non_ascii_text_sit_on_whole_characters() {
 
 #[test]
 fn a_link_address_keeps_a_closing_parenthesis() {
-    let doc = read("[a\\]b](https://example.org/x_(y%29?q=1) c");
+    let source = "[a\\]b](<https://example.org/x_(y)?q=1>) c";
+    let doc = read(source);
     let Content::Inline(text) = &block(&doc, 0).content else { panic!("inline text") };
     assert_eq!(text.text(), "a]b c");
     assert_eq!(text.marks_at(1).link.as_deref(), Some("https://example.org/x_(y)?q=1"));
     assert_eq!(text.marks_at(5).link, None);
-    assert_stable("[a\\]b](https://example.org/x_(y%29?q=1) c");
+    assert_eq!(to_markdown(&doc), format!("{source}\n"));
+    assert_stable(source);
+    // An escaped parenthesis reads as one; an encoded one stays encoded.
+    let doc = read("[a](https://example.org/x_\\(y\\)%29)");
+    let Content::Inline(text) = &block(&doc, 0).content else { panic!("inline text") };
+    assert_eq!(text.runs()[0].marks.link.as_deref(), Some("https://example.org/x_(y)%29"));
 }
 
 #[test]

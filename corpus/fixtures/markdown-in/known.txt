@@ -1,3 +1,2 @@
 // Cases that show an open defect. The expected file holds the correct
 // output; the case fails as stale once the output matches it.
-link-encoded-parenthesis #152 an encoded parenthesis in an address is decoded
