@@ -167,12 +167,18 @@ fn is_bold(token: Option<&Token>) -> bool {
 fn run_text(text: &InlineText, span: Range<usize>, run: &Run) -> Token {
     let mut out = String::new();
     match (&run.atom, run.marks.code) {
-        (Some(atom), _) => {
-            let label = atom.attrs.get("label").map(prop_text).unwrap_or_else(|| atom.kind.clone());
-            escape(&format!("@{label}"), &mut out);
-        }
+        (Some(atom), _) => match crate::dates::markdown_atom(atom) {
+            Some(date) => out = date,
+            None => {
+                let label = atom.attrs.get("label").map(prop_text);
+                escape(&format!("@{}", label.unwrap_or_else(|| atom.kind.clone())), &mut out);
+            }
+        },
         (None, true) => return Token::Code(text.text()[span].to_owned()),
-        (None, false) => escape(&text.text()[span], &mut out),
+        (None, false) => {
+            escape(&text.text()[span], &mut out);
+            out = crate::dates::escape_markdown_dates(&out);
+        }
     }
     Token::Text(out)
 }

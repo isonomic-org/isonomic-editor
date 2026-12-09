@@ -46,6 +46,7 @@ const KEPT: &[&str] = &[
     "sub",
     "sup",
     "small",
+    "time",
 ];
 
 /// Tags left out with everything inside them.
@@ -261,9 +262,15 @@ const VOID: &[&str] = &["br", "hr", "col"];
 
 /// The attributes a table cell or column keeps: `scope` on a header
 /// cell, `text-align` on a cell and `width` on a column, each only as
-/// the table writer formats it.
+/// the table writer formats it; and a date's `datetime`.
 fn table_attributes(name: &str, inside: &str) -> String {
     let mut out = String::new();
+    // A date's `datetime`, only as a date the writer would write.
+    if name == "time"
+        && let Some(date) = attribute(inside, "datetime").and_then(editor_model::Date::parse)
+    {
+        return format!(" datetime=\"{}\"", date.iso());
+    }
     let style = attribute(inside, "style").unwrap_or("");
     if name == "th"
         && let Some(scope) =
