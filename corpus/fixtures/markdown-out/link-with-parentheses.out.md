@@ -1,1 +1,1 @@
-[wiki](https://example.com/a_(b%29)
+[wiki](<https://example.com/a_(b)>)

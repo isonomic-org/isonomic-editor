@@ -53,6 +53,25 @@ fn guard_start(text: &str) -> String {
     out
 }
 
+/// A link's address as it is written between the parentheses. One
+/// that holds whitespace, a parenthesis, an angle bracket or a
+/// backslash is written in angle brackets, with each angle bracket and
+/// backslash in it escaped; the reader takes the escapes out again.
+fn address(url: &str, out: &mut String) {
+    if !url.contains(|ch: char| ch.is_whitespace() || "()<>\\".contains(ch)) {
+        out.push_str(url);
+        return;
+    }
+    out.push('<');
+    for ch in url.chars() {
+        if "<>\\".contains(ch) {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out.push('>');
+}
+
 /// A mark written as a pair of delimiters around its text.
 #[derive(Clone, PartialEq)]
 enum Wrap {
@@ -98,7 +117,11 @@ impl Wrap {
 
     fn close(&self, underscore: bool, out: &mut String) {
         match self {
-            Wrap::Link(url) => out.push_str(&format!("]({})", url.replace(')', "%29"))),
+            Wrap::Link(url) => {
+                out.push_str("](");
+                address(url, out);
+                out.push(')');
+            }
             Wrap::Underline => out.push_str("</u>"),
             other => other.open(underscore, out),
         }

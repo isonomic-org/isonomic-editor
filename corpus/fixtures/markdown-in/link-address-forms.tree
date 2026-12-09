@@ -1,0 +1,8 @@
+paragraph
+  | "spaced" link="https://example.com/a b"
+  | " "
+  | "wiki" link="https://example.com/a_(b)"
+  | " "
+  | "escaped" link="https://example.com/c)d\\e"
+  | " "
+  | "bare" link="https://example.com/\\q"

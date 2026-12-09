@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: Markdown link addresses
+
+- The Markdown reader keeps a link address as it is written: `%29` is no longer turned into `)` (#152). A backslash before ASCII punctuation in an address is an escape, and an address may be written in angle brackets, `[a](<https://example.com/a b>)`, where it may hold spaces and parentheses.
+- The writer writes an address that holds whitespace, a parenthesis, an angle bracket or a backslash in angle brackets, with `<`, `>` and `\` in it escaped (#155); any other address is written as it is. Before, a `)` was written as `%29`, which read back as `)` but changed an address that held `%29`. The case `markdown-out/link-with-parentheses` changes to `[wiki](<https://example.com/a_(b)>)`.
+- `markdown_reader::a_link_address_keeps_a_closing_parenthesis` now reads the angle-bracket and escaped forms. New tests in `editor-blocks/tests/markdown_links.rs`, among them a seeded round trip over addresses made of spaces, tabs, parentheses, angle brackets, backslashes, brackets and percent escapes; new fixture cases `markdown-in/link-address-forms` and `markdown-out/link-with-brackets-and-backslash`.
+
 ## 2026-12-09: inline Markdown reader in its own file
 
 - The reader of inline Markdown (marks, links and code spans inside a block's text) moves from `editor-formats/src/markdown_in.rs` to `markdown_inline.rs`, unchanged, so that fixes to it keep both files under the size limit.
