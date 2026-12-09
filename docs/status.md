@@ -5,8 +5,12 @@ Newest first.
 ## 2026-12-09: anchors always resolve to a grapheme boundary
 
 - `Store::resolve` moves an anchor back to the start of its grapheme when an edit joined the text around it into one, for instance a remote edit that removes the letter between another letter and its accent (#167). Before, the anchor kept pointing between the letter and the accent. This holds for the position an anchor reaches by following its text through a split too.
-- `Store::decode_anchor` does the same for a position marker that now falls inside a grapheme of the receiver's text, instead of giving `None`. Without a marker, an offset off a grapheme boundary is still refused. The specification (B5) says so.
+- `Store::decode_anchor` does the same for a position marker that now falls inside a grapheme of the receiver's text, instead of giving `None`. Without a marker, an offset off a grapheme boundary is still refused. The specification (B5) says so. The issue leaves the known-issues table of `docs/integration.md`.
 - New tests in `editor-store/tests/anchor_graphemes.rs`: combining marks, joined emoji, flags and variation selectors for held and decoded anchors, and a seeded run of random edits on two replicas around anchors in which every resolved anchor is on a grapheme boundary.
+
+## 2026-12-09: known issues after the fixes since 1.0.0-rc.3
+
+- The known-issues table of `docs/integration.md` lists every open defect again: the two low ones left in the defect log (#134, #136), the anchor that can resolve inside a grapheme (#167), the Markdown, paste and HTML export defects the fixture cases found (#144 to #159), the rest of #45 and the platforms (#98).
 
 ## 2026-12-09: Markdown and plain-text import under the caller's limits
 
