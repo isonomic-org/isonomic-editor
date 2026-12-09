@@ -2,9 +2,14 @@
 
 ## B12. Formats
 
-- **Canonical JSON** (`isonomic.doc/1`): a tree of `{id, type, props, tunes, content, children}` with inline content as text plus mark ranges. Versioned, deterministic, diff-friendly. This is the clean structured output, with formatting as data.
+- **Canonical JSON** (`isonomic.doc/1`): a tree of `{id, type, props, tunes, content, children}` with inline content as text plus mark ranges. Versioned, deterministic, diff-friendly. This is the clean structured output, with formatting as data. The reader takes the nesting the writer produces for the depth limit it is given, two levels per block level up to 128 block levels, plus 128 levels inside a block; deeper input is refused before it is parsed.
 - **Replicated snapshot**: the store's binary export, lossless with history.
-- **Markdown**: import and export with a defined mapping; blocks with no Markdown form export as fenced blocks tagged with their type so they round-trip.
+- **Markdown**: import and export with a defined mapping; blocks with no Markdown form export as fenced blocks tagged with their type so they round-trip. Bold, italic, strikethrough and underline delimiters are never written next to whitespace on their inner side: whitespace at either end of such a stretch is written outside the delimiters and reads back without the mark; a link opened with such a mark gives up the whitespace too.
+- **Markdown mapping.** The cases in `corpus/fixtures/markdown-in` and `corpus/fixtures/markdown-out` are the mapping, case by case; those listed in a folder's `known.txt` are open defects, not the mapping. Losses that are intended:
+  - Text color has no Markdown form and is dropped; a highlight is written as `==text==` with the default color.
+  - An inline atom is written as `@` and its `label`, or `@` and its kind when it has no label, and reads back as that text.
+  - A heading level is read and written clamped to 1–3; a missing level is 1.
+  - A line right after a list item or a quote line that has no marker of its own starts a new paragraph; it does not continue the item or the quote.
 - **HTML**: export for publishing and clipboard; import through the allow-list.
 - **Importers**: a JSON block format at M4, so existing content moves over.
 
@@ -37,6 +42,7 @@ Agent edits carry the agent's actor identity, so they are attributed and undone 
 - **Property tests.** Any transaction followed by undo restores the document. Normalization is idempotent. Random command sequences never panic and never break invariants.
 - **Convergence fuzzing.** Two and three peers apply random operations, exchange updates in random order, and end identical after normalization.
 - **Golden round-trips** for JSON, Markdown and HTML over `corpus/`.
+- **Fixture replay** for the Markdown reader and writer, paste, input rules and HTML export: small input files with expected outputs under `corpus/fixtures/<area>/`, one test per area. `UPDATE_GOLDEN=1` writes the expected outputs anew; every changed output is read and either intended or fixed. A case that shows an open defect is listed in the folder's `known.txt` with its issue and keeps the correct output, written by hand; it fails once it starts to match. The format is in `corpus/fixtures/README.md`.
 - **Headless view tests** for selection, IME and keyboard using the UI framework's test context.
 - **Screenshots** of the corpus, light and dark, via `cargo xtask screenshots`. Every shipped screenshot is looked at.
 - **Fuzz targets** for every parser and for `import`.
@@ -64,7 +70,7 @@ Agent edits carry the agent's actor identity, so they are attributed and undone 
 
 Documents can come from other people. Each limit is enforced on load, paste, import and remote update, as below. Exceeding one degrades and never panics.
 
-- **Blocks and depth.** On load and remote update, a block past either is left out of the document, with what is under it. It stays in the replica. A paste that would nest blocks past the depth limit puts them at the deepest level allowed instead, after the blocks already pasted at that level, so nothing pasted is dropped; a paste that would pass the block limit is refused whole.
+- **Blocks and depth.** On load and remote update, a block past either is left out of the document, with what is under it. It stays in the replica, and comes in as soon as an edit, here or on another replica, makes room for it: the document is always what a fresh load of the same bytes gives. A paste that would nest blocks past the depth limit puts them at the deepest level allowed instead, after the blocks already pasted at that level, so nothing pasted is dropped; a paste that would pass the block limit is refused whole.
 - **What one block holds** (text, marks, properties). These bind edits made on this replica: an edit, a paste or an import that would leave a block past one and larger than it was is refused, except that Markdown and plain-text import cut a block's text to the text limit, on a grapheme boundary, and keep the block. A block that another replica or loaded bytes took past one is held exactly as the replica holds it, so that offsets mean the same in both, and is flagged; it can be changed in place, cut down or removed, not grown. The view may draw less of it than it holds.
 - **Ceiling on what one block holds.** On load and remote update, a block past four times any content limit, or whose properties and tunes hold more bytes than that much text, is left out of the document, with what is under it, as for blocks and depth. It stays in the replica and comes back once another replica cuts it down. The document never holds a block truncated, so no offset differs from the replica's.
 - **Paste or import size.** Larger input is refused whole.

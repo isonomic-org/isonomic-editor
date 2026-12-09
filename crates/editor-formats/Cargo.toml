@@ -8,7 +8,7 @@ license.workspace = true
 
 [dependencies]
 editor-model.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["unbounded_depth"] }
 
 [dev-dependencies]
 

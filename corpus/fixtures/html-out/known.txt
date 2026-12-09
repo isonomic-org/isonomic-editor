@@ -1,0 +1,4 @@
+// Cases that show an open defect. The expected file holds the correct
+// output; the case fails as stale once the output matches it.
+quote-lines #154 a line break in block text is written without <br>
+link-schemes #159 a scheme in upper case is not written as a link

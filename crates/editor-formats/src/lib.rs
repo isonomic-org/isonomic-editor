@@ -10,6 +10,7 @@
 mod fit;
 mod html;
 mod json;
+mod json_inline;
 mod markdown;
 mod markdown_in;
 mod plain;

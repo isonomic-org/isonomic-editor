@@ -1,0 +1,4 @@
+paragraph
+  | "*" bold
+  | " and "
+  | "a*b" italic
