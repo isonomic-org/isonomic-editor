@@ -19,6 +19,8 @@ pub use tunes::{ALIGN_TITLES, BACKGROUND_TITLES, standard_tunes};
 
 /// The most types in a `ChildPolicy::Only` list (B27).
 pub const MOST_ONLY_CHILDREN: usize = 64;
+/// The most tunes in a `TunePolicy::Only` list a manifest gives (B27).
+pub const MOST_ONLY_TUNES: usize = 64;
 /// The most insert menu rows a type has (B27).
 pub const MOST_MENU_ROWS: usize = 16;
 /// The longest a menu title or keyword is, in bytes (B27).
