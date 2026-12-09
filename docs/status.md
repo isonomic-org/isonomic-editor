@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: deeply nested values from other replicas
+
+- The store reads a property, tune or atom attribute value from the replicated form at most 256 levels deep (`convert::MOST_VALUE_LEVELS`), with null in place of what lies past that. Deeply nested values from other replicas or loaded bytes are so handled without unbounded recursion; such a value is past the model's nesting limit (64 by default), so it is left out and its block kept and flagged, as before for values past the limit. A store holds `Limits::value_depth` to at most 255, so this holds under any limits an app gives.
+- New tests in `editor-store/tests/deep_remote_values.rs`: values nested 100,000 levels deep in properties, tunes and atom attributes, by full load and by merge, keep the block and its text, and a fresh load of the result agrees.
+
 ## 2026-12-09: Markdown line breaks inside a paragraph
 
 - The Markdown writer writes a line break inside a paragraph as a backslash at the end of the line, and the reader reads a line that ends in an unescaped backslash, or in two spaces, as ending in a line break (#146). It used to read back as a space. The line after a break keeps the spaces it starts with; other line ends still read as one space. Line breaks at the end of a paragraph, and whitespace after them, are not written, as the reader drops them.

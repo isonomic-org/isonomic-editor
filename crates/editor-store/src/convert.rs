@@ -26,24 +26,34 @@ pub fn to_value(value: &PropValue) -> LoroValue {
     }
 }
 
+/// How many levels of lists and maps a value from the replica is read
+/// to. A value nested deeper is read with null in place of what lies
+/// past that, so reading it takes bounded stack whatever another
+/// replica wrote; such a value is past any depth the model holds
+/// (`Limits::value_depth`, 64 by default), which leaves it out and
+/// flags its block.
+pub const MOST_VALUE_LEVELS: usize = 256;
+
 pub fn from_value(value: &LoroValue) -> PropValue {
+    within(value, 0)
+}
+
+/// `value`, read below `levels` levels of lists and maps.
+fn within(value: &LoroValue, levels: usize) -> PropValue {
     match value {
         LoroValue::Bool(v) => PropValue::Bool(*v),
         LoroValue::I64(v) => PropValue::Int(*v),
         LoroValue::Double(v) => PropValue::Float(*v),
         LoroValue::String(v) => PropValue::Text(v.to_string()),
-        LoroValue::List(items) => PropValue::List(items.iter().map(from_value).collect()),
-        LoroValue::Map(map) => PropValue::Map(props(map.iter())),
+        LoroValue::List(_) | LoroValue::Map(_) if levels >= MOST_VALUE_LEVELS => PropValue::Null,
+        LoroValue::List(items) => {
+            PropValue::List(items.iter().map(|item| within(item, levels + 1)).collect())
+        }
+        LoroValue::Map(map) => PropValue::Map(
+            map.iter().map(|(key, value)| (key.clone(), within(value, levels + 1))).collect(),
+        ),
         _ => PropValue::Null,
     }
-}
-
-pub fn props<'a>(entries: impl Iterator<Item = (&'a String, &'a LoroValue)>) -> Props {
-    let mut out = BTreeMap::new();
-    for (key, value) in entries {
-        out.insert(key.clone(), from_value(value));
-    }
-    out
 }
 
 pub fn atom_value(atom: &Atom) -> LoroValue {

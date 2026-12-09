@@ -16,7 +16,7 @@ pub struct Limits {
     pub ceiling: usize,
     /// How deep a property, tune or atom attribute value may nest: a
     /// list or map counts one level more than its deepest item, any
-    /// other value none.
+    /// other value none. A store holds it to at most 255.
     pub value_depth: usize,
 }
 
