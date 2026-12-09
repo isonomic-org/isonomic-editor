@@ -43,6 +43,14 @@ impl Preset {
     pub fn has_block_menu(self) -> bool {
         self == Preset::Document
     }
+
+    /// Whether the editor is as tall as its text, growing and shrinking
+    /// with it, rather than filling its parent and scrolling: Compact.
+    /// A host that wants it held to some height puts it in a parent
+    /// that scrolls.
+    pub fn grows(self) -> bool {
+        self == Preset::Compact
+    }
 }
 
 impl EditorState {

@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: a Compact editor grows with its text
+
+- With the Compact preset the rows list sizes itself to its rows (the list's inferred sizing) and the editor and its wrapper take that height instead of filling their parent, so a message box grows as lines are added and shrinks as they go (`Preset::grows`). The other presets fill their parent and scroll, as before.
+- `EditorView::rows_bounds` gives where the rows were laid out in the last frame. Tests in `editor-gpui/tests/compact_grows.rs`.
+
 ## 2026-12-09: scrolling while blocks are dragged
 
 - Blocks dragged by their handle and held past the top or the bottom scroll the rows each frame, as a drag selection does, and where they would go follows the row now at the edge; letting go there moves them (`drag.rs`, `motion.rs`).

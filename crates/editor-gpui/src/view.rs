@@ -12,10 +12,11 @@ use ui::base::Scrollbar;
 use ui::base::input::InputState;
 use ui::base::text::editor_host::Caret;
 use ui::component::ActiveTheme as _;
+use ui::prelude::FluentBuilder as _;
 use ui::{
     App, Bounds, Context, Entity, FocusHandle, Focusable, Hsla, InteractiveElement as _,
-    IntoElement, ListAlignment, ListState, MouseButton, ParentElement as _, Pixels, Point, Render,
-    Styled as _, Subscription, Window, div, list, px,
+    IntoElement, ListAlignment, ListSizingBehavior, ListState, MouseButton, ParentElement as _,
+    Pixels, Point, Render, Styled as _, Subscription, Window, div, list, px,
 };
 
 use crate::actions::*;
@@ -306,9 +307,16 @@ impl Render for EditorView {
             state: self.state.clone(),
             focus: self.focus.clone(),
         };
+        // A compact editor is as tall as its rows; any other fills its
+        // parent and scrolls.
+        let grows = self.state.read(cx).preset().grows();
         let rows = list(self.list.clone(), move |ix, window, cx| rows.row(ix, window, cx));
+        let rows = match grows {
+            true => rows.with_sizing_behavior(ListSizingBehavior::Infer).w_full(),
+            false => rows.size_full(),
+        };
         let surface = Surface {
-            child: Some(rows.size_full().into_any_element()),
+            child: Some(rows.into_any_element()),
             decorations,
             frame: self.frame.clone(),
             drawn: self.drawn.clone(),
@@ -328,7 +336,8 @@ impl Render for EditorView {
             .key_context(CONTEXT)
             .track_focus(&self.focus)
             .relative()
-            .size_full()
+            .w_full()
+            .when(!grows, |this| this.h_full())
             .cursor(self.pointer_cursor())
             .on_action(cx.listener(|this, _: &Backspace, _, cx| {
                 this.edit(cx, |s, cx| s.backspace(false, cx))
@@ -442,7 +451,7 @@ impl Render for EditorView {
             Some(bar) => Some(bar.into_any_element()),
             None => self.find_bar(cx).map(IntoElement::into_any_element),
         };
-        div().relative().size_full().child(editor).children(bar)
+        div().relative().w_full().when(!grows, |this| this.h_full()).child(editor).children(bar)
     }
 }
 
