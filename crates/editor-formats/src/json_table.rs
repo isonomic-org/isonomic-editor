@@ -150,21 +150,21 @@ pub(crate) fn table_from(value: Option<&Value>, limits: &Limits, room: usize) ->
         }
         let row = RowId(id);
         draft.rows.push(row);
-        let mut cells: Vec<(usize, ColumnId, InlineText)> = Vec::new();
+        let mut cells: Vec<(usize, &str, ColumnId, InlineText)> = Vec::new();
         for (key, cell) in entry.get("cells").and_then(Value::as_object).into_iter().flatten() {
             let Some(&index) = hex_id(key).and_then(|id| at.get(&id)) else {
                 continue;
             };
             let text = inline_within(cell, depth);
             if fits(&text) {
-                cells.push((index, draft.columns[index].id, text));
+                cells.push((index, key.as_str(), draft.columns[index].id, text));
             }
         }
         // Two spellings of one column ID name one cell: the first in
-        // key order counts.
-        cells.sort_by_key(|(index, _, _)| *index);
-        cells.dedup_by_key(|(index, _, _)| *index);
-        for (_, column, text) in cells {
+        // key order counts, whatever order the JSON map iterates in.
+        cells.sort_by(|a, b| (a.0, a.1).cmp(&(b.0, b.1)));
+        cells.dedup_by_key(|(index, _, _, _)| *index);
+        for (_, _, column, text) in cells {
             if draft.cells.len() >= most {
                 break;
             }

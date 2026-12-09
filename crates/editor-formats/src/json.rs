@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use editor_model::{
-    Block, BlockDraft, BlockId, Content, ContentKind, Document, InlineText, Limits, Mark, MarkKind,
-    Op, PropValue, Props, Registry, TABLE_KEY,
+    Block, BlockDraft, BlockId, BlockKind, Content, ContentKind, Document, InlineText, Limits,
+    Mark, MarkKind, Op, PropValue, Props, Registry, TABLE_KEY,
 };
 use serde_json::{Map, Value, json};
 
@@ -78,9 +78,14 @@ fn mark_json((start, end, mark): (usize, usize, Mark)) -> Value {
 
 fn block_value(doc: &Document, block: &Block) -> Value {
     let content = match &block.content {
-        // A block that holds `$table` as stored, and no text, is a
-        // table a reader that knows none kept: written as it came.
-        Content::Inline(inline) if inline.is_empty() && block.props.contains_key(TABLE_KEY) => {
+        // A block of a type the registry does not know that holds
+        // `$table` as stored, and no text, is a table a reader that
+        // knows none kept: written as it came.
+        Content::Inline(inline)
+            if inline.is_empty()
+                && block.props.contains_key(TABLE_KEY)
+                && !doc.registry().is_known(&block.kind) =>
+        {
             Value::Null
         }
         Content::Inline(inline) => inline_json(inline),
@@ -162,33 +167,42 @@ pub(crate) fn props_from(value: Option<&Value>) -> Props {
 /// and is an empty table when it has no `$table`; on a block of any
 /// other type `$table` is a property like any other.
 pub(crate) fn block_draft(value: &Value, doc: &Document) -> Result<BlockDraft, FormatError> {
-    let draft = draft_from(value)?;
-    if doc.registry().content(&draft.kind) != ContentKind::Table {
-        return Ok(draft);
+    let kind = value.get("type").and_then(Value::as_str).map(BlockKind::new);
+    if kind.is_none_or(|kind| doc.registry().content(&kind) != ContentKind::Table) {
+        return draft_from(value);
     }
     let props = value.get("props").and_then(Value::as_object).map(|props| {
         let others = props.iter().filter(|(key, _)| *key != TABLE_KEY);
         Value::Object(others.map(|(key, value)| (key.clone(), value.clone())).collect())
     });
+    let mut draft = draft_of(value, props.as_ref(), None)?;
     let raw = value.get("props").and_then(|props| props.get(TABLE_KEY));
     let room = doc.limits().document_cells.saturating_sub(doc.filled_cells());
-    let table = table_from(raw, doc.limits(), room);
-    let mut draft = draft.props(props_from(props.as_ref())).table(table);
-    draft.text = InlineText::new();
+    draft = draft.table(table_from(raw, doc.limits(), room));
     Ok(draft)
 }
 
 /// Reads one block object into a draft, without its children.
 pub(crate) fn draft_from(value: &Value) -> Result<BlockDraft, FormatError> {
+    draft_of(value, value.get("props"), value.get("content"))
+}
+
+/// A draft of the block's ID, type and tunes, with the properties and
+/// the content given.
+fn draft_of(
+    value: &Value,
+    props: Option<&Value>,
+    content: Option<&Value>,
+) -> Result<BlockDraft, FormatError> {
     let field = |key: &str| value.get(key).and_then(Value::as_str);
     let id: BlockId = field("id")
         .and_then(|id| id.parse().ok())
         .ok_or_else(|| FormatError::Syntax("a block has no valid id".into()))?;
     let kind = field("type").ok_or_else(|| FormatError::Syntax("a block has no type".into()))?;
     Ok(BlockDraft::new(id, kind)
-        .props(props_from(value.get("props")))
+        .props(props_from(props))
         .tunes(props_from(value.get("tunes")))
-        .text(value.get("content").map(inline_from).unwrap_or_default()))
+        .text(content.map(inline_from).unwrap_or_default()))
 }
 
 /// How many block levels the reader makes room for at most, whatever

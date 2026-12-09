@@ -122,3 +122,17 @@ fn a_tagged_fence_that_holds_a_table_reads_as_one() {
     assert!(!block.props.contains_key(TABLE_KEY));
     assert_eq!(block.content, doc.get(TABLE).unwrap().content);
 }
+
+#[test]
+fn a_known_type_with_table_and_no_text_keeps_its_empty_text() {
+    let text = wrap(&format!(
+        r#"{{"id":"{TABLE}","type":"paragraph","props":{{"$table":{{"rows":[]}}}},"tunes":{{}},"content":{{"text":""}},"children":[]}}"#
+    ));
+    for registry in [tables(), plain()] {
+        let doc = read_in(&text, registry, Limits::default());
+        let value = block_json(&doc, TABLE);
+        assert_eq!(value["content"], serde_json::json!({ "text": "" }));
+        assert!(value["props"].get(TABLE_KEY).is_some());
+        sound(&doc);
+    }
+}
