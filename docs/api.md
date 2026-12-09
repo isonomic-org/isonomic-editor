@@ -2,7 +2,7 @@
 
 An app embeds the editor through one crate, `isonomic-editor`. It gives an `Editor`: a handle over one document and the view that draws it. Everything an app needs to show, edit, save and sync a document goes through that handle. The other crates in this repository are how the editor is built; they are not part of the stable surface, and an app should not depend on them.
 
-This guide covers version 1.0.0-rc.7. Every code block in it is compiled as a test (`cargo test -p isonomic-editor --doc`), so what is shown here builds. A working app that uses all of it is in `examples/embed` (`cargo run -p embed`). The checklist for taking the editor into an app, with the limits in force and the known issues, is [`integration.md`](integration.md).
+This guide covers version 1.0.0-rc.8. Every code block in it is compiled as a test (`cargo test -p isonomic-editor --doc`), so what is shown here builds. A working app that uses all of it is in `examples/embed` (`cargo run -p embed`). The checklist for taking the editor into an app, with the limits in force and the known issues, is [`integration.md`](integration.md).
 
 ## Contents
 

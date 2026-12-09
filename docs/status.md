@@ -10,6 +10,9 @@ Newest first.
 - Changed in the specification (B40, B42), where it did not say: the written form of an ID, rows listed again, two spellings of a column ID, the order cells are left out in, the writer's bound on atom attributes, and `content: null` for a kept table. Readers from before this change write such a block's `content` as an empty text, which a reader that knows tables ignores.
 - The standard set has no table type yet (step 6); the tests use a registry of their own.
 - Tests: `editor-formats/tests/tables` (the example of B40 written exactly; order, settings, removed rows and columns, empty cells, marks and atoms; read back unchanged; a reader without a table type writes it back byte for byte; damaged values: wrong types, bad and repeated IDs, bad settings, unreadable cells, deep values, deep atom attributes, and 1,500 seeded random damages; every limit of B35 on reading). `corpus/tables.json`, golden, read and written back unchanged with and without a table type; `corpus/tables-damaged.json` with its golden reading `tables-damaged.out.json`.
+## 2026-12-09: release candidate 1.0.0-rc.8
+
+- The `isonomic-editor` crate is at 1.0.0-rc.8, tagged `v1.0.0-rc.8`. The CHANGELOG section names what changed since 1.0.0-rc.7, with a Breaking part for apps that turned on `extend-preview` (removed) or build and match on the types now `#[non_exhaustive]`; `docs/integration.md` pins the new tag and no longer lists custom block types and the host as not in 1.0. The 1.0.0-rc.6 section moved to `CHANGELOG-rc6.md`.
 
 ## 2026-12-09: extension API, step 14: the extension API is stable
 
