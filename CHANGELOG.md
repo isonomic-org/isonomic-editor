@@ -4,9 +4,13 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Breaking
+
+- `isonomic_editor::model::Content` and `isonomic_editor::model::Selection` are now `#[non_exhaustive]`. A `match` on either needs a wildcard arm (`_ => ...`); the table block adds a case to each in a later 1.x.
+- `RowId` and `ColumnId` hold a `u128` instead of a `u64`. Code that reads or builds their field (`RowId(n)`, `.0`) uses 128-bit numbers. No saved document is affected: these IDs are not saved by any version so far.
+
 ### Changed
 
-- `model::Content` and `model::Selection` are `#[non_exhaustive]`, as `docs/api.md` says the stable enums are, so the table block can add cases in 1.x: an app that matches on them exhaustively needs a wildcard arm. `RowId` and `ColumnId` hold 128 bits, drawn from the same source as block IDs. This lands before 1.0.0 on purpose; after it, these would be breaking changes.
 - Marks and tunes set over a selection that holds a block from a newer version of its type skip that block and change the rest, instead of refusing the whole selection (`Document::is_newer`). Turning such a selection into another type is still refused whole.
 
 ### Added
