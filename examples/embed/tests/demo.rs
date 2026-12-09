@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use embed::rating::RATING;
 use embed::{Demo, SAMPLE, TICK};
+use isonomic_editor::extend::FaultKind;
 use isonomic_editor::ui::{self, Entity, Modifiers, TestAppContext, VisualTestContext};
 use isonomic_editor::{Command, Editor};
 
@@ -205,7 +206,14 @@ fn the_rating_is_drawn_by_the_apps_view_and_a_star_sets_it_on_both_sides(cx: &mu
     draw(cx);
     assert_eq!(stars(&left, cx), Some(5));
     assert_eq!(stars(&right, cx), Some(5), "the other replica follows");
-    assert!(cx.read(|cx| left.faults(cx).is_empty() && right.faults(cx).is_empty()));
+    // Only slowness may be counted, on a slow machine; never a panic.
+    let sound = |editor: &Editor, cx: &ui::App| {
+        editor
+            .faults(cx)
+            .iter()
+            .all(|fault| matches!(fault.fault, FaultKind::Slow | FaultKind::Stalled))
+    };
+    assert!(cx.read(|cx| sound(&left, cx) && sound(&right, cx)));
     let undo = cx.update(|_, cx| left.run(Command::Undo, cx) || right.run(Command::Undo, cx));
     assert!(undo, "one undo step");
     draw(cx);

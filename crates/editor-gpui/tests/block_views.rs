@@ -322,3 +322,22 @@ fn keep_slow_views_counts_slowness_but_never_suspends(cx: &mut TestAppContext) {
     assert!(f.drawn_by_view());
     assert!(f.faults().iter().any(|(kind, n)| *kind == FaultKind::Stalled && *n >= 4));
 }
+
+#[ui::test]
+fn a_handle_refuses_what_the_block_may_not_hold_and_a_block_that_is_gone(cx: &mut TestAppContext) {
+    let mut f = open(cx, false);
+    let handle = f.handle();
+    assert!(!f.set_count(500), "past the rule's range: refused");
+    assert_eq!(f.stored_count(), None, "nothing changed");
+    assert!(!f.cx.update(|_, cx| handle.set_prop(cx, "$version", 1)), "the editor's own key");
+    assert!(!f.cx.update(|_, cx| handle.clear_prop(cx, "$version")));
+    // Its block removed, the handle changes nothing.
+    let id = f.counter;
+    let removed = f.state().update(f.cx, |state, cx| {
+        state.apply(Transaction::new(Intent::Command).op(Op::RemoveBlock { id }), cx)
+    });
+    assert!(removed);
+    settle(f.cx);
+    assert!(!f.cx.update(|_, cx| handle.set_prop(cx, "count", 1)));
+    assert!(!f.cx.update(|_, cx| handle.select(cx)));
+}

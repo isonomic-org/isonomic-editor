@@ -27,7 +27,10 @@ pub use crate::guard::{
 use crate::preset::Preset;
 use crate::state::EditorState;
 
-/// How a block of an app's type is drawn.
+/// How a block of an app's type is drawn. A panic in `render` is
+/// caught; one raised later, while the element it returned is laid
+/// out, painted or handles an event, is not guaranteed to be, and a
+/// build that aborts on panic cannot be guarded at all.
 pub trait BlockView: 'static {
     /// The block's row. Called for rows in view, each frame; it must
     /// be cheap (B27) and draw with the theme's tokens only.
@@ -63,13 +66,15 @@ impl<'a> BlockCx<'a> {
         self.block.block().id
     }
 
+    /// The block as stored. Its properties are not migrated: read them
+    /// with [`BlockCx::prop`].
     pub fn block(&self) -> &'a Block {
         self.block.block()
     }
 
     /// The property `name`, read as [`BlockRef::prop`] reads it: the
     /// stored value when it fits, otherwise the default.
-    pub fn prop(&self, name: &str) -> Option<&'a PropValue> {
+    pub fn prop(&self, name: &str) -> Option<&PropValue> {
         self.block.prop(name)
     }
 
@@ -162,6 +167,10 @@ impl BlockHandle {
     }
 
     fn write(&self, cx: &mut App, name: &str, value: Option<PropValue>) -> bool {
+        // The editor's own keys, such as `$version`, are not the view's.
+        if editor_model::names::is_reserved_key(name) {
+            return false;
+        }
         let Some(state) = self.state.upgrade() else { return false };
         let id = self.id;
         state.update(cx, |state, cx| {
