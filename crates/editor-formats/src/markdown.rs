@@ -26,6 +26,33 @@ fn escape(text: &str, out: &mut String) {
     }
 }
 
+/// Escapes a block marker at the start of each line of a paragraph's
+/// written text, after any leading spaces, so that it reads back as a
+/// paragraph: a leading `-`, `+`, `#` or `>`, and the `.` after leading
+/// digits. The reader turns each escape back into the plain character.
+fn guard_start(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    for (index, line) in text.split('\n').enumerate() {
+        if index > 0 {
+            out.push('\n');
+        }
+        let body = line.trim_start();
+        out.push_str(&line[..line.len() - body.len()]);
+        let digits = body.bytes().take_while(u8::is_ascii_digit).count();
+        if body.starts_with(['-', '+', '#', '>']) {
+            out.push('\\');
+            out.push_str(body);
+        } else if digits > 0 && body[digits..].starts_with('.') {
+            out.push_str(&body[..digits]);
+            out.push('\\');
+            out.push_str(&body[digits..]);
+        } else {
+            out.push_str(body);
+        }
+    }
+    out
+}
+
 /// A mark written as a pair of delimiters around its text.
 #[derive(Clone, PartialEq)]
 enum Wrap {
@@ -177,7 +204,7 @@ fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out:
     let flag = |key: &str| block.props.get(key).and_then(PropValue::as_bool).unwrap_or(false);
     let known = doc.registry().is_known(&block.kind);
     match block.kind.as_str() {
-        kinds::PARAGRAPH if known => out.push_str(&format!("{pad}{text}\n\n")),
+        kinds::PARAGRAPH if known => out.push_str(&format!("{pad}{}\n\n", guard_start(&text))),
         kinds::HEADING if known => {
             let level = int("level").unwrap_or(1).clamp(1, 3) as usize;
             out.push_str(&format!("{pad}{} {text}\n\n", "#".repeat(level)));

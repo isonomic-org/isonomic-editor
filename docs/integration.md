@@ -1,14 +1,14 @@
 # Integrating the editor
 
-How an app takes the editor in, end to end, as of version 1.0.0-rc.1. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
+How an app takes the editor in, end to end, as of version 1.0.0-rc.2. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
 
 ## 1. Setup
 
-1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.1` tag:
+1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.2` tag:
 
    ```toml
    [dependencies]
-   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.1" }
+   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.2" }
    ```
 
    The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
@@ -58,7 +58,7 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.1. The calls 
 
 ## 7. Limits
 
-Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.1 the limits are the defaults below and an app cannot change them through this crate.
+Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.2 the limits are the defaults below and an app cannot change them through this crate.
 
 | Limit | Default |
 |---|---|
@@ -66,24 +66,29 @@ Documents, pastes and updates may come from other people, so the editor holds th
 | Nesting depth | 32 |
 | Text per block | 1 MiB |
 | Mark runs per block | 10,000 |
-| Properties per block | 256 keys |
+| Properties per block | 256 properties and as many tunes; together no more bytes than a block's text (1 MiB) |
 | Paste | 16 MiB |
 
 A document past 50,000 blocks opens with the blocks past the limit left out of the view; they stay in the replicated document and are not lost. Documents of that size are better split into pages.
 
+The limits on text, marks and properties bind edits made in this editor. A block that another replica or saved bytes take past one is shown as that replica holds it, so every replica shows the same text; `Document::over_limit` names the limit, and an edit here that would make the block larger is refused. A block past four times one of these limits is left out of the view, with what is under it, until another replica cuts it down; it stays in the replicated document.
+
 ## 8. Known issues
 
-Found by the stress, integration and end-to-end tests. None of them panics or corrupts saved bytes; the ones marked *data* put or leave text in an unexpected place.
+Found by the stress, integration and end-to-end tests. None of them panics in a release build or corrupts saved bytes; the ones marked *data* put or leave text in an unexpected place.
 
 | Area | Issue | Tracked in |
 |---|---|---|
-| Editing | Copying or duplicating a block selection that holds both a block and one of its children does nothing. | #93 |
-| Editing | A nested paste that would go past the depth limit is dropped whole rather than flattened. | #94 |
-| Limits | An edit from another replica can grow a block's text past the local text limit. Property values have no size limit of their own. A Markdown or plain-text paragraph over the text limit is dropped instead of cut. | #50, #91, #92 |
-| Speed | Undo of a structural change, and remote edits to blocks left out for the block limit, read the whole document again (tens to hundreds of milliseconds at 10,000 to 100,000 blocks). Undoing thousands of marks in one block takes most of a second. Replace-all in one block and commands on a selection of tens of thousands of blocks now grow about linearly (tens of milliseconds for thousands of matches or 10,000 blocks); replace-all of more than 100,000 matches in a block near 1 MiB still takes seconds. | #89, #90 |
+| Limits | A Markdown or plain-text paragraph over the text limit is dropped instead of cut. | #92 |
+| Speed | A change to the tree from another replica while any block is left out for a limit reads the whole document again (tens to hundreds of milliseconds at 10,000 to 100,000 blocks). Undoing thousands of marks in one block takes most of a second. Replace-all in one block and commands on a selection of tens of thousands of blocks now grow about linearly (tens of milliseconds for thousands of matches or 10,000 blocks); replace-all of more than 100,000 matches in a block near 1 MiB still takes seconds. | — |
+| Load | A local edit that makes room for a block left out for a limit does not bring it in until the next full read, which comes with the next remote change. | #127 |
+| Formats | Open issues in the Markdown reader and writer, HTML export, the canonical JSON reader and find. | #43, #45–#47, #49, #53, #67, #68, #70, #71 |
+| Model | Text operations and anchors accept offsets inside a grapheme cluster. Building rich text from runs with a huge length is not refused (a debug build panics on it). | #48, #57 |
 | Platforms | The crate and the demo are tested on Linux, headless and in a virtual display; the view underneath also renders on macOS. The crate has not been checked on macOS or Windows, and input methods have been tested only with simulated compositions. | #98 |
 
-Fixed since 1.0.0-rc.1: a transaction applied by the app that changes nothing no longer records an undo step, a refused transaction no longer takes back part of the edit before it, and a replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86, #87, #88). Replace-all, bulk marks and commands on large block selections now grow about linearly (#84, #85). The format toolbar no longer opens over the search field for the match the search selected (#95). Blocks pasted with the caret at the start of a block go in before it (#97). When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96). Text that is both bold and italic, or has one inside or next to the other, keeps its marks through Markdown (#59).
+Fixed since 1.0.0-rc.1: a transaction applied by the app that changes nothing no longer records an undo step, a refused transaction no longer takes back part of the edit before it, and a replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86, #87, #88). Replace-all, bulk marks and commands on large block selections now grow about linearly (#84, #85). The format toolbar no longer opens over the search field for the match the search selected (#95). Blocks pasted with the caret at the start of a block go in before it (#97). When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96). Undo and redo of a structural change, and imports, follow the changes block by block instead of reading the whole document again (#89). A block's properties and tunes have a byte limit (#91).
+
+Fixed since 1.0.0-rc.2: copying or duplicating a block selection that holds both a block and one of its children copies the block once, with the child under it (#93). A nested paste that would go past the depth limit goes in, with the blocks past the limit lifted to the deepest level allowed (#94). A remote edit to a block left out for the block or depth limit no longer reads the whole document again (#90), and a block inserted after a left-out block lands where it was put (#51). A block another replica takes past a content limit is held as that replica holds it, flagged by `Document::over_limit`, cannot grow here, and is left out past four times the limit; replicas never show different text for it (#50). A paragraph whose text starts with a block marker (`- `, `1. `, `# `, `> `, `---`) is written to Markdown with the marker escaped, so it reads back as the same paragraph (#61). Empty headings and empty list items, to-dos included, keep their type through Markdown, also at the end of a document (#63, #64). Text that is both bold and italic, or has one inside or next to the other, keeps its marks through Markdown (#59).
 
 Not in 1.0: opening a long document in the background through this crate, the host interface (images, files, mentions and links handled by the app), custom block types, presence and remote carets, and configurable limits.
 
