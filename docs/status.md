@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 14: the extension API is stable
+
+- The `extend-preview` feature is removed: `isonomic_editor::extend` and `isonomic_editor::host`, `Options::extensions`, `Command::Custom` with `CommandArgs` and `Change::Faulted` are always built and part of the stable surface. `examples/embed` and the tests no longer name the feature.
+- B28's promises checked and made to hold: `#[non_exhaustive]` on `MenuEntry` (new `MenuEntry::new` and `props`), `BlockSchema`, `PropDef`, `TuneDef`, `TuneChoice`, `InputRule`, `Fault`, `PropValue`, `ContentKind`, `ChildPolicy`, `PropRule`, `PropType` and `Preset`; `editor-store` keeps a kind of value it does not know as none. Traits already gain only defaulted methods; `BlockCx`, `CommandCx` and `BlockRef` are opaque. B28's list no longer names `Scope`, which keys never had (`key`, `key_in`).
+- `docs/extending-more.md`, compiled as doc tests beside `docs/extending.md`: readable forms, registered tunes, declared blocks, copies, grouped and settled edits, the host. `docs/api.md` folds the extension API into the stable surface and lists its names.
+- M4 is done.
+- Tests: `isonomic-editor/tests/stable_names.rs` names every stable name and implements each trait with only what it requires; the guides' examples.
+
 ## 2026-12-09: extension API, step 12: mentions and bookmarks through the host
 
 - Typing `@` at the start or after a space, outside code, in an editor with a host opens the mention menu (`MentionMenu`, `EditorState::mention_menu`, `mention_shown`). Each change of the query emits `EditorEvent::MentionQuery`, and the view asks `Host::search_mentions` once per kind: `user`, `page`, `date` (`STANDARD_MENTION_KINDS`), then the app's (`ExtensionsBuilder::mention_kind(name, title)`, named as block types are, carried by `Hosted::with_mention_kinds`). A newer query drops the searches before it with their futures, and so does closing the menu; an answer to a replaced search is refused (`set_mention_hits` gives `false`). All kinds are awaited together. Each hit is held to the kind it was asked for, and one whose ID is empty or over 2,048 bytes is dropped. Hits are grouped by kind, at most 50 (`MOST_HITS`), labels cut to 256 bytes. Up, Down, Enter and Escape work the menu.

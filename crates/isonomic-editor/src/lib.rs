@@ -77,3 +77,8 @@ pub struct Guide;
 #[cfg(doctest)]
 #[doc = include_str!("../../../docs/extending.md")]
 pub struct ExtendingGuide;
+
+/// The guide's second part, its examples compiled as tests.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/extending-more.md")]
+pub struct ExtendingGuideMore;

@@ -4,8 +4,14 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Breaking
+
+- The `extend-preview` cargo feature is gone: remove it from an app's manifest, where an unknown feature fails the build. What it enabled is now always there.
+- For apps that used the preview: `MenuEntry`, `BlockSchema`, `PropDef`, `TuneDef`, `TuneChoice`, `InputRule` and `Fault` are `#[non_exhaustive]`; build them with their constructors and setters (`MenuEntry::new(title, keywords, kind).props(..)` is new). `PropValue`, `ContentKind`, `ChildPolicy`, `PropRule`, `PropType` and `Preset` are `#[non_exhaustive]`; a `match` on one needs a wildcard arm.
+
 ### Added
 
+- The extension API is stable: `isonomic_editor::extend` and `isonomic_editor::host`, `Options::extensions`, `Command::Custom` and `Change::Faulted` are part of the stable surface from this release and change only by addition (traits gain only methods with defaults; structs and enums grow only through constructors, setters and new cases). The guide is `docs/extending.md` with `docs/extending-more.md`; `docs/api.md` lists the stable names. Step 14 of the extension API.
 - Mentions and bookmarks, behind `extend-preview` through an app's host: typing `@` opens a menu of what `Host::search_mentions` finds for each kind (`user`, `page`, `date` and the app's, from `ExtensionsBuilder::mention_kind`), a newer query dropping the searches before it; a choice is saved as an inline atom with its label, drawn and exported as `@label` with or without a host, and a click on it calls `Host::open_mention`. The new `bookmark` block takes an address and keeps the preview `Host::preview_link` gives, asked for once. Step 12 of the extension API.
 - Image and file blocks, behind `extend-preview` through an app's host: the insert menu offers Image and File when the editor has a host, which chooses the files (`Host::pick`) and keeps them (`Host::store`, with progress); the reference and facts it gives back are settled into the block with no undo step of their own, and a failed upload offers Retry and Remove. Image blocks are drawn from `Host::image`; a click on a file block calls `Host::open_file`. The host's calls that act at once now take the app context, its futures are polled behind a guard, and its panics are reported as `FaultKind::Host` by `Editor::faults` and `Change::Faulted`. `BlockCx::host` gives a view the host. Step 11 of the extension API.
 - `isonomic_editor::model` names `Table`, `Column`, `Align`, `CellKey`, `RowId` and `ColumnId`, and `Content` has a `Table` case: a table's rows, columns and cell texts. A table has no text of its own (`Content::text` is empty, `has_text` false). No standard block type holds a table yet.
@@ -71,24 +77,6 @@ Sixth release candidate: a block of a type the app does not register is drawn as
 - Blocks carried in a Markdown fence read back as blocks also when they nest deeply and hold values as deep as the limit allows: the fence is read under the same limits on nesting as the canonical JSON reader, instead of a fixed one that turned such a fence into a code block (#183).
 - Code spans bind before bold, italic, strikethrough, underline and highlight in Markdown: a delimiter inside code that sits in such a mark is code and no longer closes the mark early, and asterisks in code no longer count when a run of three closes bold and italic together (#185). A link address that holds a backtick is written in angle brackets with the backtick escaped, so it starts no code span.
 
-## 1.0.0-rc.5, 2026-12-09
-
-Fifth release candidate: Markdown keeps empty paragraphs, line breaks, dividers in every form, code spans with backticks, emphasis runs and link addresses through writing and reading; paste into a code block goes in as written; HTML export writes line breaks, and links whose `http`, `https` or `mailto` scheme is in any case; deeply nested values from other replicas are handled with bounded recursion.
-
-### Fixed
-
-- Deeply nested values from other replicas or loaded bytes are handled without unbounded recursion: a property, tune or atom attribute value is read at most 256 levels deep, and one nested deeper is left out with its block kept and flagged, as for any value past the nesting limit. A store holds `Limits::value_depth` to at most 255.
-- The Markdown reader, and so Markdown paste, keeps list items nested past the depth limit: they go in at the deepest level allowed, after the items already there, instead of being dropped (#157).
-- The Markdown reader reads `----`, `****`, `- - -` and `* * *` as dividers, as it read `---`, `***` and `___` (#156), and a divider line right after a paragraph line comes after that paragraph instead of before it (#144).
-- The Markdown reader treats a non-breaking space at the start of a line as text, so a heading, quote, fence or divider marker after it is text, as a list marker already was (#150); a line that starts with `#` but is not a heading (`#Tag`) continues the paragraph above it (#153).
-- Empty paragraphs survive Markdown: the writer writes one as a line `&nbsp;` and the reader reads that line as an empty paragraph (#145). An empty paragraph after text at the end of a document is written too; the one normalization puts back at the end (as the only block, or after a block with no text, such as a divider) is left out, since reading puts it back.
-- HTML export writes a line break inside block text as `<br>` (#154), and writes a link whose scheme is `https`, `http` or `mailto` in any case as a link instead of text (#159).
-- Text pasted into a code block, as Markdown or as plain text, goes in as it is written, line breaks included, instead of being read as Markdown or split into paragraphs (#151).
-- A Markdown link address keeps `%29` as written instead of reading it as `)` (#152), and an address with a space, a parenthesis, an angle bracket or a backslash is written in angle brackets (`[a](<https://example.com/a b>)`), which reads back to the same address (#155). A link written by an earlier version whose address ends in a backslash now reads as text, since `\)` is an escape.
-- Code-marked text that holds a backtick is written to Markdown between a longer run of backticks (``` ``a`b`` ```) and reads back the same, instead of the backtick turning into `'` (#158); a lone pair of backticks in Markdown stays as text instead of disappearing (#149).
-- Markdown `**bold *both***` reads as bold text ending in bold italic instead of leaving a stray `*` (#147), and underscores inside a word (`snake_case_name`) stay as text instead of making part of it italic (#148). Italic next to bold inside a word is written so that it reads back the same.
-- A line break inside a paragraph is written to Markdown as a backslash at the end of the line and reads back as a line break instead of a space; a line ending in two spaces reads as one too (#146).
-
 ## Earlier
 
-1.0.0-rc.4 is in [`CHANGELOG-rc4.md`](CHANGELOG-rc4.md); 1.0.0-rc.1 to 1.0.0-rc.3 are in [`CHANGELOG-rc1-rc3.md`](CHANGELOG-rc1-rc3.md).
+1.0.0-rc.5 is in [`CHANGELOG-rc5.md`](CHANGELOG-rc5.md); 1.0.0-rc.4 is in [`CHANGELOG-rc4.md`](CHANGELOG-rc4.md); 1.0.0-rc.1 to 1.0.0-rc.3 are in [`CHANGELOG-rc1-rc3.md`](CHANGELOG-rc1-rc3.md).
