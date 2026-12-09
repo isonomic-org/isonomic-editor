@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-08: the format toolbar leaves the search bar clear
+
+- While the search is open and the selection is its current match, the format toolbar does not show, so it no longer opens over the search field and the match count while typing a query or stepping through matches (UI-02, #95). Escape closes the search with the match still selected, and the toolbar then shows for it; text selected some other way while the search is open still gets the toolbar. New: `EditorState::selection_is_found`. The scenario `the_toolbar_leaves_the_search_field_clear` is no longer ignored, and now also steps to the next match and closes the search.
+
 ## 2026-12-08: large edits in about linear time
 
 - Replace-all, many mark operations in one transaction, and commands on a large block selection no longer take time growing with the square of their size (BUG-01, BUG-02 in `docs/qa/bugs.md`, now marked fixed, and the speed line of the known issues in `docs/integration.md`).
