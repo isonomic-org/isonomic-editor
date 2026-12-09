@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: the guide to adding block types
+
+- `docs/extending.md`: how an app adds block types: a spec and its properties, giving the set to an editor, a view for a type without text and one with text (`BlockCx::text`, `hint`, `frame`, `enter`), commands (`BlockCommand`, `Command::Custom`, handles, menu rows), keys and typed prefixes, faults and limits, data and versions. Its examples are compiled as tests of `isonomic-editor` with `extend-preview` (`ExtendingGuide`), as `docs/api.md`'s are without it; `docs/api.md` points to it. Sections for forms, tunes, declared blocks and the host follow as those land. Part of step 14 of the build plan.
+
 ## 2026-12-09: the model's enums open for later cases
 
 - `editor_model::Content`, `Selection` and `Affinity`, which `isonomic-editor` re-exports in `model`, are `#[non_exhaustive]`, as `docs/api.md` promises for the stable enums; the table block (M3) adds a case to each. Every match on them outside `editor-model` has a wildcard arm now: an unknown content reads as no text, an unknown selection as selecting nothing (and is put back on the document's first text, as any selection that points nowhere is).
