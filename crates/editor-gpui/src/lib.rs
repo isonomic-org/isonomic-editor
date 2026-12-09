@@ -21,6 +21,7 @@ mod block_handle;
 mod block_menu;
 mod block_tunes;
 mod blocks;
+mod bookmarks;
 mod clipboard;
 mod code;
 mod colors;
