@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: known issues after the Markdown fixes
+
+- The known issues of `docs/integration.md` drop the Markdown reader issues fixed today (#67, #68, #70, #71) and name the one still open (#128: a mark that starts or ends on a space reads back as literal delimiters).
+
 ## 2026-12-09: Markdown blocks after a tagged fence with its own ID
 
 - The Markdown reader no longer drops a block when the ID source produces an ID that a block read from a tagged fence already has: every ID the reader draws is checked against the document and a taken one is skipped, so the block gets the next free ID. The same holds for a child in a fence that repeats its parent's ID (#67). IDs stay unique and none is given twice. New test in `editor-blocks/tests/formats.rs`.
