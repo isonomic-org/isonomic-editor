@@ -62,7 +62,8 @@ pub fn delete_selection(doc: &Document, selection: &Selection) -> Option<Transac
         let mut tx = Transaction::new(Intent::Delete);
         tx.selection =
             before.map(|id| Selection::caret(id, content(doc, id).map_or(0, Content::len)));
-        tx.ops = blocks.into_iter().map(|id| Op::RemoveBlock { id }).collect();
+        // Last first: each removal then comes off the end of its list.
+        tx.ops = blocks.into_iter().rev().map(|id| Op::RemoveBlock { id }).collect();
         return Some(tx);
     }
     let (start, end) = ordered(doc, selection)?;

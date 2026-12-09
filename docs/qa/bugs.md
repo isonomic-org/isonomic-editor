@@ -2,12 +2,12 @@
 
 Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run them with `cargo test -p editor-qa --test stress --test integration --no-fail-fast -- --ignored`, a run that fails while the defects stand. The large-document checks are a separate target that shows no defect and passes: `cargo test -p editor-qa --test scale -- --ignored`. Costs come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000` and are given as growth with size, or as a ratio to a comparable operation, because absolute times depend on the machine.
 
-Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-03, BUG-04 and BUG-05; their tests run with the others and are no longer ignored. Open: 16 (2 high, 6 medium, 8 low).
+Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-05; the tests of BUG-03 to BUG-05 run with the others and are no longer ignored. Open: 14 (0 high, 6 medium, 8 low). A fixed entry keeps its report and says what changed.
 
 | ID | Severity | Title |
 |---|---|---|
-| BUG-01 | high | Many text or mark operations on one block take quadratic time (replace-all, bulk marks) |
-| BUG-02 | high | Commands on a large block selection take quadratic time (`targets`) |
+| BUG-01 | high | Many text or mark operations on one block take quadratic time (replace-all, bulk marks) (fixed) |
+| BUG-02 | high | Commands on a large block selection take quadratic time (`targets`) (fixed) |
 | BUG-03 | high | A replica that reopens its saved document hands out IDs of blocks it deleted (fixed) |
 | BUG-04 | high | A transaction that changes nothing records an undo step that undoes the step before it (fixed) |
 | BUG-05 | high | A refused transaction can roll back part of the user's previous edit (fixed) |
@@ -28,48 +28,7 @@ Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. W
 
 ## High
 
-### BUG-01: Many text or mark operations on one block take quadratic time
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`apply_ops`), `crates/editor-store/src/write.rs` (`insert_rich`); `editor-model`, `crates/editor-model/src/doc.rs` (`check` on `ReplaceText` and `AddMark` calls `Content::to_inline`).
-- **Repro:** `cargo run --release -p editor-qa --example scale` ("replace all 4000 matches", "add 4,000 marks at once"). Steps: put `"ab cd ".repeat(4000)` (24 KiB) in one paragraph, `find_text(doc, "cd")`, `replace_matches(.., "XY")`, apply.
-- **Expected:** replace-all of 4,000 matches in a 24 KiB block well under a frame or two.
-- **Actual:** several seconds for 4,000 matches in 24 KiB; five times the matches in five times the text costs about 25 times as much; adding 4,000 bold ranges in one transaction to a 1 MiB block is about twice as slow again. Each operation clones the block's whole text several times (`content.clone()`, `to_inline()` in `apply_ops` and in `Document::check`) and reads the whole replicated text back twice (`text_of` in `insert_rich` and after the operation), so cost per operation is linear in the block and the transaction is quadratic.
-- **Suggested fix:** read back only the edited span (slice the delta or track the run boundaries next to the range), skip the read-back when the inserted text is plain and the neighbours lend no marks, and make `check` count runs without cloning. For replace-all, one `ReplaceText` per block built from the replaced text would also do.
-
-### BUG-02: Commands on a large block selection take quadratic time
-
-- **Crate and place:** `editor-commands`, `crates/editor-commands/src/build.rs` (`targets`); `crates/editor-model/src/doc.rs` (`index_in_parent` is a linear scan, so `path` costs the sibling count).
-- **Repro:** `scale` example ("convert every block, cmd", "delete every block, cmd"). Steps: 10,000 top-level paragraphs, `Selection::Blocks(doc.root().to_vec())`, call `delete_selection`, `convert_block` or `indent`.
-- **Expected:** the command returns in milliseconds; select-all then Delete is an ordinary action.
-- **Actual:** the command alone takes seconds at 10,000 blocks, and the cost grows as the square of the count: about 4 times as long at 20,000, 26 times at 50,000 and 100 times at 100,000. `targets` sorts by `doc.path` (each a linear `index_in_parent`) and then checks every block against every other with `is_ancestor`.
-- **Suggested fix:** order the blocks by one walk of `flat()` (or a position map built once), and drop descendants with a `HashSet` of the selected IDs while walking up each block's ancestors.
-
-### BUG-03: A replica that reopens its saved document hands out IDs of blocks it deleted
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`assemble` and `rebuild`); `editor-model`, `crates/editor-model/src/ids.rs` (`SeqIds::observe`).
-- **Repro:** `integration::ids::reopening_does_not_reuse_a_deleted_blocks_id`, `integration::ids::a_reused_id_collides_on_another_replica`. Steps: replica 5 creates blocks 5:1 and 5:2, deletes 5:2, saves, opens the bytes again as replica 5, asks for a new ID.
-- **Expected:** a new ID never used before (rule 2: block IDs are stable and never reused).
-- **Actual:** it gets 5:2 again. The ID source starts at the highest live ID it sees on open; blocks deleted earlier are not live, so their IDs are handed out again. Links, comments or presence that still name the old block now point at the new one.
-- **Suggested fix:** keep the replica's next sequence number in the replicated document (a per-replica counter in a map) or derive it from every block ever created in the history, not only live ones.
-- **Fixed:** opening saved bytes reads the IDs of every block the tree ever held, deleted ones included, and the ID source starts past the highest of this replica's; an import that brings back this replica's own earlier edits does the same. Test also: `integration::ids::importing_own_bytes_does_not_reuse_a_deleted_blocks_id`.
-
-### BUG-04: A transaction that changes nothing records an undo step that undoes the step before it
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`apply_recorded`).
-- **Repro:** `integration::history::a_change_that_changes_nothing_keeps_undo_in_step`. Steps: type, set `level` to 2, set `level` to 2 again (one `SetProp` with the value it has), undo once.
-- **Expected:** the property is still 2 (the undo took back the step that changed nothing, or there was no such step).
-- **Actual:** the property is gone. The second change writes nothing to the replicated document, so no undo entry exists for it, yet the store pushes a step of one commit; the undo then pops the previous real commit, and every later undo is one step off. Commands avoid such no-op operations, but `Store::apply` takes any transaction, so an embedder or an agent can produce one.
-- **Suggested fix:** compare the document's version before and after the commit and record no step when it did not move.
-- **Fixed:** the store compares the document's version before and after the commit; a transaction that wrote nothing records no undo step and leaves the redo history as it was. The test now checks that one undo takes back the real change, the second the typing, and that no step is left over (with no step, a single undo cannot leave the property at 2, as the test first asked). Test also: `integration::history::a_change_that_changes_nothing_keeps_redo`.
-
-### BUG-05: A refused transaction can roll back part of the user's previous edit
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (the rollback in `apply_recorded`).
-- **Repro:** `integration::history::a_refused_transaction_after_a_no_op_keeps_the_step_before`. Steps: type "kept", apply a transaction whose first operation sets a property to the value it has and whose second removes an unknown block.
-- **Expected:** the transaction is refused and the document is as it was.
-- **Actual:** the text is "kep". The rollback commits and calls the undo manager's undo once whenever an earlier operation was accepted; the accepted operation made no change in the replicated document, so the undo takes back the last typed character instead. The step list still counts that character, so later undos are off as well.
-- **Suggested fix:** roll back only when the commit changed the version (as for BUG-04), or keep the transaction uncommitted and revert it from the operations applied, without the undo manager.
-- **Fixed:** a refused transaction is rolled back with the undo manager only when its commit moved the document's version, so a refusal after operations that wrote nothing undoes nothing.
+All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed.md`](bugs-fixed.md).
 
 ## Medium
 
