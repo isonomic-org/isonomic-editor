@@ -138,28 +138,38 @@ enum Token {
     Open(Wrap),
     Close(Wrap),
     Text(String),
+    /// Code text as it is, written as one code span.
+    Code(String),
+}
+
+/// A code span: between a run of backticks longer than any in `code`,
+/// with a space inside each end when `code` starts or ends with a
+/// backtick, or starts and ends with a space, since the reader takes
+/// one space off each end of such a span.
+fn code_span(code: &str, out: &mut String) {
+    let longest = code.split(|ch| ch != '`').map(str::len).max().unwrap_or(0);
+    let fence = "`".repeat(longest + 1);
+    let spaced = code.starts_with(' ') && code.ends_with(' ') && code.bytes().any(|b| b != b' ');
+    let pad = if code.starts_with('`') || code.ends_with('`') || spaced { " " } else { "" };
+    out.push_str(&format!("{fence}{pad}{code}{pad}{fence}"));
 }
 
 fn is_bold(token: Option<&Token>) -> bool {
     matches!(token, Some(Token::Open(Wrap::Bold) | Token::Close(Wrap::Bold)))
 }
 
-/// A run's text, escaped.
-fn run_text(text: &InlineText, span: Range<usize>, run: &Run) -> String {
+/// A run's text: escaped, or as code.
+fn run_text(text: &InlineText, span: Range<usize>, run: &Run) -> Token {
     let mut out = String::new();
     match (&run.atom, run.marks.code) {
         (Some(atom), _) => {
             let label = atom.attrs.get("label").map(prop_text).unwrap_or_else(|| atom.kind.clone());
             escape(&format!("@{label}"), &mut out);
         }
-        (None, true) => {
-            out.push('`');
-            out.push_str(&text.text()[span].replace('`', "'"));
-            out.push('`');
-        }
+        (None, true) => return Token::Code(text.text()[span].to_owned()),
         (None, false) => escape(&text.text()[span], &mut out),
     }
-    out
+    Token::Text(out)
 }
 
 /// Which delimiters of italic pairs are written as `_`: both of a pair
@@ -224,7 +234,8 @@ fn tidy(tokens: Vec<Token>) -> Vec<Token> {
             (Token::Close(wrap), Some(Token::Open(open))) if wrap == open => {
                 out.pop();
             }
-            (Token::Text(text), Some(Token::Text(before))) => before.push_str(text),
+            (Token::Text(text), Some(Token::Text(before)))
+            | (Token::Code(text), Some(Token::Code(before))) => before.push_str(text),
             _ => out.push(token),
         }
     }
@@ -245,12 +256,12 @@ fn move_out(tokens: Vec<Token>, trim: fn(&str) -> &str, opening: bool) -> (Vec<T
         let is_delimiter = |token: &Token| match token {
             Token::Open(_) => opening,
             Token::Close(_) => !opening,
-            Token::Text(_) => false,
+            Token::Text(_) | Token::Code(_) => false,
         };
         let count = out.iter().rev().take_while(|token| is_delimiter(token)).count();
         let flanked = out[out.len() - count..].iter().any(|token| match token {
             Token::Open(wrap) | Token::Close(wrap) => wrap.flanked(),
-            Token::Text(_) => false,
+            Token::Text(_) | Token::Code(_) => false,
         });
         let kept = trim(&text);
         if !flanked || kept.len() == text.len() {
@@ -303,7 +314,7 @@ pub(crate) fn inline(text: &InlineText) -> String {
             tokens.push(Token::Open(wanted[index].clone()));
             open.push(wanted[index].clone());
         }
-        tokens.push(Token::Text(run_text(text, span, run)));
+        tokens.push(run_text(text, span, run));
     }
     tokens.extend(open.drain(..).rev().map(Token::Close));
     let tokens = flank(tokens);
@@ -313,6 +324,7 @@ pub(crate) fn inline(text: &InlineText) -> String {
             Token::Open(wrap) => wrap.open(underscore, &mut out),
             Token::Close(wrap) => wrap.close(underscore, &mut out),
             Token::Text(text) => out.push_str(text),
+            Token::Code(code) => code_span(code, &mut out),
         }
     }
     out
