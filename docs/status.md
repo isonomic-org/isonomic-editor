@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: tests for the input rules at their edges
+
+- `crates/editor-blocks/tests/input_rules.rs` covers the input rules at their edges: every trigger and its near misses, a prefix typed before existing text or away from the start, rules only in paragraphs (also inside a quote), list items changing kind with their children, undo and redo of a rule, divider and code rules, rules past the limits, and rules fired on two replicas at once.
+- `crates/editor-gpui/tests/presets.rs` checks that a compact editor fires only the rules of the block types it offers, and a document editor fires them all.
+
 ## 2026-12-09: tests for find and replace at their edges
 
 - `crates/editor-blocks/tests/find_replace.rs` covers find and replace at their edges: matches at block edges that never overlap, case ignored in every script, document order through nesting and every kind of text, marks across and inside a match, multi-byte replacements, the caret after replace-all, ranges inside a character or from an older document, a replacement over the text limit, convergence on two replicas, and replace-all as one undo step.
