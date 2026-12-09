@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- The Markdown reader keeps the first characters of code lines indented less than their fence (#68).
 - Reading Markdown with many delimiters that have no partner takes time about linear in its length instead of growing with its square (#71).
 - A Markdown or plain-text paragraph longer than the text limit (1 MiB) is cut to the limit, on a grapheme boundary, instead of dropped (#92).
 - Text that is both bold and italic, italic inside bold, bold inside italic, or italic next to bold keeps its text and marks when written to Markdown and read back; it used to come back with literal asterisks and marks lost or moved, more with each round trip (#59).

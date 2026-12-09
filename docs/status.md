@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: Markdown code lines indented less than their fence
+
+- The Markdown reader removes only whitespace from the start of a line inside an indented fence: up to the fence's indent, less when the line has less. It used to cut as many bytes as the fence was indented, so a line indented less than the fence lost its first characters (#68). New test in `editor-blocks/tests/formats.rs`.
+
 ## 2026-12-09: Markdown reading in about linear time
 
 - The Markdown reader no longer takes time growing with the square of a paragraph's length when it holds many delimiters with no partner (`[`, `<u>`, a link with no closing parenthesis and the others) (#71). Each paragraph searches for each kind of closer once: a kind with no closer after some point is not searched for again, and a closer found further on is used until reading passes it. A 100 KB paragraph of `[ ` took 0.9 s in a release build and now takes about 3 ms. A paragraph with many short marked spans (`*a*b` repeated) already reads in one pass, about 5 ms for 40 KB; such a paragraph is past the limit on runs and is still left out, which is a separate issue.
