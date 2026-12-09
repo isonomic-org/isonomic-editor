@@ -45,6 +45,7 @@ impl InlineText {
         Self::styled(text, Marks::default())
     }
 
+    #[doc(hidden)]
     pub fn styled(text: &str, marks: Marks) -> Self {
         let mut out = Self::default();
         if !text.is_empty() {
@@ -54,6 +55,7 @@ impl InlineText {
         out
     }
 
+    #[doc(hidden)]
     pub fn atom(atom: Atom, marks: Marks) -> Self {
         Self {
             text: ATOM_CHAR.to_string(),
@@ -62,6 +64,7 @@ impl InlineText {
     }
 
     /// Builds rich text from parts, checking that the runs fit.
+    #[doc(hidden)]
     pub fn from_runs(text: String, runs: Vec<Run>) -> Result<Self, ModelError> {
         let mut at: usize = 0;
         for run in &runs {
@@ -93,6 +96,7 @@ impl InlineText {
         &mut self.runs
     }
 
+    #[doc(hidden)]
     pub fn runs(&self) -> &[Run] {
         &self.runs
     }
@@ -106,6 +110,7 @@ impl InlineText {
     }
 
     /// Runs with the byte range each one covers.
+    #[doc(hidden)]
     pub fn spans(&self) -> impl Iterator<Item = (Range<usize>, &Run)> {
         let mut at = 0;
         self.runs.iter().map(move |run| {

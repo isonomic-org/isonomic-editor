@@ -15,6 +15,7 @@ pub enum Affinity {
 /// A place in a block's text. Offsets are UTF-8 bytes on grapheme
 /// boundaries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct Position {
     pub block: BlockId,
     pub offset: usize,
@@ -24,6 +25,12 @@ pub struct Position {
 impl Position {
     pub fn new(block: BlockId, offset: usize) -> Self {
         Self { block, offset, affinity: Affinity::After }
+    }
+
+    /// The same place, on the side `affinity` says.
+    pub fn with_affinity(mut self, affinity: Affinity) -> Self {
+        self.affinity = affinity;
+        self
     }
 }
 

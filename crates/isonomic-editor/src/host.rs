@@ -45,6 +45,6 @@
 //! ```
 
 pub use editor_gpui::host::{
-    Host, HostError, HostFuture, ImageLoad, Incoming, LinkPreview, MentionHit, Pick, Progress,
-    Source, Stored, deny, none,
+    Host, HostError, HostFuture, Hosted, ImageLoad, Incoming, LinkPreview, MentionHit, Pick,
+    Progress, Source, Stored, deny, none,
 };

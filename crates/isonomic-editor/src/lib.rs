@@ -52,9 +52,11 @@ pub use ui;
 /// The document's vocabulary: what a selection, a position and a
 /// block are.
 pub mod model {
+    /// A mark on a stretch of text, as `extend::Edit::add_mark` takes it.
+    pub use editor_model::Mark as TextMark;
     pub use editor_model::{
         Affinity, Align, Block, BlockId, CellKey, Column, ColumnId, Content, Document, InlineText,
-        Position, RowId, Selection, Table, kinds,
+        MarkKind, Position, RowId, Selection, Table, kinds,
     };
 }
 

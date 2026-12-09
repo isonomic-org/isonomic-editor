@@ -3,6 +3,7 @@
 
 /// The kinds of inline formatting.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum MarkKind {
     Bold,
     Italic,
@@ -61,6 +62,7 @@ pub const DEFAULT_HIGHLIGHT: &str = "default";
 
 /// One mark with its value.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Mark {
     Bold,
     Italic,

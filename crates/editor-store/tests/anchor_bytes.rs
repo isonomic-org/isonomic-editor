@@ -22,7 +22,7 @@ fn an_anchor_decodes_to_where_it_points() {
     let id = add(&mut store, None, 0, TEXT);
     for at in boundaries(TEXT) {
         for affinity in [Affinity::Before, Affinity::After] {
-            let at = Position { block: id, offset: at, affinity };
+            let at = Position::new(id, at).with_affinity(affinity);
             let bytes = store.anchor(at).unwrap().encode();
             assert_eq!(bytes[0], 1, "version");
             let back = store.decode_anchor(&bytes).unwrap();

@@ -100,10 +100,11 @@ pub trait Host: 'static {
     }
 }
 
-/// An app's host, and the guard each call runs behind: a panic in a
-/// call or in polling its future counts as a denial. Cheap to clone;
-/// one made with [`Hosted::new`] is shared by every editor given it,
-/// and each editor records the faults of its own calls.
+/// The editor's handle on an app's host, as a block's view gets it from
+/// `BlockCx::host`: the calls a block may make, each behind the guard.
+/// A panic in a call, or in polling or dropping its future, counts as a
+/// denial and is recorded as this editor's fault. Opaque; cheap to
+/// clone.
 #[derive(Clone)]
 pub struct Hosted {
     host: Rc<dyn Host>,
@@ -173,11 +174,13 @@ impl fmt::Debug for Hosted {
     }
 }
 
+#[doc(hidden)]
 impl Hosted {
     pub fn new(host: impl Host) -> Self {
         Self { host: Rc::new(host), editor: None, kinds: Rc::default() }
     }
 
+    #[doc(hidden)]
     /// The same host, asked for mentions of `kinds` (name, group title)
     /// besides the standard ones.
     pub fn with_mention_kinds(mut self, kinds: Vec<(String, String)>) -> Self {
@@ -185,10 +188,12 @@ impl Hosted {
         self
     }
 
+    #[doc(hidden)]
     pub fn mention_kinds(&self) -> &[(String, String)] {
         &self.kinds
     }
 
+    #[doc(hidden)]
     /// Whether two are the same host, made once and cloned.
     pub fn same(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.host, &other.host)
@@ -278,18 +283,21 @@ impl Hosted {
         self.guard(future.unwrap_or_else(|| Box::pin(std::future::ready(panicked()))), panicked)
     }
 
+    #[doc(hidden)]
     /// [`Host::search_mentions`]; nothing when it panics.
     pub fn search_mentions(&self, kind: &str, query: &str) -> HostFuture<Vec<MentionHit>> {
         let future = self.call(|host| host.search_mentions(kind, query)).unwrap_or_else(none);
         self.guard(future, Vec::new)
     }
 
+    #[doc(hidden)]
     /// [`Host::mention`]; nothing when it panics.
     pub fn mention(&self, kind: &str, id: &str) -> HostFuture<Option<MentionHit>> {
         let future = self.call(|host| host.mention(kind, id)).unwrap_or_else(none);
         self.guard(future, || None)
     }
 
+    #[doc(hidden)]
     /// [`Host::preview_link`]; nothing when it panics.
     pub fn preview_link(&self, url: &str) -> HostFuture<Option<LinkPreview>> {
         let future = self.call(|host| host.preview_link(url)).unwrap_or_else(none);

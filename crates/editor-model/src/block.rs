@@ -142,6 +142,7 @@ impl Content {
 
 /// One block of a document snapshot.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Block {
     pub id: BlockId,
     pub kind: BlockKind,
