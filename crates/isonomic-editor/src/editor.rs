@@ -1,6 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+use editor_blocks::Specs;
 use editor_gpui::EditorState;
 use editor_model::{Document, Selection};
 use ui::{AnyView, App, AppContext as _, Entity, Focusable as _, Subscription, Window};
@@ -35,16 +36,41 @@ pub struct Options {
     /// Selectable and copyable, with no way to change it. Updates from
     /// other replicas are still merged.
     pub read_only: bool,
+    /// An app's own block types, added to the standard set.
+    #[cfg(feature = "extend-preview")]
+    pub extensions: Option<crate::extend::Extensions>,
 }
 
 impl Options {
     pub fn new(replica: u64) -> Self {
-        Self { replica, mode: Mode::Document, read_only: false }
+        Self {
+            replica,
+            mode: Mode::Document,
+            read_only: false,
+            #[cfg(feature = "extend-preview")]
+            extensions: None,
+        }
     }
 
     pub fn mode(mut self, mode: Mode) -> Self {
         self.mode = mode;
         self
+    }
+
+    /// Gives the editor an app's own block types.
+    #[cfg(feature = "extend-preview")]
+    pub fn extensions(mut self, extensions: crate::extend::Extensions) -> Self {
+        self.extensions = Some(extensions);
+        self
+    }
+
+    /// The block types an editor made with these options knows.
+    pub(crate) fn specs(&self) -> Specs {
+        #[cfg(feature = "extend-preview")]
+        if let Some(extensions) = &self.extensions {
+            return extensions.specs.clone();
+        }
+        Specs::standard()
     }
 
     pub fn read_only(mut self, read_only: bool) -> Self {
@@ -85,22 +111,23 @@ pub struct Editor {
 impl Editor {
     /// An empty document.
     pub fn new(options: Options, cx: &mut App) -> Self {
-        let replica = options.replica;
-        Self::make(options, cx, move |cx| cx.new(|cx| EditorState::new(replica, cx)))
+        let (replica, specs) = (options.replica, options.specs());
+        Self::make(options, cx, move |cx| cx.new(|cx| EditorState::new_with(specs, replica, cx)))
     }
 
     /// A new document holding what `markdown` says.
     pub fn from_markdown(markdown: &str, options: Options, cx: &mut App) -> Self {
-        let replica = options.replica;
+        let (replica, specs) = (options.replica, options.specs());
         Self::make(options, cx, move |cx| {
-            cx.new(|cx| EditorState::from_markdown(markdown, replica, cx))
+            cx.new(|cx| EditorState::from_markdown_with(specs, markdown, replica, cx))
         })
     }
 
     /// A document saved by [`Editor::save`], read on the calling
     /// thread.
     pub fn open(bytes: &[u8], options: Options, cx: &mut App) -> Result<Self, Error> {
-        let state = EditorState::open(bytes, options.replica).map_err(open_error)?;
+        let state =
+            EditorState::open_with(options.specs(), bytes, options.replica).map_err(open_error)?;
         Ok(Self::make(options, cx, move |cx| cx.new(|_| state)))
     }
 
@@ -110,7 +137,8 @@ impl Editor {
         state: impl FnOnce(&mut App) -> Entity<EditorState>,
     ) -> Self {
         let state = state(cx);
-        let inner = cx.new(|cx| Inner::new(state, options.mode, options.read_only, cx));
+        let specs = options.specs();
+        let inner = cx.new(|cx| Inner::new(state, options.mode, options.read_only, specs, cx));
         Self { inner }
     }
 
@@ -146,7 +174,8 @@ impl Editor {
     /// replicas may hold edits made after these bytes were saved, it
     /// must be a number this document has not used.
     pub fn load(&self, bytes: &[u8], replica: u64, cx: &mut App) -> Result<(), Error> {
-        let state = EditorState::open(bytes, replica).map_err(open_error)?;
+        let specs = self.inner.read(cx).specs.clone();
+        let state = EditorState::open_with(specs, bytes, replica).map_err(open_error)?;
         self.inner.update(cx, |inner, cx| inner.replace(state, cx));
         Ok(())
     }

@@ -57,6 +57,11 @@ impl Specs {
         Ok(Self { specs: Arc::new(specs), registry: Arc::new(registry) })
     }
 
+    /// Whether `other` is this very set, made once and cloned.
+    pub fn same(&self, other: &Specs) -> bool {
+        Arc::ptr_eq(&self.specs, &other.specs)
+    }
+
     /// The registry a document of these types is made with.
     pub fn registry(&self) -> Arc<Registry> {
         self.registry.clone()

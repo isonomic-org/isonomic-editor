@@ -17,6 +17,8 @@ pub(crate) struct Inner {
     pub(crate) view: Entity<EditorView>,
     pub(crate) mode: Mode,
     pub(crate) read_only: bool,
+    /// The block types this editor knows, kept for documents it loads.
+    pub(crate) specs: editor_blocks::Specs,
     events: Subscription,
 }
 
@@ -27,11 +29,12 @@ impl Inner {
         state: Entity<EditorState>,
         mode: Mode,
         read_only: bool,
+        specs: editor_blocks::Specs,
         cx: &mut Context<Self>,
     ) -> Self {
         let view = cx.new(|cx| EditorView::new(state.clone(), cx));
         let events = Self::forward(&state, cx);
-        let inner = Self { state, view, mode, read_only, events };
+        let inner = Self { state, view, mode, read_only, specs, events };
         inner.sync_preset(cx);
         inner
     }

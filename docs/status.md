@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 4 (second half): extensions in the embed crate
+
+- `isonomic-editor` has an `extend-preview` feature. With it, `extend::Extensions` holds an app's block specs, checked once by `ExtensionsBuilder::build` (`RegisterError` names the first fault), and `Options::extensions` gives them to an editor: `Editor::new`, `from_markdown` and `open` make it with the standard set and the app's types, and `Editor::load` keeps them. `extend` re-exports what a spec is written with (`BlockSpec`, `BlockSchema`, `PropDef`, `PropRule`, `MenuEntry`, `BlockRef` and the rest). Without the feature nothing changes.
+- `docs/api.md` describes it as a preview. Tests: `isonomic-editor/tests/extend.rs` (run with the feature, as CI does) and a doc example in `extend`.
+
 ## 2026-12-09: extension API, step 4 (first half): an app's block specs
 
 - `editor_blocks::Specs` holds the standard set and an app's specs. `Specs::with` checks the app's: each type has an app's name (`namespace.name`, not in the `isonomic` namespace, not a standard name), matches its spec's name, is registered once with a sound schema, and has menu entries only for itself; the first fault is named (`RegisterError`, now with `Menu`). A built set is cheap to clone and never changes.
