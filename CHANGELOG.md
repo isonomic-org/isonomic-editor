@@ -11,6 +11,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Fixed
 
 - A local edit that removes or moves blocks brings in at once a block left out for the limit on blocks or depth that now fits, as a fresh load of the same bytes would (#127).
+- Recording an undo step takes the same work however long the history is; it used to add up the whole history each time (#135).
 
 ## 1.0.0-rc.3, 2026-12-09
 

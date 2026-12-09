@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: recording a change takes constant work (BUG-19, #135)
+
+- Recording an undo step no longer adds up the commits of the whole history (up to 100,000) to know whether to trim it: the store keeps the count as steps are recorded, joined, undone, redone and trimmed, and drops the oldest step from the front of a `VecDeque`. What the history keeps is unchanged. New unit tests in `editor-store/src/store/tests.rs`.
+
 ## 2026-12-09: a local edit that makes room brings in a left-out block (#127)
 
 - When blocks are left out for the limit on blocks or depth, a local transaction that removes or moves blocks reads the document again, so a block that now fits comes in at once and is reported as added with what the transaction changed. The snapshot is what a fresh load of the same bytes shows; it used to stay without the block until the next remote change. Other local edits, and every edit to a document with nothing left out, read nothing again. The specification (B19, blocks and depth) now says a left-out block comes in as soon as there is room. New tests in `editor-store/tests/left_out.rs`.

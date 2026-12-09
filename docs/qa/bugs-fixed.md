@@ -118,3 +118,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** there is no way to pass limits when opening; the opened store also refuses edits the saving store allowed.
 - **Suggested fix:** add `Store::open_with_limits` (and make `open` call it with the defaults).
 - **Fixed:** `Store::open_with_limits` opens saved bytes under the limits it is given: blocks past them are left out of the snapshot and edits are held to them, as in a store made with `Store::with_limits`. `Store::open` calls it with the default limits. The `isonomic-editor` crate still opens under the default limits; it has no option for limits. Tests: `editor-store/tests/open_limits.rs`.
+
+### BUG-19: Every recorded change sums the whole undo history (issue #135)
+
+- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (the step trimming in `apply_recorded`).
+- **Repro:** read the code: `total` sums every step's commits on each recorded change, and trimming removes from the front of a `Vec`.
+- **Expected:** constant work per change.
+- **Actual:** linear in the history (up to 100,000 commits).
+- **Suggested fix:** keep a running total and a `VecDeque`.
+- **Fixed:** the store keeps the count of commits in its undo steps as steps are recorded, joined, undone, redone and trimmed, and holds the steps in a `VecDeque`, so recording a change takes the same work whatever the history holds. The history is trimmed as before: the oldest steps go once it holds more commits than the replication library keeps. Tests: unit tests in `editor-store/src/store/tests.rs` (trimming with a small maximum, with undo, redo and joined steps; the count always equals the sum).
