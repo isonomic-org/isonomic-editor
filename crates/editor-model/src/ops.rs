@@ -126,6 +126,14 @@ pub struct Changes {
     pub moved: Vec<BlockId>,
     /// Blocks whose type, properties, tunes or text changed.
     pub changed: Vec<BlockId>,
+    /// For each block in `changed` whose text differs, in the order of
+    /// `changed`, one span of its
+    /// new text that covers everything that changed in it: the text
+    /// before the span and the text after it are as they were. The
+    /// ends are grapheme boundaries, and an empty span is where text
+    /// was only taken out. Added and removed blocks are not listed.
+    /// Filled in by the store for transactions, undo, redo and merges.
+    pub text: Vec<(BlockId, Range<usize>)>,
 }
 
 impl Changes {
@@ -134,6 +142,7 @@ impl Changes {
             && self.removed.is_empty()
             && self.moved.is_empty()
             && self.changed.is_empty()
+            && self.text.is_empty()
     }
 
     /// Records one applied operation.

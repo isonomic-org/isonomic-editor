@@ -9,7 +9,7 @@ use editor_model::{
     Position, Props, Selection, Transaction,
 };
 
-use crate::build::Builder;
+use crate::build::{Builder, replace_op};
 
 /// The character that opens the insert menu.
 pub const MENU_TRIGGER: char = '/';
@@ -74,7 +74,7 @@ pub fn choose_menu_entry(
     let id: BlockId = from.block;
     let to = BlockKind::new(kind);
     let mut build = Builder::new(doc);
-    build.push(Op::ReplaceText { id, range: from.offset..at.offset, with: InlineText::new() })?;
+    build.push(replace_op(doc, id, from.offset..at.offset, InlineText::new())?)?;
     let mut caret = Selection::caret(id, from.offset);
     if doc.registry().content(&to) == ContentKind::None {
         let block = build.doc.get(id)?;

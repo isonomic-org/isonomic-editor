@@ -1,0 +1,1 @@
+[q](https://example.com/?a="b"&c=<d>)

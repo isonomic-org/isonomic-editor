@@ -305,7 +305,6 @@ fn replacing_twice_is_stable_and_many_blocks_are_one_step() {
 }
 
 #[test]
-#[ignore = "issue #53"]
 fn a_final_sigma_is_found_whatever_its_case() {
     let doc = session(&["ΟΔΟΣ οδος"]).doc();
     assert_eq!(ranges(&doc, "οδος"), [vec![0..8, 9..17]]);

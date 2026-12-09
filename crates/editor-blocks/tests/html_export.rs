@@ -382,7 +382,6 @@ fn every_standard_block_alone_and_nested_is_balanced() {
 }
 
 #[test]
-#[ignore = "issue #43"]
 fn a_heading_level_below_one_is_the_top_level() {
     for level in [0_i64, -1, i64::MIN] {
         let mut b = Build::new();
@@ -395,7 +394,6 @@ fn a_heading_level_below_one_is_the_top_level() {
 }
 
 #[test]
-#[ignore = "issue #46"]
 fn an_atom_is_written_with_its_label() {
     let attrs = Props::from([("label".into(), "Ada".into())]);
     let mut text = InlineText::plain("hi ");
@@ -404,7 +402,6 @@ fn an_atom_is_written_with_its_label() {
 }
 
 #[test]
-#[ignore = "issue #47"]
 fn children_are_not_written_inside_a_paragraph_element() {
     for kind in [kinds::PARAGRAPH, kinds::CALLOUT, kinds::TOGGLE, "acme.poll"] {
         let mut b = Build::new();
@@ -419,4 +416,22 @@ fn children_are_not_written_inside_a_paragraph_element() {
         }
         assert!(!html.contains("<p>outer\n<p>"), "{kind}: <p> inside <p>:\n{html}");
     }
+}
+
+#[test]
+fn a_block_with_children_is_written_in_a_div() {
+    let mut b = Build::new();
+    let outer = b.plain(None, kinds::PARAGRAPH, "outer");
+    b.plain(Some(outer), kinds::PARAGRAPH, "inner");
+    b.plain(Some(outer), kinds::BULLETED, "item");
+    let html = b.html();
+    assert_eq!(html, "<div><p>outer</p>\n<p>inner</p>\n<ul>\n<li>item</li>\n</ul>\n</div>\n");
+    assert_balanced(&html);
+}
+
+#[test]
+fn an_atom_label_is_escaped() {
+    let attrs = Props::from([("label".into(), "<b>&".into())]);
+    let text = InlineText::atom(Atom { kind: "mention".into(), attrs }, Marks::default());
+    assert_eq!(one(kinds::PARAGRAPH, text), "<p>@&lt;b&gt;&amp;</p>\n");
 }

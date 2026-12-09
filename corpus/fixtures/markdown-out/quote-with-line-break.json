@@ -1,0 +1,15 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "quote",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "one\ntwo"
+   },
+   "children": []
+  }
+ ]
+}
