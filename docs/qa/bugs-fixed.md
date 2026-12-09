@@ -109,3 +109,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** two blocks; the long paragraph is gone and nothing reports it.
 - **Suggested fix:** truncate the text to the limit on a grapheme boundary before inserting, or insert a placeholder, and let the caller know.
 - **Fixed:** Markdown and plain-text import cut a block's text that is past the text limit to the limit, on a grapheme boundary, and keep the block; the specification (B19) now says so. Nothing tells the caller that a block was cut; `from_markdown` and `from_plain_text` still return a document only, and still take no limits (BUG-18). A block past the limit on runs of marks is still left out. Tests: `integration::formats::an_over_long_paragraph_is_truncated_not_dropped` (no longer ignored) and `integration::formats::an_over_long_paragraph_is_cut_on_a_grapheme_boundary`.
+
+### BUG-11: `Store::open` always uses the default limits (issue #133)
+
+- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`Store::open`).
+- **Repro:** steps: create a store with `Store::with_limits(.., Limits { blocks: 100_000, .. })`, save 60,000 blocks, `Store::open` the bytes: 10,000 blocks are left out. The `scale` example at 100,000 blocks shows it.
+- **Expected:** an embedder that raises or lowers a limit can open saved bytes with it.
+- **Actual:** there is no way to pass limits when opening; the opened store also refuses edits the saving store allowed.
+- **Suggested fix:** add `Store::open_with_limits` (and make `open` call it with the defaults).
+- **Fixed:** `Store::open_with_limits` opens saved bytes under the limits it is given: blocks past them are left out of the snapshot and edits are held to them, as in a store made with `Store::with_limits`. `Store::open` calls it with the default limits. The `isonomic-editor` crate still opens under the default limits; it has no option for limits. Tests: `editor-store/tests/open_limits.rs`.
