@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: Markdown marks that start or end on a space
+
+- The Markdown writer no longer puts a bold, italic, strikethrough or underline delimiter next to whitespace on its inner side, where it would read back as a literal character (#128). Whitespace at the start of a marked stretch is written before its opening delimiters and whitespace at its end after its closing ones (`a **b**`, not `a** b**`); a pair with only whitespace inside is not written. That whitespace reads back without the mark; every other character keeps its text and marks. When marks start together, the one that lasts longest is opened outermost, so fewer stretches are closed and opened again.
+- New tests in `editor-blocks/tests/markdown_spaces.rs`, among them a seeded round trip over random bold, italic, strikethrough, underline, link and highlight ranges on text with spaces: the text always reads back the same, no character other than whitespace loses or gains a mark, and no whitespace gains one; the same holds for a second round.
+
 ## 2026-12-09: known issues after the Markdown fixes
 
 - The known issues of `docs/integration.md` drop the Markdown reader issues fixed today (#67, #68, #70, #71) and name the one still open (#128: a mark that starts or ends on a space reads back as literal delimiters).

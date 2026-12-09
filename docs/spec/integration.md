@@ -4,7 +4,7 @@
 
 - **Canonical JSON** (`isonomic.doc/1`): a tree of `{id, type, props, tunes, content, children}` with inline content as text plus mark ranges. Versioned, deterministic, diff-friendly. This is the clean structured output, with formatting as data.
 - **Replicated snapshot**: the store's binary export, lossless with history.
-- **Markdown**: import and export with a defined mapping; blocks with no Markdown form export as fenced blocks tagged with their type so they round-trip.
+- **Markdown**: import and export with a defined mapping; blocks with no Markdown form export as fenced blocks tagged with their type so they round-trip. Bold, italic, strikethrough and underline delimiters are never written next to whitespace on their inner side: whitespace at either end of such a stretch is written outside the delimiters and reads back without the mark.
 - **HTML**: export for publishing and clipboard; import through the allow-list.
 - **Importers**: a JSON block format at M4, so existing content moves over.
 
