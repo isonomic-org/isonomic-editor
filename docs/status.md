@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: HTML export of headings, atoms and nested blocks
+
+- A heading whose level is below 1 is written as `<h1>`, as Markdown writes it as `#` (#43). An inline atom is written with its `label`, escaped, falling back to its kind, as in Markdown (#46).
+- A block written as `<p>`, a heading or `<pre>` that has children is now written inside a `<div>` with its children after its own element, so no block sits inside a `<p>` and the nesting survives an HTML parser (#47). List items and quotes still hold their children directly. The ignored tests in `editor-blocks/tests/html_export.rs` run, with new ones for the `div` and an escaped label.
+
+## 2026-12-09: release candidate 1.0.0-rc.3
+
 ## 2026-12-09: anchors as bytes
 
 - `Anchor::encode` writes an anchor as versioned bytes, and `Store::decode_anchor` reads them on any replica, so a caret or a selection end can travel as presence (BUG-13, #163). Version 1 holds the block ID, the affinity, the offset and the replicated text's position marker, not the block's text: the receiving store takes that, and the block after it, from its own document, and the anchor follows edits and splits from there. Damaged bytes, an unknown version, extra bytes, a block the receiver lacks or a marker from another block give `None`. The specification (B5) gives the layout.

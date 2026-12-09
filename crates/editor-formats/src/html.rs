@@ -3,6 +3,8 @@
 
 use editor_model::{Block, Content, Document, InlineText, PropValue, kinds};
 
+use crate::json::prop_text;
+
 fn escape(text: &str, out: &mut String) {
     for ch in text.chars() {
         match ch {
@@ -42,7 +44,11 @@ fn inline(text: &InlineText, out: &mut String) {
             out.push_str(&format!("<{tag}>"));
         }
         match &run.atom {
-            Some(atom) => escape(&format!("@{}", atom.kind), out),
+            Some(atom) => {
+                let label =
+                    atom.attrs.get("label").map(prop_text).unwrap_or_else(|| atom.kind.clone());
+                escape(&format!("@{label}"), out);
+            }
             None => escape(&text.text()[span], out),
         }
         for (_, tag) in tags.iter().rev().filter(|(on, _)| *on) {
@@ -77,8 +83,9 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], out: &mut String) {
         }
         let tag = match block.kind.as_str() {
             kinds::HEADING => {
+                // Clamped as the Markdown writer clamps it.
                 match block.props.get("level").and_then(PropValue::as_int).unwrap_or(1) {
-                    1 => "h1",
+                    ..=1 => "h1",
                     2 => "h2",
                     _ => "h3",
                 }
@@ -92,6 +99,14 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], out: &mut String) {
             _ if list.is_some() => "li",
             _ => "p",
         };
+        // Only list items and quotes may hold blocks. Any other block
+        // with children is written as its own element followed by its
+        // children, both inside a `div`, so no block sits inside a `p`,
+        // a heading or a `pre`.
+        let wrap = !block.children.is_empty() && !matches!(tag, "li" | "blockquote");
+        if wrap {
+            out.push_str("<div>");
+        }
         out.push_str(&format!("<{tag}>"));
         if block.kind.is(kinds::TODO) {
             let checked = block.props.get("checked").and_then(PropValue::as_bool).unwrap_or(false);
@@ -107,11 +122,17 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], out: &mut String) {
             }
             Content::None => {}
         }
-        if !block.children.is_empty() {
-            out.push('\n');
+        if wrap {
+            out.push_str(&format!("</{tag}>\n"));
             blocks(doc, &block.children, out);
+            out.push_str("</div>\n");
+        } else {
+            if !block.children.is_empty() {
+                out.push('\n');
+                blocks(doc, &block.children, out);
+            }
+            out.push_str(&format!("</{tag}>\n"));
         }
-        out.push_str(&format!("</{tag}>\n"));
     }
     if let Some(tag) = open {
         out.push_str(&format!("</{tag}>\n"));
