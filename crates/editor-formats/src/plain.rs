@@ -3,8 +3,11 @@
 
 use std::sync::Arc;
 
-use crate::fit::fit;
-use editor_model::{ATOM_CHAR, BlockDraft, Document, IdSource, InlineText, Op, Registry, kinds};
+use crate::FormatError;
+use crate::fit::{Imported, fit};
+use editor_model::{
+    ATOM_CHAR, BlockDraft, Document, IdSource, InlineText, Limits, Op, Registry, kinds,
+};
 
 /// The document's text, one block per line, children indented.
 pub fn to_plain_text(doc: &Document) -> String {
@@ -27,15 +30,38 @@ pub fn to_plain_text(doc: &Document) -> String {
 /// paragraph, and nothing in it becomes a mark or a block type. Inline
 /// atom placeholders are dropped, since plain text carries no atom.
 /// A line longer than the text limit is cut to it; a line past the
-/// block limit is left out.
+/// block limit is left out. Held to the default limits, with no size
+/// check; [`from_plain_text_with_limits`] takes the caller's.
 pub fn from_plain_text(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource) -> Document {
-    let mut doc = Document::new(registry);
+    read(text, registry, ids, Limits::default()).doc
+}
+
+/// Reads text as [`from_plain_text`] does, held to `limits`: input
+/// longer than `limits.paste_bytes` is refused, and the result names
+/// the lines that were cut to the text limit.
+pub fn from_plain_text_with_limits(
+    text: &str,
+    registry: Arc<Registry>,
+    ids: &mut dyn IdSource,
+    limits: Limits,
+) -> Result<Imported, FormatError> {
+    if text.len() > limits.paste_bytes {
+        return Err(FormatError::TooLarge);
+    }
+    Ok(read(text, registry, ids, limits))
+}
+
+fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Limits) -> Imported {
+    let mut doc = Document::with_limits(registry, limits);
+    let mut cut = Vec::new();
     for line in text.lines() {
         let line: String = line.chars().filter(|ch| *ch != ATOM_CHAR).collect();
         let draft = BlockDraft::new(ids.next_id(), kinds::PARAGRAPH).text(InlineText::plain(&line));
-        let draft = fit(draft, doc.limits());
-        let index = doc.root().len();
-        let _ = doc.apply(&Op::InsertBlock { parent: None, index, block: draft });
+        let (draft, shortened) = fit(draft, doc.limits());
+        let (id, index) = (draft.id, doc.root().len());
+        if doc.apply(&Op::InsertBlock { parent: None, index, block: draft }).is_ok() && shortened {
+            cut.push(id);
+        }
     }
-    doc
+    Imported { doc, cut }
 }

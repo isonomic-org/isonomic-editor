@@ -4,12 +4,13 @@
 use std::sync::Arc;
 
 use editor_model::{
-    BlockDraft, BlockId, DEFAULT_HIGHLIGHT, Document, IdSource, InlineText, Mark, Marks, Op,
-    PropValue, Registry, kinds,
+    BlockDraft, BlockId, DEFAULT_HIGHLIGHT, Document, IdSource, InlineText, Limits, Mark, Marks,
+    Op, PropValue, Registry, kinds,
 };
 use serde_json::Value;
 
-use crate::fit::fit;
+use crate::FormatError;
+use crate::fit::{Imported, fit};
 use crate::json::draft_from;
 use crate::markdown::FENCE_TAG;
 
@@ -248,6 +249,7 @@ struct Reader<'a> {
     ids: &'a mut dyn IdSource,
     /// Open list items: (indent, block).
     lists: Vec<(usize, BlockId)>,
+    cut: Vec<BlockId>,
 }
 
 impl Reader<'_> {
@@ -270,8 +272,12 @@ impl Reader<'_> {
     fn add(&mut self, parent: Option<BlockId>, block: BlockDraft) -> Option<BlockId> {
         let id = block.id;
         let index = self.doc.children(parent).len();
-        let block = fit(block, self.doc.limits());
-        self.doc.apply(&Op::InsertBlock { parent, index, block }).ok().map(|()| id)
+        let (block, shortened) = fit(block, self.doc.limits());
+        self.doc.apply(&Op::InsertBlock { parent, index, block }).ok()?;
+        if shortened {
+            self.cut.push(id);
+        }
+        Some(id)
     }
 
     fn top(&mut self, kind: &str, text: InlineText) -> Option<BlockId> {
@@ -314,9 +320,30 @@ impl Reader<'_> {
 }
 
 /// Reads Markdown into a document. Any text is accepted; what is not
-/// recognized becomes paragraphs.
+/// recognized becomes paragraphs. Held to the default limits, with no
+/// size check; [`from_markdown_with_limits`] takes the caller's.
 pub fn from_markdown(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource) -> Document {
-    let mut reader = Reader { doc: Document::new(registry), ids, lists: Vec::new() };
+    read(text, registry, ids, Limits::default()).doc
+}
+
+/// Reads Markdown as [`from_markdown`] does, held to `limits`: input
+/// longer than `limits.paste_bytes` is refused, and the result names
+/// the blocks whose text was cut to the text limit.
+pub fn from_markdown_with_limits(
+    text: &str,
+    registry: Arc<Registry>,
+    ids: &mut dyn IdSource,
+    limits: Limits,
+) -> Result<Imported, FormatError> {
+    if text.len() > limits.paste_bytes {
+        return Err(FormatError::TooLarge);
+    }
+    Ok(read(text, registry, ids, limits))
+}
+
+fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Limits) -> Imported {
+    let doc = Document::with_limits(registry, limits);
+    let mut reader = Reader { doc, ids, lists: Vec::new(), cut: Vec::new() };
     let mut paragraph: Vec<&str> = Vec::new();
     let mut quote: Vec<&str> = Vec::new();
     let mut lines = text.lines().peekable();
@@ -387,7 +414,7 @@ pub fn from_markdown(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource
     if !paragraph.is_empty() {
         reader.top(kinds::PARAGRAPH, rich(&paragraph.join(" ")));
     }
-    reader.doc
+    Imported { doc: reader.doc, cut: reader.cut }
 }
 
 #[cfg(test)]

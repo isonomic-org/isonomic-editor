@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: Markdown and plain-text import under the caller's limits
+
+- `editor-formats` adds `from_markdown_with_limits` and `from_plain_text_with_limits` (BUG-18). They take `Limits` as `from_json` does: input longer than `paste_bytes` is refused with `FormatError::TooLarge`, the document is built and held to those limits, and the result, `Imported`, names the blocks whose text was cut to the text limit. `from_markdown` and `from_plain_text` are unchanged and keep the default limits.
+- Paste of Markdown and of plain text in the view reads under the document's own limits instead of the defaults.
+- New tests in `editor-formats/tests/import_limits.rs`.
+
 ## 2026-12-09: known issues after the Markdown fixes
 
 - The known issues of `docs/integration.md` drop the Markdown reader issues fixed today (#67, #68, #70, #71) and name the one still open (#128: a mark that starts or ends on a space reads back as literal delimiters).
