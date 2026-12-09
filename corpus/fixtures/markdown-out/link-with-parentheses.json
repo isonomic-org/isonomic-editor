@@ -1,0 +1,23 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "wiki",
+    "marks": [
+     {
+      "type": "link",
+      "start": 0,
+      "end": 4,
+      "value": "https://example.com/a_(b)"
+     }
+    ]
+   },
+   "children": []
+  }
+ ]
+}

@@ -90,3 +90,65 @@ fn a_local_insert_after_a_left_out_block_lands_where_it_was_put() {
     pass(&small, &mut one);
     assert_eq!(one.snapshot().flat(), [long, ok, new]);
 }
+
+#[test]
+fn removing_a_block_here_brings_in_a_block_left_out_for_the_block_limit() {
+    let limits = Limits { blocks: 2, ..Limits::default() };
+    let mut one = Store::new(registry(), 1);
+    let a = add(&mut one, None, 0, "a");
+    let b = add(&mut one, None, 1, "b");
+    let c = add(&mut one, None, 2, "c");
+    let mut two = Store::with_limits(registry(), 2, limits.clone());
+    pass(&one, &mut two);
+    assert_eq!(two.snapshot().flat(), [a, b]);
+    let changes = two.apply(&tx(vec![Op::RemoveBlock { id: a }]), None).unwrap();
+    assert_eq!(two.snapshot().flat(), [b, c]);
+    assert_eq!(changes.removed, [a]);
+    assert_eq!(changes.added, [c]);
+    assert_eq!(text(&two, c), "c");
+    assert_matches_fresh(&two, &limits);
+    // Undo puts `a` back, and `c` is left out again.
+    two.undo().unwrap();
+    assert_eq!(two.snapshot().flat(), [a, b]);
+    assert_matches_fresh(&two, &limits);
+    two.redo().unwrap();
+    assert_eq!(two.snapshot().flat(), [b, c]);
+    assert_matches_fresh(&two, &limits);
+    // The other replica agrees once the removal reaches it.
+    pass(&two, &mut one);
+    assert_eq!(one.snapshot().flat(), [b, c]);
+}
+
+#[test]
+fn moving_a_block_here_brings_in_a_block_left_out_for_the_depth_limit() {
+    let limits = Limits { depth: 2, ..Limits::default() };
+    let mut one = Store::new(registry(), 1);
+    let a = add(&mut one, None, 0, "a");
+    let b = add(&mut one, Some(a), 0, "b");
+    let c = add(&mut one, Some(b), 0, "c");
+    let mut two = Store::with_limits(registry(), 2, limits.clone());
+    pass(&one, &mut two);
+    assert_eq!(two.snapshot().flat(), [a, b]);
+    let to_root = Op::MoveBlock { id: b, parent: None, index: 1 };
+    let changes = two.apply(&tx(vec![to_root]), None).unwrap();
+    assert_eq!(two.snapshot().flat(), [a, b, c]);
+    assert_eq!(two.snapshot().parent(c), Some(b));
+    assert_eq!(changes.moved, [b]);
+    assert_eq!(changes.added, [c]);
+    assert_matches_fresh(&two, &limits);
+}
+
+#[test]
+fn an_edit_that_makes_no_room_leaves_the_snapshot_as_it_is() {
+    let limits = Limits { blocks: 2, ..Limits::default() };
+    let mut one = Store::new(registry(), 1);
+    let a = add(&mut one, None, 0, "a");
+    add(&mut one, None, 1, "b");
+    add(&mut one, None, 2, "c");
+    let mut two = Store::with_limits(registry(), 2, limits.clone());
+    pass(&one, &mut two);
+    let reads = two.full_reads();
+    two.apply(&tx(vec![replace(a, 1..1, "!")]), None).unwrap();
+    assert_eq!(two.full_reads(), reads);
+    assert_matches_fresh(&two, &limits);
+}

@@ -1,0 +1,6 @@
+// Cases that show an open defect. The expected file holds the correct
+// output; the case fails as stale once the output matches it.
+heading-level-below-one #43 a level below 1 is written as <h3>, not <h1>
+atom-with-label #46 an atom is written with its kind, not its label
+quote-lines #154 a line break in block text is written without <br>
+link-schemes #159 a scheme in upper case is not written as a link

@@ -1,0 +1,75 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "# not a heading"
+   },
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000002",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "- not a list"
+   },
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000003",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "1. not numbered"
+   },
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000004",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "> not a quote"
+   },
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000005",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "---"
+   },
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000006",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "```not code"
+   },
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000007",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "[x] not a todo"
+   },
+   "children": []
+  }
+ ]
+}

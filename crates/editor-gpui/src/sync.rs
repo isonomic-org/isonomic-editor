@@ -55,12 +55,16 @@ impl EditorState {
         self.run_mapped(Some(tx), true, cx)
     }
 
-    /// The ends of a text selection as anchors that follow edits.
+    /// The ends of a text selection as anchors that follow edits. An
+    /// end inside a grapheme, where no anchor can be taken, is anchored
+    /// at the start of that grapheme, where [`EditorState::resolved`]
+    /// would move it back to anyway.
     pub(crate) fn anchored(&self) -> Option<(Anchor, Anchor)> {
         match &self.selection {
-            Selection::Text { anchor, head } => {
-                Some((self.store.anchor(*anchor)?, self.store.anchor(*head)?))
-            }
+            Selection::Text { anchor, head } => Some((
+                self.store.anchor(self.on_grapheme(*anchor))?,
+                self.store.anchor(self.on_grapheme(*head))?,
+            )),
             _ => None,
         }
     }

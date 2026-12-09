@@ -1,0 +1,5 @@
+paragraph
+  | "bo" bold
+  | "plain"
+  | "ld" bold
+  ‸ 7

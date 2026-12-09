@@ -1,0 +1,16 @@
+paragraph
+  | "bold" bold
+  | " "
+  | "bold" bold
+  | " "
+  | "italic" italic
+  | " "
+  | "italic" italic
+  | " "
+  | "strike" strike
+  | " "
+  | "under" underline
+  | " "
+  | "code" code
+  | " "
+  | "highlight" highlight="default"

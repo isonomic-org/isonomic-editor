@@ -1,0 +1,20 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "acme.poll",
+   "props": {
+    "options": [
+     "a",
+     "b"
+    ]
+   },
+   "tunes": {},
+   "content": {
+    "text": "question"
+   },
+   "children": []
+  }
+ ]
+}
