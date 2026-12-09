@@ -293,11 +293,29 @@ fn prop_def(prop: &Value) -> Result<PropDef, ManifestError> {
     let default = prop.get("default").ok_or_else(|| field("default"))?;
     let default: PropValue =
         serde_json::from_value(default.clone()).map_err(|_| field("default"))?;
-    let mut def = PropDef::new(name, ty, default);
+    let mut def = PropDef::new(name, ty, PropValue::Null);
     if let Some(rule) = prop.get("rule") {
         def = def.rule(prop_rule(rule).ok_or_else(|| field("rule"))?);
     }
+    def.default = as_declared(&def, default);
     Ok(def)
+}
+
+/// `value` as `def` declares it: JSON writes a whole number the same
+/// with or without a decimal point, so for a `float`, or a list of
+/// them, a whole number is the float of that value.
+fn as_declared(def: &PropDef, value: PropValue) -> PropValue {
+    let float = |value: PropValue| match value {
+        PropValue::Int(n) => PropValue::Float(n as f64),
+        other => other,
+    };
+    match (def.ty, &def.rule, value) {
+        (PropType::Float, _, value) => float(value),
+        (_, Some(PropRule::Items { ty: PropType::Float, .. }), PropValue::List(items)) => {
+            PropValue::List(items.into_iter().map(float).collect())
+        }
+        (_, _, value) => value,
+    }
 }
 
 fn prop_rule(rule: &Value) -> Option<PropRule> {
@@ -391,6 +409,15 @@ fn menu_row(row: &Value, schema: &BlockSchema) -> Result<MenuRow, ManifestError>
     let fits = |(key, value): (&String, &PropValue)| {
         schema.props.iter().any(|def| def.name == *key && def.fits(value))
     };
+    let declared = |(key, value): (String, PropValue)| {
+        let def = schema.props.iter().find(|def| def.name == key);
+        let value = match def {
+            Some(def) => as_declared(def, value),
+            None => value,
+        };
+        (key, value)
+    };
+    let props: Props = props.into_iter().map(declared).collect();
     if !props.iter().all(fits) {
         return Err(field("props"));
     }

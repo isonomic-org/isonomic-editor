@@ -15,7 +15,7 @@ A declared block (B30) is a manifest: one JSON object, read by `editor_blocks::r
 | `menu` | A list of `{ title, keywords, props }`: insert menu rows, whose properties must be declared and fit | Default none |
 | `markdown` | `fence`, the lossless form, or `text`, the block's text in readable Markdown (a type with text only) | Default `fence` |
 
-Format and level are checked before anything else, so a manifest for a later reader is refused as such. After that a field the reader does not know, at any level, is refused: a later format is not read wrongly. A key given twice counts with its last value. Values `0` for the format or the level are refused.
+Format and level are checked before anything else, so a manifest for a later reader is refused as such. After that a field the reader does not know, at any level, is refused: a later format is not read wrongly. A key given twice counts with its last value. Values `0` for the format or the level are refused. A whole number given for a `float` property (or in a list of them) reads as that float.
 
 Limits, past which the manifest is refused: its text at most 64 KiB (`MOST_MANIFEST_BYTES`) and nested at most 16 levels; and those of B27: a name of at most 64 bytes, at most 64 properties, 64 types in a list of children, 16 menu rows, a title of 1 to 128 bytes, 16 keywords of at most 128 bytes each. The type is then checked as registration checks it, so a manifest that reads registers.
 
