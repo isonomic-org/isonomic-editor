@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: release candidate 1.0.0-rc.7
+
+- The `isonomic-editor` crate is at 1.0.0-rc.7, tagged `v1.0.0-rc.7`. The CHANGELOG section names what changed since 1.0.0-rc.6, with a Breaking part for apps that match on `model::Content`, `Selection` or `Affinity`, or use `RowId` and `ColumnId`; `docs/integration.md` pins the new tag.
+
 ## 2026-12-09: extension API, step 9: registered tunes
 
 - `editor-model` (`tunes.rs`): `TuneDef { def: PropDef, title, choices }` (`TuneDef::new`, `choice`, `fits`: the type and rule, and one of the choices when there are any), `TuneChoice`, `TunePolicy` (`All`, the default, `None`, `Only(names)`; `BlockSchema::tunes`), `MOST_TUNES` (1,024). `Registry::register_tune` checks the name (standard or an app's), that it is new, and that its default and every choice fit (`RegisterError::Tune`). `Registry::tunes`, `tune`, `takes_tune` (a type nobody registered takes every tune), `tunes_of`.

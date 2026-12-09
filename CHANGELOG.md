@@ -2,7 +2,9 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
-## Unreleased
+## 1.0.0-rc.7, 2026-12-09
+
+Seventh release candidate. Breaking for apps that match on the model's enums: `Content`, `Selection` and `Affinity` are open for later cases, and table row and column IDs hold 128 bits (see Breaking). The clipboard's Markdown text is now readable and HTML export writes an app's block as a `div` naming its type. The extension API's steps 6 to 10 and 13, and the guide to it (`docs/extending.md`), are in the `isonomic-editor` crate only behind the `extend-preview` feature, which is not part of the stable surface.
 
 ### Breaking
 
