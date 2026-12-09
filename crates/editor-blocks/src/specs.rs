@@ -1,0 +1,81 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A set of block specs: the standard set and an app's own (B23). It
+//! gives the registry a document is made with and the insert menu's
+//! entries. It is checked when it is made and never changes after, so
+//! many editors share one.
+
+use std::sync::Arc;
+
+use editor_model::{RegisterError, Registry, names};
+
+use crate::{BlockSpec, MenuEntry, search_menu, standard};
+
+/// The block types an editor knows: the standard set, then the app's.
+#[derive(Clone)]
+pub struct Specs {
+    specs: Arc<Vec<Box<dyn BlockSpec>>>,
+    registry: Arc<Registry>,
+}
+
+impl std::fmt::Debug for Specs {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let names: Vec<&str> = self.specs.iter().map(|spec| spec.name()).collect();
+        f.debug_struct("Specs").field("types", &names).finish()
+    }
+}
+
+impl Specs {
+    /// The standard set alone.
+    pub fn standard() -> Self {
+        let specs = standard();
+        let registry = Arc::new(crate::registry_of(&specs));
+        Self { specs: Arc::new(specs), registry }
+    }
+
+    /// The standard set and `app`'s specs, or the first fault: an app
+    /// type whose name is not an app's name (`namespace.name`, B23), a
+    /// type registered twice, a fault in a schema
+    /// ([`Registry::register`]), or a menu entry of an app spec that
+    /// inserts another type. A menu entry's property that does not fit
+    /// its definition is kept and reads as the default.
+    pub fn with(app: Vec<Box<dyn BlockSpec>>) -> Result<Self, RegisterError> {
+        let mut specs = standard();
+        let mut registry = crate::try_registry_of(&specs)?;
+        for spec in &app {
+            let schema = spec.schema();
+            let kind = schema.kind.as_str().to_owned();
+            if !names::is_app_name(&kind) || spec.name() != kind {
+                return Err(RegisterError::Name(kind));
+            }
+            if spec.menu().iter().any(|entry| entry.kind != kind) {
+                return Err(RegisterError::Menu(kind));
+            }
+            registry.register(schema)?;
+        }
+        specs.extend(app);
+        Ok(Self { specs: Arc::new(specs), registry: Arc::new(registry) })
+    }
+
+    /// The registry a document of these types is made with.
+    pub fn registry(&self) -> Arc<Registry> {
+        self.registry.clone()
+    }
+
+    /// Every spec, the standard set first.
+    pub fn all(&self) -> &[Box<dyn BlockSpec>] {
+        &self.specs
+    }
+
+    /// The insert menu's entries that match `query`, best first.
+    pub fn search(&self, query: &str) -> Vec<MenuEntry> {
+        search_menu(&self.specs, query)
+    }
+}
+
+impl Default for Specs {
+    fn default() -> Self {
+        Self::standard()
+    }
+}

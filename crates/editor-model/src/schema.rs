@@ -121,6 +121,8 @@ pub enum RegisterError {
     Version(String),
     /// More properties than [`MOST_DECLARED_PROPS`].
     TooManyProps(String),
+    /// A menu entry of the type's spec inserts another type.
+    Menu(String),
 }
 
 impl std::fmt::Display for RegisterError {
@@ -137,6 +139,7 @@ impl std::fmt::Display for RegisterError {
             Self::TooManyProps(kind) => {
                 write!(f, "{kind}: more than {MOST_DECLARED_PROPS} properties")
             }
+            Self::Menu(kind) => write!(f, "{kind}: a menu entry inserts another type"),
         }
     }
 }
