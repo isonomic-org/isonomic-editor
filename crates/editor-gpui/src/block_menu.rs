@@ -6,7 +6,7 @@
 //! that turns the block into another type, duplicates, moves or
 //! deletes it, or copies a link to it.
 
-use editor_blocks::{BACKGROUND_TUNE, BACKGROUNDS, MenuEntry, search_menu, standard};
+use editor_blocks::{BACKGROUND_TUNE, BACKGROUNDS, MenuEntry, Specs};
 use editor_commands as cmd;
 use editor_model::{BlockId, BlockKind, ContentKind, PropValue, Registry, Selection};
 use ui::base::PressableExt as _;
@@ -108,19 +108,29 @@ impl EditorState {
 /// declares as holding text. A type the document does not know is not
 /// offered.
 pub fn turn_into_entries(registry: &Registry) -> Vec<MenuEntry> {
+    turn_into_entries_of(&Specs::standard(), registry)
+}
+
+/// As [`turn_into_entries`], from the insert menu of `specs`.
+pub fn turn_into_entries_of(specs: &Specs, registry: &Registry) -> Vec<MenuEntry> {
     let holds_text =
         |kind: &BlockKind| registry.is_known(kind) && registry.content(kind) != ContentKind::None;
-    search_menu(&standard(), "")
-        .into_iter()
-        .filter(|entry| holds_text(&BlockKind::new(entry.kind)))
-        .collect()
+    specs.search("").into_iter().filter(|entry| holds_text(&BlockKind::new(entry.kind))).collect()
 }
 
 /// The block menu's rows, in order, for a block that holds text or
 /// one that does not, in a document of `registry`: the types to turn
 /// it into, then what can be done to any block.
 pub fn block_menu_rows(registry: &Registry, holds_text: bool) -> Vec<(&'static str, BlockAction)> {
-    let turn = turn_into_entries(registry).into_iter().enumerate();
+    rows_of(&Specs::standard(), registry, holds_text)
+}
+
+fn rows_of(
+    specs: &Specs,
+    registry: &Registry,
+    holds_text: bool,
+) -> Vec<(&'static str, BlockAction)> {
+    let turn = turn_into_entries_of(specs, registry).into_iter().enumerate();
     let turn =
         turn.filter(|_| holds_text).map(|(at, entry)| (entry.title, BlockAction::TurnInto(at)));
     let backgrounds = std::iter::once(("No background", BlockAction::Background(None)));
@@ -149,7 +159,8 @@ impl EditorState {
         let doc = self.snapshot();
         let registry = doc.registry();
         let kind = doc.get(menu.block).map(|block| &block.kind);
-        block_menu_rows(
+        rows_of(
+            &self.specs,
             registry,
             kind.is_some_and(|kind| registry.content(kind) != ContentKind::None),
         )
@@ -205,7 +216,7 @@ impl EditorState {
         let doc = self.snapshot();
         let tx = match action {
             BlockAction::TurnInto(index) => {
-                let entries = turn_into_entries(doc.registry());
+                let entries = turn_into_entries_of(&self.specs, doc.registry());
                 let Some(entry) = entries.into_iter().nth(index) else { return false };
                 cmd::convert_block(&doc, &selection, entry.kind, &entry.props)
             }

@@ -50,6 +50,7 @@ mod view;
 pub use actions::*;
 pub use block_menu::{
     BlockAction, BlockMenu, block_link, block_menu_rows, linked_block, turn_into_entries,
+    turn_into_entries_of,
 };
 pub use clipboard::Copied;
 pub use code::{CODE_LANGUAGES, code_language, language_label};
