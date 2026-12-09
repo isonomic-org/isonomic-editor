@@ -4,6 +4,7 @@
 //! Store, commands and formats together, headless.
 
 mod anchors;
+mod earlier;
 mod formats;
 mod history;
 mod ids;

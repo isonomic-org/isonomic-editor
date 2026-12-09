@@ -14,6 +14,7 @@ enum List {
     Removed,
     Moved,
     Changed,
+    Rows,
 }
 
 #[derive(Default)]
@@ -30,6 +31,7 @@ impl Tally {
         seen.extend(changes.removed.iter().map(|id| (List::Removed, *id)));
         seen.extend(changes.moved.iter().map(|id| (List::Moved, *id)));
         seen.extend(changes.changed.iter().map(|id| (List::Changed, *id)));
+        seen.extend(changes.rows.iter().map(|id| (List::Rows, *id)));
         Self { changes, seen }
     }
 
@@ -47,6 +49,16 @@ impl Tally {
         if !fresh && self.seen.insert((list, id)) {
             into.push(id);
         }
+        if op.changes_lists() {
+            self.rows(id);
+        }
+    }
+
+    /// Records a table whose list of rows or of columns changed.
+    pub fn rows(&mut self, id: BlockId) {
+        if self.seen.insert((List::Rows, id)) {
+            self.changes.rows.push(id);
+        }
     }
 
     /// Records a block whose type, properties, tunes or text changed,
@@ -60,12 +72,13 @@ impl Tally {
     /// Adds what another round changed.
     pub fn merge(&mut self, more: Changes) {
         // Text spans are filled in once all rounds are merged.
-        let Changes { added, removed, moved, changed, .. } = more;
+        let Changes { added, removed, moved, changed, rows, .. } = more;
         let lists = [
             (List::Added, added, &mut self.changes.added),
             (List::Removed, removed, &mut self.changes.removed),
             (List::Moved, moved, &mut self.changes.moved),
             (List::Changed, changed, &mut self.changes.changed),
+            (List::Rows, rows, &mut self.changes.rows),
         ];
         for (list, ids, into) in lists {
             for id in ids {

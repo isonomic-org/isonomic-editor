@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 mod apply;
+mod entries;
+#[cfg(test)]
+mod entry_tests;
 mod refresh;
 mod repair;
 mod spans;
@@ -84,6 +87,10 @@ pub struct Store {
     /// What the imports whose repairs were not made changed. The next
     /// import's normalizing pass looks at these blocks too.
     pending: Changes,
+    /// The table cells the change being made wrote or read again, for
+    /// its spans; every cell of a changed table after a full read.
+    touched: Vec<(BlockId, editor_model::CellKey)>,
+    all_cells: bool,
 }
 
 impl Store {
@@ -151,6 +158,8 @@ impl Store {
             normalizer: None,
             unrepaired: None,
             pending: Changes::default(),
+            touched: Vec::new(),
+            all_cells: false,
         }
     }
 
@@ -265,6 +274,9 @@ impl Store {
         if staged.is_empty() {
             return Ok(staged.into_changes());
         }
+        // Before the version a refused write rolls back to, so a refusal
+        // never takes an entry back, nor the step before it.
+        self.make_entries(&staged)?;
         let version = self.doc.oplog_vv();
         let changes = match self.write(staged) {
             Ok(changes) => changes,

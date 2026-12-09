@@ -20,8 +20,8 @@ impl Document {
             Op::InsertBlock { block, .. } => {
                 let revision = self.inner.revision;
                 let table = block.table.as_ref();
-                let content =
-                    shape(&self.inner.registry, &block.kind, block.text.clone(), table, revision);
+                let (registry, text) = (&self.inner.registry, block.text.clone());
+                let content = shape(registry, &block.kind, &block.props, text, table, revision);
                 self.ceiling(&content, &block.props, &block.tunes)?;
                 // Measured against the ceiling as the replica holds
                 // it; a value nested past the limit is then left out.
@@ -67,7 +67,8 @@ impl Document {
         let block = inner.block_mut(id);
         // A table has no text of its own to overwrite.
         if !matches!(block.content, Content::Table(_)) {
-            block.content = shape(&registry, &block.kind.clone(), text, None, revision);
+            block.content =
+                shape(&registry, &block.kind.clone(), &block.props, text, None, revision);
         }
         inner.touch(id);
         Ok(())
@@ -95,16 +96,25 @@ impl Document {
         let deep_text = trim_text(&mut text, limit);
         let content = match &old.content {
             // A table's rows, columns and cells are not read here.
-            Content::Table(table) if self.inner.registry.content(&kind) == ContentKind::Table => {
+            Content::Table(table)
+                if self.inner.registry.content(&kind) == ContentKind::Table
+                    && !props.contains_key(super::TABLE_KEY) =>
+            {
                 Content::Table(table.clone())
             }
-            _ => shape(&self.inner.registry, &kind, text, None, self.inner.revision),
+            _ => shape(&self.inner.registry, &kind, &props, text, None, self.inner.revision),
         };
         self.ceiling(&content, &props, &tunes)?;
         let dropped = trim_props(&mut props, limit) | trim_props(&mut tunes, limit) | deep_text;
         let flag = dropped != self.dropped(id);
         let same = old.kind == kind && old.props == props && old.tunes == tunes;
-        if same && old.content == content && !flag {
+        // A table kept as it was is the same table: comparing would
+        // walk every cell.
+        let kept = match (&old.content, &content) {
+            (Content::Table(old), Content::Table(new)) => Arc::ptr_eq(old, new),
+            (old, new) => old == new,
+        };
+        if same && kept && !flag {
             return Ok(false);
         }
         self.set_dropped(id, dropped);

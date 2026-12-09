@@ -4,17 +4,18 @@
 //! Bringing the snapshot up to date after the replicated document
 //! changed from outside a transaction: an undo, a redo or an import.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use editor_model::Changes;
+use editor_model::{BlockId, CellKey, Changes, Table};
 use loro::event::{Diff, DiffEvent};
 use loro::{Index, TreeDiffItem, TreeID, TreeParentId};
 
 use super::Store;
 use super::tally::Tally;
 use crate::read;
+use crate::tables::{self, read::Named};
 
 /// What the replicated document reported as changed while the store
 /// was listening.
@@ -28,6 +29,29 @@ struct Seen {
     /// in the order reported.
     nodes: Vec<TreeID>,
     listed: HashSet<TreeID>,
+    /// What changed in the table objects of those blocks.
+    tables: HashMap<TreeID, Named>,
+}
+
+/// Notes what an event inside a block's map names of a table: `path`
+/// is what comes after the block's node.
+fn name_table(named: &mut Named, path: &[Index], diff: &Diff) {
+    match path {
+        // The block's own map: its settings may have changed.
+        [] => named.lists = true,
+        [Index::Key(key), ..] if &**key == tables::ROWS || &**key == tables::COLUMNS => {
+            named.lists = true;
+        }
+        [Index::Key(key)] if &**key == tables::CELLS => {
+            if let Diff::Map(map) = diff {
+                named.cells.extend(map.updated.keys().map(|key| key.to_string()));
+            }
+        }
+        [Index::Key(key), Index::Key(cell), ..] if &**key == tables::CELLS => {
+            named.cells.push(cell.to_string());
+        }
+        _ => {}
+    }
 }
 
 #[derive(Default)]
@@ -46,7 +70,8 @@ impl Watch {
             }
             let Ok(mut seen) = sink.seen.lock() else { return };
             for change in &event.events {
-                let node = change.path.iter().find_map(|(_, index)| match index {
+                let at = change.path.iter().position(|(_, index)| matches!(index, Index::Node(_)));
+                let node = at.and_then(|at| match &change.path[at].1 {
                     Index::Node(node) => Some(*node),
                     _ => None,
                 });
@@ -57,6 +82,11 @@ impl Watch {
                         if seen.listed.insert(node) {
                             seen.nodes.push(node);
                         }
+                        let rest: Vec<Index> = change.path[at.unwrap_or(0) + 1..]
+                            .iter()
+                            .map(|(_, i)| i.clone())
+                            .collect();
+                        name_table(seen.tables.entry(node).or_default(), &rest, &change.diff);
                     }
                 }
             }
@@ -122,6 +152,7 @@ impl Store {
                 return None;
             }
             let (kind, props, tunes, text) = read::block_of(id, handles, &self.registry)?;
+            let was = self.snapshot.get(id).and_then(|block| block.content.table().cloned());
             // The block holds what the replica holds, past a content
             // limit or not, so offsets in one are offsets in the other;
             // past the ceiling it is refused and a full read leaves it
@@ -129,8 +160,66 @@ impl Store {
             if self.snapshot.refresh(id, kind, props, tunes, text).ok()? {
                 changes.changed(id);
             }
+            let (changed, lists) = self.follow_table(id, was, seen.tables.get(node))?;
+            if changed {
+                changes.changed(id);
+            }
+            if lists {
+                changes.rows(id);
+            }
         }
         Some(changes.into_changes())
+    }
+
+    /// Reads again what a change named of a table block: all of it when
+    /// it has just become a table. Whether anything differed, and
+    /// whether its rows or columns did.
+    fn follow_table(
+        &mut self,
+        id: BlockId,
+        was: Option<Table>,
+        named: Option<&Named>,
+    ) -> Option<(bool, bool)> {
+        let now = self.snapshot.get(id).and_then(|block| block.content.table().cloned());
+        let (Some(now), Some(handles)) = (now, self.handles.get(&id)) else {
+            return Some((false, false));
+        };
+        let read = match (was, named) {
+            (Some(_), Some(named)) => tables::read::named(&handles.meta, &now, named),
+            (Some(_), None) => return Some((false, false)),
+            (None, _) => tables::read::whole(&handles.meta),
+        };
+        let keys: Vec<CellKey> = read.cells.iter().map(|(key, _)| *key).collect();
+        let lists_read = read.rows.is_some() || read.columns.is_some();
+        // Row and column IDs from elsewhere are never drawn here again.
+        for row in read.rows.iter().flatten() {
+            self.ids.observe(BlockId(row.0));
+        }
+        for column in read.columns.iter().flatten() {
+            self.ids.observe(BlockId(column.id.0));
+        }
+        for key in &keys {
+            self.ids.observe(BlockId(key.row.0));
+            self.ids.observe(BlockId(key.column.0));
+        }
+        if read.whole {
+            self.all_cells = true;
+        }
+        let changed = self.snapshot.refresh_table(id, read).ok()?;
+        let after = self.snapshot.get(id).and_then(|block| block.content.table());
+        let lists = lists_read
+            && after.is_some_and(|t| t.rows() != now.rows() || t.columns() != now.columns());
+        self.touched.extend(keys.into_iter().map(|key| (id, key)));
+        Some((changed, lists))
+    }
+
+    /// Makes sure no row or column ID the table's objects name is
+    /// drawn here again.
+    pub(super) fn observe_table(&mut self, id: BlockId) {
+        let Some(handles) = self.handles.get(&id) else { return };
+        for seen in tables::read::every_id(&handles.meta) {
+            self.ids.observe(BlockId(seen));
+        }
     }
 
     /// Whether a node the snapshot does not have stays out because it,
@@ -181,9 +270,19 @@ impl Store {
         self.snapshot = snapshot;
         self.by_node = handles.iter().map(|(id, block)| (block.node, *id)).collect();
         self.handles = handles;
+        let tables: Vec<BlockId> = self
+            .handles
+            .keys()
+            .copied()
+            .filter(|id| self.snapshot.get(*id).is_some_and(|b| b.content.table().is_some()))
+            .collect();
+        for id in tables {
+            self.observe_table(id);
+        }
         self.exact = exact;
         self.shut = shut;
         self.full_reads += 1;
+        self.all_cells = true;
         self.generation = super::next_generation();
         changes
     }

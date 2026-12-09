@@ -10,5 +10,6 @@ mod convergence;
 mod editing;
 mod limits;
 mod model;
+mod table_convergence;
 mod tables;
 mod unicode;
