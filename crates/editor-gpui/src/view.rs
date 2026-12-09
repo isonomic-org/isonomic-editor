@@ -419,7 +419,7 @@ impl Render for EditorView {
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .child(surface)
             .children(self.render_menu(window, cx))
-            .children(self.render_block_menu(cx))
+            .children(self.render_block_menu(window, cx))
             .children(self.render_drop_line(cx))
             .children(self.render_format_toolbar(window, cx))
             .child(
