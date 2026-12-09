@@ -219,6 +219,7 @@ impl Document {
     pub fn apply(&mut self, op: &Op) -> Result<(), ModelError> {
         self.check(op)?;
         self.bounds(op)?;
+        self.checked(op)?;
         self.perform(op)
     }
 

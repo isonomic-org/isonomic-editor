@@ -23,6 +23,9 @@ pub enum ModelError {
     BadRuns,
     /// A limit from [`crate::Limits`] would be exceeded.
     Limit(&'static str),
+    /// A property would be set to a value that does not fit its
+    /// type's definition, or an editor's key to a value it may not hold.
+    Unfit(String),
 }
 
 impl fmt::Display for ModelError {
@@ -36,6 +39,7 @@ impl fmt::Display for ModelError {
             Self::NoText => f.write_str("the block has no text for this operation"),
             Self::BadRuns => f.write_str("runs do not match the text"),
             Self::Limit(which) => write!(f, "limit exceeded: {which}"),
+            Self::Unfit(key) => write!(f, "{key:?} does not fit its definition"),
         }
     }
 }
