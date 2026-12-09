@@ -112,3 +112,53 @@ pub fn sound(doc: &Document) {
 fn is_table(doc: &Document, id: BlockId) -> bool {
     doc.registry().content(&doc.get(id).unwrap().kind) == ContentKind::Table
 }
+
+/// A document with one table of these rows and columns, cells given by
+/// row and column number, under the B40 example's block ID.
+pub fn grid_doc(rows: &[&[&str]], columns: Vec<Column>, props: &[(&str, PropValue)]) -> Document {
+    let mut doc = Document::new(tables());
+    let ids: Vec<RowId> = (0..rows.len()).map(|r| RowId(100 + r as u128)).collect();
+    let column_ids: Vec<ColumnId> = columns.iter().map(|column| column.id).collect();
+    let mut draft = TableDraft::new(ids.clone(), columns);
+    for (row, cells) in ids.iter().zip(rows) {
+        for (column, text) in column_ids.iter().zip(cells.iter()) {
+            if !text.is_empty() {
+                draft = draft.cell(CellKey::new(*row, *column), InlineText::plain(text));
+            }
+        }
+    }
+    let mut block = BlockDraft::new(TABLE, "table").table(draft);
+    for (key, value) in props {
+        block = block.prop(key, value.clone());
+    }
+    doc.apply(&Op::InsertBlock { parent: None, index: 0, block }).unwrap();
+    doc
+}
+
+pub fn columns(n: u128) -> Vec<Column> {
+    (0..n).map(|c| Column::new(ColumnId(200 + c))).collect()
+}
+
+/// The only table of a document, wherever it is.
+pub fn only_table(doc: &Document) -> &Table {
+    let mut found = doc.flat().into_iter().filter_map(|id| doc.get(id)?.content.table());
+    let table = found.next().expect("a table");
+    assert!(found.next().is_none(), "one table");
+    table
+}
+
+/// A table's cell texts, row by row.
+pub fn texts(table: &Table) -> Vec<Vec<String>> {
+    table
+        .rows()
+        .iter()
+        .map(|row| {
+            let cells = table.columns().iter();
+            cells.map(|column| cell_text(table, *row, column.id).to_owned()).collect()
+        })
+        .collect()
+}
+
+pub fn from_md(text: &str) -> Document {
+    editor_formats::from_markdown(text, tables(), &mut SeqIds::new(1))
+}

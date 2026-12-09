@@ -15,7 +15,7 @@ Small input files with the output each is expected to give, replayed by
 A `.tree` file lists each block with its type and properties, its text
 one run per line with the run's marks (`| "text" bold`), then where the
 selection is in it (`‸ 5` for a caret at byte 5, `«` and `»` for the
-anchor and head of a range), then its children, indented.
+anchor and head of a range), then its children, indented. A table lists its columns (`-` or the alignment, then `@` and any width), then each row by number with, for each cell that has text, its column number and its runs (`0 | "text" bold`).
 
 A `.paste` or `.keys` file starts with a document in Markdown in which
 `‸` marks the caret, or `«` and `»` the anchor and head of a range.

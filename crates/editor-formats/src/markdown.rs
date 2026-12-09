@@ -46,7 +46,9 @@ fn guard_start(text: &str) -> String {
         let body = line.trim_start();
         out.push_str(&line[..line.len() - body.len()]);
         let digits = body.bytes().take_while(u8::is_ascii_digit).count();
-        if body.starts_with(['-', '+', '#', '>']) || body.trim() == EMPTY_PARAGRAPH {
+        // A line that would be a table's delimiter row is no row.
+        let row = crate::pipe::delimiter(body).is_some();
+        if body.starts_with(['-', '+', '#', '>']) || body.trim() == EMPTY_PARAGRAPH || row {
             out.push('\\');
             out.push_str(body);
         } else if digits > 0 && body[digits..].starts_with('.') {
@@ -328,10 +330,22 @@ fn write_block(
     out: &mut String,
 ) {
     let pad = " ".repeat(indent);
+    if let Content::Table(table) = &block.content
+        && let Some(lines) = crate::markdown_table::written(block, table, forms.is_some())
+    {
+        for line in &lines {
+            out.push_str(&format!("{pad}{line}\n"));
+        }
+        if !lines.is_empty() {
+            out.push('\n');
+        }
+        return write_blocks(doc, &block.children, (indent + 2, forms), out);
+    }
     let text = match &block.content {
         Content::Inline(text) => inline(text),
         Content::Plain(text) => text.clone(),
-        // No text of its own; a table's cells are not written here.
+        // No text of its own; a table that is not a pipe table goes on
+        // to the fence below.
         Content::None | Content::Table(_) => String::new(),
         _ => String::new(),
     };

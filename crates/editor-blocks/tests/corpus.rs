@@ -116,6 +116,13 @@ fn tables_match_their_golden_canonical_json() {
     let doc = tables_doc();
     let text = to_json_string(&doc);
     golden("tables.json", &text);
+    golden("tables.md", &to_markdown(&doc));
+    golden(
+        "tables.readable.md",
+        &to_markdown_with(&doc, MarkdownMode::Readable, &FormSet::default()),
+    );
+    golden("tables.html", &to_html(&doc));
+    golden("tables.txt", &to_plain_text(&doc));
     let back = from_json(&text, with_tables(), Limits::default()).unwrap();
     assert_eq!(to_json_string(&back), text, "read and written again");
     for id in doc.flat() {

@@ -1,0 +1,8 @@
+table
+  columns left right
+  row 0
+    0 | "Name"
+    1 | "Total"
+  row 1
+    0 | "Pears | apples"
+    1 | "12" bold
