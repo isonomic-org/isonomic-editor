@@ -38,6 +38,7 @@ mod error;
 pub mod extend;
 pub mod host;
 mod inner;
+mod rich;
 pub mod theme;
 
 pub use change::Change;
@@ -58,6 +59,8 @@ pub mod model {
         Affinity, Align, Block, BlockId, CellKey, Column, ColumnId, ColumnSetting, Content,
         Document, InlineText, MarkKind, Position, RowId, Selection, Table, TableDraft, kinds,
     };
+
+    pub use crate::rich::{InlineAtom, RichText, Span};
 }
 
 /// Sets up the editor. Call once at start-up, before any other call
