@@ -18,9 +18,9 @@ pub struct Anchor {
     pub(crate) block: BlockId,
     pub(crate) cursor: Option<Cursor>,
     pub(crate) affinity: Affinity,
-    offset: usize,
-    text: String,
-    next: Option<BlockId>,
+    pub(crate) offset: usize,
+    pub(crate) text: String,
+    pub(crate) next: Option<BlockId>,
 }
 
 impl Anchor {

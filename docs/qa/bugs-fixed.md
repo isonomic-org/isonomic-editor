@@ -91,3 +91,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** no ranges; a host that wants to redraw or re-index only the edited span cannot.
 - **Suggested fix:** add the ranges or change the specification.
 - **Fixed:** `Changes::text` lists, for each changed block whose text differs, one span of its new text that covers everything that changed (the text before and after it is as it was), with grapheme-boundary ends; an empty span is where text was only taken out. The store fills it for transactions, undo, redo and merges by trimming what the old and new text share at each end. The embedding crate does not expose it yet. The specification (B5) now says what the span means. Tests: `editor-store/tests/text_spans.rs` and unit tests in `editor-store/src/store/spans.rs` (#162).
+
+### BUG-13: Anchors cannot be serialized
+
+- **Crate and place:** `editor-store`, `crates/editor-store/src/anchor.rs` (`Anchor`).
+- **Repro:** read the API: `Anchor` has no encode or decode.
+- **Expected:** the specification (B5) has presence travel as events that carry anchors, so a window needs to send one and the receiver to resolve it.
+- **Actual:** an anchor lives only in the store that made it.
+- **Suggested fix:** `Anchor::encode` and `Anchor::decode` over the library's cursor encoding and the block ID.
+- **Fixed:** `Anchor::encode` gives a versioned byte form (version 1: block ID, affinity, offset and the replicated text's position marker, no text) and `Store::decode_anchor` reads it on any replica: the receiving store takes the block's text and the block after it from its own document, so the anchor follows edits and splits from there on. Damaged bytes, an unknown version, extra bytes, a block the receiver lacks or a marker from another block give `None`. The specification (B5) gives the layout. Tests: `editor-store/tests/anchor_bytes.rs` (round trips at every boundary, two replicas, a split, seeded damaged bytes) (#163).

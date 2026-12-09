@@ -2,7 +2,7 @@
 
 Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run them with `cargo test -p editor-qa --test stress --test integration --no-fail-fast -- --ignored`, a run that fails while the defects stand. The large-document checks are a separate target that shows no defect and passes: `cargo test -p editor-qa --test scale -- --ignored`. Costs come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000` and are given as growth with size, or as a ratio to a comparable operation, because absolute times depend on the machine.
 
-Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-11, BUG-14, BUG-15, BUG-17 and BUG-19; the tests of BUG-03 to BUG-10, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 4 (0 high, 0 medium, 4 low). A fixed entry keeps its report and says what changed.
+Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-11, BUG-13 to BUG-15, BUG-17 and BUG-19; the tests of BUG-03 to BUG-10, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 3 (0 high, 0 medium, 3 low). A fixed entry keeps its report and says what changed.
 
 | ID | Severity | Title |
 |---|---|---|
@@ -18,7 +18,7 @@ Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. W
 | BUG-10 | medium | Markdown and plain-text import drop an over-long paragraph without a trace (fixed) |
 | BUG-11 | medium | `Store::open` always uses the default limits (fixed) |
 | BUG-12 | low | Building or pasting many blocks in one transaction grows faster than linear |
-| BUG-13 | low | Anchors cannot be serialized, so they cannot travel as presence |
+| BUG-13 | low | Anchors cannot be serialized, so they cannot travel as presence (fixed) |
 | BUG-14 | low | Copying or duplicating a block selection that names a block and its child does nothing (fixed) |
 | BUG-15 | low | A nested paste near the depth limit is dropped whole (fixed) |
 | BUG-16 | low | Concurrent trailing-paragraph repairs leave two empty paragraphs |
@@ -36,7 +36,7 @@ BUG-11 is fixed too; its entry is in [`bugs-fixed.md`](bugs-fixed.md).
 
 ## Low
 
-BUG-14, BUG-15, BUG-17 and BUG-19 are fixed; their entries are in [`bugs-fixed.md`](bugs-fixed.md).
+BUG-13 to BUG-15, BUG-17 and BUG-19 are fixed; their entries are in [`bugs-fixed.md`](bugs-fixed.md).
 
 ### BUG-12: Building or pasting many blocks in one transaction grows faster than linear
 
@@ -45,15 +45,6 @@ BUG-14, BUG-15, BUG-17 and BUG-19 are fixed; their entries are in [`bugs-fixed.m
 - **Expected:** roughly linear.
 - **Actual:** grows about as the square of the count for large transactions (paste, import, select-all delete).
 - **Suggested fix:** keep a `HashSet` beside each list in `Changes` while recording.
-
-### BUG-13: Anchors cannot be serialized
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/anchor.rs` (`Anchor`).
-- **Repro:** read the API: `Anchor` has no encode or decode.
-- **Expected:** the specification (B5) has presence travel as events that carry anchors, so a window needs to send one and the receiver to resolve it.
-- **Actual:** an anchor lives only in the store that made it.
-- **Suggested fix:** `Anchor::encode` and `Anchor::decode` over the library's cursor encoding and the block ID.
-
 
 ### BUG-16: Concurrent trailing-paragraph repairs leave two empty paragraphs
 
