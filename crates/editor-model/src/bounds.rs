@@ -96,9 +96,14 @@ impl Document {
                 if new > limits.text_bytes && new > old {
                     return Err(ModelError::Limit(TEXT));
                 }
-                // At most this many runs; counted only when that is
-                // too many.
-                let most = runs(content) + with.runs().len() + 1;
+                // At most this many runs, counted without copying: the
+                // runs the range covers go, and at most two pieces stay.
+                // The edit is made on a copy only when that is too many.
+                let kept = match content.runs_over(range.clone()) {
+                    0 => content.run_count() + 1,
+                    gone => (content.run_count() + 2).saturating_sub(gone),
+                };
+                let most = kept + with.runs().len();
                 self.runs_after(content, most, |inline| inline.replace(range.clone(), with))
             }
             Op::AddMark { id, range, mark } => {

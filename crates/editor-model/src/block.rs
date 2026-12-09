@@ -95,6 +95,23 @@ impl Content {
         !matches!(self, Self::None)
     }
 
+    /// How many runs the text has as rich text, without copying it.
+    pub(crate) fn run_count(&self) -> usize {
+        match self {
+            Self::Inline(inline) => inline.runs().len(),
+            Self::Plain(text) => usize::from(!text.is_empty()),
+            Self::None => 0,
+        }
+    }
+
+    /// How many of those runs overlap a byte range.
+    pub(crate) fn runs_over(&self, range: std::ops::Range<usize>) -> usize {
+        match self {
+            Self::Inline(inline) => inline.runs_over(range),
+            _ => usize::from(range.start < range.end),
+        }
+    }
+
     /// The text as rich text; plain text comes back unmarked.
     pub fn to_inline(&self) -> InlineText {
         match self {

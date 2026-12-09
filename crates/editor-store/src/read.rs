@@ -4,15 +4,17 @@
 //! Building a model snapshot from the replicated document.
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::Arc;
 
 use editor_model::{
-    BlockDraft, BlockId, BlockKind, Changes, ContentKind, Document, InlineText, Limits, Op, Props,
-    Registry, props_size,
+    BlockDraft, BlockId, BlockKind, Changes, Content, ContentKind, Document, InlineText, Limits,
+    Op, Props, Registry, props_size,
 };
+use loro::cursor::PosType;
 use loro::{
-    Container, ContainerTrait as _, LoroMap, LoroText, LoroTree, LoroValue, TreeID, TreeParentId,
-    ValueOrContainer,
+    Container, ContainerTrait as _, LoroMap, LoroResult, LoroText, LoroTree, LoroValue, TreeID,
+    TreeParentId, ValueOrContainer,
 };
 
 use crate::convert;
@@ -33,6 +35,41 @@ pub struct Handles {
 
 pub fn text_of(text: &LoroText) -> InlineText {
     convert::inline_from(&text.to_delta())
+}
+
+/// The rich text in a byte range of the replicated text, read without
+/// reading the rest of it.
+pub fn slice_of(text: &LoroText, range: Range<usize>) -> LoroResult<InlineText> {
+    if range.start >= range.end {
+        return Ok(InlineText::new());
+    }
+    Ok(convert::inline_from(&text.slice_delta(range.start, range.end, PosType::Bytes)?))
+}
+
+/// After an edit in `span`, the block's whole text as the replicated
+/// text holds it, when that differs from the model's `content`; the
+/// library may lend or drop marks differently from the model. Only the
+/// span can differ, so only the span is read, and the text is copied
+/// only when it does differ.
+pub fn patched(
+    content: &Content,
+    text: &LoroText,
+    span: Range<usize>,
+) -> LoroResult<Option<InlineText>> {
+    let stored = slice_of(text, span.clone())?;
+    let model = match content {
+        Content::Inline(inline) => inline.slice(span.clone()),
+        Content::Plain(plain) => InlineText::plain(plain.get(span.clone()).unwrap_or_default()),
+        Content::None => InlineText::new(),
+    };
+    if model == stored {
+        return Ok(None);
+    }
+    let mut whole = content.to_inline();
+    if whole.replace(span, &stored).is_err() {
+        whole = text_of(text);
+    }
+    Ok(Some(whole))
 }
 
 fn child_text(meta: &LoroMap) -> Option<LoroText> {
@@ -81,6 +118,19 @@ fn fields(meta: &LoroMap) -> Option<Fields> {
         }
     }
     Some((id?, kind, props, tunes))
+}
+
+/// The IDs of every block the tree has held, deleted ones included,
+/// so that an ID source can skip them all.
+pub fn every_id(tree: &LoroTree) -> Vec<BlockId> {
+    let id_of = |node| {
+        let LoroValue::String(text) = tree.get_meta(node).ok()?.get("id")?.into_value().ok()?
+        else {
+            return None;
+        };
+        text.parse::<BlockId>().ok()
+    };
+    tree.nodes().into_iter().filter_map(id_of).collect()
 }
 
 /// One block's current type, properties, tunes and text. `None` when

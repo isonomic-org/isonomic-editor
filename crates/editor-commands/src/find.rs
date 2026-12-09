@@ -3,10 +3,11 @@
 
 //! Finding text in a document, and replacing what was found.
 
+use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 
 use editor_model::{
-    ATOM_CHAR, BlockId, Content, Document, InlineText, Intent, Op, Selection, Transaction,
+    ATOM_CHAR, BlockId, Content, Document, InlineText, Intent, Op, Run, Selection, Transaction,
     is_grapheme_boundary,
 };
 
@@ -69,10 +70,14 @@ pub fn replaceable_matches(
     matches: &[(BlockId, Range<usize>)],
 ) -> Vec<(BlockId, Vec<Range<usize>>)> {
     let mut by_block: Vec<(BlockId, Vec<Range<usize>>)> = Vec::new();
+    let mut place: HashMap<BlockId, usize> = HashMap::new();
     for (id, range) in matches {
-        match by_block.iter_mut().find(|(block, _)| block == id) {
-            Some((_, ranges)) => ranges.push(range.clone()),
-            None => by_block.push((*id, vec![range.clone()])),
+        match place.get(id) {
+            Some(at) => by_block[*at].1.push(range.clone()),
+            None => {
+                place.insert(*id, by_block.len());
+                by_block.push((*id, vec![range.clone()]));
+            }
         }
     }
     let mut out = Vec::new();
@@ -127,13 +132,20 @@ pub fn replace_matches(
         let end = (last.end as isize + grown) as usize;
         // The replacement can join with the text after it into one
         // grapheme; the caret goes past all of it.
-        let mut after = block.content.text().to_owned();
-        for range in kept.iter().rev() {
-            after.replace_range(range.clone(), with);
+        let text = block.content.text();
+        let mut after = String::with_capacity(text.len());
+        let mut at = 0;
+        for range in &kept {
+            after.push_str(&text[at..range.start]);
+            after.push_str(with);
+            at = range.end;
         }
+        after.push_str(&text[at..]);
         let end = past_grapheme(&after, end);
         caret = Some(Selection::caret(id, end));
-        for (range, replacement) in grouped(&block.content, &kept, with) {
+        let mut ops = grouped(&block.content, &kept, with);
+        ops.reverse();
+        for (range, replacement) in spread(ops) {
             tx.ops.push(Op::ReplaceText { id, range, with: replacement });
         }
     }
@@ -141,62 +153,145 @@ pub fn replace_matches(
     (!tx.ops.is_empty()).then_some(tx)
 }
 
-/// The ops' ranges and texts for one block, last first so the offsets
-/// of the ones before stay put. A replacement can join with the start of
-/// the one after it into a single grapheme, which leaves the end of the
-/// match before it inside that grapheme: such a match goes in one op with
-/// the one after it. Every match starts and ends on a grapheme boundary
-/// of the block's text, as [`replaceable_matches`] keeps no other.
+/// The ops' ranges and texts for one block, last first, each range in
+/// the block's text as it was. Matches that touch go in one op: a
+/// replacement can join with the start of the one after it into a
+/// single grapheme, which would leave the end of the match before it
+/// inside that grapheme. Other matches keep an op each, so text between
+/// matches is never taken out and put back, and edits another replica
+/// makes to it at the same time, and anchors in it, stay. Each op then
+/// starts and ends in text no other op changes, on a grapheme boundary,
+/// as [`replaceable_matches`] keeps no match off one.
 fn grouped(
     content: &Content,
     kept: &[Range<usize>],
     with: &str,
 ) -> Vec<(Range<usize>, InlineText)> {
-    let fits = |range: &Range<usize>, text: &str| {
-        is_grapheme_boundary(text, range.start) && is_grapheme_boundary(text, range.end)
-    };
-    // Built from the last match back, each group's matches in order.
+    // Built from the last match back, each group's matches last first.
     let mut groups: Vec<Vec<Range<usize>>> = Vec::new();
-    let mut text = content.text().to_owned();
     for range in kept.iter().rev() {
         match groups.last_mut() {
-            Some(group) if !fits(range, &text) && group[0].start == range.end => {
-                group.insert(0, range.clone())
+            Some(group) if group.last().is_some_and(|next| next.start == range.end) => {
+                group.push(range.clone())
             }
             _ => groups.push(vec![range.clone()]),
         }
-        text.replace_range(range.clone(), with);
     }
-    groups.iter().map(|group| span_text(content, group, with)).collect()
+    groups
+        .into_iter()
+        .map(|mut group| {
+            group.reverse();
+            span_text(content, &group, with)
+        })
+        .collect()
+}
+
+/// The ops of one block, given first to last with ranges in the
+/// block's text as it was, in the order they are applied: middle first,
+/// then the middles of the halves on either side, and so on, each range
+/// moved by what the ops before it in the text grew it. The replicated
+/// text takes an edit in time that grows with the unbroken stretch of
+/// text it falls in, so edits from one end cost the square of their
+/// count, and in this order about the count times its logarithm. The
+/// ops do not overlap, so any order gives the same text.
+fn spread(ops: Vec<(Range<usize>, InlineText)>) -> Vec<(Range<usize>, InlineText)> {
+    let mut order = Vec::with_capacity(ops.len());
+    let mut halves = VecDeque::from([(0, ops.len())]);
+    while let Some((low, high)) = halves.pop_front() {
+        if low < high {
+            let middle = low + (high - low) / 2;
+            order.push(middle);
+            halves.push_back((low, middle));
+            halves.push_back((middle + 1, high));
+        }
+    }
+    // What the ops applied so far grew the text by, summed by place in
+    // a Fenwick tree, so each shift costs a logarithm.
+    let mut grown = vec![0isize; ops.len() + 1];
+    let mut slots: Vec<Option<(Range<usize>, InlineText)>> = ops.into_iter().map(Some).collect();
+    let mut out = Vec::with_capacity(slots.len());
+    for at in order {
+        let Some((range, with)) = slots[at].take() else { continue };
+        let mut shift = 0isize;
+        let mut i = at;
+        while i > 0 {
+            shift += grown[i];
+            i &= i - 1;
+        }
+        let delta = with.len() as isize - range.len() as isize;
+        let mut i = at + 1;
+        while i < grown.len() {
+            grown[i] += delta;
+            i += 1 << i.trailing_zeros();
+        }
+        let start = range.start.saturating_add_signed(shift);
+        out.push((start..start + range.len(), with));
+    }
+    out
 }
 
 /// The span a group covers and what goes in its place: each match's
 /// replacement, styled as the match's first character, with the text
-/// between matches kept as it is.
+/// between matches kept as it is. One pass over the group's text.
 fn span_text(content: &Content, group: &[Range<usize>], with: &str) -> (Range<usize>, InlineText) {
-    let mut out = InlineText::new();
-    let mut at = group[0].start;
-    for range in group {
-        let piece = |range: Range<usize>, with: Option<&str>| match content {
-            Content::Inline(inline) => {
-                let original = inline.slice(range);
-                match with {
-                    Some(with) => {
-                        let marks = original.runs().first().map(|run| run.marks.clone());
-                        InlineText::styled(with, marks.unwrap_or_default())
-                    }
-                    None => original,
-                }
-            }
-            other => InlineText::plain(with.unwrap_or(&other.text()[range])),
-        };
-        if at < range.start {
-            out.append(&piece(at..range.start, None));
+    let (Some(first), Some(last)) = (group.first(), group.last()) else {
+        return (0..0, InlineText::new());
+    };
+    let span = first.start..last.end;
+    let Content::Inline(inline) = content else {
+        let text = content.text();
+        let mut out = String::new();
+        let mut at = span.start;
+        for range in group {
+            out.push_str(&text[at..range.start]);
+            out.push_str(with);
+            at = range.end;
         }
-        out.append(&piece(range.clone(), Some(with)));
+        return (span, InlineText::plain(&out));
+    };
+    let original = inline.slice(span.clone());
+    let mut spans = original.spans().peekable();
+    let (mut text, mut runs) = (String::new(), Vec::new());
+    let mut at = span.start;
+    for range in group {
+        // The text before the match, run by run.
+        let (start, end) = (range.start - span.start, range.end - span.start);
+        while let Some((piece, run)) = spans.peek() {
+            let from = piece.start.max(at - span.start);
+            let to = piece.end.min(start);
+            if from < to {
+                runs.push(Run { len: to - from, ..(*run).clone() });
+            }
+            if piece.end > start {
+                break;
+            }
+            spans.next();
+        }
+        text.push_str(&original.text()[at - span.start..start]);
+        // The replacement, with the marks of the match's first character.
+        let marks = spans.peek().map(|(_, run)| run.marks.clone()).unwrap_or_default();
+        if !with.is_empty() {
+            runs.push(Run { len: with.len(), marks, atom: None });
+            text.push_str(with);
+        }
+        while spans.peek().is_some_and(|(piece, _)| piece.end <= end) {
+            spans.next();
+        }
         at = range.end;
     }
-    (group[0].start..at, out)
+    let out = InlineText::from_runs(text, runs).unwrap_or_else(|_| {
+        // Not reached for a valid text; rebuilt piece by piece instead.
+        let mut out = InlineText::new();
+        let mut at = span.start;
+        for range in group {
+            out.append(&inline.slice(at..range.start));
+            let marks = inline.slice(range.clone()).runs().first().map(|run| run.marks.clone());
+            out.append(&InlineText::styled(with, marks.unwrap_or_default()));
+            at = range.end;
+        }
+        out
+    });
+    (span, out)
 }
 
 #[cfg(test)]
@@ -213,12 +308,31 @@ mod tests {
     }
 
     #[test]
-    fn only_matches_a_replacement_joins_go_in_one_op() {
-        let text = inline("aa a");
-        assert_eq!(ranges(&grouped(&text, &[0..1, 1..2, 3..4], "x")), [3..4, 1..2, 0..1]);
-        let ops = grouped(&text, &[0..1, 1..2, 3..4], "\u{301}");
-        assert_eq!(ranges(&ops), [3..4, 0..2]);
-        assert_eq!(ops[1].1.text(), "\u{301}\u{301}");
+    fn touching_matches_go_in_one_op() {
+        let ops = grouped(&inline("aa"), &[0..1, 1..2], "\u{301}");
+        assert_eq!(ranges(&ops), vec![0..2]);
+        assert_eq!(ops[0].1.text(), "\u{301}\u{301}");
+    }
+
+    #[test]
+    fn matches_apart_keep_an_op_each() {
+        let ops = grouped(&inline("a a"), &[0..1, 2..3], "xy");
+        assert_eq!(ranges(&ops), [2..3, 0..1]);
+    }
+
+    #[test]
+    fn spread_ops_apply_to_the_same_text() {
+        let text = "ab cd ".repeat(50);
+        let kept: Vec<Range<usize>> = (0..50).map(|at| at * 6 + 3..at * 6 + 5).collect();
+        let mut ops = grouped(&inline(&text), &kept, "XYZ");
+        ops.reverse();
+        let ops = spread(ops);
+        assert_ne!(ops[0].0, 3..5, "middle first");
+        let mut out = InlineText::plain(&text);
+        for (range, with) in &ops {
+            out.replace(range.clone(), with).unwrap();
+        }
+        assert_eq!(out.text(), text.replace("cd", "XYZ"));
     }
 
     #[test]

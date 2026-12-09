@@ -5,15 +5,48 @@
 //! the model can still refuse it, then written to the replicated
 //! document.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
+use std::ops::Range;
 
 use editor_model::{ATOM_CHAR, BlockId, Changes, Content, Document, InlineText, Op};
 
 use super::tally::Tally;
-use super::{NORMALIZE_PASSES, Store, StoreError, replication};
+use super::{NORMALIZE_PASSES, Store};
+use crate::error::{StoreError, replication};
 use crate::read;
 use crate::write;
 use loro::{TreeID, TreeParentId};
+
+/// The stretch of a block's text that `op` wrote, given `cover`, the
+/// stretch earlier operations of the same transaction wrote there,
+/// moved to where the text is after `op`.
+fn cover(cover: Option<Range<usize>>, op: &Op) -> Option<Range<usize>> {
+    let (span, moved) = match op {
+        Op::ReplaceText { range, with, .. } => {
+            let len = with.len();
+            // A place inside the replaced range goes to its start, or
+            // for the end of the stretch to the end of what replaced it.
+            let moved = |at: usize, inside: usize| {
+                if at <= range.start {
+                    at
+                } else if at >= range.end {
+                    at - (range.end - range.start) + len
+                } else {
+                    inside
+                }
+            };
+            let old = cover
+                .map(|cover| moved(cover.start, range.start)..moved(cover.end, range.start + len));
+            (range.start..range.start + len, old)
+        }
+        Op::AddMark { range, .. } | Op::RemoveMark { range, .. } => (range.clone(), cover),
+        _ => return cover,
+    };
+    Some(match moved {
+        Some(old) => old.start.min(span.start)..old.end.max(span.end),
+        None => span,
+    })
+}
 
 /// One operation the model accepted, with what writing it needs.
 struct Step {
@@ -154,8 +187,10 @@ impl Store {
     /// the caller puts the two back in line.
     pub(super) fn write(&mut self, staged: Staged) -> Result<Changes, StoreError> {
         let Staged { draft, steps, changes } = staged;
+        // Per block, the one stretch its text edits wrote, in the
+        // order the blocks were first edited.
         let mut texts: Vec<BlockId> = Vec::new();
-        let mut listed: HashSet<BlockId> = HashSet::new();
+        let mut spans: HashMap<BlockId, Range<usize>> = HashMap::new();
         for Step { op, doomed, kept } in steps {
             // The write drops the removed block's own objects.
             for gone in &doomed {
@@ -176,30 +211,73 @@ impl Store {
                         self.by_node.insert(block.node, id);
                     }
                 }
-                Op::ReplaceText { .. } | Op::AddMark { .. } | Op::RemoveMark { .. }
-                    if listed.insert(id) =>
-                {
-                    texts.push(id);
+                Op::ReplaceText { .. } | Op::AddMark { .. } | Op::RemoveMark { .. } => {
+                    let old = spans.remove(&id);
+                    if old.is_none() {
+                        texts.push(id);
+                    }
+                    if let Some(span) = cover(old, &op) {
+                        spans.insert(id, span);
+                    }
                 }
                 _ => {}
             }
         }
         self.snapshot = draft;
         // The replicated text decides which marks an edit ends up
-        // with; where it differs from the model's answer, it wins.
+        // with; where it differs from the model's answer, it wins. Only
+        // the stretch the edits wrote can differ, so only that is read.
         for id in texts {
-            let (Some(handles), Some(block)) = (self.handles.get(&id), self.snapshot.get(id))
+            let (Some(span), Some(handles), Some(block)) =
+                (spans.remove(&id), self.handles.get(&id), self.snapshot.get(id))
             else {
                 continue;
             };
             if !block.content.has_text() {
                 continue;
             }
-            let stored = read::text_of(&handles.text);
-            if stored != block.content.to_inline() {
-                self.snapshot.set_text(id, stored)?;
+            let len = block.content.len();
+            let span = span.start.min(len)..span.end.min(len);
+            let text = match read::patched(&block.content, &handles.text, span) {
+                Ok(text) => text,
+                // Read it all when the stretch cannot be read alone.
+                Err(_) => Some(read::text_of(&handles.text))
+                    .filter(|stored| *stored != block.content.to_inline()),
+            };
+            if let Some(text) = text {
+                self.snapshot.set_text(id, text)?;
             }
         }
         Ok(changes.into_changes())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use editor_model::{BlockId, InlineText, Mark, Op};
+
+    use super::cover;
+
+    fn replace(range: std::ops::Range<usize>, with: &str) -> Op {
+        Op::ReplaceText { id: BlockId(1), range, with: InlineText::plain(with) }
+    }
+
+    #[test]
+    fn the_stretch_covers_every_edit_where_the_text_ends_up() {
+        let span = cover(None, &replace(2..4, "XY"));
+        assert_eq!(span, Some(2..4));
+        let mark = Op::AddMark { id: BlockId(1), range: 0..1, mark: Mark::Bold };
+        let span = cover(span, &mark);
+        assert_eq!(span, Some(0..4));
+        // A deletion after the stretch widens it to where it was; an
+        // insertion inside it moves its end.
+        let span = cover(span, &replace(6..9, ""));
+        assert_eq!(span, Some(0..6));
+        let span = cover(span, &replace(1..1, "Z"));
+        assert_eq!(span, Some(0..7));
+        // A deletion over the end of the stretch ends it where the
+        // deletion was.
+        assert_eq!(cover(Some(2..6), &replace(4..8, "")), Some(2..4));
+        assert_eq!(cover(Some(2..6), &replace(0..3, "ab")), Some(0..5));
     }
 }
