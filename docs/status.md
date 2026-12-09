@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: empty headings and list items survive Markdown (#63, #64)
+
+- `from_markdown` takes a line of one or more `#` with nothing after them as an empty heading of that level, and a list marker with nothing after it (`-`, `*`, `+`, `1.`, `- [ ]`, `- [x]`) as an empty item of its type. The writer writes an empty heading as `## ` and an empty item as `- `, and trims the trailing space at the end of the document, so these used to read back as paragraphs `##` or `-`, or, for a to-do, a bulleted item `[ ]`. A `#` or marker followed by text with no space (`#tag`, `-1`) is still text. A line holding only a marker now ends a paragraph above it rather than continuing it. The golden files do not change. New tests in `editor-blocks/tests/markdown_empty.rs`.
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.
