@@ -64,7 +64,7 @@ let extensions = Extensions::new()
     .command(ClosePoll)                 // B26
     .key("cmd-shift-p", "acme.poll.close", Scope::Kind("acme.poll"))
     .host(AppHost::new())               // B29
-    .build()?;                          // Result<Extensions, RegisterError>
+    .build()?;                          // Result<Extensions, ExtendError>
 let editor = Editor::open(&bytes, Options::new(replica).extensions(extensions.clone()), cx)?;
 ```
 
