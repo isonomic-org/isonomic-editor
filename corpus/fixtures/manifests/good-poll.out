@@ -1,0 +1,1 @@
+ok acme.poll v2 Inline Only([BlockKind(acme.option)]) props ["question", "votes", "style", "tags"] menu ["Poll"] readable false registers true

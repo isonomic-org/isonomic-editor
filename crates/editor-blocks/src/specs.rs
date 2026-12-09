@@ -46,6 +46,27 @@ impl Specs {
     /// ([`RegisterError::Rule`]). A menu entry's property that does not fit
     /// its definition is kept and reads as the default.
     pub fn with(app: Vec<Box<dyn BlockSpec>>) -> Result<Self, RegisterError> {
+        Self::with_tunes(app, Vec::new())
+    }
+
+    /// As [`Specs::with`], with an app's own `tunes`, each named by the
+    /// rule for an app's names and checked ([`Registry::register_tune`]).
+    pub fn with_tunes(
+        app: Vec<Box<dyn BlockSpec>>,
+        tunes: Vec<editor_model::TuneDef>,
+    ) -> Result<Self, RegisterError> {
+        let mut specs = Self::with_types(app)?;
+        let registry = Arc::make_mut(&mut specs.registry);
+        for tune in tunes {
+            if !names::is_app_name(tune.name()) {
+                return Err(RegisterError::Tune(tune.name().to_owned()));
+            }
+            registry.register_tune(tune)?;
+        }
+        Ok(specs)
+    }
+
+    fn with_types(app: Vec<Box<dyn BlockSpec>>) -> Result<Self, RegisterError> {
         let mut specs = standard();
         let mut registry = crate::try_registry_of(&specs)?;
         let mut rules: Vec<editor_commands::InputRule> = Vec::new();

@@ -19,6 +19,7 @@ mod app_keys;
 mod blink;
 mod block_handle;
 mod block_menu;
+mod block_menu_view;
 mod block_tunes;
 mod blocks;
 mod clipboard;

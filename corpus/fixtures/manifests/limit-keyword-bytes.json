@@ -1,0 +1,15 @@
+{
+ "manifest": 1,
+ "api_level": 1,
+ "type": "acme.poll",
+ "content": "inline",
+ "children": "any",
+ "menu": [
+  {
+   "title": "Poll",
+   "keywords": [
+    "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+   ]
+  }
+ ]
+}

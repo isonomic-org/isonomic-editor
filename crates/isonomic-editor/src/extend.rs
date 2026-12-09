@@ -73,7 +73,10 @@ use std::sync::Arc;
 
 pub use crate::command::CommandArgs;
 use editor_blocks::Specs;
-pub use editor_blocks::{BlockSpec, MenuEntry};
+pub use editor_blocks::{
+    API_LEVEL, BlockSpec, DeclaredSpec, MANIFEST_FORMAT, MOST_KEYWORDS, MOST_MANIFEST_BYTES,
+    MOST_MENU_ROWS, MOST_ONLY_CHILDREN, MOST_TITLE_BYTES, ManifestError, MenuEntry, read_manifest,
+};
 use editor_commands::Commands;
 pub use editor_commands::{
     BlockCommand, CommandCx, CommandError, Edit, MOST_ARGS_BYTES, MOST_ARGS_DEPTH, MOST_COMMANDS,
@@ -88,8 +91,8 @@ pub use editor_gpui::extend::{
 };
 use editor_gpui::host::{Host, Hosted};
 pub use editor_model::{
-    BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, Enter, PropDef, PropRule, PropType,
-    PropValue, Props, RegisterError,
+    BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, Enter, MOST_TUNES, PropDef,
+    PropRule, PropType, PropValue, Props, RegisterError, TuneChoice, TuneDef, TunePolicy,
 };
 
 /// The block types an app adds to the standard set, with their views,
@@ -121,6 +124,7 @@ pub struct ExtensionsBuilder {
     blocks: Vec<Box<dyn BlockSpec>>,
     views: Vec<(BlockKind, Rc<dyn BlockView>)>,
     commands: Vec<Arc<dyn BlockCommand>>,
+    tunes: Vec<TuneDef>,
     keys: Vec<KeySpec>,
     clock: Option<Rc<dyn Clock>>,
     keep_slow: bool,
@@ -148,6 +152,14 @@ impl ExtensionsBuilder {
     pub fn block_with_view(mut self, spec: impl BlockSpec, view: impl BlockView) -> Self {
         self.views.push((spec.schema().kind, Rc::new(view)));
         self.block(spec)
+    }
+
+    /// Registers a tune (B23): a setting blocks of every type that takes
+    /// it may carry, shown in the block menu as a switch (`Bool`) or a
+    /// row per choice. Only the app's own views draw it.
+    pub fn tune(mut self, tune: TuneDef) -> Self {
+        self.tunes.push(tune);
+        self
     }
 
     /// Adds a command, run by name with `Command::Custom`, from a
@@ -219,7 +231,7 @@ impl ExtensionsBuilder {
     /// refuses, a menu entry that inserts another type, or a command
     /// misnamed, named twice or one too many.
     pub fn build(self) -> Result<Extensions, ExtendError> {
-        let specs = Specs::with(self.blocks).map_err(ExtendError::Block)?;
+        let specs = Specs::with_tunes(self.blocks, self.tunes).map_err(ExtendError::Block)?;
         let commands = Commands::new(self.commands).map_err(ExtendError::Command)?;
         let keys = AppKeys::new(self.keys).map_err(ExtendError::Key)?;
         let clock = self.clock.unwrap_or_else(|| Rc::new(SystemClock::default()));

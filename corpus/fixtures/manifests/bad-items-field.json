@@ -1,0 +1,21 @@
+{
+ "manifest": 1,
+ "api_level": 1,
+ "type": "acme.poll",
+ "content": "inline",
+ "children": "any",
+ "props": [
+  {
+   "name": "t",
+   "type": "list",
+   "default": [],
+   "rule": {
+    "items": {
+     "type": "text",
+     "max": 3,
+     "unique": true
+    }
+   }
+  }
+ ]
+}
