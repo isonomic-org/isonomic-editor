@@ -17,10 +17,11 @@ use ui::component::{
 use ui::prelude::FluentBuilder as _;
 use ui::{
     AnyElement, App, Bounds, ClipboardItem, Context, Entity, FocusHandle, InteractiveElement as _,
-    IntoElement as _, MouseButton, ParentElement as _, Pixels, Point, Styled as _, Window,
-    anchored, canvas, deferred, div, rems,
+    IntoElement as _, MouseButton, ParentElement as _, Pixels, Point,
+    StatefulInteractiveElement as _, Styled as _, Window, anchored, canvas, deferred, div, rems,
 };
 
+use crate::block_tunes::Mark;
 use crate::state::EditorState;
 use crate::surface::SharedFrame;
 use crate::view::EditorView;
@@ -334,8 +335,15 @@ impl EditorView {
     ) -> Option<AnyElement> {
         self.block_menu_drawn.set(None);
         let drawn = self.block_menu_drawn.clone();
+        let offset = self.block_menu_scroll.handle.clone();
         let state = self.state.read(cx);
-        let menu = state.block_menu()?.clone();
+        let scroll = &self.block_menu_scroll;
+        let Some(menu) = state.block_menu().cloned() else {
+            // The next menu opens at its top.
+            scroll.handle.set_offset(Point::default());
+            scroll.shown.set(None);
+            return None;
+        };
         // The space below where it opens, but never less than a few
         // rows, which the window then moves up to fit.
         let rem = window.rem_size();
@@ -348,6 +356,7 @@ impl EditorView {
             let on = menu.selected == Some(index);
             div()
                 .id(("block-menu-row", index))
+                .debug_selector(move || format!("block-menu-row-{index}"))
                 .px_3()
                 .py_1()
                 .when(on, |this| this.bg(active))
@@ -371,47 +380,76 @@ impl EditorView {
             .min_w(rems(MENU_REMS))
             // Never taller than the window: past that its rows scroll.
             .max_h(most)
-            .overflow_y_scrollbar()
-            .py_1()
+            .track_scroll(&scroll.handle)
+            .overflow_y_scroll()
             .flex()
             .flex_col();
         let snapshot = state.snapshot();
         let block = snapshot.get(menu.block);
         let (mut aligns, mut swatches) = (Vec::new(), Vec::new());
+        // The list's child that holds the moved-to row, and how many
+        // children the list has so far. The space above the first row is
+        // a child of its own, not padding, so a row scrolled to the edge
+        // is not drawn under it.
+        let (mut chosen, mut children) = (None, 1);
+        // Whether the moved-to row is a tune: an alignment, or not.
+        let mut chosen_tune = None;
+        list = list.child(div().h_1());
         for (index, (title, action)) in rows.into_iter().enumerate() {
             if index == 0 && turns > 0 {
                 list = list.child(heading("Turn into"));
+                children += 1;
             }
-            let ringed =
-                menu.selected == Some(index) || crate::block_tunes::is_current(block, action);
-            if let Some(chip) = crate::block_tunes::tune_chip(index, action, ringed, cx) {
-                match action {
-                    BlockAction::Align(_) => aligns.push(chip),
-                    _ => swatches.push(chip),
+            let on = menu.selected == Some(index);
+            let mark = Mark::of(on, crate::block_tunes::is_current(block, action));
+            if let Some(chip) = crate::block_tunes::tune_chip(index, action, mark, cx) {
+                let align = matches!(action, BlockAction::Align(_));
+                chosen_tune = if on { Some(align) } else { chosen_tune };
+                if align {
+                    aligns.push(chip)
+                } else {
+                    swatches.push(chip)
                 }
                 continue;
             }
             if !aligns.is_empty() || !swatches.is_empty() {
                 // The block's tunes, under the block's own heading.
                 list = list.child(heading("Block"));
-                for chips in [&mut aligns, &mut swatches] {
+                children += 1;
+                for (align, chips) in [(true, &mut aligns), (false, &mut swatches)] {
                     if !chips.is_empty() {
+                        chosen = if chosen_tune == Some(align) { Some(children) } else { chosen };
                         list = list.child(crate::block_tunes::strip(std::mem::take(chips)));
+                        children += 1;
                     }
                 }
             }
+            // The first row shows with what is above it.
+            chosen = if on { Some(if index == 0 { 0 } else { children }) } else { chosen };
             list = list.child(row(index, title, action, cx));
+            children += 1;
+        }
+        // A key moved to another row: scroll it into view, once, so the
+        // wheel can still scroll away from it.
+        if menu.selected != scroll.shown.get() {
+            scroll.shown.set(menu.selected);
+            if let Some(child) = chosen {
+                scroll.handle.scroll_to_item(child);
+            }
         }
         let list = list
+            .child(div().h_1())
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.state.update(cx, |state, cx| state.close_block_menu(cx));
             }))
             .child(
                 // Notes where the menu ended up, for tests and for hosts.
                 // Its rows may run past what shows, which is held to
-                // `most`.
+                // `most`. It is drawn inside what scrolls, so it moves
+                // with the rows: take the scroll back off.
                 canvas(
                     move |mut bounds, _, _| {
+                        bounds.origin -= offset.offset();
                         bounds.size.height = bounds.size.height.min(most);
                         drawn.set(Some(bounds))
                     },
@@ -419,7 +457,8 @@ impl EditorView {
                 )
                 .absolute()
                 .size_full(),
-            );
+            )
+            .vertical_scrollbar(&scroll.handle);
         let floating = anchored().position(menu.at).snap_to_window().child(list);
         Some(deferred(floating).into_any_element())
     }

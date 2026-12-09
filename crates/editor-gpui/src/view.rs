@@ -55,6 +55,7 @@ pub struct EditorView {
     /// Where the insert menu was last drawn.
     pub(crate) menu_drawn: Rc<Cell<Option<Bounds<Pixels>>>>,
     pub(crate) block_menu_drawn: Rc<Cell<Option<Bounds<Pixels>>>>,
+    pub(crate) block_menu_scroll: crate::block_tunes::MenuScroll,
     /// The search bar's field, made the first time the bar opens.
     pub(crate) find_input: Option<Entity<InputState>>,
     pub(crate) replace_input: Option<Entity<InputState>>,
@@ -99,6 +100,7 @@ impl EditorView {
             blink: Blink::default(),
             menu_drawn: Rc::default(),
             block_menu_drawn: Rc::default(),
+            block_menu_scroll: Default::default(),
             find_input: None,
             replace_input: None,
             replace_drawn: ReplaceDrawn::default(),

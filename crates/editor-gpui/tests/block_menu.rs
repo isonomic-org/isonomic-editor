@@ -244,3 +244,38 @@ fn keys_reach_a_background_and_enter_sets_it(cx: &mut ui::TestAppContext) {
     });
     assert_eq!(tune.as_ref().and_then(|value| value.as_text()), Some("cyan"));
 }
+
+#[ui::test]
+fn keys_scroll_the_moved_to_row_into_view(cx: &mut ui::TestAppContext) {
+    let (view, cx) = open(cx, "alpha\n\nbeta\n");
+    // Short enough that the menu holds only some of its rows.
+    cx.simulate_resize(ui::size(px(480.), px(240.)));
+    settle(cx);
+    let ids = blocks(&view, cx);
+    press_handle(&view, ids[0], cx);
+    let count = editor_gpui::block_menu_rows(&editor_blocks::standard_registry(), true).len();
+    let shows = |cx: &mut VisualTestContext, index: usize| {
+        let menu = cx.update(|_, cx| view.read(cx).block_menu_bounds()).expect("drawn");
+        let selector: &'static str = format!("block-menu-row-{index}").leak();
+        let row = cx.debug_bounds(selector).expect("the row is drawn");
+        eprintln!(
+            "{index}: row {:?}..{:?} menu {:?}..{:?}",
+            row.top(),
+            row.bottom(),
+            menu.top(),
+            menu.bottom()
+        );
+        row.top() >= menu.top() && row.bottom() <= menu.bottom()
+    };
+    assert!(!shows(cx, count - 1), "the last row starts out of view");
+
+    // Up from no row goes round to the last.
+    keys(cx, "up");
+    assert!(shows(cx, count - 1), "the last row is scrolled into view");
+    keys(cx, "down");
+    assert!(shows(cx, 0), "and round to the first again");
+    for index in 1..count {
+        keys(cx, "down");
+        assert!(shows(cx, index), "row {index} shows when a key moves to it");
+    }
+}
