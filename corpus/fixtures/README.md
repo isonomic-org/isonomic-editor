@@ -37,6 +37,8 @@ request, or a bug to fix.
 each: `<case> #<issue> <what is wrong>`. The expected file of such a case
 holds the correct output, written by hand; updating never rewrites it.
 The case passes while the output differs and fails once it matches, so
-the fix removes the line. A defect found in a covered area adds a case.
+the fix removes the line. Only that is checked: while a case is
+known, its actual output is not compared with anything, so a change to
+it goes unnoticed until it matches. A defect found in a covered area adds a case.
 
 Every file stays under 20 KB.

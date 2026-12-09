@@ -1,4 +1,2 @@
 paragraph
-  | "#Tag"
-paragraph
-  | "##\tTab"
+  | "#Tag ##\tTab"
