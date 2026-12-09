@@ -5,6 +5,7 @@ Newest first.
 ## 2026-12-09: `editor-blocks` and `editor-qa` need `editor-formats` only in their tests
 
 - `editor-formats` is a dev-dependency of `editor-blocks` and of `editor-qa` now: only their tests use it, and the build warned of an unused dependency in each. Nothing else changes.
+
 ## 2026-12-09: extension API, step 6: the text slot
 
 - `editor_gpui::extend` (and `isonomic_editor::extend`, behind `extend-preview`): an app's view now draws blocks of its types with text too. `BlockCx::text` gives the element of the block's own text once; the view places it anywhere in what it returns, and text it does not place is drawn under what it returns. The editor keeps the caret, selection, input methods, marks, the format toolbar, undo and paste in it, with no code in the view. A press inside such a row places the caret, as in any text; only rows of types without text select the block on a press.
