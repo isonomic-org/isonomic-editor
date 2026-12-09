@@ -43,7 +43,9 @@ fn the_document_is_held_to_the_limits_it_was_read_under() {
 fn nesting_past_the_depth_limit_is_not_read_as_nested() {
     let limits = Limits { depth: 1, ..Limits::default() };
     let read = markdown("- a\n  - b\n", limits).unwrap();
-    assert_eq!(read.doc.len(), 1);
+    // The nested item goes in at the deepest level allowed.
+    assert_eq!(read.doc.len(), 2);
+    assert_eq!(read.doc.root().len(), 2);
 }
 
 #[test]
