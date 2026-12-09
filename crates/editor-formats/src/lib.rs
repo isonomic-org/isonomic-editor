@@ -7,6 +7,7 @@
 //! a tree of blocks with formatting as data. It is deterministic, so
 //! two equal documents serialize to equal bytes.
 
+mod fit;
 mod html;
 mod json;
 mod markdown;

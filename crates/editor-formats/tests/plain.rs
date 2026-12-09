@@ -38,10 +38,11 @@ fn atom_placeholders_are_dropped() {
 }
 
 #[test]
-fn a_line_longer_than_the_text_limit_is_left_out() {
-    let long = "x".repeat(Limits::default().text_bytes + 1);
+fn a_line_longer_than_the_text_limit_is_cut_to_it() {
+    let limit = Limits::default().text_bytes;
+    let long = "x".repeat(limit + 1);
     let doc = read(&format!("before\n{long}\nafter"));
-    assert_eq!(texts(&doc), ["before", "after"]);
+    assert_eq!(texts(&doc), ["before".to_owned(), "x".repeat(limit), "after".to_owned()]);
 }
 
 #[test]

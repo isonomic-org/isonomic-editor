@@ -2,7 +2,7 @@
 
 Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run them with `cargo test -p editor-qa --test stress --test integration --no-fail-fast -- --ignored`, a run that fails while the defects stand. The large-document checks are a separate target that shows no defect and passes: `cargo test -p editor-qa --test scale -- --ignored`. Costs come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000` and are given as growth with size, or as a ratio to a comparable operation, because absolute times depend on the machine.
 
-Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-06 and BUG-09; the tests of BUG-03 to BUG-06 and BUG-09 run with the others and are no longer ignored. Open: 12 (0 high, 4 medium, 8 low). A fixed entry keeps its report and says what changed.
+Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-10, BUG-14 and BUG-15; the tests of BUG-03 to BUG-10, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 7 (0 high, 1 medium, 6 low). A fixed entry keeps its report and says what changed.
 
 | ID | Severity | Title |
 |---|---|---|
@@ -12,15 +12,15 @@ Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. W
 | BUG-04 | high | A transaction that changes nothing records an undo step that undoes the step before it (fixed) |
 | BUG-05 | high | A refused transaction can roll back part of the user's previous edit (fixed) |
 | BUG-06 | medium | Undo and redo of any structural change re-read the whole document (fixed) |
-| BUG-07 | medium | Each remote edit to a block left out for a limit re-reads the whole document |
-| BUG-08 | medium | A remote edit can grow a block's text past the local limit (issue #50) |
+| BUG-07 | medium | Each remote edit to a block left out for a limit re-reads the whole document (fixed) |
+| BUG-08 | medium | A remote edit can grow a block's text past the local limit (issue #50) (fixed) |
 | BUG-09 | medium | Property values have no size limit; `Limits::props` counts keys (fixed) |
-| BUG-10 | medium | Markdown and plain-text import drop an over-long paragraph without a trace |
+| BUG-10 | medium | Markdown and plain-text import drop an over-long paragraph without a trace (fixed) |
 | BUG-11 | medium | `Store::open` always uses the default limits |
 | BUG-12 | low | Building or pasting many blocks in one transaction grows faster than linear |
 | BUG-13 | low | Anchors cannot be serialized, so they cannot travel as presence |
-| BUG-14 | low | Copying or duplicating a block selection that names a block and its child does nothing |
-| BUG-15 | low | A nested paste near the depth limit is dropped whole |
+| BUG-14 | low | Copying or duplicating a block selection that names a block and its child does nothing (fixed) |
+| BUG-15 | low | A nested paste near the depth limit is dropped whole (fixed) |
 | BUG-16 | low | Concurrent trailing-paragraph repairs leave two empty paragraphs |
 | BUG-17 | low | The change summary carries no text ranges, which the specification promises |
 | BUG-18 | low | `from_markdown` and `from_plain_text` take no limits |
@@ -32,29 +32,6 @@ All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed.md`](bu
 
 ## Medium
 
-### BUG-07: Each remote edit to a block left out for a limit re-reads the whole document
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe`, for a block not in `by_node`).
-- **Repro:** `integration::remote::remote_edits_past_the_block_limit_do_not_re_read_everything`; `scale` example at 100,000 blocks, where the receiver is opened with the default 50,000-block limit ("remote key" makes 101 full reads).
-- **Expected:** an edit to a block the snapshot does not hold changes nothing locally and costs little.
-- **Actual:** the block is not in `by_node`, so every such update re-reads the whole document. Ten remote keystrokes give ten full reads. Related to issue #51.
-- **Suggested fix:** remember the nodes left out on load and ignore their events (or re-read only when the left-out set may change).
-
-### BUG-08: A remote edit can grow a block's text past the local limit
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe` and `Document::refresh` apply no limits). Already filed as issue #50.
-- **Repro:** `stress::limits::remote_text_past_the_local_limit`.
-- **Expected:** a block held to 64 bytes when the local limit is 64.
-- **Actual:** it holds 100 bytes.
-- **Suggested fix:** as in issue #50: check limits in `Document::refresh` and truncate or keep the old text.
-
-### BUG-10: Markdown and plain-text import drop an over-long paragraph
-
-- **Crate and place:** `editor-formats`, `crates/editor-formats/src/markdown_in.rs` (`Reader::add`), `crates/editor-formats/src/plain.rs` (`from_plain_text`).
-- **Repro:** `integration::formats::an_over_long_paragraph_is_truncated_not_dropped`. Steps: Markdown "before", a paragraph of 1 MiB + 10 bytes, "after".
-- **Expected:** three blocks, the long one cut to the limit (B19: exceeding a limit degrades by truncating, a placeholder or refusing the update).
-- **Actual:** two blocks; the long paragraph is gone and nothing reports it.
-- **Suggested fix:** truncate the text to the limit on a grapheme boundary before inserting, or insert a placeholder, and let the caller know.
 
 ### BUG-11: `Store::open` always uses the default limits
 
@@ -65,6 +42,8 @@ All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed.md`](bu
 - **Suggested fix:** add `Store::open_with_limits` (and make `open` call it with the defaults).
 
 ## Low
+
+BUG-14 and BUG-15 are fixed; their entries are in [`bugs-fixed.md`](bugs-fixed.md).
 
 ### BUG-12: Building or pasting many blocks in one transaction grows faster than linear
 
@@ -82,21 +61,6 @@ All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed.md`](bu
 - **Actual:** an anchor lives only in the store that made it.
 - **Suggested fix:** `Anchor::encode` and `Anchor::decode` over the library's cursor encoding and the block ID.
 
-### BUG-14: Copying or duplicating a block selection that names a block and its child does nothing
-
-- **Crate and place:** `editor-commands`, `crates/editor-commands/src/paste.rs` (`copy_fragment`, `duplicate_blocks`).
-- **Repro:** `integration::paste::copying_a_parent_and_its_child`.
-- **Expected:** the parent is copied once, with the child under it.
-- **Actual:** `copy_fragment` returns `None` (the child is visited twice and the second insert fails with a duplicate ID), and `duplicate_blocks` does nothing.
-- **Suggested fix:** pass the blocks through `targets` first, or skip a block already copied.
-
-### BUG-15: A nested paste near the depth limit is dropped whole
-
-- **Crate and place:** `editor-commands`, `crates/editor-commands/src/paste.rs` (`place_copies`, called by `insert_fragment`).
-- **Repro:** `integration::paste::pasting_nested_blocks_near_the_depth_limit`.
-- **Expected:** the paste goes in, with the blocks that would pass the depth limit lifted to fit.
-- **Actual:** `insert_fragment` returns `None`; nothing is pasted and nothing says why.
-- **Suggested fix:** clamp each block's parent to the deepest allowed ancestor when placing copies.
 
 ### BUG-16: Concurrent trailing-paragraph repairs leave two empty paragraphs
 
