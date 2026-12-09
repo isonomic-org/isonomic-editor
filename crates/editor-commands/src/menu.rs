@@ -27,7 +27,9 @@ fn caret(selection: &Selection) -> Option<Position> {
 pub fn menu_trigger(doc: &Document, selection: &Selection) -> Option<Position> {
     let at = caret(selection)?;
     let block = doc.get(at.block)?;
-    if doc.registry().content(&block.kind) != ContentKind::Inline {
+    if !doc.registry().is_known(&block.kind)
+        || doc.registry().content(&block.kind) != ContentKind::Inline
+    {
         return None;
     }
     let before = block.content.text().get(..at.offset)?;

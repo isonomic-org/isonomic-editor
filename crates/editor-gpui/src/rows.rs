@@ -26,6 +26,7 @@ use crate::projection::Projection;
 use crate::state::EditorState;
 use crate::surface::SharedFrame;
 use crate::toggle::disclosure;
+use crate::unknown::unknown_block;
 
 /// How far each level of nesting is indented, in rems.
 pub(crate) const INDENT_REMS: f32 = 1.5;
@@ -183,7 +184,9 @@ impl Rows {
             }
             false => div().into_any_element(),
         };
+        let known = self.doc.registry().is_known(&block.kind);
         let node = match block.kind.as_str() {
+            _ if !known => unknown_block(&self.doc, block, key, &self.state, &self.focus, cx),
             kinds::TABLE_OF_CONTENTS => {
                 table_of_contents(&self.doc, key, &self.state, &self.frame, cx)
             }

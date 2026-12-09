@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 3: the unknown block
+
+- A block whose type the document's registry does not know is kept whole, as before (ID, type, properties, tunes, text with its marks and atoms, children; normalization leaves it alone and it takes any child), and is now drawn as the *unknown block*: one row that names its type in muted text, with the first line of its text when it has any (`editor-gpui/src/unknown.rs`). Its children are drawn under it as usual and stay editable. Until now it was drawn, and edited, as text.
+- It behaves as a block without text: the caret steps over it, a press on its row selects it as a block, a text selection that crosses it takes it whole (copy carries it with its text). It moves, drags, copies, pastes, duplicates and deletes as a block; Delete at the end of the block before it removes it and keeps what is nested in it. It is not typed into, turned into another type (its block menu has no turn-into rows), or matched by find and replace.
+- `Registry::edits_text`, `Document::edits_text` and `Document::editable` (the content as the editor works with it: no text for an unknown type) are the one check. The commands read a block's content through it, so every text command (typing, deleting, splitting, marks, links, colors, paste, input rules, the insert menu, select-all, find and replace, `Command::ReplaceText`) refuses inside an unknown block; `convert_block` leaves it as it is. `Registry::content` is unchanged: an unknown type is still stored as rich text, so nothing of its text is reshaped or dropped.
+- Normalization now counts an unknown block like a divider at the end of a document: a paragraph follows it, so there is a place to type after it (`editor-commands/tests/normalize.rs` updated).
+- Tests: `editor-blocks/tests/unknown_block.rs` (commands refuse, find, convert, copy, duplicate, paste, round trips, normalization), `editor-gpui/tests/unknown_block.rs` (row, press, typing, caret, find, copy and paste), and the end-to-end scenario `an_unknown_block_is_a_block_without_text` (94 in all); `unknown_types_are_kept` now expects the row and the block selection.
+
 ## 2026-12-09: extension API, step 1: names, property rules, checked registration
 
 - `editor_model::names` holds the naming rule of B23: a segment is `[a-z][a-z0-9_]*` of at most 32 bytes, an app's name two to four segments of at most 64 bytes outside the `isonomic` namespace, a standard name one segment, and keys starting with `$` are the editor's.
@@ -56,78 +64,4 @@ Newest first.
 - The Markdown reader counts a tab before a list marker to the next multiple of four columns (#184): `- a`, then a tab and `- b`, reads as `b` nested under `a`, as with four spaces; before, the line read as a paragraph. The specification (B12) says so.
 - New tests in `editor-blocks/tests/markdown_tabs.rs`; the case of a tab before `- b` in `markdown_markers.rs`, which expected a paragraph, is gone.
 
-## 2026-12-09: release candidate 1.0.0-rc.5
-
-- The `isonomic-editor` crate is at 1.0.0-rc.5, tagged `v1.0.0-rc.5`. The CHANGELOG section names what changed since 1.0.0-rc.4; `docs/integration.md` pins the new tag and keeps its list of what was fixed since 1.0.0-rc.4.
-
-## 2026-12-09: deeply nested values from other replicas
-
-- The store reads a property, tune or atom attribute value from the replicated form at most 256 levels deep (`convert::MOST_VALUE_LEVELS`), with null in place of what lies past that. Deeply nested values from other replicas or loaded bytes are so handled without unbounded recursion; such a value is past the model's nesting limit (64 by default), so it is left out and its block kept and flagged, as before for values past the limit. A store holds `Limits::value_depth` to at most 255, so this holds under any limits an app gives.
-- New tests in `editor-store/tests/deep_remote_values.rs`: values nested 100,000 levels deep in properties, tunes and atom attributes, by full load and by merge, keep the block and its text, and a fresh load of the result agrees.
-
-## 2026-12-09: Markdown line breaks inside a paragraph
-
-- The Markdown writer writes a line break inside a paragraph as a backslash at the end of the line, and the reader reads a line that ends in an unescaped backslash, or in two spaces, as ending in a line break (#146). It used to read back as a space. The line after a break keeps the spaces it starts with; other line ends still read as one space. Line breaks at the end of a paragraph, and whitespace after them, are not written, as the reader drops them.
-- Code-marked text that holds a line break is written as one code span per line, with the break between them, so a line inside it never starts with text the reader could take for a block marker. A mark that starts or ends on such a break moves off it, as it does off a space. The handling of whitespace next to delimiters moves to `editor-formats/src/markdown_flank.rs`, so `markdown.rs` stays under the size limit.
-- New tests in `editor-blocks/tests/markdown_lines.rs`, among them a seeded round trip over paragraphs with line breaks, spaces, backslashes, block markers and bold, italic and code ranges; new fixture cases `markdown-in/paragraph-line-breaks` and `markdown-out/paragraph-line-breaks`.
-
-## 2026-12-09: Markdown bold and italic runs, underscores inside words
-
-- The Markdown reader reads a run of three or more asterisks that ends bold and italic together as closing both: `**bold *both***` is bold "bold " and bold italic "both" (#147); it used to read bold "bold *both" and a literal `*`. Inside such a run, the marks still open inside close first and what is left opens what follows (`*a***b**`, `*a **b*****c**`); bold opened by such a run whose text would leave an italic open is read as italic around bold (`***a** b*`).
-- An underscore after a letter or digit does not open italic or bold, and one before a letter or digit does not close it, so `snake_case_name` stays as text (#148).
-- The writer writes italic that touches bold as `_a_` only where no letter or digit stands outside it; failing that, the bold it touches as `__a__` where none stands outside that; and otherwise with asterisks that run together, which the reader now pairs as written. The case `markdown-out/marks-overlapping` changes to `**ab*cd***_ef_`.
-- New tests in `editor-blocks/tests/markdown_emphasis.rs`, among them a seeded round trip over bold, italic, strikethrough and link ranges on text with no spaces (letters, digits, `_` and `*`), so every delimiter stands next to a word: text and marks read back, and a second round writes the same; new fixture cases `markdown-in/marks-bold-ending-in-italic`, `markdown-in/underscores-inside-words` and `markdown-out/italic-then-bold-inside-a-word`.
-
-## 2026-12-09: Markdown code spans with backticks
-
-- The Markdown writer writes code-marked text that holds backticks between a run of backticks longer than any inside it, ``` ``a`b`` ```, with a space inside each end when the text starts or ends with a backtick, or starts and ends with a space (#158). It used to turn each backtick into `'`. Adjacent code runs that differ only in marks Markdown has no form for are written as one span.
-- The reader ends a code span at the next run of exactly as many backticks and takes one space off each end of a span that starts and ends with a space and is not all spaces. A run of backticks with no partner, such as an empty pair, stays as text (#149); it used to disappear. Runs of backticks are found in one pass over the text, so reading stays about linear.
-- A line that starts with three or more backticks opens a fenced block only when no backtick follows in its info string; otherwise it is a paragraph that starts with a code span.
-- New tests in `editor-blocks/tests/markdown_code.rs`, among them a seeded round trip over code text made of backticks, spaces, backslashes and delimiters between other text; a unit test that runs of backticks without a partner are searched for once; new fixture cases `markdown-in/code-span-backtick-runs` and `markdown-in/code-span-at-line-start`; the known case for #158 runs.
-
-## 2026-12-09: Markdown link addresses
-
-- The Markdown reader keeps a link address as it is written: `%29` is no longer turned into `)` (#152). A backslash before ASCII punctuation in an address is an escape, and an address may be written in angle brackets, `[a](<https://example.com/a b>)`, where it may hold spaces and parentheses.
-- The writer writes an address that holds whitespace, a parenthesis, an angle bracket or a backslash in angle brackets, with `<`, `>` and `\` in it escaped (#155); any other address is written as it is. Before, a `)` was written as `%29`, which read back as `)` but changed an address that held `%29`. The case `markdown-out/link-with-parentheses` changes to `[wiki](<https://example.com/a_(b)>)`.
-- `markdown_reader::a_link_address_keeps_a_closing_parenthesis` now reads the angle-bracket and escaped forms. New tests in `editor-blocks/tests/markdown_links.rs`, among them a seeded round trip over addresses made of spaces, tabs, parentheses, angle brackets, backslashes, brackets and percent escapes; new fixture cases `markdown-in/link-address-forms` and `markdown-out/link-with-brackets-and-backslash`.
-
-## 2026-12-09: paste into a code block as written
-
-- Text pasted into a code block goes in as it is written, line breaks included (#151): no Markdown is read, so `**x**` stays `**x**`, and no blocks are made. The same goes for paste as plain text, whose lines used to become paragraphs after the code block. A typed payload copied from the editor is still read first. Line ends are made `\n`; text past the paste limit is refused.
-- `editor-commands` adds `pastes_as_written` (the selection starts in a block that holds plain text) and `paste_as_written`, which the view and the paste fixtures use.
-- New fixture cases `paste/into-a-code-block` and `paste/plain-over-a-range-from-a-code-block`, and a view test in `editor-gpui/tests/clipboard.rs`. `editor-blocks/tests/paste_as_written_limits.rs` checks that a paste past the paste limit is refused and one that would take the block past its text limit changes nothing.
-
-## 2026-12-09: HTML export: line breaks and link schemes
-
-- HTML export writes a line break inside a block's text as `<br>` (#154): a quote, paragraph, heading or list item on two lines used to show as one line in a browser. Code blocks keep their newlines inside `<pre>`.
-- A link's scheme is matched without regard to case (#159): `HTTPS://`, `Http://` and `MAILTO:` are written as links, with the address as it is; other schemes are still written as text.
-- The golden `corpus/tour.html` now shows its two-line quote with `<br>`. The known cases `html-out/quote-lines` and `html-out/link-schemes` run; new case `html-out/line-breaks-in-blocks` and two tests in `editor-blocks/tests/html_export.rs`.
-
-## 2026-12-09: inline Markdown reader in its own file
-
-- The reader of inline Markdown (marks, links and code spans inside a block's text) moves from `editor-formats/src/markdown_in.rs` to `markdown_inline.rs`, unchanged, so that fixes to it keep both files under the size limit.
-
-## 2026-12-09: empty paragraphs through Markdown
-
-- The Markdown writer writes an empty paragraph, or one with only spaces and tabs, as a line `&nbsp;`, which most Markdown readers show as an empty line; the reader reads that line, on its own, as an empty paragraph (#145). An empty paragraph between, before or after other blocks now survives writing and reading back. A paragraph whose line is that text is written escaped (`\&nbsp;`) and reads back as text.
-- The empty paragraph a document ends with as its only block, or after a block with no text such as a divider, is not written, since normalization puts it back on reading; so a blank document is still written as an empty line. An empty paragraph after text at the end is written as `&nbsp;`.
-- New tests in `editor-blocks/tests/markdown_empty.rs` and the fixture case `markdown-out/empty-paragraphs`. The specification (B12) gives the form.
-
-## 2026-12-09: Markdown line starts: indent is ASCII whitespace, and a heading needs a space
-
-- The Markdown reader takes only spaces and tabs as a line's indent. A non-breaking space, or any other space, at the start of a line is text, so a `#`, `>`, fence or divider after it is text too, as a list marker after it already was (#150). Such a paragraph keeps its leading space through writing and reading back.
-- A line that starts with `#` but is not a heading (`#Tag`, `##` and a tab) continues the paragraph above it instead of ending it (#153). Only a `#` run followed by a space or by nothing is a heading, as for the input rules.
-- New tests in `editor-blocks/tests/markdown_line_start.rs` and the fixture case `markdown-in/non-breaking-space-before-a-marker`; the case `heading-needs-a-space` runs again. The specification (B12) says which whitespace is indent: spaces and tabs, except that a list marker is read only after spaces.
-
-## 2026-12-09: Markdown dividers in every form, where they were written
-
-- The Markdown reader takes a line of three or more `-`, `*` or `_`, all the same character, with spaces or nothing between them, as a divider: `----`, `****`, `- - -` and `* * *` read as one divider each, as `---`, `***` and `___` did (#156). A divider line right after a paragraph line ends the paragraph, so the divider comes after it instead of before it (#144).
-- The writer escapes the first dash of a bulleted item whose line would read as a divider (an item with the text `- -` is written `- \- -`), so it reads back as the same item. When the text starts with a space, the escape still goes on its first dash, so no backslash is left in the text read back. The line-start rules the reader and writer share moved into `editor-formats/src/markdown_lines.rs`.
-- New tests in `editor-blocks/tests/markdown_dividers.rs` and the fixture case `markdown-in/divider-after-a-line`; the cases `divider-forms` and `marks-empty-pairs` run again.
-
-## 2026-12-09: Markdown lists nested past the depth limit
-
-- The Markdown reader no longer drops list items nested deeper than the depth limit (#157). Each goes in at the deepest level allowed, after the items already at that level, as a nested paste does: of 40 nested items under the default limit of 32, the 32nd to the 40th are siblings at depth 32. Pasting such a list keeps every item too.
-- `editor-blocks/tests/markdown_reader.rs` checks the order and depth under the default limit and under limits of 1, 2 and 5; `editor-formats/tests/import_limits.rs` now expects the lifted item. The fixture case `markdown-in/list-deeper-than-the-limit` runs again, and `paste/list-deeper-than-the-limit` is new. The specification (B12) says so.
-
-Earlier entries: [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
+Earlier entries: [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).

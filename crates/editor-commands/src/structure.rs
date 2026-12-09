@@ -36,7 +36,7 @@ fn lift(build: &mut Builder, id: BlockId) -> Option<()> {
 /// becomes a paragraph, a nested block lifts one level, and a
 /// top-level paragraph joins the block before it.
 pub(crate) fn join_backward(doc: &Document, id: BlockId) -> Option<Transaction> {
-    let block = doc.get(id)?;
+    let block = doc.get(id).filter(|_| doc.edits_text(id))?;
     let mut build = Builder::new(doc);
     let here = Selection::caret(id, 0);
     if !block.kind.is(kinds::PARAGRAPH) {
@@ -66,14 +66,15 @@ pub(crate) fn join_backward(doc: &Document, id: BlockId) -> Option<Transaction> 
 
 /// Delete at the end of a block: the next block joins onto it.
 pub(crate) fn join_forward(doc: &Document, id: BlockId) -> Option<Transaction> {
-    let next = doc.next_in_order(id)?;
+    let next = doc.next_in_order(id).filter(|_| doc.edits_text(id))?;
     let at = content(doc, id)?.len();
     let after = content(doc, next)?;
     let mut build = Builder::new(doc);
     if after.has_text() {
         build.push(Op::ReplaceText { id, range: at..at, with: after.to_inline() })?;
-        build.lift_children(next)?;
     }
+    // What is nested in a block without text outlives it.
+    build.lift_children(next)?;
     build.push(Op::RemoveBlock { id: next })?;
     done(build, Selection::caret(id, at), Intent::Delete)
 }
@@ -205,7 +206,8 @@ pub fn move_down(doc: &Document, selection: &Selection) -> Option<Transaction> {
 }
 
 /// Changes the type of the selected blocks, replacing their
-/// properties with `props`.
+/// properties with `props`. A block of a type the document does not
+/// know is left as it is: what its properties mean is not known.
 pub fn convert_block(
     doc: &Document,
     selection: &Selection,
@@ -215,6 +217,9 @@ pub fn convert_block(
     let mut build = Builder::new(doc);
     for id in targets(doc, selection) {
         let block = doc.get(id)?;
+        if !doc.registry().is_known(&block.kind) {
+            continue;
+        }
         retype_props(&mut build, id, props)?;
         if !block.kind.is(kind) {
             build.push(Op::SetKind { id, kind: BlockKind::new(kind) })?;

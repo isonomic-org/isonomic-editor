@@ -59,6 +59,10 @@ pub(crate) fn point_of(view: &EditorView, target: &Target, cx: &App) -> Option<P
             Some(view.language_button_bounds(block(view, *ix, cx)?)?.center())
         }
         Target::LanguageChoice(ix) => Some(view.language_choice_bounds(*ix)?.center()),
+        Target::Row(ix) => {
+            let (row, start) = view.row_start(block(view, *ix, cx)?)?;
+            Some(point(start + px(8.), row.center().y))
+        }
         Target::Point(x, y) => Some(point(px(*x), px(*y))),
     }
 }

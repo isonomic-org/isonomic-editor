@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use crate::{BlockKind, PropValue, kinds, names};
+use crate::{Block, BlockKind, PropValue, kinds, names};
 
 /// What kind of text a block carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -167,8 +167,10 @@ impl BlockSchema {
     }
 }
 
-/// The known block types. A type missing from the registry is kept
-/// intact and treated as rich text that accepts any child.
+/// The known block types. A block of a type missing from the registry
+/// is kept intact, holds its text as rich text, and accepts any child;
+/// the editor treats it as a block without text (see
+/// [`Registry::edits_text`]).
 #[derive(Clone, Debug, Default)]
 pub struct Registry {
     blocks: HashMap<BlockKind, BlockSchema>,
@@ -222,8 +224,21 @@ impl Registry {
         self.blocks.contains_key(kind)
     }
 
+    /// How a block of `kind` holds its text. A type nobody registered
+    /// holds rich text, so its text, marks and atoms are kept as they
+    /// came; that says how it is stored, not that it may be edited.
+    /// Whether the editor edits a block's text is
+    /// [`Registry::edits_text`].
     pub fn content(&self, kind: &BlockKind) -> ContentKind {
         self.get(kind).map_or(ContentKind::Inline, |schema| schema.content)
+    }
+
+    /// Whether the editor edits this block's text: its type is
+    /// registered and holds text. A block of a type nobody registered
+    /// keeps its text, but the editor does not know what it means, so
+    /// to every command and to the view it is a block without text.
+    pub fn edits_text(&self, block: &Block) -> bool {
+        block.content.has_text() && self.is_known(&block.kind)
     }
 
     pub fn allows_child(&self, parent: &BlockKind, child: &BlockKind) -> bool {

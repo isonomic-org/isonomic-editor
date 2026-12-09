@@ -77,7 +77,7 @@ fn int(block: &Block, key: &str) -> Option<i64> {
 }
 
 /// The node that draws one block. `number` is the block's place in a
-/// run of numbered items; `hint` is what to show if it is empty. Blocks of unknown types draw as text.
+/// run of numbered items; `hint` is what to show if it is empty.
 pub fn node_for(
     doc: &Document,
     block: &Block,
@@ -105,7 +105,8 @@ pub fn node_for(
         span: None,
     };
     if !doc.registry().is_known(&block.kind) {
-        return leaf();
+        // Drawn by the view as the unknown block, with no text leaf.
+        return BlockNode::Paragraph(Paragraph::default());
     }
     match block.kind.as_str() {
         kinds::HEADING => BlockNode::Heading {

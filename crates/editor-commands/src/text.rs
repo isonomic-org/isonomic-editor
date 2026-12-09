@@ -56,9 +56,7 @@ pub fn delete_selection(doc: &Document, selection: &Selection) -> Option<Transac
     if let Selection::Blocks(_) = selection {
         let blocks = targets(doc, selection);
         let first = *blocks.first()?;
-        let before = doc
-            .prev_in_order(first)
-            .filter(|id| doc.get(*id).is_some_and(|b| b.content.has_text()));
+        let before = doc.prev_in_order(first).filter(|id| doc.edits_text(*id));
         let mut tx = Transaction::new(Intent::Delete);
         tx.selection =
             before.map(|id| Selection::caret(id, content(doc, id).map_or(0, Content::len)));

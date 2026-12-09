@@ -78,7 +78,7 @@ let editor = Editor::open(&bytes, Options::new(replica).extensions(extensions.cl
 - It round-trips: saved bytes and updates carry it untouched; canonical JSON writes it as stored; Markdown writes it as a tagged fence; a paste keeps it.
 - Registering the type later (a newer app opens the same bytes) brings it back with nothing lost.
 
-Until this is built, an unknown type is drawn as editable text (`docs/FEATURES.md`, row 6); that changes with step 3 of B31.
+Built with step 3 of B31 (`docs/FEATURES.md`, row 6). Before it, an unknown type was drawn as editable text, as version 1.0 still draws it.
 
 **Not in 1.x.** App-defined marks and inline atoms other than mention kinds; app-defined typeahead characters; a rule for which parents a type may sit under; blocks that lay out their own children (islands); app tunes that change how standard blocks are drawn.
 

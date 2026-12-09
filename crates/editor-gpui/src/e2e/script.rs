@@ -109,6 +109,9 @@ pub enum Target {
     LanguageButton(usize),
     /// This entry of the open language list.
     LanguageChoice(usize),
+    /// A few pixels past where the block's row starts, halfway down:
+    /// a row with no text, such as an unknown block.
+    Row(usize),
     /// A point in the window.
     Point(f32, f32),
 }

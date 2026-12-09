@@ -58,8 +58,10 @@ impl Builder {
     }
 }
 
+/// A block's content as commands see it: no text for a block of a
+/// type the document does not know, so no text command reaches into it.
 pub fn content(doc: &Document, id: BlockId) -> Option<&Content> {
-    doc.get(id).map(|block| &block.content)
+    doc.editable(id)
 }
 
 /// An operation that replaces `range` of a block's text with `with`,

@@ -52,7 +52,7 @@ pub fn insert_fragment(
         [only] => fragment.get(*only).filter(|block| block.children.is_empty()),
         _ => None,
     };
-    if let Some(block) = single.filter(|block| block.content.has_text()) {
+    if let Some(block) = single.filter(|block| doc.registry().edits_text(block)) {
         let with = block.content.to_inline();
         let old_len = content(&build.doc, target).map_or(0, Content::len);
         build.push(replace_op(&build.doc, target, start.offset..start.offset, with)?)?;
@@ -128,7 +128,7 @@ fn place_copies(
             }
         };
         build.push(op)?;
-        if block.content.has_text() {
+        if build.doc.registry().edits_text(block) {
             caret = Some(Selection::caret(id, block.content.len()));
         }
     }
@@ -208,6 +208,7 @@ pub fn insert_block(
 /// blocks, with the first and last cut down to the selected text.
 /// Blocks keep their nesting where their parent is selected too.
 pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> {
+    let whole = |id: BlockId| 0..doc.get(id).map_or(0, |block| block.content.len());
     let ranges: Vec<(BlockId, std::ops::Range<usize>)> = match selection {
         Selection::Text { .. } => crate::build::block_ranges(doc, selection),
         // A selected block under another selected block comes along
@@ -215,10 +216,16 @@ pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> 
         Selection::Blocks(_) => targets(doc, selection)
             .into_iter()
             .flat_map(|id| doc.subtree(id))
-            .map(|id| (id, 0..doc.get(id).map_or(0, |block| block.content.len())))
+            .map(|id| (id, whole(id)))
             .collect(),
         Selection::Cells { .. } => Vec::new(),
     };
+    // A block of an unknown type that the selection crosses comes
+    // whole: its text is not the editor's to cut.
+    let ranges: Vec<_> = ranges
+        .into_iter()
+        .map(|(id, range)| if doc.edits_text(id) { (id, range) } else { (id, whole(id)) })
+        .collect();
     if ranges.iter().all(|(_, range)| range.is_empty())
         && !matches!(selection, Selection::Blocks(_))
     {

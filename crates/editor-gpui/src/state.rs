@@ -164,7 +164,7 @@ impl EditorState {
 
     fn valid(doc: &Document, at: &Position) -> bool {
         doc.get(at.block).is_some_and(|block| {
-            block.content.has_text() && block.content.text().is_char_boundary(at.offset)
+            doc.registry().edits_text(block) && block.content.text().is_char_boundary(at.offset)
         })
     }
 
@@ -182,10 +182,7 @@ impl EditorState {
             Selection::Cells { table, .. } => doc.contains(*table),
         };
         if !ok {
-            let first = doc
-                .flat()
-                .into_iter()
-                .find(|id| doc.get(*id).is_some_and(|block| block.content.has_text()));
+            let first = doc.flat().into_iter().find(|id| doc.edits_text(*id));
             self.selection =
                 first.map_or(Selection::Blocks(Vec::new()), |id| Selection::caret(id, 0));
         }

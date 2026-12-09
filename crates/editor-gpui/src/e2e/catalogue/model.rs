@@ -49,10 +49,16 @@ fn atom_count((view, cx): Probe) -> Result<(), String> {
     }
 }
 
+/// The block of an unknown type is drawn as one row with no text in
+/// it to put a caret in.
 fn unknown_drawn((view, cx): Probe) -> Result<(), String> {
     let doc = view.state().read(cx).snapshot();
     let id = doc.flat()[1];
-    view.leaf_bounds(id).map(|_| ()).ok_or_else(|| "the unknown block is not drawn".to_owned())
+    view.row_bounds(id).ok_or("the unknown block is not drawn")?;
+    match view.leaf_bounds(id) {
+        Some(_) => Err("the unknown block is drawn as text".to_owned()),
+        None => Ok(()),
+    }
 }
 
 fn heading_level_one((view, cx): Probe) -> Result<(), String> {
@@ -104,10 +110,33 @@ pub fn scenarios() -> Vec<Scenario> {
         Scenario::new("unknown_types_are_kept", &[6], "first\n")
             .then(Step::Host("a newer replica adds a block of its own type", insert_unknown))
             .expect(Check::Kind(1, "example.board"))
-            .expect(Check::Custom("drawn", unknown_drawn))
-            .click(crate::e2e::Target::End(1))
+            .expect(Check::Custom("drawn as one row", unknown_drawn))
+            .click(crate::e2e::Target::Row(1))
+            .expect(Check::BlocksSelected(vec![1]))
             .typed("!")
-            .expect(Check::Kind(1, "example.board")),
+            .expect(Check::Kind(1, "example.board"))
+            .expect(Check::Text(1, "kept as it is".to_owned())),
+        Scenario::new("an_unknown_block_is_a_block_without_text", &[6], "first\n\nlast\n")
+            .then(Step::Host("a newer replica adds a block of its own type", insert_unknown))
+            .click(crate::e2e::Target::End(0))
+            .keys("right")
+            .expect(Check::Caret(2, 0))
+            .keys("left")
+            .expect(Check::Caret(0, "first".len()))
+            .click(crate::e2e::Target::Row(1))
+            .expect(Check::BlocksSelected(vec![1]))
+            .keys("alt-shift-up")
+            .expect(Check::Kind(0, "example.board"))
+            .expect(Check::BlocksSelected(vec![0]))
+            .shot("unknown-block")
+            .keys("backspace")
+            .markdown("first\n\nlast\n")
+            .keys("secondary-z")
+            .expect(Check::Kind(0, "example.board"))
+            .expect(Check::Text(0, "kept as it is".to_owned()))
+            .keys("secondary-f")
+            .typed("kept")
+            .expect(Check::Found(0)),
         Scenario::new("props_have_defaults", &[7], "")
             .typed("# Title")
             .expect(Check::Kind(0, "heading"))
