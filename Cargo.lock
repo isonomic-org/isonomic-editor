@@ -3944,7 +3944,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui?rev=60d38669c466ad70391013f1c4eb1f81ba008536#60d38669c466ad70391013f1c4eb1f81ba008536"
+source = "git+https://github.com/isonomic-org/isonomic-ui?rev=ef4cf325862c22bded4d4383eb85e8f59514e955#ef4cf325862c22bded4d4383eb85e8f59514e955"
 dependencies = [
  "gpui-fast",
  "gpui-fast-platform",
@@ -3961,7 +3961,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-assets"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui?rev=60d38669c466ad70391013f1c4eb1f81ba008536#60d38669c466ad70391013f1c4eb1f81ba008536"
+source = "git+https://github.com/isonomic-org/isonomic-ui?rev=ef4cf325862c22bded4d4383eb85e8f59514e955#ef4cf325862c22bded4d4383eb85e8f59514e955"
 dependencies = [
  "anyhow",
  "gpui-fast",
@@ -3976,12 +3976,13 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-base"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui?rev=60d38669c466ad70391013f1c4eb1f81ba008536#60d38669c466ad70391013f1c4eb1f81ba008536"
+source = "git+https://github.com/isonomic-org/isonomic-ui?rev=ef4cf325862c22bded4d4383eb85e8f59514e955#ef4cf325862c22bded4d4383eb85e8f59514e955"
 dependencies = [
  "aho-corasick",
  "anyhow",
  "ashpd",
  "async-channel",
+ "block2 0.6.2",
  "chrono",
  "data-url",
  "futures",
@@ -4018,7 +4019,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-component"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui?rev=60d38669c466ad70391013f1c4eb1f81ba008536#60d38669c466ad70391013f1c4eb1f81ba008536"
+source = "git+https://github.com/isonomic-org/isonomic-ui?rev=ef4cf325862c22bded4d4383eb85e8f59514e955#ef4cf325862c22bded4d4383eb85e8f59514e955"
 dependencies = [
  "anyhow",
  "chrono",
@@ -4065,7 +4066,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-macros"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui?rev=60d38669c466ad70391013f1c4eb1f81ba008536#60d38669c466ad70391013f1c4eb1f81ba008536"
+source = "git+https://github.com/isonomic-org/isonomic-ui?rev=ef4cf325862c22bded4d4383eb85e8f59514e955#ef4cf325862c22bded4d4383eb85e8f59514e955"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",

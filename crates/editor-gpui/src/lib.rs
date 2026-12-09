@@ -17,6 +17,7 @@ extern crate ui as gpui;
 mod actions;
 mod blink;
 mod block_menu;
+mod block_tunes;
 mod blocks;
 mod clipboard;
 mod code;

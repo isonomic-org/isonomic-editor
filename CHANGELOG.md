@@ -6,12 +6,14 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Changed
 
+- The component library is pinned at `ef4cf32`, which lays out aligned paragraphs. An app that takes the library from a local copy needs that commit or a later one.
 - A block whose type the document's registry does not know is drawn as one row that names its type, with the first line of its text, instead of as editable text. It is selected, moved, copied, pasted, duplicated and deleted as a block; it is no longer typed into, turned into another type or matched by find and replace, and its data (properties, tunes, text, marks, atoms, children) is kept as it came. Its children stay editable. Apps on 1.0 that showed such blocks as text now see them as non-editable rows; `Command::ReplaceText` into one does nothing. A paragraph follows one that ends a document. New in `editor-model`: `Registry::edits_text`, `Document::edits_text`, `Document::editable`.
 
 ### Added
 
 - While blocks dragged by their handle are held past the top or the bottom of the editor, the rows scroll, faster the further out the pointer is, and the line that shows where they would go follows the row at the edge.
 - Tunes in the block menu: a row of swatches sets a block's background to one of six theme colors or clears it (`editor_blocks::BACKGROUND_TUNE`, `editor_commands::set_tune`); the row is drawn in that color. Canonical JSON keeps it; Markdown and HTML drop it.
+- Alignment in the block menu: a row sets how the rows of a block's text sit in its width, at the start, centered, at the end or justified (`editor_blocks::ALIGN_TUNE`, names in `ALIGNMENTS`; start is no tune). Start and end follow the direction the text reads in. Carets, clicks and selections follow the aligned rows. Code is not aligned. Canonical JSON keeps it; Markdown and HTML drop it.
 - A Compact editor is as tall as its text, growing and shrinking with it, instead of filling its parent (`EditorState::grows`); a host holds it to a height by putting it in a parent that scrolls. `EditorView::rows_bounds` tells where the rows were laid out.
 - In `editor-model`: the rule for block type names (`names`, B23), rules on declared properties (`PropRule`, `PropDef::fits`), checked registration (`Registry::register` returns a `RegisterError` naming the first fault, and a refused type changes nothing), and total reads of properties (`Document::block_ref`, `BlockRef::prop`: a stored value that does not fit reads as the default). The first step of the extension API (B31).
 - `editor_blocks::Specs`: the standard block set and an app's own specs, checked when made (an app type is named `namespace.name`, registered once, with menu entries only for itself; `RegisterError::Menu`), giving the registry and the insert menu. `EditorState::new_with`, `from_markdown_with`, `open_with`, `load_with`, `preview_with` and `over_with` make an editor of those types; its insert menu and turn-into rows offer them (`turn_into_entries_of`). Extension API step 4, its headless and view half.
@@ -72,6 +74,6 @@ Fourth release candidate: defects in the store, the model, the formats and find 
 - Reading canonical JSON with many marks or atoms on one block takes time about linear in their number instead of growing with its square (#49).
 - A canonical document written under a depth limit above about 62 reads back; the reader takes the nesting such a document needs, up to 128 block levels (#45).
 
-## 1.0.0-rc.3 and earlier
+## Earlier
 
-In [`docs/changelog-1.0.0-rc.1-to-rc.3.md`](docs/changelog-1.0.0-rc.1-to-rc.3.md).
+1.0.0-rc.1 to 1.0.0-rc.3 are in [`CHANGELOG-rc1-rc3.md`](CHANGELOG-rc1-rc3.md).

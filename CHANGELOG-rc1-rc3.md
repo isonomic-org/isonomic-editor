@@ -1,6 +1,6 @@
 # Changelog: 1.0.0-rc.1 to 1.0.0-rc.3
 
-The earlier entries of [`CHANGELOG.md`](../CHANGELOG.md), newest first.
+Newest first. Later versions are in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## 1.0.0-rc.3, 2026-12-09
 
