@@ -224,6 +224,7 @@ impl BlockSchema {
 pub struct Registry {
     blocks: HashMap<BlockKind, BlockSchema>,
     pub(crate) migrations: HashMap<BlockKind, crate::Migrate>,
+    pub(crate) duplicates: HashMap<BlockKind, crate::Duplicate>,
 }
 
 impl Registry {

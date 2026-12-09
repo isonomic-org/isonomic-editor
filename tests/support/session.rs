@@ -121,7 +121,7 @@ impl Session {
         let ok = match &self.selection {
             Selection::Text { anchor, head } => [anchor, head].iter().all(|at| valid(&doc, at)),
             Selection::Blocks(blocks) => blocks.iter().all(|id| doc.contains(*id)),
-            Selection::Cells { .. } => false,
+            _ => false,
         };
         if !ok {
             let first = text_blocks(&doc).first().copied();

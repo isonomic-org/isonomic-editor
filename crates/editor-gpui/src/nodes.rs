@@ -143,7 +143,7 @@ pub fn node_for(
     let text = match &block.content {
         Content::Inline(text) => text.clone(),
         Content::Plain(text) => InlineText::plain(text),
-        Content::None => InlineText::new(),
+        _ => InlineText::new(),
     };
     let align = if crate::block_tunes::aligns(block) { align_of(block) } else { None };
     let leaf = || BlockNode::Paragraph(paragraph(&text, key, highlight, hint, align));

@@ -134,7 +134,7 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], out: &mut String) {
                 escape(text, out);
                 out.push_str("</code>");
             }
-            Content::None => {}
+            _ => {}
         }
         if wrap {
             out.push_str(&format!("</{tag}>\n"));
