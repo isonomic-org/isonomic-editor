@@ -9,7 +9,7 @@
 
 use editor_model::{
     BlockSchema, ChildPolicy, ContentKind, Normalizer, PropDef, PropType, PropValue, Props,
-    Registry, kinds,
+    RegisterError, Registry, kinds,
 };
 
 /// One way to insert a block from a menu.
@@ -183,11 +183,23 @@ pub fn standard() -> Vec<Box<dyn BlockSpec>> {
     specs.map(|spec| Box::new(spec) as Box<dyn BlockSpec>).collect()
 }
 
-/// A registry holding the given specs.
+/// A registry holding the given specs, or the first fault in them.
+pub fn try_registry_of(specs: &[Box<dyn BlockSpec>]) -> Result<Registry, RegisterError> {
+    let mut registry = Registry::new();
+    for spec in specs {
+        registry.register(spec.schema())?;
+    }
+    Ok(registry)
+}
+
+/// A registry holding the given specs. A spec the registry refuses
+/// (see [`Registry::register`]) is left out; [`try_registry_of`] names
+/// it. The standard set registers whole.
 pub fn registry_of(specs: &[Box<dyn BlockSpec>]) -> Registry {
     let mut registry = Registry::new();
     for spec in specs {
-        registry.register(spec.schema());
+        // Refused, it changes nothing: the spec is left out.
+        let _ = registry.register(spec.schema());
     }
     registry
 }
