@@ -113,3 +113,28 @@ fn random_text_with_line_breaks_reads_back() {
         assert_eq!(to_markdown(&paragraph(back)), to_markdown(&read(&written)), "case {case}");
     }
 }
+
+#[test]
+fn a_non_breaking_space_next_to_a_line_break_is_text() {
+    // Only ASCII whitespace is dropped at the end of a paragraph; a
+    // non-breaking space is text, also last in the document.
+    let texts = |doc: &Document| -> Vec<String> {
+        doc.root().iter().map(|id| doc.get(*id).unwrap().content.text().to_string()).collect()
+    };
+    for (text, back) in
+        [("\u{a0}\n", "\u{a0}"), ("x\n\u{a0}", "x\n\u{a0}"), ("a\u{a0}\n", "a\u{a0}")]
+    {
+        for last in [false, true] {
+            let mut doc = paragraph(InlineText::plain(text));
+            if !last {
+                let block =
+                    BlockDraft::new(BlockId(2), kinds::PARAGRAPH).text(InlineText::plain("b"));
+                doc.apply(&Op::InsertBlock { parent: None, index: 1, block }).unwrap();
+            }
+            let written = to_markdown(&doc);
+            let expected: Vec<String> =
+                if last { vec![back.into()] } else { vec![back.into(), "b".into()] };
+            assert_eq!(texts(&read(&written)), expected, "{text:?} wrote {written:?}");
+        }
+    }
+}

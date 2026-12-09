@@ -334,7 +334,7 @@ fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out:
             let line = if text.trim_ascii().is_empty() {
                 EMPTY_PARAGRAPH.into()
             } else {
-                let kept = text.trim_end();
+                let kept = text.trim_ascii_end();
                 let text = if text[kept.len()..].contains('\n') { kept } else { &text };
                 guard_start(text).replace('\n', "\\\n")
             };
@@ -437,7 +437,7 @@ fn written_root(doc: &Document) -> &[BlockId] {
 pub fn to_markdown(doc: &Document) -> String {
     let mut out = String::new();
     write_blocks(doc, written_root(doc), 0, &mut out);
-    let trimmed = out.trim_end().len();
+    let trimmed = out.trim_ascii_end().len();
     out.truncate(trimmed);
     out.push('\n');
     out
