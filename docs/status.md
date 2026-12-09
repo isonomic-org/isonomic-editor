@@ -6,6 +6,14 @@ Newest first.
 
 - `Store::open_with_limits` opens saved bytes under the limits it is given, so a store whose limits are raised or lowered opens its own bytes as it saved them: blocks past the limits are left out and edits are held to them. `Store::open` keeps the default limits. The scale example opens its second replica under the raised block limit it builds with, so at 100,000 blocks nothing is left out. New tests in `editor-store/tests/open_limits.rs`.
 
+## 2026-12-09: release candidate 1.0.0-rc.3
+
+- Version 1.0.0-rc.3, tagged `v1.0.0-rc.3` on its merge commit. Since 1.0.0-rc.2: remote edits to blocks left out for a limit no longer read the whole document, a block another replica takes past a limit is held as that replica holds it, deep pastes are lifted instead of dropped, copying a block with its child works, over-long imported paragraphs are cut instead of dropped, and the Markdown reader and writer keep marks, empty blocks, leading markers and fenced blocks as written and read in about linear time. `CHANGELOG.md` lists the changes; `docs/integration.md` and `docs/api.md` now speak of 1.0.0-rc.3.
+
+## 2026-12-09: known issues after the Markdown fixes
+
+- The known issues of `docs/integration.md` drop the Markdown reader issues fixed today (#67, #68, #70, #71) and name the one still open (#128: a mark that starts or ends on a space reads back as literal delimiters).
+
 ## 2026-12-09: Markdown blocks after a tagged fence with its own ID
 
 - The Markdown reader no longer drops a block when the ID source produces an ID that a block read from a tagged fence already has: every ID the reader draws is checked against the document and a taken one is skipped, so the block gets the next free ID. The same holds for a child in a fence that repeats its parent's ID (#67). IDs stay unique and none is given twice. New test in `editor-blocks/tests/formats.rs`.
