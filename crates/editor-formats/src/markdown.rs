@@ -1,7 +1,11 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use editor_model::{ATOM_CHAR, Block, BlockId, Content, Document, InlineText, PropValue, kinds};
+use std::ops::Range;
+
+use editor_model::{
+    ATOM_CHAR, Block, BlockId, Content, Document, InlineText, Marks, PropValue, Run, kinds,
+};
 
 use crate::json::{block_to_json, prop_text};
 
@@ -49,41 +53,136 @@ fn guard_start(text: &str) -> String {
     out
 }
 
-pub(crate) fn inline(text: &InlineText) -> String {
-    let mut out = String::new();
-    for (span, run) in text.spans() {
-        let marks = &run.marks;
-        let wraps: [(bool, &str, &str); 5] = [
-            (marks.bold, "**", "**"),
-            (marks.italic, "*", "*"),
-            (marks.strike, "~~", "~~"),
-            (marks.underline, "<u>", "</u>"),
-            (marks.highlight.is_some(), "==", "=="),
-        ];
-        if marks.link.is_some() {
-            out.push('[');
-        }
-        for (_, open, _) in wraps.iter().filter(|(on, ..)| *on) {
-            out.push_str(open);
-        }
-        match (&run.atom, marks.code) {
-            (Some(atom), _) => {
-                let label =
-                    atom.attrs.get("label").map(prop_text).unwrap_or_else(|| atom.kind.clone());
-                escape(&format!("@{label}"), &mut out);
-            }
-            (None, true) => {
-                out.push('`');
-                out.push_str(&text.text()[span].replace('`', "'"));
-                out.push('`');
-            }
-            (None, false) => escape(&text.text()[span], &mut out),
-        }
-        for (_, _, close) in wraps.iter().rev().filter(|(on, ..)| *on) {
-            out.push_str(close);
-        }
+/// A mark written as a pair of delimiters around its text.
+#[derive(Clone, PartialEq)]
+enum Wrap {
+    Link(String),
+    Bold,
+    Italic,
+    Strike,
+    Underline,
+    Highlight,
+}
+
+impl Wrap {
+    /// The wraps a run's marks call for, outermost first.
+    fn of(marks: &Marks) -> Vec<Wrap> {
+        let mut wraps = Vec::new();
         if let Some(url) = &marks.link {
-            out.push_str(&format!("]({})", url.replace(')', "%29")));
+            wraps.push(Wrap::Link(url.clone()));
+        }
+        let flags = [
+            (marks.bold, Wrap::Bold),
+            (marks.italic, Wrap::Italic),
+            (marks.strike, Wrap::Strike),
+            (marks.underline, Wrap::Underline),
+            (marks.highlight.is_some(), Wrap::Highlight),
+        ];
+        wraps.extend(flags.into_iter().filter(|(on, _)| *on).map(|(_, wrap)| wrap));
+        wraps
+    }
+
+    /// The opening delimiter. Italic is `*`, or `_` where `*` would
+    /// run into the asterisks of bold (`**_a_**`, `_a_**b**`).
+    fn open(&self, underscore: bool, out: &mut String) {
+        out.push_str(match self {
+            Wrap::Link(_) => "[",
+            Wrap::Bold => "**",
+            Wrap::Italic if underscore => "_",
+            Wrap::Italic => "*",
+            Wrap::Strike => "~~",
+            Wrap::Underline => "<u>",
+            Wrap::Highlight => "==",
+        });
+    }
+
+    fn close(&self, underscore: bool, out: &mut String) {
+        match self {
+            Wrap::Link(url) => out.push_str(&format!("]({})", url.replace(')', "%29"))),
+            Wrap::Underline => out.push_str("</u>"),
+            other => other.open(underscore, out),
+        }
+    }
+}
+
+enum Token {
+    Open(Wrap),
+    Close(Wrap),
+    Text(String),
+}
+
+fn is_bold(token: Option<&Token>) -> bool {
+    matches!(token, Some(Token::Open(Wrap::Bold) | Token::Close(Wrap::Bold)))
+}
+
+/// A run's text, escaped.
+fn run_text(text: &InlineText, span: Range<usize>, run: &Run) -> String {
+    let mut out = String::new();
+    match (&run.atom, run.marks.code) {
+        (Some(atom), _) => {
+            let label = atom.attrs.get("label").map(prop_text).unwrap_or_else(|| atom.kind.clone());
+            escape(&format!("@{label}"), &mut out);
+        }
+        (None, true) => {
+            out.push('`');
+            out.push_str(&text.text()[span].replace('`', "'"));
+            out.push('`');
+        }
+        (None, false) => escape(&text.text()[span], &mut out),
+    }
+    out
+}
+
+/// Which delimiters of italic pairs are written as `_`: both of a pair
+/// where either one touches a bold delimiter.
+fn underscores(tokens: &[Token]) -> Vec<bool> {
+    let mut underscore = vec![false; tokens.len()];
+    let mut starts = Vec::new();
+    for (at, token) in tokens.iter().enumerate() {
+        match token {
+            Token::Open(Wrap::Italic) => starts.push(at),
+            Token::Close(Wrap::Italic) => {
+                let Some(start) = starts.pop() else { continue };
+                let touches = [start, at].iter().any(|&index| {
+                    is_bold(index.checked_sub(1).and_then(|before| tokens.get(before)))
+                        || is_bold(tokens.get(index + 1))
+                });
+                underscore[start] = touches;
+                underscore[at] = touches;
+            }
+            _ => {}
+        }
+    }
+    underscore
+}
+
+/// Inline Markdown for rich text. A mark stays open across runs that
+/// share it, so each marked stretch is one pair of delimiters and the
+/// pairs nest: `**a *b* c**`, not a pair per run.
+pub(crate) fn inline(text: &InlineText) -> String {
+    let mut tokens = Vec::new();
+    let mut open: Vec<Wrap> = Vec::new();
+    for (span, run) in text.spans() {
+        let wanted = Wrap::of(&run.marks);
+        // Keep the open wraps from the outermost in while the run
+        // still has them; close the rest, innermost first.
+        let keep = open.iter().take_while(|wrap| wanted.contains(wrap)).count();
+        tokens.extend(open.drain(keep..).rev().map(Token::Close));
+        for wrap in wanted {
+            if !open.contains(&wrap) {
+                tokens.push(Token::Open(wrap.clone()));
+                open.push(wrap);
+            }
+        }
+        tokens.push(Token::Text(run_text(text, span, run)));
+    }
+    tokens.extend(open.drain(..).rev().map(Token::Close));
+    let mut out = String::new();
+    for (token, underscore) in tokens.iter().zip(underscores(&tokens)) {
+        match token {
+            Token::Open(wrap) => wrap.open(underscore, &mut out),
+            Token::Close(wrap) => wrap.close(underscore, &mut out),
+            Token::Text(text) => out.push_str(text),
         }
     }
     out
