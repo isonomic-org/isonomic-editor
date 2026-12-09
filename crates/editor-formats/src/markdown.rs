@@ -8,6 +8,7 @@ use editor_model::{
 };
 
 use crate::json::{block_to_json, prop_text};
+use crate::markdown_lines::is_divider;
 
 /// The info-string prefix of a fenced block that carries a block
 /// with no Markdown form, as canonical JSON.
@@ -310,7 +311,16 @@ fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out:
             let level = int("level").unwrap_or(1).clamp(1, 3) as usize;
             out.push_str(&format!("{pad}{} {text}\n\n", "#".repeat(level)));
         }
-        kinds::BULLETED if known => out.push_str(&format!("{pad}- {text}\n")),
+        kinds::BULLETED if known => {
+            // An item whose line would read as a divider (`- - -`)
+            // has the first dash of its text escaped.
+            let text = if is_divider(&format!("- {text}")) {
+                text.replacen('-', "\\-", 1)
+            } else {
+                text.to_string()
+            };
+            out.push_str(&format!("{pad}- {text}\n"));
+        }
         kinds::NUMBERED if known => out.push_str(&format!("{pad}{number}. {text}\n")),
         kinds::TODO if known => {
             let mark = if flag("checked") { "x" } else { " " };

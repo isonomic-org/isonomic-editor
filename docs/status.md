@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: Markdown dividers in every form, where they were written
+
+- The Markdown reader takes a line of three or more `-`, `*` or `_`, all the same character, with spaces or nothing between them, as a divider: `----`, `****`, `- - -` and `* * *` read as one divider each, as `---`, `***` and `___` did (#156). A divider line right after a paragraph line ends the paragraph, so the divider comes after it instead of before it (#144).
+- The writer escapes the first dash of a bulleted item whose line would read as a divider (an item with the text `- -` is written `- \- -`), so it reads back as the same item. When the text starts with a space, the escape still goes on its first dash, so no backslash is left in the text read back. The line-start rules the reader and writer share moved into `editor-formats/src/markdown_lines.rs`.
+- New tests in `editor-blocks/tests/markdown_dividers.rs` and the fixture case `markdown-in/divider-after-a-line`; the cases `divider-forms` and `marks-empty-pairs` run again.
+
 ## 2026-12-09: Markdown lists nested past the depth limit
 
 - The Markdown reader no longer drops list items nested deeper than the depth limit (#157). Each goes in at the deepest level allowed, after the items already at that level, as a nested paste does: of 40 nested items under the default limit of 32, the 32nd to the 40th are siblings at depth 32. Pasting such a list keeps every item too.
