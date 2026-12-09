@@ -67,9 +67,7 @@ impl EditorState {
                 break Position::new(head.block, offset);
             };
             at = next;
-            if doc
-                .get(at)
-                .is_some_and(|block| !matches!(block.content, editor_model::Content::None))
+            if doc.get(at).is_some_and(|block| block.content.has_text())
                 && !self.is_hidden(&doc, at)
             {
                 let offset = if down { 0 } else { self.text_of(at).len() };

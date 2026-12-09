@@ -3,12 +3,14 @@
 
 use std::sync::Arc;
 
-use crate::nesting::{trim_props, trim_text};
 use crate::nodes::{Node, Nodes};
 use crate::{
     Block, BlockDraft, BlockId, BlockKind, Content, ContentKind, InlineText, Limits, ModelError,
-    Op, Registry,
+    Op, Registry, Table, TableDraft,
 };
+
+mod stores;
+mod tables;
 
 #[derive(Clone)]
 struct Inner {
@@ -17,6 +19,8 @@ struct Inner {
     nodes: Nodes,
     root: Vec<BlockId>,
     revision: u64,
+    /// Cells with text, over all tables.
+    cells: usize,
 }
 
 /// An immutable snapshot of a document: a tree of blocks under a root.
@@ -43,7 +47,14 @@ impl Document {
     }
 
     pub fn with_limits(registry: Arc<Registry>, limits: Limits) -> Self {
-        let inner = Inner { registry, limits, nodes: Nodes::new(), root: Vec::new(), revision: 0 };
+        let inner = Inner {
+            registry,
+            limits,
+            nodes: Nodes::new(),
+            root: Vec::new(),
+            revision: 0,
+            cells: 0,
+        };
         Self { inner: Arc::new(inner) }
     }
 
@@ -86,6 +97,11 @@ impl Document {
             None => &self.inner.root,
             Some(id) => self.get(id).map_or(&[], |block| &block.children),
         }
+    }
+
+    /// How many cells have text, over all tables of the document.
+    pub fn filled_cells(&self) -> usize {
+        self.inner.cells
     }
 
     /// A counter that grows with every applied operation.
@@ -202,13 +218,11 @@ impl Document {
         let mut ops = Vec::with_capacity(self.len());
         for id in self.flat() {
             let Some(block) = self.get(id) else { continue };
-            let draft = BlockDraft {
-                id,
-                kind: block.kind.clone(),
-                props: block.props.clone(),
-                tunes: block.tunes.clone(),
-                text: block.content.to_inline(),
-            };
+            let mut draft = BlockDraft::of_kind(id, block.kind.clone())
+                .props(block.props.clone())
+                .tunes(block.tunes.clone())
+                .text(block.content.to_inline());
+            draft.table = block.content.table().map(Table::to_draft);
             let index = self.index_in_parent(id).unwrap_or(0);
             ops.push(Op::InsertBlock { parent: self.parent(id), index, block: draft });
         }
@@ -223,51 +237,14 @@ impl Document {
         self.perform(op)
     }
 
-    /// Takes in one operation a store read back from its replica: what
-    /// a new block holds is taken as it is, past a content limit or
-    /// not, up to the ceiling ([`Limits::ceiling`]). Meant for stores;
-    /// editing goes through [`Document::apply`].
-    pub fn adopt(&mut self, op: &Op) -> Result<(), ModelError> {
-        self.check(op)?;
-        match op {
-            Op::InsertBlock { block, .. } => {
-                let content = shape(&self.inner.registry, &block.kind, block.text.clone());
-                self.ceiling(&content, &block.props, &block.tunes)?;
-                // Measured against the ceiling as the replica holds
-                // it; a value nested past the limit is then left out.
-                if let Some(fitted) = self.fitted(op) {
-                    self.perform(&fitted)?;
-                    self.set_dropped(block.id, true);
-                    return Ok(());
-                }
-            }
-            Op::RemoveBlock { .. } | Op::MoveBlock { .. } | Op::SetKind { .. } => {}
-            // Edits of content are bound as edits made here.
-            _ => self.bounds(op)?,
-        }
-        self.perform(op)
-    }
-
-    /// Whether the block came in without a value nested past the
-    /// limit that its source held.
-    pub(crate) fn dropped(&self, id: BlockId) -> bool {
-        self.inner.nodes.get(&id).is_some_and(|node| node.dropped)
-    }
-
-    pub(crate) fn set_dropped(&mut self, id: BlockId, dropped: bool) {
-        if self.dropped(id) != dropped
-            && let Some(node) = Arc::make_mut(&mut self.inner).nodes.get_mut(&id)
-        {
-            node.dropped = dropped;
-        }
-    }
-
     pub(crate) fn perform(&mut self, op: &Op) -> Result<(), ModelError> {
         let inner = Arc::make_mut(&mut self.inner);
         inner.revision += 1;
+        let before = inner.filled_of(op.target());
         match op {
             Op::InsertBlock { parent, index, block } => {
-                let content = shape(&inner.registry, &block.kind, block.text.clone());
+                let (text, table) = (block.text.clone(), block.table.as_ref());
+                let content = shape(&inner.registry, &block.kind, text, table, inner.revision);
                 let new = Block {
                     id: block.id,
                     kind: block.kind.clone(),
@@ -290,9 +267,12 @@ impl Document {
                 while let Some(current) = stack.pop() {
                     if let Some(node) = inner.nodes.remove(&current) {
                         stack.extend(&node.block.children);
+                        let filled = node.block.content.table().map_or(0, Table::filled);
+                        inner.cells = inner.cells.saturating_sub(filled);
                     }
                 }
                 inner.touch_parent(parent);
+                return Ok(());
             }
             Op::MoveBlock { id, parent, index } => {
                 let old = inner.nodes.get(id).and_then(|node| node.parent);
@@ -305,10 +285,14 @@ impl Document {
                 inner.touch(*id);
             }
             Op::SetKind { id, kind } => {
-                let registry = inner.registry.clone();
+                let (registry, revision) = (inner.registry.clone(), inner.revision);
                 let block = inner.block_mut(*id);
                 let text = block.content.to_inline();
-                block.content = shape(&registry, kind, text);
+                let same = registry.content(kind) == ContentKind::Table
+                    && matches!(block.content, Content::Table(_));
+                if !same {
+                    block.content = shape(&registry, kind, text, None, revision);
+                }
                 block.kind = kind.clone();
                 inner.touch(*id);
             }
@@ -332,7 +316,7 @@ impl Document {
                 match &mut inner.block_mut(*id).content {
                     Content::Inline(inline) => inline.replace(range.clone(), with)?,
                     Content::Plain(text) => text.replace_range(range.clone(), &strip(with)),
-                    Content::None => {}
+                    Content::None | Content::Table(_) => {}
                 }
                 inner.touch(*id);
             }
@@ -348,63 +332,10 @@ impl Document {
                 }
                 inner.touch(*id);
             }
+            _ => inner.perform_table(op)?,
         }
+        inner.recount(before, op.target());
         Ok(())
-    }
-
-    /// Overwrites a block's text with what a store read back. Meant
-    /// for stores; editing goes through [`Document::apply`].
-    pub fn set_text(&mut self, id: BlockId, mut text: InlineText) -> Result<(), ModelError> {
-        if !self.contains(id) {
-            return Err(ModelError::UnknownBlock(id));
-        }
-        if trim_text(&mut text, self.inner.limits.value_depth) {
-            self.set_dropped(id, true);
-        }
-        let inner = Arc::make_mut(&mut self.inner);
-        inner.revision += 1;
-        let registry = inner.registry.clone();
-        let block = inner.block_mut(id);
-        block.content = shape(&registry, &block.kind.clone(), text);
-        inner.touch(id);
-        Ok(())
-    }
-
-    /// Replaces a block's type, properties, tunes and text with what a
-    /// store read back, and reports whether anything differed. The
-    /// block holds what the store holds, past a content limit or not
-    /// ([`Document::over_limit`] tells), and is refused, unchanged,
-    /// past the ceiling ([`Limits::ceiling`]). Meant for stores;
-    /// editing goes through [`Document::apply`].
-    pub fn refresh(
-        &mut self,
-        id: BlockId,
-        kind: BlockKind,
-        mut props: crate::Props,
-        mut tunes: crate::Props,
-        mut text: InlineText,
-    ) -> Result<bool, ModelError> {
-        let old = self.get(id).ok_or(ModelError::UnknownBlock(id))?;
-        // Measured against the ceiling as the replica holds it (an
-        // atom's attributes do not count); a value nested past the
-        // limit is then left out.
-        let limit = self.inner.limits.value_depth;
-        let deep_text = trim_text(&mut text, limit);
-        let content = shape(&self.inner.registry, &kind, text);
-        self.ceiling(&content, &props, &tunes)?;
-        let dropped = trim_props(&mut props, limit) | trim_props(&mut tunes, limit) | deep_text;
-        let flag = dropped != self.dropped(id);
-        let same = old.kind == kind && old.props == props && old.tunes == tunes;
-        if same && old.content == content && !flag {
-            return Ok(false);
-        }
-        self.set_dropped(id, dropped);
-        let inner = Arc::make_mut(&mut self.inner);
-        inner.revision += 1;
-        let block = inner.block_mut(id);
-        (block.kind, block.props, block.tunes, block.content) = (kind, props, tunes, content);
-        inner.touch(id);
-        Ok(true)
     }
 
     pub(crate) fn check(&self, op: &Op) -> Result<(), ModelError> {
@@ -416,6 +347,16 @@ impl Document {
             Op::InsertBlock { parent, index, block } => {
                 if self.contains(block.id) {
                     return Err(ModelError::DuplicateBlock(block.id));
+                }
+                if let Some(table) = &block.table {
+                    if self.registry().content(&block.kind) != ContentKind::Table {
+                        return Err(ModelError::NotTable(block.id));
+                    }
+                    // A table has no text of its own to take.
+                    if !block.text.is_empty() {
+                        return Err(ModelError::NoText);
+                    }
+                    table.check()?;
                 }
                 if let Some(parent) = parent {
                     known(*parent)?;
@@ -465,6 +406,7 @@ impl Document {
                 }
                 check_range(content, range.start, range.end)
             }
+            _ => self.check_table(op),
         }
     }
 }
@@ -475,6 +417,17 @@ impl Inner {
             Some(id) if self.nodes.contains_key(&id) => &mut self.block_mut(id).children,
             _ => &mut self.root,
         }
+    }
+
+    /// How many cells of the block, a table, have text.
+    fn filled_of(&self, id: BlockId) -> usize {
+        self.nodes.get(&id).and_then(|node| node.block.content.table()).map_or(0, Table::filled)
+    }
+
+    /// Brings the count of cells with text up to date after the block
+    /// changed from holding `before` of them.
+    fn recount(&mut self, before: usize, id: BlockId) {
+        self.cells = self.cells.saturating_sub(before).saturating_add(self.filled_of(id));
     }
 
     /// Callers have checked that the block exists.
@@ -529,10 +482,14 @@ fn detach(children: &mut Vec<BlockId>, id: &BlockId) {
 }
 
 fn check_range(content: &Content, start: usize, end: usize) -> Result<(), ModelError> {
-    let text = match content {
-        Content::None => return Err(ModelError::NoText),
-        other => other.text(),
-    };
+    if !content.has_text() {
+        return Err(ModelError::NoText);
+    }
+    range_fits(content.text(), start, end)
+}
+
+/// Refuses a range out of bounds or off a grapheme boundary of `text`.
+fn range_fits(text: &str, start: usize, end: usize) -> Result<(), ModelError> {
     // Offsets are grapheme boundaries: an end inside a grapheme would
     // move part of it, or leave a mark boundary inside it.
     let ok = start <= end
@@ -547,10 +504,21 @@ fn strip(inline: &InlineText) -> String {
     inline.text().chars().filter(|ch| *ch != crate::ATOM_CHAR).collect()
 }
 
-fn shape(registry: &Registry, kind: &BlockKind, text: InlineText) -> Content {
+/// The content a block of `kind` holds, given its text and, for a
+/// table, its draft; a table without one is an empty table.
+fn shape(
+    registry: &Registry,
+    kind: &BlockKind,
+    text: InlineText,
+    table: Option<&TableDraft>,
+    revision: u64,
+) -> Content {
     match registry.content(kind) {
         ContentKind::Inline => Content::Inline(text),
         ContentKind::Plain => Content::Plain(strip(&text)),
         ContentKind::None => Content::None,
+        ContentKind::Table => Content::Table(Arc::new(
+            table.map_or_else(Table::new, |draft| Table::from_draft(draft, revision)),
+        )),
     }
 }

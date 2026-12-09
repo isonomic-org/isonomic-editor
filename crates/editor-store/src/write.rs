@@ -176,6 +176,9 @@ pub fn apply(
                 unmark(&block.text, range.clone(), kind.key())?;
             }
         }
+        // Refused before they are staged; a table's rows, columns and
+        // cells are not written yet.
+        _ => {}
     }
     Ok(())
 }

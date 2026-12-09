@@ -249,7 +249,10 @@ impl Rows {
         let (id, key) = (block.id, self.keys.borrow_mut().of(block.id));
         let (doc, state, focus) = (&self.doc, &self.state, &self.focus);
         match block.kind.as_str() {
-            _ if unknown || !doc.registry().is_known(&block.kind) => {
+            _ if unknown
+                || !doc.registry().is_known(&block.kind)
+                || matches!(block.content, editor_model::Content::Table(_)) =>
+            {
                 unknown_block(doc, block, key, state, focus, cx)
             }
             kinds::TABLE_OF_CONTENTS => table_of_contents(doc, key, state, &self.frame, cx),

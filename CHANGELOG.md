@@ -2,6 +2,12 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Added
+
+- `isonomic_editor::model` names `Table`, `Column`, `Align`, `CellKey`, `RowId` and `ColumnId`, and `Content` has a `Table` case: a table's rows, columns and cell texts. A table has no text of its own (`Content::text` is empty, `has_text` false). No standard block type holds a table yet.
+
 ## 1.0.0-rc.7, 2026-12-09
 
 Seventh release candidate. Breaking for apps that match on the model's enums: `Content`, `Selection` and `Affinity` are open for later cases, and table row and column IDs hold 128 bits (see Breaking). Markdown copied to the clipboard is readable for an app's types that give a readable form, HTML export writes an app's block as a `div` naming its type, and marks and tunes over a selection skip a block from a newer version. The extension API's steps 6 to 10 and 13, and the guide to it (`docs/extending.md`), are in the `isonomic-editor` crate only behind the `extend-preview` feature, which is not part of the stable surface.

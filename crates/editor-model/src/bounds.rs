@@ -42,6 +42,8 @@ impl Document {
             || held_bytes(&block.props, &block.tunes) > limits.text_bytes
         {
             Some(PROPS)
+        } else if let Some(which) = block.content.table().and_then(|table| self.table_over(table)) {
+            Some(which)
         } else if self.dropped(id) {
             Some(crate::nesting::NESTING)
         } else {
@@ -79,6 +81,9 @@ impl Document {
         };
         match op {
             Op::InsertBlock { block, .. } => {
+                if let Some(table) = &block.table {
+                    self.draft_bounds(table)?;
+                }
                 if block.text.len() > limits.text_bytes {
                     Err(ModelError::Limit(TEXT))
                 } else if block.text.runs().len() > limits.runs {
@@ -122,6 +127,7 @@ impl Document {
                 self.runs_after(content, most, |inline| inline.remove_mark(range.clone(), *kind))
             }
             Op::RemoveBlock { .. } | Op::MoveBlock { .. } | Op::SetKind { .. } => Ok(()),
+            _ => self.table_bounds(op),
         }
     }
 
@@ -156,17 +162,29 @@ impl Document {
         most: usize,
         edit: impl FnOnce(&mut InlineText) -> Result<(), ModelError>,
     ) -> Result<(), ModelError> {
-        let limit = self.limits().runs;
         let Content::Inline(inline) = content else { return Ok(()) };
-        if most <= limit {
-            return Ok(());
-        }
-        let mut after = inline.clone();
-        edit(&mut after)?;
-        if after.runs().len() > limit && after.runs().len() > inline.runs().len() {
-            Err(ModelError::Limit(RUNS))
-        } else {
-            Ok(())
-        }
+        runs_after(inline, self.limits().runs, most, edit, RUNS)
+    }
+}
+
+/// Makes the edit on a copy of `inline` when it could take the text to
+/// more than `most` runs past `limit`, and refuses it, naming `which`,
+/// when it does and adds runs.
+pub(crate) fn runs_after(
+    inline: &InlineText,
+    limit: usize,
+    most: usize,
+    edit: impl FnOnce(&mut InlineText) -> Result<(), ModelError>,
+    which: &'static str,
+) -> Result<(), ModelError> {
+    if most <= limit {
+        return Ok(());
+    }
+    let mut after = inline.clone();
+    edit(&mut after)?;
+    if after.runs().len() > limit && after.runs().len() > inline.runs().len() {
+        Err(ModelError::Limit(which))
+    } else {
+        Ok(())
     }
 }

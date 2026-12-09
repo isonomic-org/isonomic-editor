@@ -170,7 +170,10 @@ impl Store {
                     self.exact = false;
                     return Some(true);
                 }
-                let block = BlockDraft { id, kind, props, tunes, text: read::text_of(&text) };
+                let block = BlockDraft::of_kind(id, kind)
+                    .props(props)
+                    .tunes(tunes)
+                    .text(read::text_of(&text));
                 self.handles.insert(id, Handles { node, meta, text });
                 self.by_node.insert(node, id);
                 self.ids.observe(id);
