@@ -383,8 +383,9 @@ fn a_handle_edits_and_runs_commands_on_its_block(cx: &mut TestAppContext) {
     let commands = editor_gpui::extend::Commands::new(vec![std::sync::Arc::new(Bump)]).unwrap();
     f.state().update(f.cx, |state, _| state.set_commands(commands));
     let handle = f.handle();
-    let edit = |doc: &editor_model::Document, id| {
-        assert!(doc.contains(id));
+    let edit = |cx: &mut editor_gpui::extend::CommandCx<'_>| {
+        let id = cx.target()?;
+        assert!(cx.document().contains(id));
         Some(editor_gpui::extend::Edit::new().set_prop(id, "count", 3))
     };
     assert!(f.cx.update(|_, cx| handle.edit(cx, edit)));
@@ -393,14 +394,38 @@ fn a_handle_edits_and_runs_commands_on_its_block(cx: &mut TestAppContext) {
     assert_eq!(f.stored_count(), Some(PropValue::Int(7)));
 
     // No edit, an unknown command, a value the rule refuses: nothing.
-    assert!(!f.cx.update(|_, cx| handle.edit(cx, |_, _| None)));
+    assert!(!f.cx.update(|_, cx| handle.edit(cx, |_| None)));
+    assert!(!f.cx.update(|_, cx| handle.edit(cx, |_| panic!("the edit fails on purpose"))));
     assert!(!f.cx.update(|_, cx| handle.run(cx, "acme.counter.other", 1)));
     assert!(!f.cx.update(|_, cx| handle.run(cx, "acme.counter.bump", 500)));
     assert_eq!(f.stored_count(), Some(PropValue::Int(7)));
+
+    // A new block's ID comes from the context.
+    let add = |cx: &mut editor_gpui::extend::CommandCx<'_>| {
+        let (id, at) = (cx.new_id(), cx.document().children(None).len());
+        let props = editor_model::Props::new();
+        Some(editor_gpui::extend::Edit::new().insert_block(None, at, id, "paragraph", props, "new"))
+    };
+    assert!(f.cx.update(|_, cx| handle.edit(cx, add)));
+    assert!(markdown(&f.view, f.cx).ends_with("new\n"));
+    keys(f.cx, "secondary-z");
 
     // Each edit was one undo step.
     keys(f.cx, "secondary-z");
     assert_eq!(f.stored_count(), Some(PropValue::Int(3)));
     keys(f.cx, "secondary-z");
     assert_eq!(f.stored_count(), None);
+
+    // Read-only, or once the block is gone: nothing.
+    let state = f.state();
+    state.update(f.cx, |state, cx| state.set_preset(Preset::ReadOnly, cx));
+    assert!(!f.cx.update(|_, cx| handle.run(cx, "acme.counter.bump", 1)));
+    assert!(!f.cx.update(|_, cx| handle.edit(cx, edit)));
+    state.update(f.cx, |state, cx| state.set_preset(Preset::Document, cx));
+    let id = f.counter;
+    state.update(f.cx, |state, cx| {
+        let tx = Transaction::new(Intent::Command).op(Op::RemoveBlock { id });
+        assert!(state.apply(tx, cx));
+    });
+    assert!(!f.cx.update(|_, cx| handle.run(cx, "acme.counter.bump", 1)));
 }
