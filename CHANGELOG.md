@@ -6,8 +6,8 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Breaking
 
-- `isonomic_editor::model::Content` and `isonomic_editor::model::Selection` are now `#[non_exhaustive]`. A `match` on either needs a wildcard arm (`_ => ...`); the table block adds a case to each in a later 1.x.
-- `RowId` and `ColumnId` hold a `u128` instead of a `u64`. Code that reads or builds their field (`RowId(n)`, `.0`) uses 128-bit numbers. No saved document is affected: these IDs are not saved by any version so far.
+- `isonomic_editor::model::Content`, `Selection` and `Affinity` are now `#[non_exhaustive]`. A `match` on any of them needs a wildcard arm (`_ => ...`); the table block adds a case to `Content` and `Selection` in a later 1.x.
+- `RowId` and `ColumnId` hold a `u128` instead of a `u64`, and no longer implement serde's `Serialize` and `Deserialize`. Code that reads or builds their field (`RowId(n)`, `.0`) uses 128-bit numbers. No saved document is affected: these IDs are not saved by any version so far.
 
 ### Changed
 

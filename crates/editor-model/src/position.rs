@@ -5,6 +5,7 @@ use crate::{BlockId, ColumnId, RowId};
 
 /// Which side a position leans to when it sits on a wrap or run edge.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Affinity {
     Before,
     #[default]
