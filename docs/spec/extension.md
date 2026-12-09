@@ -177,7 +177,7 @@ A form's output is one block's worth: the writer indents it to the block's depth
 
 - The typed payload carries custom blocks whole. A pasted block gets a new ID, as any pasted block does.
 - A pasted block whose type is not registered here goes in as an unknown block.
-- `BlockSpec::duplicate` is called on the properties of each pasted or duplicated block of its type, to clear what must not exist twice (a vote count, an external ID). It is pure.
+- `BlockSpec::duplicate` is called on the properties of each pasted or duplicated block of its type, to clear what must not exist twice (a vote count, an external ID). It is pure. A cut and paste is a paste and calls it; moving a block keeps its properties.
 - Limits apply as to any paste (B19). Child policies are held by normalization: a child a custom block does not take is lifted out, not deleted.
 - Text pasted into a custom text block goes in as text; into `Plain`, as written.
 - A compact editor's paste holds to its own types (B11): a custom block with text becomes a paragraph, one without is left out.

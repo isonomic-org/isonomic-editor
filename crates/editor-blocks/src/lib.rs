@@ -34,8 +34,10 @@ pub trait BlockSpec: Send + Sync + 'static {
     }
 
     /// Clears, in the properties of a pasted or duplicated block of
-    /// this type, what must not exist twice (B25). Pure. The default
-    /// changes nothing.
+    /// this type, what must not exist twice (B25). Pure. It gets the
+    /// properties as stored, maybe of an earlier version (`$version`);
+    /// the editor's own `$` keys stay the original's, and a copy it takes
+    /// past a limit goes in unchanged. The default changes nothing.
     fn duplicate(&self, _props: &mut Props) {}
 
     /// Typed prefixes that turn a paragraph into this type (B24), at

@@ -7,7 +7,7 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
-use crate::{BlockKind, Props, Registry};
+use crate::{BlockKind, Props, Registry, names};
 
 /// A type's duplicate hook: changes the properties of a copy. Pure.
 pub type DuplicateFn = dyn Fn(&mut Props) + Send + Sync;
@@ -34,14 +34,20 @@ impl Registry {
     }
 
     /// The properties a copy of a block of `kind` with `props` gets:
-    /// through the type's hook when it has one. A hook that panics
-    /// leaves them as they were.
+    /// through the type's hook when it has one. The hook gets them as
+    /// stored, maybe of an earlier version of the type (B28). The
+    /// editor's own `$` keys are the original's whatever the hook does,
+    /// and a hook that panics leaves them all as they were.
     pub fn duplicated(&self, kind: &BlockKind, props: &Props) -> Props {
         let Some(Duplicate(hook)) = self.duplicates.get(kind) else { return props.clone() };
         let mut copy = props.clone();
-        match catch_unwind(AssertUnwindSafe(|| hook(&mut copy))) {
-            Ok(()) => copy,
-            Err(_) => props.clone(),
+        if catch_unwind(AssertUnwindSafe(|| hook(&mut copy))).is_err() {
+            return props.clone();
         }
+        copy.retain(|key, _| !names::is_reserved_key(key));
+        for (key, value) in props.iter().filter(|(key, _)| names::is_reserved_key(key)) {
+            copy.insert(key.clone(), value.clone());
+        }
+        copy
     }
 }

@@ -4,7 +4,7 @@ Newest first.
 
 ## 2026-12-09: extension API, step 8, second part: duplicate
 
-- `BlockSpec::duplicate(&self, props: &mut Props)` (default: nothing) is called on the properties of each copy a paste or a duplicate makes of a block of the type, to clear what must not exist twice. `editor_blocks::Specs` hands it to the registry (`Registry::set_duplicate`, `Duplicate`, `DuplicateFn`), and the commands' placing of copies (`editor-commands`, shared by `insert_fragment` and `duplicate_blocks`) reads it through `Registry::duplicated`. The original keeps its properties; a hook that panics leaves the copy's as they were.
+- `BlockSpec::duplicate(&self, props: &mut Props)` (default: nothing) is called on the properties of each copy a paste or a duplicate makes of a block of the type, to clear what must not exist twice. `editor_blocks::Specs` hands it to the registry (`Registry::set_duplicate`, `Duplicate`, `DuplicateFn`), and the commands' placing of copies (`editor-commands`, shared by `insert_fragment` and `duplicate_blocks`) reads it through `Registry::duplicated`. The original keeps its properties; a hook that panics leaves the copy's as they were. The hook gets the properties as stored (maybe of an earlier version); the editor's own `$` keys stay the original's whatever it does, and a copy it takes past a limit goes in as it was, so a paste never fails for a hook. A cut and paste is a paste and calls it; moving a block does not (B25 says so).
 - Tests: `editor-blocks/tests/duplicate.rs` (duplicate, paste of blocks, a panicking hook).
 
 ## 2026-12-09: extension API, step 7, third part: keys and input rules
