@@ -1,0 +1,8 @@
+bulleted_list
+  | "a"
+  bulleted_list
+    | "b"
+  bulleted_list
+    | "c"
+    bulleted_list
+      | "d"

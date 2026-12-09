@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: fixture replay for Markdown, paste, input rules and HTML export
+
+- `corpus/fixtures/` holds 156 small cases with the output each is expected to give, replayed by `crates/editor-blocks/tests/fixtures.rs`, one test per area: the Markdown reader (49 cases, compared as the block tree), the Markdown writer (27, which must also read back to the same tree), HTML export (21), paste of Markdown and plain text (24, the tree and selection after it) and input rules (35, typed keys including Enter, Backspace, Tab, undo and redo). The cases cover each block type and mark, escapes, unpaired delimiters, links and their schemes, fences, list nesting and limits, CRLF line ends, mixed scripts, emoji sequences, combining marks, bidirectional and control characters.
+- `UPDATE_GOLDEN=1` writes the expected outputs anew. A case that shows an open defect is listed in its folder's `known.txt` with the issue and keeps the correct output, written by hand; it fails once it matches. Two are listed now, both in HTML export (#43, #46). The format is in `corpus/fixtures/README.md` and `docs/spec/integration.md` (B17).
+
 ## 2026-12-09: known issues after the Markdown fixes
 
 - The known issues of `docs/integration.md` drop the Markdown reader issues fixed today (#67, #68, #70, #71) and name the one still open (#128: a mark that starts or ends on a space reads back as literal delimiters).

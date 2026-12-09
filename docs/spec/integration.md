@@ -37,6 +37,7 @@ Agent edits carry the agent's actor identity, so they are attributed and undone 
 - **Property tests.** Any transaction followed by undo restores the document. Normalization is idempotent. Random command sequences never panic and never break invariants.
 - **Convergence fuzzing.** Two and three peers apply random operations, exchange updates in random order, and end identical after normalization.
 - **Golden round-trips** for JSON, Markdown and HTML over `corpus/`.
+- **Fixture replay** for the Markdown reader and writer, paste, input rules and HTML export: small input files with expected outputs under `corpus/fixtures/<area>/`, one test per area. `UPDATE_GOLDEN=1` writes the expected outputs anew; every changed output is read and either intended or fixed. A case that shows an open defect is listed in the folder's `known.txt` with its issue and keeps the correct output, written by hand; it fails once it starts to match. The format is in `corpus/fixtures/README.md`.
 - **Headless view tests** for selection, IME and keyboard using the UI framework's test context.
 - **Screenshots** of the corpus, light and dark, via `cargo xtask screenshots`. Every shipped screenshot is looked at.
 - **Fuzz targets** for every parser and for `import`.

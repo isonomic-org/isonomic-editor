@@ -1,0 +1,6 @@
+heading level=2
+  | "A "
+  | "bold" bold
+  | " and "
+  | "code" code
+  | " title"
