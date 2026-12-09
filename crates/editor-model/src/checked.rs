@@ -11,7 +11,7 @@
 //! checked: a value that does not fit is kept and reads as the default.
 //! A block written by a newer version of its type is not edited here.
 
-use crate::{Document, ModelError, Op, PropValue, names};
+use crate::{BlockId, Document, ModelError, Op, PropValue, names};
 
 /// The key a block records its type's version in (B28).
 pub const VERSION_KEY: &str = "$version";
@@ -50,12 +50,20 @@ impl Document {
             | Op::RemoveMark { id, .. } => *id,
             _ => return Ok(()),
         };
-        let Some(block) = self.get(id) else { return Ok(()) };
-        let Some(schema) = self.registry().get(&block.kind) else { return Ok(()) };
-        if crate::stored_version(&block.props) > schema.version {
+        if self.is_newer(id) {
             return Err(ModelError::Newer(id));
         }
         Ok(())
+    }
+
+    /// Whether `id` was written by a newer version of its type than
+    /// the registry holds, so that its type, properties, tunes and text
+    /// are not edited here. `false` for a block that is not in the
+    /// document or whose type is not registered.
+    pub fn is_newer(&self, id: BlockId) -> bool {
+        let Some(block) = self.get(id) else { return false };
+        let Some(schema) = self.registry().get(&block.kind) else { return false };
+        crate::stored_version(&block.props) > schema.version
     }
 
     /// As [`Document::apply`], without the checks of this module: for

@@ -14,7 +14,7 @@ use ui::{
     ParentElement as _, Styled as _, Window, div,
 };
 
-use crate::block_menu::GUTTER_REMS;
+use crate::block_handle::GUTTER_REMS;
 use crate::state::EditorState;
 
 impl EditorState {

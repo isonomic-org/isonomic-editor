@@ -11,6 +11,35 @@ Newest first.
 - Not yet (step 8, second part): `BlockSpec::duplicate` on paste and duplicate.
 - Tests: `editor-blocks/tests/forms.rs` (readable and lossless Markdown, a form that panics or is too long, HTML through the allow-list and the default `div`, plain text, the allow-list on fixed cases and on every short string of awkward pieces) and the updated HTML export tests.
 
+## 2026-12-09: extension API, step 7, last part: grouped and settled edits
+
+- `BlockHandle::edit_grouped(cx, key, make)` and `EditorState::apply_grouped`: an edit that follows one with the same key on the same block, with no other local change between (the state counts local changes; merges from other replicas are not counted), joins its undo step through the store's `join_next`. A slider dragged or a field written through on each keystroke is one undo step.
+- `BlockHandle::settle(cx, make)` and `EditorState::settle_edit`: applied with `Store::apply_unrecorded`, so it is no undo step; undo passes over it, and undoing the step that made the block removes the block with what was settled into it. The selection stays, and it does not break a run of grouped edits. Both take a `CommandCx` with the block as target and run behind a guard.
+- Only an edit that wrote something starts or goes on with a run, so a first event at the value already there joins nothing. A settled edit reaches only its block and what is under it; one that touches any other block is refused whole. Like any change, it clears redo (B26 says so).
+- Step 7 of the build plan is done.
+- Tests: `editor-gpui/tests/handle_edits.rs` (a run undone at once, kept across a settled edit, broken by another key and by another change; a first edit that changes nothing; a settled value that undo passes over and that goes with its block; a settled edit outside its block, and one that panics, refused).
+
+## 2026-12-09: selection-wide marks and tunes skip a block from a newer version
+
+- `editor_commands::set_tune` and the mark commands (`toggle_mark`, `toggle_highlight`, `set_link`, `set_color`, and `selection_has` and `selection_value`, which the toolbar reads) leave a block from a newer version out and change the rest of the selection, instead of making a transaction that `Store::apply` refuses whole. `Document::is_newer` (new, in `editor-model`) tells such a block; the check in `Document::apply` uses it. `docs/spec/extension-host.md` (B28) says so.
+- Tests: `editor-blocks/tests/migration.rs`: `ReplaceText`, `AddMark` and `RemoveMark` on a newer block are refused; a mark, color, highlight or tune over it and a paragraph changes only the paragraph.
+
+## 2026-12-09: the block menu scrolls to the row the keys move to
+
+- Up and Down in the block menu scroll the moved-to row into view when the menu is held shorter than its rows (`EditorView` keeps the menu's scroll; it starts at the top each time the menu opens). The space above the first row and below the last is a row of its own rather than padding, so a row scrolled to an edge is not drawn under it. `block_menu_bounds` stays where the menu is, however far it has scrolled.
+- The tune a key moved to (an alignment or a background) is ringed in the ring color; what the block has now is ringed in the muted color, so the two no longer look the same.
+- Test: `editor-gpui/tests/block_menu.rs` (`keys_scroll_the_moved_to_row_into_view`). Closes #197.
+- The row handle (`handle`, `row_with_handle`, `GUTTER_REMS`) moved from `block_menu.rs` to `block_handle.rs`, which keeps `block_menu.rs` under the size limit.
+
+## 2026-12-09: extension API, step 10: the host, and links through it
+
+- `editor_gpui::host` (re-exported as `isonomic_editor::host` behind `extend-preview`): the `Host` trait of B29 with every method defaulting to a denial (`open_link`, `open_file`, `open_mention` give `false`; `image` gives `ImageLoad::Denied`; `store` a ready `Err(HostError::Denied)`; `pick`, `preview_link`, `search_mentions` and `mention` nothing), `HostFuture`, `deny`, `none` and the data types (`Incoming` with `Source`, `Stored`, `Progress`, `Pick`, `LinkPreview`, `MentionHit`, `HostError`). Only `open_link` is called so far.
+- A command-click on a link, and the new `EditorView::open_link`, follow a link to a block of this document in the editor as before. Any other link must be a web or mail address (`openable`, as before; a bare domain becomes `https://`). With no host it opens through the platform, exactly as before; with a host it goes to `Host::open_link` with the normalized address, and the platform opens nothing, also when the host declines. A link to a block that is not here goes to the host when its address passes the list.
+- Every host call runs behind a catch of the unwind (`Hosted`); a panic counts as a denial and the editor goes on.
+- `isonomic-editor`: `ExtensionsBuilder::host(host)`; the view keeps the host across `Editor::load` (`EditorView::set_host`, `host`).
+- Not yet: host faults are not listed by `Editor::faults`; `store`, `pick`, `image` (step 11), mentions and link previews (step 12).
+- Tests: `editor-gpui/tests/host.rs` (a fake host gets clicks and keeps the list of schemes, a declining and a panicking host, links to blocks, no host opens through the platform, a host with no methods denies everything), `isonomic-editor/tests/host.rs` (through `Extensions`, kept across a load; no host and a set without one open as before), and the doc example in `host`.
+
 ## 2026-12-09: a turn into with properties that do not fit changes nothing
 
 - `editor_commands::convert_block` gives `None` when the properties it is given do not fit what the target type declares (a value out of a rule's range, or of another type); no block of the selection changes, also those of the target's type already. Pinned by a test; `docs/spec/extension.md` (B24, Turn into) now says so, which it did not before; the code was not changed.
