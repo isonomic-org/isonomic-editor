@@ -79,6 +79,8 @@ pub struct EditorView {
     /// A selection whose head sits at the end of the line above a wrap,
     /// where End put it. Any other selection drops it.
     pub(crate) upstream: Option<Selection>,
+    /// An app's block views and their guard.
+    pub(crate) custom: crate::custom::Custom,
     pub(crate) _observe: Subscription,
 }
 
@@ -110,6 +112,7 @@ impl EditorView {
             estimated: Rc::default(),
             last_head: None,
             upstream: None,
+            custom: Default::default(),
             _observe: observe,
         }
     }
@@ -292,7 +295,9 @@ impl Render for EditorView {
             frame.language_choices.clear();
             frame.rows.clear();
         }
+        let custom = self.custom.frame(&doc);
         let rows = Rows {
+            custom,
             frame: self.frame.clone(),
             doc,
             order,

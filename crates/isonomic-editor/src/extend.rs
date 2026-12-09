@@ -5,8 +5,17 @@
 //! `extend-preview` feature while the extension API is built: what
 //! is here may still change.
 //!
+//! A type without text can have a view of its own (B24): it draws the
+//! block with the theme's tokens and edits it only through the
+//! block's handle, behind a guard that falls back to the unknown-block
+//! row when the view panics or is too slow (B27).
+//!
 //! ```
 //! use isonomic_editor::extend::*;
+//! use isonomic_editor::ui::{
+//!     AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _,
+//!     StatefulInteractiveElement as _, Window, div,
+//! };
 //!
 //! struct Poll;
 //!
@@ -22,23 +31,65 @@
 //!     }
 //! }
 //!
-//! let extensions = Extensions::new().block(Poll).build().expect("a sound set");
+//! struct Likes;
+//!
+//! impl BlockSpec for Likes {
+//!     fn name(&self) -> &'static str {
+//!         "acme.likes"
+//!     }
+//!     fn schema(&self) -> BlockSchema {
+//!         let count = PropDef::new("count", PropType::Int, PropValue::Int(0));
+//!         BlockSchema::new("acme.likes", ContentKind::None, ChildPolicy::None).prop(count)
+//!     }
+//! }
+//!
+//! struct LikesView;
+//!
+//! impl BlockView for LikesView {
+//!     fn render(&self, block: &BlockCx<'_>, _: &mut Window, _: &mut App) -> AnyElement {
+//!         let count = block.prop("count").and_then(PropValue::as_int).unwrap_or(0);
+//!         let handle = block.handle();
+//!         div()
+//!             .id("like")
+//!             .child(format!("{count} likes"))
+//!             .on_click(move |_, _, cx| {
+//!                 handle.set_prop(cx, "count", count + 1);
+//!             })
+//!             .into_any_element()
+//!     }
+//! }
+//!
+//! let extensions = Extensions::new()
+//!     .block(Poll)
+//!     .block_with_view(Likes, LikesView)
+//!     .build()
+//!     .expect("a sound set");
 //! # let _ = extensions;
 //! ```
 
+use std::rc::Rc;
+
 use editor_blocks::Specs;
 pub use editor_blocks::{BlockSpec, MenuEntry};
+pub use editor_gpui::Preset;
+use editor_gpui::extend::BlockViews;
+pub use editor_gpui::extend::{
+    BlockCx, BlockHandle, BlockSelection, BlockView, Clock, Fault, FaultKind, ManualClock,
+    RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND, SystemClock,
+};
 pub use editor_model::{
     BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, PropDef, PropRule, PropType,
     PropValue, Props, RegisterError,
 };
 
-/// The block types an app adds to the standard set, checked once and
-/// shared by every editor given it through
+/// The block types an app adds to the standard set, with their views,
+/// checked once and shared by every editor given it through
 /// [`crate::Options::extensions`]. Cheap to clone; it never changes.
+/// Not `Send`, as views are not.
 #[derive(Clone, Debug)]
 pub struct Extensions {
     pub(crate) specs: Specs,
+    pub(crate) views: BlockViews,
 }
 
 /// Two sets are equal when they are the same set, built once and
@@ -55,6 +106,9 @@ impl Eq for Extensions {}
 #[derive(Default)]
 pub struct ExtensionsBuilder {
     blocks: Vec<Box<dyn BlockSpec>>,
+    views: Vec<(BlockKind, Rc<dyn BlockView>)>,
+    clock: Option<Rc<dyn Clock>>,
+    keep_slow: bool,
 }
 
 impl Extensions {
@@ -66,9 +120,32 @@ impl Extensions {
 }
 
 impl ExtensionsBuilder {
-    /// Adds a block type.
+    /// Adds a block type with no view of its own: one without text is
+    /// drawn as the editor draws a block without text.
     pub fn block(mut self, spec: impl BlockSpec) -> Self {
         self.blocks.push(Box::new(spec));
+        self
+    }
+
+    /// Adds a block type drawn by `view`. So far a view draws only a
+    /// type without text (`ContentKind::None`); a type with text keeps
+    /// the editor's own drawing.
+    pub fn block_with_view(mut self, spec: impl BlockSpec, view: impl BlockView) -> Self {
+        self.views.push((spec.schema().kind, Rc::new(view)));
+        self.block(spec)
+    }
+
+    /// The clock views' calls are timed by (B27); the machine's own
+    /// when none is given. Tests give a [`ManualClock`].
+    pub fn clock(mut self, clock: impl Clock) -> Self {
+        self.clock = Some(Rc::new(clock));
+        self
+    }
+
+    /// Counts slow views but never suspends them for it. A view that
+    /// panics is still suspended.
+    pub fn keep_slow_views(mut self) -> Self {
+        self.keep_slow = true;
         self
     }
 
@@ -76,6 +153,9 @@ impl ExtensionsBuilder {
     /// `namespace.name`, one registered twice, a schema the registry
     /// refuses, or a menu entry that inserts another type.
     pub fn build(self) -> Result<Extensions, RegisterError> {
-        Ok(Extensions { specs: Specs::with(self.blocks)? })
+        let specs = Specs::with(self.blocks)?;
+        let clock = self.clock.unwrap_or_else(|| Rc::new(SystemClock::default()));
+        let views = BlockViews::new(self.views, clock, self.keep_slow);
+        Ok(Extensions { specs, views })
     }
 }

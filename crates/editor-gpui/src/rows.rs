@@ -21,6 +21,7 @@ use crate::block_menu::{handle, row_with_handle};
 use crate::code::code_block;
 use crate::colors::Highlights;
 use crate::contents::{callout, table_of_contents};
+use crate::custom::CustomRows;
 use crate::nodes::hint_for;
 use crate::projection::Projection;
 use crate::state::EditorState;
@@ -80,6 +81,8 @@ pub struct Rows {
     pub focus: FocusHandle,
     /// The nodes kept from earlier frames.
     pub projection: Rc<RefCell<Projection>>,
+    /// An app's block views, for the rows they draw.
+    pub custom: CustomRows,
 }
 
 impl Rows {
@@ -187,6 +190,13 @@ impl Rows {
         let known = self.doc.registry().is_known(&block.kind);
         let node = match block.kind.as_str() {
             _ if !known => unknown_block(&self.doc, block, key, &self.state, &self.focus, cx),
+            _ if self.custom.draws(&self.doc, block) => {
+                let (doc, state, focus) = (&self.doc, &self.state, &self.focus);
+                match self.custom.render(doc, block, key, state, focus, window, cx) {
+                    Some(row) => row,
+                    None => unknown_block(doc, block, key, state, focus, cx),
+                }
+            }
             kinds::TABLE_OF_CONTENTS => {
                 table_of_contents(&self.doc, key, &self.state, &self.frame, cx)
             }

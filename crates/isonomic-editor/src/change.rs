@@ -20,16 +20,26 @@ pub enum Change {
     /// Enter was pressed in a [`crate::Mode::Compact`] editor; the
     /// document did not change.
     Submitted,
+    /// An app's block view faulted in a way it had not yet: once per
+    /// type and kind of fault. [`crate::Editor::faults`] has the counts.
+    #[cfg(feature = "extend-preview")]
+    Faulted(crate::extend::Fault),
 }
 
 impl Change {
-    pub(crate) fn of(event: &EditorEvent) -> Self {
-        match event {
+    /// The change an event of the state is, if it is one an app
+    /// hears of.
+    pub(crate) fn of(event: &EditorEvent) -> Option<Self> {
+        Some(match event {
             EditorEvent::Edited => Change::Edited,
             EditorEvent::SelectionChanged => Change::Selection,
             EditorEvent::Submitted => Change::Submitted,
             EditorEvent::Merged => Change::Merged,
-        }
+            #[cfg(feature = "extend-preview")]
+            EditorEvent::Faulted(fault) => Change::Faulted(fault.clone()),
+            #[cfg(not(feature = "extend-preview"))]
+            EditorEvent::Faulted(_) => return None,
+        })
     }
 
     /// Whether the document may differ from before.

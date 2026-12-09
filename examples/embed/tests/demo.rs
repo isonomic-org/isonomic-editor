@@ -6,8 +6,10 @@
 
 use std::path::PathBuf;
 
+use embed::rating::RATING;
 use embed::{Demo, SAMPLE, TICK};
-use isonomic_editor::ui::{self, Entity, TestAppContext, VisualTestContext};
+use isonomic_editor::extend::FaultKind;
+use isonomic_editor::ui::{self, Entity, Modifiers, TestAppContext, VisualTestContext};
 use isonomic_editor::{Command, Editor};
 
 // The test attribute expands to paths under this name.
@@ -182,4 +184,38 @@ fn tick_line_keeps_the_caret_where_typing_was(cx: &mut TestAppContext) {
     draw(cx);
     assert!(md(&left, cx).starts_with("# My Shared notes\n"), "{}", md(&left, cx));
     assert_eq!(md(&right, cx), md(&left, cx));
+}
+
+/// The stars of the rating block on one side.
+fn stars(editor: &Editor, cx: &mut VisualTestContext) -> Option<i64> {
+    cx.read(|cx| {
+        let doc = editor.document(cx);
+        let id = doc.flat().into_iter().find(|id| doc.get(*id).unwrap().kind.as_str() == RATING)?;
+        doc.block_ref(id)?.prop("stars")?.as_int()
+    })
+}
+
+#[ui::test]
+fn the_rating_is_drawn_by_the_apps_view_and_a_star_sets_it_on_both_sides(cx: &mut TestAppContext) {
+    let (demo, cx) = open(cx, scratch("rating"));
+    let (left, right) = sides(&demo, cx);
+    assert_eq!(stars(&left, cx), Some(3), "the sample's rating");
+    assert_eq!(stars(&right, cx), Some(3));
+    let star = cx.debug_bounds("demo.rating-star-5").expect("its view drew the stars");
+    cx.simulate_click(star.center(), Modifiers::none());
+    draw(cx);
+    assert_eq!(stars(&left, cx), Some(5));
+    assert_eq!(stars(&right, cx), Some(5), "the other replica follows");
+    // Only slowness may be counted, on a slow machine; never a panic.
+    let sound = |editor: &Editor, cx: &ui::App| {
+        editor
+            .faults(cx)
+            .iter()
+            .all(|fault| matches!(fault.fault, FaultKind::Slow | FaultKind::Stalled))
+    };
+    assert!(cx.read(|cx| sound(&left, cx) && sound(&right, cx)));
+    let undo = cx.update(|_, cx| left.run(Command::Undo, cx) || right.run(Command::Undo, cx));
+    assert!(undo, "one undo step");
+    draw(cx);
+    assert_eq!(stars(&left, cx), Some(3));
 }

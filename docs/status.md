@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 5: block views for custom blocks without text
+
+- `editor_gpui::extend` (re-exported by `isonomic_editor::extend` behind `extend-preview`): `BlockView::render` draws a block of an app's type without text (`ContentKind::None`). It gets a read-only `BlockCx` for the call: the block of the frame's snapshot (`id`, `block`, `prop`, read as `BlockRef::prop` reads), `document`, `selection` (`BlockSelection::None` or `Block`), `is_focused`, `is_read_only`, `mode`, `theme`, `depth`, `handle` and `state::<T>` (the view's own per-block state, never saved, dropped when the block leaves the document). The row around what it returns is as wide as it is given and clipped; a press on it selects the block.
+- `BlockHandle` edits from a view's event handlers: `set_prop` and `clear_prop` (one transaction through `Store::apply`, one undo step; `false` when the block is gone, the editor is read-only or the store refuses), `select` and `focus_editor`.
+- The guard (`editor-gpui/src/guard.rs`): each call is timed by the clock the editor is given (`Clock`; `SystemClock` by default, `ManualClock` in tests) and runs behind a catch of the unwind. Over 1 ms is counted (`FaultKind::Slow`), over 50 ms is a strike (`Stalled`); strikes in three different frames in a row suspend the type (`Suspended`): its blocks are drawn as unknown blocks, data untouched, until `resume`. `Extensions::keep_slow_views` turns suspension for slowness off. A panic draws that block as an unknown block until its revision changes; three panics suspend the type. Each fault is recorded once per type and kind, with a count.
+- `isonomic-editor`: `ExtensionsBuilder::block_with_view(spec, view)` (and `block(spec)` as before), `clock`, `keep_slow_views`; `Editor::faults`, `is_suspended`, `resume`; `Change::Faulted`. `EditorView::set_views`, `faults`, `is_suspended`, `resume` and `drawn_by_view` in `editor-gpui`; `EditorEvent::Faulted`.
+- `examples/embed` has a block of its own, `demo.rating`: five stars drawn by the demo's view, set by a press through the handle and synced to the other replica.
+- Not yet (later steps): the text slot for `Inline` and `Plain` types (a view of a type with text is not used), `width`, `menu`, `frame`, `hint`, `label`, `activate` and keys inside a block's own fields, `edit` with `Edit`, `host`. Edits through a handle are checked writes: a value that does not fit is refused and `set_prop` returns `false`; a handle never writes the editor's `$` keys.
+- Tests: `editor-gpui/tests/block_views.rs` (a view that draws and edits, one that panics, one that is slow under a manual clock, `keep_slow_views`), unit tests of the guard, `isonomic-editor/tests/extend.rs` (a panic reported as `Change::Faulted`), `examples/embed/tests/demo.rs` (the rating), and the doc example in `extend`.
+
 ## 2026-12-09: extension API, step 2b: block type versions
 
 - `BlockSpec::migrate(from, props)` (default: unchanged) gives an older block's properties as the current version reads them. `Specs::with` hands it to the registry for every app type past version 1 (`Registry::set_migrate`, `editor_model::Migrate`).

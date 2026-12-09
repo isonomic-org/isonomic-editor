@@ -59,7 +59,7 @@ pub trait BlockSpec: Send + Sync + 'static {
 
 ```rust
 let extensions = Extensions::new()
-    .block(PollSpec, PollView)          // a spec with its view
+    .block_with_view(PollSpec, PollView) // a spec with its view; .block(spec) without one
     .tune(status_tune())
     .command(ClosePoll)                 // B26
     .key("cmd-shift-p", "acme.poll.close", Scope::Kind("acme.poll"))
@@ -149,6 +149,8 @@ button("Close").on_click(move |_, _, cx| {
 | Assistive technology | The row's name | `BlockView::label`; by default the type's first menu title |
 
 A read-only editor shows custom blocks, calls no `activate`, shows no menu rows and refuses every edit of a handle.
+
+Built with step 5 of B31 for types without text: `render`; `BlockCx` without `text`, `width` and `host`; `BlockHandle` with `set_prop`, `clear_prop` (a property cleared reads as its default), `select` and `focus_editor`; `state::<T>(cx)`, which takes the app context to make the state. A view is given with `ExtensionsBuilder::block_with_view(spec, view)`, since `block(spec)` keeps adding a type without one. The other hooks, `edit` and the text slot come with steps 6 and 7.
 
 ## B25. Formats and paste
 

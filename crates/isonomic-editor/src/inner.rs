@@ -30,9 +30,14 @@ impl Inner {
         mode: Mode,
         read_only: bool,
         specs: editor_blocks::Specs,
+        views: editor_gpui::extend::BlockViews,
         cx: &mut Context<Self>,
     ) -> Self {
-        let view = cx.new(|cx| EditorView::new(state.clone(), cx));
+        let view = cx.new(|cx| {
+            let mut view = EditorView::new(state.clone(), cx);
+            view.set_views(views, cx);
+            view
+        });
         let events = Self::forward(&state, cx);
         let inner = Self { state, view, mode, read_only, specs, events };
         inner.sync_preset(cx);
@@ -40,7 +45,11 @@ impl Inner {
     }
 
     fn forward(state: &Entity<EditorState>, cx: &mut Context<Self>) -> Subscription {
-        cx.subscribe(state, |_, _, event: &EditorEvent, cx| cx.emit(Change::of(event)))
+        cx.subscribe(state, |_, _, event: &EditorEvent, cx| {
+            if let Some(change) = Change::of(event) {
+                cx.emit(change);
+            }
+        })
     }
 
     /// Gives the state the preset that the mode and read-only say.

@@ -73,6 +73,16 @@ impl Options {
         Specs::standard()
     }
 
+    /// The views of the block types an editor made with these options
+    /// knows.
+    pub(crate) fn views(&self) -> editor_gpui::extend::BlockViews {
+        #[cfg(feature = "extend-preview")]
+        if let Some(extensions) = &self.extensions {
+            return extensions.views.clone();
+        }
+        editor_gpui::extend::BlockViews::default()
+    }
+
     pub fn read_only(mut self, read_only: bool) -> Self {
         self.read_only = read_only;
         self
@@ -137,8 +147,9 @@ impl Editor {
         state: impl FnOnce(&mut App) -> Entity<EditorState>,
     ) -> Self {
         let state = state(cx);
-        let specs = options.specs();
-        let inner = cx.new(|cx| Inner::new(state, options.mode, options.read_only, specs, cx));
+        let (specs, views) = (options.specs(), options.views());
+        let (mode, read_only) = (options.mode, options.read_only);
+        let inner = cx.new(|cx| Inner::new(state, mode, read_only, specs, views, cx));
         Self { inner }
     }
 
@@ -310,6 +321,30 @@ impl Editor {
 
     pub fn html(&self, cx: &App) -> String {
         editor_formats::to_html(&self.document(cx))
+    }
+
+    /// The faults of the app's block views so far, one per type and
+    /// kind of fault, with how often each happened (B27).
+    #[cfg(feature = "extend-preview")]
+    pub fn faults(&self, cx: &App) -> Vec<crate::extend::Fault> {
+        self.inner.read(cx).view.read(cx).faults()
+    }
+
+    /// Whether blocks of type `kind` are drawn as unknown blocks
+    /// because its view panicked or was too slow.
+    #[cfg(feature = "extend-preview")]
+    pub fn is_suspended(&self, kind: &str, cx: &App) -> bool {
+        let kind = editor_model::BlockKind::new(kind);
+        self.inner.read(cx).view.read(cx).is_suspended(&kind)
+    }
+
+    /// Lets type `kind`'s view draw its blocks again. `true` when it
+    /// was suspended.
+    #[cfg(feature = "extend-preview")]
+    pub fn resume(&self, kind: &str, cx: &mut App) -> bool {
+        let kind = editor_model::BlockKind::new(kind);
+        let view = self.inner.read(cx).view.clone();
+        view.update(cx, |view, cx| view.resume(&kind, cx))
     }
 
     /// The canonical JSON form.
