@@ -226,6 +226,12 @@ impl EditorState {
     /// what it pointed at.
     pub(crate) fn settle(&mut self) {
         let doc = self.snapshot();
+        // A selection in a table moves to the cells that are left (B37).
+        if self.selection.table().is_some()
+            && let Some(kept) = cmd::keep_selection(&doc, &doc, &self.selection)
+        {
+            self.selection = kept;
+        }
         let ok = match &self.selection {
             Selection::Text { anchor, head } => {
                 Self::valid(&doc, anchor) && Self::valid(&doc, head)
@@ -234,6 +240,9 @@ impl EditorState {
                 !blocks.is_empty() && blocks.iter().all(|id| doc.contains(*id))
             }
             Selection::Cells { table, .. } => doc.contains(*table),
+            Selection::CellText { table, cell, .. } => {
+                cmd::table_of(&doc, *table).is_some_and(|found| found.has_cell(*cell))
+            }
             _ => false,
         };
         if !ok {

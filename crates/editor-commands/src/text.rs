@@ -24,6 +24,9 @@ pub fn insert_text(
     text: &str,
     marks: Option<Marks>,
 ) -> Option<Transaction> {
+    if selection.table().is_some() {
+        return crate::cell::insert_text(doc, selection, text, marks);
+    }
     let (start, end) = ordered(doc, selection)?;
     if text.is_empty() {
         return None;
@@ -51,8 +54,12 @@ pub fn insert_text(
     Some(tx)
 }
 
-/// Deletes the selected text or the selected blocks.
+/// Deletes the selected text or the selected blocks. With cells
+/// selected, clears their text and leaves rows and columns in place.
 pub fn delete_selection(doc: &Document, selection: &Selection) -> Option<Transaction> {
+    if selection.table().is_some() {
+        return crate::cell::delete_selection(doc, selection);
+    }
     if let Selection::Blocks(_) = selection {
         let blocks = targets(doc, selection);
         let first = *blocks.first()?;
@@ -82,8 +89,12 @@ fn remove(doc: &Document, at: Position, from: usize, to: usize) -> Option<Transa
 }
 
 /// Backspace: removes the selection, the unit before the caret, or at
-/// the start of a block joins it with what comes before.
+/// the start of a block joins it with what comes before. In a cell, at
+/// its start, it does nothing: cells never join.
 pub fn delete_backward(doc: &Document, selection: &Selection, unit: Unit) -> Option<Transaction> {
+    if selection.table().is_some() {
+        return crate::cell::delete_backward(doc, selection, unit);
+    }
     if !selection.is_caret() {
         return delete_selection(doc, selection);
     }
@@ -100,8 +111,12 @@ pub fn delete_backward(doc: &Document, selection: &Selection, unit: Unit) -> Opt
 }
 
 /// Delete: removes the selection, the unit after the caret, or at the
-/// end of a block joins the next block onto it.
+/// end of a block joins the next block onto it. In a cell, at its end,
+/// it does nothing.
 pub fn delete_forward(doc: &Document, selection: &Selection, unit: Unit) -> Option<Transaction> {
+    if selection.table().is_some() {
+        return crate::cell::delete_forward(doc, selection, unit);
+    }
     if !selection.is_caret() {
         return delete_selection(doc, selection);
     }

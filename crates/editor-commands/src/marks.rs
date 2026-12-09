@@ -1,36 +1,83 @@
-// Copyright 2026 Anud Inc.
-// SPDX-License-Identifier: GPL-3.0-or-later
-
 use std::ops::Range;
 
 use editor_model::{
-    BlockId, Content, Document, Intent, Mark, MarkKind, Op, Selection, Transaction,
+    BlockId, CellKey, Content, Document, InlineText, Intent, Mark, MarkKind, Op, Selection,
+    Transaction,
 };
 
 use crate::build::{block_ranges, ceil_grapheme, content, floor_grapheme};
+use crate::cell::{cell_at, cells_at, table_of};
 
-fn covers(doc: &Document, ranges: &[(BlockId, Range<usize>)], kind: MarkKind) -> bool {
-    ranges.iter().all(|(id, range)| match content(doc, *id) {
-        Some(Content::Inline(inline)) => inline.range_has(range.clone(), kind),
-        _ => false,
+/// Text that takes marks: a block's, or a table cell's.
+#[derive(Clone, Copy, Debug)]
+enum Span {
+    Block(BlockId),
+    Cell(BlockId, CellKey),
+}
+
+impl Span {
+    fn inline(self, doc: &Document) -> Option<&InlineText> {
+        match self {
+            Self::Block(id) => match content(doc, id) {
+                Some(Content::Inline(inline)) => Some(inline),
+                _ => None,
+            },
+            Self::Cell(table, cell) => table_of(doc, table)?.cell(cell),
+        }
+    }
+
+    fn add(self, range: Range<usize>, mark: Mark) -> Op {
+        match self {
+            Self::Block(id) => Op::AddMark { id, range, mark },
+            Self::Cell(table, cell) => Op::AddCellMark { table, cell, range, mark },
+        }
+    }
+
+    fn remove(self, range: Range<usize>, kind: MarkKind) -> Op {
+        match self {
+            Self::Block(id) => Op::RemoveMark { id, range, kind },
+            Self::Cell(table, cell) => Op::RemoveCellMark { table, cell, range, kind },
+        }
+    }
+}
+
+fn covers(doc: &Document, ranges: &[(Span, Range<usize>)], kind: MarkKind) -> bool {
+    ranges.iter().all(|(span, range)| {
+        span.inline(doc).is_some_and(|inline| inline.range_has(range.clone(), kind))
     })
 }
 
 /// The text the selection covers in blocks that hold marks. A block
 /// from a newer version is left out: it is not edited here, and the
-/// rest of the selection still takes or loses the mark.
-fn marked_ranges(doc: &Document, selection: &Selection) -> Vec<(BlockId, Range<usize>)> {
-    block_ranges(doc, selection)
+/// rest of the selection still takes or loses the mark. In a cell, the
+/// selected range of its text; with cells selected, all the text of
+/// each of them.
+fn marked_ranges(doc: &Document, selection: &Selection) -> Vec<(Span, Range<usize>)> {
+    let whole = |span: Span| (span, 0..span.inline(doc).map_or(0, InlineText::len));
+    let ranges: Vec<(Span, Range<usize>)> = match selection {
+        Selection::CellText { .. } => cell_at(doc, selection)
+            .map(|at| (Span::Cell(at.table, at.cell), at.range()))
+            .into_iter()
+            .collect(),
+        Selection::Cells { .. } => cells_at(doc, selection)
+            .map(|at| {
+                let table = at.table;
+                at.cells.into_iter().map(|cell| whole(Span::Cell(table, cell))).collect()
+            })
+            .unwrap_or_default(),
+        _ => block_ranges(doc, selection)
+            .into_iter()
+            .filter(|(id, _)| !doc.is_newer(*id))
+            .map(|(id, range)| (Span::Block(id), range))
+            .collect(),
+    };
+    ranges
         .into_iter()
-        .filter(|(id, range)| {
-            range.start < range.end
-                && matches!(content(doc, *id), Some(Content::Inline(_)))
-                && !doc.is_newer(*id)
-        })
-        .map(|(id, range)| {
+        .filter(|(span, range)| range.start < range.end && span.inline(doc).is_some())
+        .map(|(span, range)| {
             // An end inside a grapheme takes in the whole grapheme.
-            let text = content(doc, id).map_or("", Content::text);
-            (id, floor_grapheme(text, range.start)..ceil_grapheme(text, range.end))
+            let text = span.inline(doc).map_or("", InlineText::text);
+            (span, floor_grapheme(text, range.start)..ceil_grapheme(text, range.end))
         })
         .collect()
 }
@@ -48,8 +95,8 @@ pub fn selection_has(doc: &Document, selection: &Selection, kind: MarkKind) -> b
 pub fn selection_value(doc: &Document, selection: &Selection, kind: MarkKind) -> Option<String> {
     let ranges = marked_ranges(doc, selection);
     let mut shared: Option<String> = None;
-    for (id, range) in &ranges {
-        let Some(Content::Inline(inline)) = content(doc, *id) else { return None };
+    for (span, range) in &ranges {
+        let inline = span.inline(doc)?;
         for run in inline.slice(range.clone()).runs() {
             let value = run.marks.get(kind)?.value()?.to_owned();
             match &shared {
@@ -76,13 +123,13 @@ pub fn toggle_highlight(doc: &Document, selection: &Selection, color: &str) -> O
     }
     let mut tx = Transaction::new(Intent::Command).select(selection.clone());
     let mark = Mark::Highlight(color.to_owned());
-    for (id, range) in ranges {
-        let Some(Content::Inline(inline)) = content(doc, id) else { continue };
+    for (span, range) in ranges {
+        let Some(inline) = span.inline(doc) else { continue };
         let mut at = range.start;
         for run in inline.slice(range.clone()).runs() {
             let end = at + run.len;
             if run.marks.highlight.is_none() && at < end {
-                tx.ops.push(Op::AddMark { id, range: at..end, mark: mark.clone() });
+                tx.ops.push(span.add(at..end, mark.clone()));
             }
             at = end;
         }
@@ -106,11 +153,11 @@ pub fn toggle_mark(
     let all = covers(doc, &ranges, kind);
     let remove = all && (value.is_none() || !kind.has_value());
     let mut tx = Transaction::new(Intent::Command).select(selection.clone());
-    for (id, range) in ranges {
+    for (span, range) in ranges {
         tx.ops.push(if remove {
-            Op::RemoveMark { id, range, kind }
+            span.remove(range, kind)
         } else {
-            Op::AddMark { id, range, mark: Mark::new(kind, value) }
+            span.add(range, Mark::new(kind, value))
         });
     }
     Some(tx)
@@ -144,8 +191,8 @@ fn set_valued(
         Some(value) => toggle_mark(doc, selection, kind, Some(value)),
         None => {
             let mut tx = Transaction::new(Intent::Command).select(selection.clone());
-            for (id, range) in marked_ranges(doc, selection) {
-                tx.ops.push(Op::RemoveMark { id, range, kind });
+            for (span, range) in marked_ranges(doc, selection) {
+                tx.ops.push(span.remove(range, kind));
             }
             (!tx.ops.is_empty()).then_some(tx)
         }

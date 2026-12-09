@@ -13,8 +13,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
 use editor_model::{
-    BlockDraft, BlockId, BlockKind, Document, IdSource, InlineText, Intent, Mark, MarkKind, Op,
-    PropValue, Props, Registry, Selection, Transaction, names,
+    BlockDraft, BlockId, BlockKind, CellKey, Column, ColumnId, ColumnSetting, Document, IdSource,
+    InlineText, Intent, Mark, MarkKind, Op, PropValue, Props, Registry, RowId, Selection,
+    TableDraft, Transaction, names,
 };
 
 /// The most bytes a command's arguments hold, about as
@@ -94,6 +95,21 @@ impl<'a> CommandCx<'a> {
     /// An ID for a block the edit inserts, never used before.
     pub fn new_id(&mut self) -> BlockId {
         self.ids.next_id()
+    }
+
+    /// An ID for a table row the edit inserts, never used before.
+    pub fn new_row(&mut self) -> RowId {
+        self.ids.next_row()
+    }
+
+    /// An ID for a table column the edit inserts, never used before.
+    pub fn new_column(&mut self) -> ColumnId {
+        self.ids.next_column()
+    }
+
+    /// The source of new IDs, for the editor's own commands.
+    pub(crate) fn ids(&mut self) -> &mut dyn IdSource {
+        self.ids
     }
 }
 
@@ -187,6 +203,102 @@ impl Edit {
         self
     }
 
+    /// Inserts a table block with the rows, columns and cells of
+    /// `table` and `props` as child `index` of `parent`, under the ID
+    /// `id` from [`CommandCx::new_id`]. Its rows and columns take IDs
+    /// from [`CommandCx::new_row`] and [`CommandCx::new_column`].
+    pub fn insert_table(
+        mut self,
+        parent: Option<BlockId>,
+        index: usize,
+        id: BlockId,
+        table: TableDraft,
+        props: Props,
+    ) -> Self {
+        let block = BlockDraft::new(id, "table").table(table).props(props);
+        self.ops.push(Op::InsertBlock { parent, index, block });
+        self
+    }
+
+    /// Inserts an empty row at `index` of a table's rows.
+    pub fn insert_row(mut self, table: BlockId, index: usize, row: RowId) -> Self {
+        self.ops.push(Op::InsertRow { table, index, row });
+        self
+    }
+
+    /// Removes a row and its cells.
+    pub fn remove_row(mut self, table: BlockId, row: RowId) -> Self {
+        self.ops.push(Op::RemoveRow { table, row });
+        self
+    }
+
+    /// Moves a row to `index`, counted after it has left its place.
+    pub fn move_row(mut self, table: BlockId, row: RowId, index: usize) -> Self {
+        self.ops.push(Op::MoveRow { table, row, index });
+        self
+    }
+
+    /// Inserts an empty column at `index` of a table's columns.
+    pub fn insert_column(mut self, table: BlockId, index: usize, column: Column) -> Self {
+        self.ops.push(Op::InsertColumn { table, index, column });
+        self
+    }
+
+    /// Removes a column and its cells.
+    pub fn remove_column(mut self, table: BlockId, column: ColumnId) -> Self {
+        self.ops.push(Op::RemoveColumn { table, column });
+        self
+    }
+
+    /// Moves a column to `index`, counted after it has left its place.
+    pub fn move_column(mut self, table: BlockId, column: ColumnId, index: usize) -> Self {
+        self.ops.push(Op::MoveColumn { table, column, index });
+        self
+    }
+
+    /// Sets one setting of a column, its width or its alignment, or
+    /// clears it.
+    pub fn set_column(mut self, table: BlockId, column: ColumnId, set: ColumnSetting) -> Self {
+        self.ops.push(Op::SetColumn { table, column, set });
+        self
+    }
+
+    /// Replaces `range` of a cell's text, in UTF-8 bytes, with plain
+    /// `with`; an empty range inserts. An empty cell's text is empty.
+    pub fn replace_cell_text(
+        mut self,
+        table: BlockId,
+        cell: CellKey,
+        range: Range<usize>,
+        with: &str,
+    ) -> Self {
+        let with = InlineText::plain(with);
+        self.ops.push(Op::ReplaceCellText { table, cell, range, with });
+        self
+    }
+
+    pub fn add_cell_mark(
+        mut self,
+        table: BlockId,
+        cell: CellKey,
+        range: Range<usize>,
+        mark: Mark,
+    ) -> Self {
+        self.ops.push(Op::AddCellMark { table, cell, range, mark });
+        self
+    }
+
+    pub fn remove_cell_mark(
+        mut self,
+        table: BlockId,
+        cell: CellKey,
+        range: Range<usize>,
+        kind: MarkKind,
+    ) -> Self {
+        self.ops.push(Op::RemoveCellMark { table, cell, range, kind });
+        self
+    }
+
     /// The selection to show after the edit.
     pub fn select(mut self, selection: Selection) -> Self {
         self.selection = Some(selection);
@@ -195,6 +307,11 @@ impl Edit {
 
     pub fn is_empty(&self) -> bool {
         self.ops.is_empty()
+    }
+
+    /// The edit a command of the editor's own made as a transaction.
+    pub(crate) fn from_transaction(tx: Transaction) -> Self {
+        Self { ops: tx.ops, selection: tx.selection }
     }
 
     /// The transaction the edit is, with `intent`. For the editor's
