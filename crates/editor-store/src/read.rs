@@ -3,13 +3,13 @@
 
 //! Building a model snapshot from the replicated document.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::sync::Arc;
 
 use editor_model::{
     BlockDraft, BlockId, BlockKind, Changes, Content, ContentKind, Document, InlineText, Limits,
-    Op, Props, Registry, props_size,
+    ModelError, Op, Props, Registry, props_size,
 };
 use loro::cursor::PosType;
 use loro::{
@@ -159,6 +159,19 @@ pub fn node_of(
     Some((id, kind, props, tunes, child_text(meta)?))
 }
 
+/// What a read of the whole tree made.
+pub struct Materialized {
+    pub doc: Document,
+    pub handles: HashMap<BlockId, Handles>,
+    /// Every node of the tree became a block.
+    pub exact: bool,
+    /// Nodes left out for a reason their own content cannot change:
+    /// under a node that was left out, or past the limit on blocks or
+    /// depth. An edit to one of them changes nothing a read would make
+    /// while the tree keeps its shape.
+    pub shut: HashSet<TreeID>,
+}
+
 /// Reads the whole tree. Nodes that are malformed, duplicated, past
 /// the limit on blocks or depth, or past the ceiling on what a block
 /// may hold ([`Limits::ceiling`]) are skipped with everything under
@@ -173,11 +186,7 @@ pub fn node_of(
 /// decodes the same stretches again and again, so the maps are read in
 /// the store's order, then the texts, and the snapshot is put together
 /// in document order afterwards.
-pub fn materialize(
-    tree: &LoroTree,
-    registry: &Arc<Registry>,
-    limits: &Limits,
-) -> (Document, HashMap<BlockId, Handles>, bool) {
+pub fn materialize(tree: &LoroTree, registry: &Arc<Registry>, limits: &Limits) -> Materialized {
     // Document order: each node with the place of its parent in the list.
     let mut nodes: Vec<(Option<usize>, TreeID)> = Vec::new();
     let roots = tree.children(TreeParentId::Root).unwrap_or_default();
@@ -213,11 +222,15 @@ pub fn materialize(
     // The block each place became, for its children to hang off; a
     // block that was refused takes everything under it with it.
     let mut placed: Vec<Option<BlockId>> = vec![None; nodes.len()];
+    let mut shut = HashSet::new();
     for (place, (parent, node)) in nodes.iter().enumerate() {
         let parent = match parent {
             Some(parent) => match placed[*parent] {
                 Some(id) => Some(id),
-                None => continue,
+                None => {
+                    shut.insert(*node);
+                    continue;
+                }
             },
             None => None,
         };
@@ -229,14 +242,19 @@ pub fn materialize(
         let kind = kind.unwrap_or_else(|| registry.default_kind().to_string());
         let draft = BlockDraft { id, kind: BlockKind::new(&kind), props, tunes, text: inline };
         let index = doc.children(parent).len();
-        if doc.adopt(&Op::InsertBlock { parent, index, block: draft }).is_err() {
-            continue;
+        match doc.adopt(&Op::InsertBlock { parent, index, block: draft }) {
+            Ok(()) => {}
+            Err(ModelError::Limit("blocks" | "depth")) => {
+                shut.insert(*node);
+                continue;
+            }
+            Err(_) => continue,
         }
         placed[place] = Some(id);
         handles.insert(id, Handles { node: *node, meta, text });
     }
     let exact = handles.len() == nodes.len();
-    (doc, handles, exact)
+    Materialized { doc, handles, exact, shut }
 }
 
 /// The places of the items that are there, in the order the library

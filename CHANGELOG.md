@@ -7,6 +7,26 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Fixed
 
 - A Markdown or plain-text paragraph longer than the text limit (1 MiB) is cut to the limit, on a grapheme boundary, instead of dropped (#92).
+- Text that is both bold and italic, italic inside bold, bold inside italic, or italic next to bold keeps its text and marks when written to Markdown and read back; it used to come back with literal asterisks and marks lost or moved, more with each round trip (#59).
+- An empty heading, and an empty bulleted, numbered or to-do item at the end of a document, read back from Markdown with their type instead of as a paragraph of marker characters: the reader takes a marker with nothing after it (`##`, `-`, `2.`, `- [ ]`) as an empty block of that type (#63, #64).
+- A paragraph whose text starts with a block marker (`- `, `+ `, `1. `, `# `, `> `, `---`) is written to Markdown with the marker escaped, so it reads back as a paragraph with the same text instead of a list item, heading, quote or divider (#61).
+- A block another replica takes past a limit on text, marks or properties is held as that replica holds it, so all replicas show the same text; `Document::over_limit` names the limit, edits here cannot grow it, and past four times the limit it is left out until cut down (#50).
+- An edit from another replica to a block left out for the limit on blocks or depth no longer reads the whole document again; it changes nothing here until the block fits (#90). A block inserted after a block that is left out lands where it was put (#51).
+- A nested paste that would go past the depth limit goes in, with the blocks past the limit lifted to the deepest level allowed; it used to be dropped whole (#94).
+- Copying or duplicating a block selection that names a block and one of its children copies the block once, with the child under it; it used to do nothing (#93).
+
+## 1.0.0-rc.2, 2026-12-09
+
+Second release candidate: the defects found in 1.0.0-rc.1 of high severity and in the window are fixed, and hosts resolve a working set of dependencies without the editor's lock file.
+
+### Changed
+
+- The move-up and move-down keys move every selected block, keeping their order, as one undo step; they used to move only the first.
+
+### Fixed
+
+- While a search is open, the format toolbar no longer opens over the search field for the match the search selected (#95).
+- Undo and redo of a structural change, and imports of remote changes, follow the changes block by block instead of reading the whole document again (#89). Edits made on this replica count the bytes of a block's properties and tunes and are refused past the limit, and a block from elsewhere past a limit is held as the replica holds it, up to a ceiling (#91).
 - When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96).
 - Blocks pasted with the caret at the start of a block go in before it, so blocks cut and pasted at the start of the block that follows go back where they were (#97).
 - A host that adds the editor without the editor's lock file resolves replication crates that build: `editor-store` pins their versions. `docs/integration.md` says how an app that takes the component library by path links one copy of it.
