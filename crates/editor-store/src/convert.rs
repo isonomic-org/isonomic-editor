@@ -56,14 +56,6 @@ fn within(value: &LoroValue, levels: usize) -> PropValue {
     }
 }
 
-pub fn props<'a>(entries: impl Iterator<Item = (&'a String, &'a LoroValue)>) -> Props {
-    let mut out = BTreeMap::new();
-    for (key, value) in entries {
-        out.insert(key.clone(), from_value(value));
-    }
-    out
-}
-
 pub fn atom_value(atom: &Atom) -> LoroValue {
     let mut map = BTreeMap::new();
     map.insert("kind".to_owned(), PropValue::Text(atom.kind.clone()));
