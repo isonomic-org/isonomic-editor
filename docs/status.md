@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: release candidate 1.0.0-rc.4
+
+- The `isonomic-editor` crate is at 1.0.0-rc.4, tagged `v1.0.0-rc.4`. The CHANGELOG section names what changed since 1.0.0-rc.3; `docs/integration.md` pins the new tag and keeps its list of what was fixed since 1.0.0-rc.3.
+
 ## 2026-12-09: a limit on how deep property values nest
 
 - `Limits::value_depth` (64 by default) bounds how deep a property, tune or atom attribute value nests; `PropValue::depth` measures it without recursion (#45). An edit that would hold a deeper value (a new block, `SetProp`, `SetTune`, text with such an atom) is refused with `ModelError::Limit("value nesting")` and changes nothing.

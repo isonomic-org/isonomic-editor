@@ -2,7 +2,9 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
-## Unreleased
+## 1.0.0-rc.4, 2026-12-09
+
+Fourth release candidate: the remaining defects of the store, the model and HTML export that reach the embedding surface are fixed. Property values nest at most 64 levels, anchors always land on a grapheme boundary and travel to other replicas as bytes, and Markdown and plain text can be read under the caller's limits.
 
 ### Added
 
