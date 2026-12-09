@@ -106,7 +106,7 @@ fn arrow_keys_move_within_and_across_blocks(cx: &mut TestAppContext) {
     keys(cx, "secondary-a");
     assert_eq!(selection(&view, cx), Selection::range(ids[1], 0, 4));
     keys(cx, "backspace");
-    assert_eq!(markdown(&view, cx), "ab\n");
+    assert_eq!(markdown(&view, cx), "ab\n\n&nbsp;\n");
 }
 
 #[ui::test]
@@ -408,7 +408,7 @@ fn an_empty_paragraph_with_the_caret_shows_a_hint(cx: &mut TestAppContext) {
     settle(cx);
     let with = width(&view, cx, second);
     assert!(with > without + px(40.), "the hint only with the caret: {without:?} then {with:?}");
-    assert_eq!(markdown(&view, cx), "a\n");
+    assert_eq!(markdown(&view, cx), "a\n\n&nbsp;\n");
 }
 
 #[ui::test]

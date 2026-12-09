@@ -19,6 +19,7 @@ const LIMITS: Limits = Limits {
     props: 2,
     paste_bytes: 16 << 20,
     ceiling: 4,
+    value_depth: 64,
 };
 
 /// A large replica and a small one, with one block `short`, and the

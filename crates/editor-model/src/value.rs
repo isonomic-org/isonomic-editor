@@ -66,6 +66,29 @@ impl PropValue {
     }
 }
 
+impl PropValue {
+    /// How deep the value nests: a list or map one level more than its
+    /// deepest item (an empty one is one level), any other value none.
+    /// Walked without recursion.
+    pub fn depth(&self) -> usize {
+        let mut most = 0;
+        let mut stack = vec![(self, 0usize)];
+        while let Some((value, above)) = stack.pop() {
+            let items: Box<dyn Iterator<Item = &PropValue>> = match value {
+                Self::List(items) => Box::new(items.iter()),
+                Self::Map(map) => Box::new(map.values()),
+                _ => {
+                    most = most.max(above);
+                    continue;
+                }
+            };
+            most = most.max(above + 1);
+            stack.extend(items.map(|item| (item, above + 1)));
+        }
+        most
+    }
+}
+
 /// About how many bytes a block's properties hold, keys included.
 pub fn props_size(props: &Props) -> usize {
     props

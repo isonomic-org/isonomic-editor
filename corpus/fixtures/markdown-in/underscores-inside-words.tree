@@ -1,0 +1,6 @@
+paragraph
+  | "snake_case_name and 2_000 stay, "
+  | "this" italic
+  | " is italic and "
+  | "init" bold
+  | " bold"

@@ -75,7 +75,7 @@ fn assert_balanced(html: &str) {
         assert!(!name.is_empty() && name.chars().all(|ch| ch.is_ascii_alphanumeric()), "{tag}");
         if tag.starts_with('/') {
             assert_eq!(open.pop(), Some(name), "closed out of order in {html}");
-        } else if !matches!(name, "hr" | "input") {
+        } else if !matches!(name, "hr" | "br" | "input") {
             open.push(name);
         }
     }
@@ -434,4 +434,24 @@ fn an_atom_label_is_escaped() {
     let attrs = Props::from([("label".into(), "<b>&".into())]);
     let text = InlineText::atom(Atom { kind: "mention".into(), attrs }, Marks::default());
     assert_eq!(one(kinds::PARAGRAPH, text), "<p>@&lt;b&gt;&amp;</p>\n");
+}
+
+#[test]
+fn a_safe_scheme_in_any_case_is_a_link_with_its_address_as_written() {
+    for url in ["HTTPS://EXAMPLE.COM", "Http://example.com/A", "MAILTO:a@example.com"] {
+        assert_eq!(linked(url), format!("<p><a href=\"{url}\">label</a></p>\n"));
+    }
+    // Text that is not a scheme, cut inside a character, is not one.
+    for url in ["\u{e9}ttps://example.com", "htt\u{e9}://x", "h\u{1f600}"] {
+        assert_eq!(linked(url), "<p>label</p>\n");
+    }
+}
+
+#[test]
+fn a_line_break_in_block_text_is_a_br_and_code_keeps_its_newline() {
+    let html = one(kinds::QUOTE, InlineText::plain("one\ntwo\n"));
+    assert_eq!(html, "<blockquote>one<br>two<br></blockquote>\n");
+    assert_balanced(&html);
+    let html = one(kinds::CODE, InlineText::plain("a\n<b>"));
+    assert_eq!(html, "<pre><code>a\n&lt;b&gt;</code></pre>\n");
 }

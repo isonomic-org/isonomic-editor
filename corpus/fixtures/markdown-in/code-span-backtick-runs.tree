@@ -1,0 +1,14 @@
+paragraph
+  | "an empty `` pair stays"
+paragraph
+  | "`a`" code
+  | " keeps its backticks"
+paragraph
+  | "x "
+  | "b``c" code
+  | " holds a shorter run"
+paragraph
+  | "  " code
+  | " is two spaces"
+paragraph
+  | "unclosed ``x` stays text"
