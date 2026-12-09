@@ -82,20 +82,21 @@ impl Document {
     }
 
     /// Applies an operation read from imported bytes. As
-    /// [`Document::apply`], except that a block it inserts comes in
+    /// [`Document::apply`], except that a value that does not fit its
+    /// definition is kept (B23), and that a block it inserts comes in
     /// without any property, tune or atom attribute nested past the
     /// limit ([`crate::Limits::value_depth`]), flagged by
     /// [`Document::over_limit`], instead of being refused.
     pub fn import(&mut self, op: &Op) -> Result<(), ModelError> {
         match self.fitted(op) {
             Some(fitted) => {
-                self.apply(&fitted)?;
+                self.apply_from_elsewhere(&fitted)?;
                 if let Op::InsertBlock { block, .. } = op {
                     self.set_dropped(block.id, true);
                 }
                 Ok(())
             }
-            None => self.apply(op),
+            None => self.apply_from_elsewhere(op),
         }
     }
 }
