@@ -61,17 +61,18 @@ fn guard_start(text: &str) -> String {
 }
 
 /// A link's address as it is written between the parentheses. One
-/// that holds whitespace, a parenthesis, an angle bracket or a
-/// backslash is written in angle brackets, with each angle bracket and
-/// backslash in it escaped; the reader takes the escapes out again.
+/// that holds whitespace, a parenthesis, an angle bracket, a backslash
+/// or a backtick is written in angle brackets, with each angle bracket,
+/// backslash and backtick in it escaped; the reader takes the escapes
+/// out again, and an escaped backtick never starts a code span.
 fn address(url: &str, out: &mut String) {
-    if !url.contains(|ch: char| ch.is_whitespace() || "()<>\\".contains(ch)) {
+    if !url.contains(|ch: char| ch.is_whitespace() || "()<>\\`".contains(ch)) {
         out.push_str(url);
         return;
     }
     out.push('<');
     for ch in url.chars() {
-        if "<>\\".contains(ch) {
+        if "<>\\`".contains(ch) {
             out.push('\\');
         }
         out.push(ch);
