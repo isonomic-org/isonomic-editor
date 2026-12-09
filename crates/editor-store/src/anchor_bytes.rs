@@ -54,6 +54,10 @@ impl Store {
     /// taken here does. `None` when the bytes are damaged or of an
     /// unknown version, the block is not here or has no text, or the
     /// marker is not in that block's text.
+    /// A marker for text this replica has not received yet also gives
+    /// `None`; decode it again after the next merge. A split made here
+    /// before the anchor is decoded is not followed: the anchor lands at
+    /// the end of the first block.
     pub fn decode_anchor(&self, bytes: &[u8]) -> Option<Anchor> {
         let mut read = Reader(bytes);
         if read.take(1)? != [VERSION] {
