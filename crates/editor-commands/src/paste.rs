@@ -104,7 +104,8 @@ fn place_copies(
         let draft = BlockDraft {
             id,
             kind: block.kind.clone(),
-            props: block.props.clone(),
+            // What must not exist twice is cleared by the type (B25).
+            props: build.doc.registry().duplicated(&block.kind, &block.props),
             tunes: block.tunes.clone(),
             text: block.content.to_inline(),
         };

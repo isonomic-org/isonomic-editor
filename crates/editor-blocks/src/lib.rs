@@ -33,6 +33,11 @@ pub trait BlockSpec: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// Clears, in the properties of a pasted or duplicated block of
+    /// this type, what must not exist twice (B25). Pure. The default
+    /// changes nothing.
+    fn duplicate(&self, _props: &mut Props) {}
+
     /// Typed prefixes that turn a paragraph into this type (B24), at
     /// most [`editor_commands::MOST_RULES`]. Each must name this type
     /// and take a prefix no standard rule and no other rule has.

@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 8, second part: duplicate
+
+- `BlockSpec::duplicate(&self, props: &mut Props)` (default: nothing) is called on the properties of each copy a paste or a duplicate makes of a block of the type, to clear what must not exist twice. `editor_blocks::Specs` hands it to the registry (`Registry::set_duplicate`, `Duplicate`, `DuplicateFn`), and the commands' placing of copies (`editor-commands`, shared by `insert_fragment` and `duplicate_blocks`) reads it through `Registry::duplicated`. The original keeps its properties; a hook that panics leaves the copy's as they were.
+- Tests: `editor-blocks/tests/duplicate.rs` (duplicate, paste of blocks, a panicking hook).
+
 ## 2026-12-09: extension API, step 7, third part: keys and input rules
 
 - `editor-commands`: `InputRule { prefix, kind, props }` (`InputRule::new`, `prop`, `prefix_fits`), `input_rule_with`, which tries an app's rules after the standard ones. An app's rule fires in a paragraph whose text up to the caret is its prefix: the prefix goes and the block takes the rule's type and properties, as one `InputRule` transaction and undo step. A type without text takes it only when the prefix is all the paragraph holds, with a paragraph after it for the caret. `MOST_RULES` (16 per type), `MOST_PREFIX_BYTES` (16).
