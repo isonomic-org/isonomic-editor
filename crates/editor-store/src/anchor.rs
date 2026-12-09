@@ -65,7 +65,8 @@ impl Store {
 
 /// Where the anchor is when its text was split off its block: the
 /// blocks that now follow the anchor's block, up to the block that
-/// followed it when the anchor was taken, are new, their texts put
+/// followed it when the anchor was taken (which must still be there and
+/// be reached), are new, their texts put
 /// together are the tail its block lost, and the anchor was inside
 /// that tail. `None` in every other case.
 fn split_off(doc: &Document, anchor: &Anchor, here: Position) -> Option<Position> {
@@ -86,6 +87,12 @@ fn split_off(doc: &Document, anchor: &Anchor, here: Position) -> Option<Position
         tail_len += text.len();
         parts.push((id, text));
         at = doc.next_in_order(id);
+    }
+    // The walk must end at the block that followed the anchor's block,
+    // so every block it passed is new; when that block is gone or not
+    // reached, the blocks passed may have been there before.
+    if anchor.next.is_some() && at != anchor.next {
+        return None;
     }
     let start = old.len().checked_sub(tail_len)?;
     let tail = old.get(start..)?;

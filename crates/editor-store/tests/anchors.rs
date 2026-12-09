@@ -123,3 +123,28 @@ fn an_edit_in_the_moved_text_leaves_the_anchor_in_its_block() {
     let text = one.snapshot().get(at.block).unwrap().content.text().to_owned();
     assert!(at.offset <= text.len());
 }
+
+/// Blocks `A "x world"`, `B "foo"`, `C "world"`: the other replica
+/// deletes `B` and the tail of `A`. `C` was there before and only
+/// matches the lost tail by chance, so the anchor stays in `A`.
+#[test]
+fn an_anchor_does_not_move_into_a_block_that_was_there_before() {
+    let (mut one, mut two, a) = pair("x world");
+    let b = one.ids().next_id();
+    let c = one.ids().next_id();
+    let draft =
+        |id, text: &str| BlockDraft::new(id, kinds::PARAGRAPH).text(InlineText::plain(text));
+    one.apply(
+        &tx(vec![
+            Op::InsertBlock { parent: None, index: 1, block: draft(b, "foo") },
+            Op::InsertBlock { parent: None, index: 2, block: draft(c, "world") },
+        ]),
+        None,
+    )
+    .unwrap();
+    send(&one, &mut two);
+    let end = one.anchor(Position::new(a, 7)).unwrap();
+    two.apply(&tx(vec![Op::RemoveBlock { id: b }, replace(a, 1..7, "")]), None).unwrap();
+    send(&two, &mut one);
+    assert_eq!(one.resolve(&end), Some(Position::new(a, 1)));
+}
