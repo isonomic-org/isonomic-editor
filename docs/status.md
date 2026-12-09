@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: undo of a removed block, pinned
+
+- `editor-store` test `undo_removed_block.rs` pins what undo does to a removed block that another replica typed into: typing that arrived before the undo is taken back with the block on every replica, typing that arrives after it is kept, and replicas end the same. B5 states it as a known limit of 1.x, and `docs/integration.md` lists it among the known issues.
+
 ## 2026-12-09: extension API, step 14: the extension API is stable
 
 - The `extend-preview` feature is removed: `isonomic_editor::extend` and `isonomic_editor::host`, `Options::extensions`, `Command::Custom` with `CommandArgs` and `Change::Faulted` are always built and part of the stable surface. `examples/embed` and the tests no longer name the feature.
