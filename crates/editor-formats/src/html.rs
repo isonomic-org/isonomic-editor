@@ -56,6 +56,7 @@ pub(crate) fn inline(text: &InlineText, out: &mut String) {
             out.push_str(&format!("<{tag}>"));
         }
         match &run.atom {
+            Some(atom) if let Some(date) = crate::dates::html_atom(atom) => out.push_str(&date),
             Some(atom) => {
                 let label =
                     atom.attrs.get("label").map(prop_text).unwrap_or_else(|| atom.kind.clone());

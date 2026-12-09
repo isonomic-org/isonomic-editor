@@ -56,7 +56,7 @@ pub mod model {
     /// A mark on a stretch of text, as `extend::Edit::add_mark` takes it.
     pub use editor_model::Mark as TextMark;
     pub use editor_model::{
-        Affinity, Align, Block, BlockId, CellKey, Column, ColumnId, ColumnSetting, Content,
+        Affinity, Align, Block, BlockId, CellKey, Column, ColumnId, ColumnSetting, Content, Date,
         Document, InlineText, MarkKind, Position, RowId, Selection, Table, TableDraft, kinds,
     };
 

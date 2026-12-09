@@ -9,23 +9,23 @@
 
 use isonomic_editor::extend::{
     API_LEVEL, BlockCommand, BlockCx, BlockHandle, BlockKind, BlockRef, BlockSchema,
-    BlockSelection, BlockSpec, BlockView, ChildPolicy, Clock, CommandArgs, CommandCx, CommandError,
-    ContentKind, DeclaredSpec, Edit, Enter, ExtendError, Extensions, ExtensionsBuilder, Fault,
-    FaultKind, Forms, Frame, InputRule, KeyError, MANIFEST_FORMAT, MOST_ARGS_BYTES,
-    MOST_ARGS_DEPTH, MOST_COMMANDS, MOST_FORM_BYTES, MOST_KEYS, MOST_KEYWORDS, MOST_MANIFEST_BYTES,
-    MOST_MENU_ITEMS, MOST_MENU_ROWS, MOST_ONLY_CHILDREN, MOST_ONLY_TUNES, MOST_PREFIX_BYTES,
-    MOST_RULES, MOST_TITLE_BYTES, MOST_TUNES, ManifestError, ManualClock, MenuEntry, MenuItem,
-    Preset, PropDef, PropRule, PropType, PropValue, Props, RENDER_BUDGET, RENDER_STRIKE,
-    RegisterError, STRIKES_TO_SUSPEND, SystemClock, TuneChoice, TuneDef, TunePolicy, read_manifest,
-    sanitize_html,
+    BlockSelection, BlockSpec, BlockView, Calendar, ChildPolicy, Clock, CommandArgs, CommandCx,
+    CommandError, ContentKind, DeclaredSpec, Edit, Enter, ExtendError, Extensions,
+    ExtensionsBuilder, Fault, FaultKind, FixedCalendar, Forms, Frame, InputRule, KeyError,
+    MANIFEST_FORMAT, MOST_ARGS_BYTES, MOST_ARGS_DEPTH, MOST_COMMANDS, MOST_FORM_BYTES, MOST_KEYS,
+    MOST_KEYWORDS, MOST_MANIFEST_BYTES, MOST_MENU_ITEMS, MOST_MENU_ROWS, MOST_ONLY_CHILDREN,
+    MOST_ONLY_TUNES, MOST_PREFIX_BYTES, MOST_RULES, MOST_TITLE_BYTES, MOST_TUNES, ManifestError,
+    ManualClock, MenuEntry, MenuItem, Preset, PropDef, PropRule, PropType, PropValue, Props,
+    RENDER_BUDGET, RENDER_STRIKE, RegisterError, STRIKES_TO_SUSPEND, SystemCalendar, SystemClock,
+    TuneChoice, TuneDef, TunePolicy, read_manifest, sanitize_html,
 };
 use isonomic_editor::host::{
     Host, HostError, HostFuture, Hosted, ImageLoad, Incoming, LinkPreview, MentionHit, Pick,
     Progress, Source, Stored, deny, none,
 };
 use isonomic_editor::model::{
-    Align, CellKey, Column, ColumnSetting, Document, InlineAtom, MarkKind, RichText, Selection,
-    Span, TableDraft, TextMark,
+    Align, CellKey, Column, ColumnSetting, Date, Document, InlineAtom, MarkKind, RichText,
+    Selection, Span, TableDraft, TextMark,
 };
 use isonomic_editor::{Change, Command, Editor, Options};
 
@@ -142,4 +142,13 @@ fn rich_reach(doc: &Document, id: isonomic_editor::model::BlockId, cell: CellKey
 fn the_stable_names_exist() {
     let _ = (entry_points, view_reach, command_reach, rich_reach);
     let _: u32 = API_LEVEL;
+}
+
+/// A calendar, as an app gives one.
+struct Today;
+
+impl Calendar for Today {
+    fn today(&self) -> Date {
+        Date::default()
+    }
 }

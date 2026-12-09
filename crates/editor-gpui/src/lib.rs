@@ -23,6 +23,7 @@ mod block_menu_view;
 mod block_tunes;
 mod blocks;
 mod bookmarks;
+mod calendar;
 mod clipboard;
 mod code;
 mod colors;
@@ -46,6 +47,7 @@ mod lines;
 mod link;
 mod media;
 mod media_rows;
+mod mention_dates;
 mod mentions;
 mod menu;
 mod motion;
@@ -81,6 +83,7 @@ pub use labels::MOST_LIVE_LABELS;
 pub use link::openable;
 pub use media::{MOST_UPLOADS, UploadStatus};
 pub use media_rows::{CHOOSE_FILE, CHOOSE_IMAGE, REMOVE, RETRY};
+pub use mention_dates::{NAMED_DAYS, date_hits};
 pub use mentions::{
     MOST_DETAIL_BYTES, MOST_HITS, MOST_ICON_BYTES, MentionMenu, STANDARD_MENTION_KINDS,
 };
