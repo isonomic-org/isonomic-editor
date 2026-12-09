@@ -89,9 +89,11 @@ pub trait Host: 'static {
         none()
     }
 
-    /// The current label and state of one mention, to draw in place of
-    /// the saved label. Not asked yet: a mention shows the label saved
-    /// with it.
+    /// The current label of one mention, to draw in place of the saved
+    /// label. Asked once per kind and ID while the editor lives, when a
+    /// mention is in a row being drawn. The label is drawn, cut to the
+    /// limit of a saved label, and never written into the document;
+    /// `None`, an empty label or a panic keeps the saved label.
     fn mention(&self, _kind: &str, _id: &str) -> HostFuture<Option<MentionHit>> {
         none()
     }

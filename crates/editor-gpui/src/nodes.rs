@@ -11,6 +11,7 @@ use ui::base::text::editor_host::{
 };
 
 use crate::colors::Highlights;
+use crate::labels::Labels;
 
 /// What an empty paragraph says while the caret is in it. Not part of
 /// the document.
@@ -51,13 +52,15 @@ pub fn align_of(block: &Block) -> Option<ParagraphAlign> {
     }
 }
 
-/// A block's text as a leaf, keyed `key`, set in the width as `align`.
+/// A block's text as a leaf, keyed `key`, set in the width as `align`,
+/// its mentions drawn with the current labels in `labels`.
 fn paragraph(
     text: &InlineText,
     key: u64,
     highlight: Highlights,
     hint: Option<&str>,
     align: Option<ParagraphAlign>,
+    labels: &Labels,
 ) -> Paragraph {
     let mut out = Paragraph::default();
     if let Some(align) = align {
@@ -87,7 +90,7 @@ fn paragraph(
             out.push(InlineNode::new(before.to_owned()).marks(std::mem::take(&mut marks)));
         }
         marks.clear();
-        let shown = MarkdownNode::new("atom", ()).text(atom_label(atom));
+        let shown = MarkdownNode::new("atom", ()).text(atom_shown(atom, labels));
         let len = shown.as_text().len();
         let marked = (!run.marks.is_plain()).then(|| (0..len, mark(&run.marks, highlight)));
         out.push(InlineNode::custom(shown).marks(marked.into_iter().collect()));
@@ -120,12 +123,25 @@ fn mark(marks: &editor_model::Marks, highlight: Highlights) -> TextMark {
 /// What an inline atom shows: a mention's saved label after `@`, or
 /// the atom's kind.
 pub fn atom_label(atom: &editor_model::Atom) -> String {
-    match editor_commands::mention_of(atom) {
+    atom_shown(atom, &Labels::default())
+}
+
+/// What an inline atom is drawn as: a mention's current label from
+/// `labels` when the host gave one, else its saved label, after `@`;
+/// or the atom's kind.
+pub(crate) fn atom_shown(atom: &editor_model::Atom, labels: &Labels) -> String {
+    let Some((kind, id, saved)) = editor_commands::mention_of(atom) else {
+        return atom.kind.clone();
+    };
+    let key = (kind.to_owned(), id.to_owned());
+    match labels.live(&key) {
+        // A live label was cut to the limit when it came.
+        Some(live) => format!("@{live}"),
         // A label from elsewhere may be longer than one chosen here.
-        Some((_, _, label)) if !label.is_empty() => {
-            format!("@{}", editor_commands::cut_to(label, editor_commands::MOST_LABEL_BYTES))
+        None if !saved.is_empty() => {
+            format!("@{}", editor_commands::cut_to(saved, editor_commands::MOST_LABEL_BYTES))
         }
-        _ => atom.kind.clone(),
+        None => atom.kind.clone(),
     }
 }
 
@@ -142,6 +158,7 @@ pub fn node_for(
     number: u32,
     highlight: Highlights,
     hint: Option<&str>,
+    labels: &Labels,
 ) -> BlockNode {
     let text = match &block.content {
         Content::Inline(text) => text.clone(),
@@ -149,7 +166,7 @@ pub fn node_for(
         _ => InlineText::new(),
     };
     let align = if crate::block_tunes::aligns(block) { align_of(block) } else { None };
-    let leaf = || BlockNode::Paragraph(paragraph(&text, key, highlight, hint, align));
+    let leaf = || BlockNode::Paragraph(paragraph(&text, key, highlight, hint, align, labels));
     let item = |ordered: bool, checked: Option<bool>| BlockNode::List {
         children: vec![BlockNode::ListItem {
             children: vec![leaf()],
@@ -172,7 +189,7 @@ pub fn node_for(
     match block.kind.as_str() {
         kinds::HEADING => BlockNode::Heading {
             level: int(block, "level").unwrap_or(1).clamp(1, 3) as u8,
-            children: paragraph(&text, key, highlight, hint, align),
+            children: paragraph(&text, key, highlight, hint, align, labels),
             span: None,
         },
         kinds::BULLETED => item(false, None),
@@ -184,7 +201,7 @@ pub fn node_for(
         kinds::TOGGLE => match int(block, "level").unwrap_or(0) {
             level @ 1..=3 => BlockNode::Heading {
                 level: level as u8,
-                children: paragraph(&text, key, highlight, hint, align),
+                children: paragraph(&text, key, highlight, hint, align, labels),
                 span: None,
             },
             _ => leaf(),
