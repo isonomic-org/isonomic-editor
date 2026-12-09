@@ -94,6 +94,8 @@ Fixed since 1.0.0-rc.4: Markdown list items nested past the depth limit are read
 
 Fixed since 1.0.0-rc.5: List items indented with tabs nest in Markdown as items indented with spaces do (#184). Blocks carried in a Markdown fence keep their structure also when deeply nested with deep values (#183). In Markdown, a delimiter inside code that sits in bold, italic, strikethrough, underline or highlight no longer closes the mark (#185). Blocks dragged by their handle scroll the rows when held past the top or bottom. The block menu sets a block's background (a tune, kept in canonical JSON). A Compact editor grows and shrinks with its text. The block menu sets how a block's text sits in its width (a tune, kept in canonical JSON).
 
+Fixed since 1.0.0-rc.6: Up and Down in the block menu scroll the row they move to into view when the menu is shorter than its rows, so Enter never acts on a row that does not show (#197). Marks and tunes set over a selection that holds a block from a newer version of its type skip that block and change the rest instead of refusing the whole selection (#217).
+
 Not in 1.0: opening a long document in the background through this crate, the host interface (images, files, mentions and links handled by the app), custom block types, presence and remote carets, and configurable limits.
 
 ## 9. Checking an integration
