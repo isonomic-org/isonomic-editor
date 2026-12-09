@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Empty headings and empty list items keep their type through writing
-//! and reading Markdown, wherever they are in the document.
+//! Empty paragraphs, headings and list items keep their type through
+//! writing and reading Markdown, wherever they are in the document.
 
 use std::sync::Arc;
 
@@ -122,4 +122,54 @@ fn a_bare_marker_is_an_empty_item() {
     ] {
         assert_eq!(shape(&read(source))[0].0, kind, "{source:?}");
     }
+}
+
+#[test]
+fn an_empty_paragraph_is_written_as_a_line_of_its_own() {
+    let doc = doc_of(vec![
+        text(1, kinds::PARAGRAPH, "a"),
+        text(2, kinds::PARAGRAPH, ""),
+        text(3, kinds::PARAGRAPH, "b"),
+    ]);
+    let written = to_markdown(&doc);
+    assert_eq!(written, "a\n\n&nbsp;\n\nb\n");
+    assert_eq!(shape(&read(&written)), shape(&doc));
+}
+
+#[test]
+fn empty_paragraphs_keep_their_place_anywhere() {
+    let p = |id, body| text(id, kinds::PARAGRAPH, body);
+    let documents = [
+        vec![p(1, "")],
+        vec![p(1, ""), p(2, ""), p(3, "")],
+        vec![p(1, ""), p(2, "a"), p(3, "")],
+        vec![text(1, kinds::BULLETED, "a"), p(2, ""), text(3, kinds::BULLETED, "b")],
+        vec![heading(1, 1), p(2, ""), text(3, kinds::QUOTE, "q"), p(4, "")],
+        vec![p(1, "a"), p(2, ""), text(3, kinds::CODE, "x"), p(4, " "), p(5, "\t")],
+    ];
+    for blocks in documents {
+        let doc = doc_of(blocks);
+        let written = to_markdown(&doc);
+        let back = read(&written);
+        let kinds_of =
+            |doc: &Document| shape(doc).into_iter().map(|(kind, _)| kind).collect::<Vec<_>>();
+        assert_eq!(kinds_of(&back), kinds_of(&doc), "{written:?}");
+        assert_stable(&written);
+    }
+}
+
+#[test]
+fn a_paragraph_with_the_empty_line_as_its_text_keeps_it() {
+    for body in ["&nbsp;", " &nbsp; ", "a\n&nbsp;"] {
+        let doc = doc_of(vec![text(1, kinds::PARAGRAPH, body), text(2, kinds::PARAGRAPH, "")]);
+        let written = to_markdown(&doc);
+        let back = read(&written);
+        assert_eq!(back.len(), 2, "{written:?}");
+        assert_eq!(shape(&back)[1], (kinds::PARAGRAPH.to_string(), String::new()));
+        assert!(shape(&back)[0].1.contains("&nbsp;"), "{written:?}");
+    }
+    // Read from elsewhere, the line alone ends the paragraph above it.
+    let expected: Vec<_> =
+        ["a", "", "b"].map(|body| (kinds::PARAGRAPH.to_string(), body.to_string())).into();
+    assert_eq!(shape(&read("a\n&nbsp;\nb")), expected);
 }

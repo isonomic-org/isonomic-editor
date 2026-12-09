@@ -272,12 +272,12 @@ fn a_divider_rule_moves_the_caret_to_a_new_paragraph_after_it() {
     s.type_text("below");
     s.selection = Selection::caret(s.block(1), 0);
     s.type_text("---");
-    assert_eq!(s.markdown(), "above\n\n---\n\n\n\nbelow\n");
+    assert_eq!(s.markdown(), "above\n\n---\n\n&nbsp;\n\nbelow\n");
     let fresh = s.block(2);
     assert_eq!(s.selection, Selection::caret(fresh, 0));
     assert_eq!(kind(&s, 2), kinds::PARAGRAPH);
     s.type_text("---");
-    assert_eq!(s.markdown(), "above\n\n---\n\n---\n\n\n\nbelow\n");
+    assert_eq!(s.markdown(), "above\n\n---\n\n---\n\n&nbsp;\n\nbelow\n");
     assert_eq!(s.doc().len(), 5);
 }
 

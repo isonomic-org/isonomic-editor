@@ -9,6 +9,11 @@ use editor_model::{
 
 use crate::json::{block_to_json, prop_text};
 
+/// The line an empty paragraph is written as, which most Markdown
+/// readers show as an empty line. A paragraph line with this text is
+/// written escaped.
+pub(crate) const EMPTY_PARAGRAPH: &str = "&nbsp;";
+
 /// The info-string prefix of a fenced block that carries a block
 /// with no Markdown form, as canonical JSON.
 pub(crate) const FENCE_TAG: &str = "isonomic:";
@@ -39,7 +44,7 @@ fn guard_start(text: &str) -> String {
         let body = line.trim_start();
         out.push_str(&line[..line.len() - body.len()]);
         let digits = body.bytes().take_while(u8::is_ascii_digit).count();
-        if body.starts_with(['-', '+', '#', '>']) {
+        if body.starts_with(['-', '+', '#', '>']) || body.trim() == EMPTY_PARAGRAPH {
             out.push('\\');
             out.push_str(body);
         } else if digits > 0 && body[digits..].starts_with('.') {
@@ -305,7 +310,15 @@ fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out:
     let flag = |key: &str| block.props.get(key).and_then(PropValue::as_bool).unwrap_or(false);
     let known = doc.registry().is_known(&block.kind);
     match block.kind.as_str() {
-        kinds::PARAGRAPH if known => out.push_str(&format!("{pad}{}\n\n", guard_start(&text))),
+        kinds::PARAGRAPH if known => {
+            // A blank line would be no paragraph at all.
+            let line = if text.trim_ascii().is_empty() {
+                EMPTY_PARAGRAPH.into()
+            } else {
+                guard_start(&text)
+            };
+            out.push_str(&format!("{pad}{line}\n\n"));
+        }
         kinds::HEADING if known => {
             let level = int("level").unwrap_or(1).clamp(1, 3) as usize;
             out.push_str(&format!("{pad}{} {text}\n\n", "#".repeat(level)));

@@ -9,6 +9,7 @@
   - Text color has no Markdown form and is dropped; a highlight is written as `==text==` with the default color.
   - An inline atom is written as `@` and its `label`, or `@` and its kind when it has no label, and reads back as that text.
   - A heading level is read and written clamped to 1–3; a missing level is 1.
+  - An empty paragraph, or one with only spaces and tabs, is written as a line `&nbsp;`, and that line on its own reads as an empty paragraph. A paragraph line with that text is written as `\&nbsp;`.
   - A line right after a list item or a quote line that has no marker of its own starts a new paragraph; it does not continue the item or the quote.
 - **HTML**: export for publishing and clipboard; import through the allow-list.
 - **Importers**: a JSON block format at M4, so existing content moves over.

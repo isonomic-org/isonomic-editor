@@ -33,7 +33,7 @@ fn escape_lifts_to_blocks_and_the_arrows_step_and_grow(cx: &mut TestAppContext) 
     assert_eq!(selection(&view, cx), Selection::Blocks(ids.clone()));
     // Backspace takes all of it.
     keys(cx, "backspace");
-    assert_eq!(markdown(&view, cx).trim(), "");
+    assert_eq!(markdown(&view, cx).trim(), "&nbsp;");
 
     // Escape with the search open ends the search first.
     keys(cx, "secondary-z");

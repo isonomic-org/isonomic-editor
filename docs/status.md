@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: empty paragraphs through Markdown
+
+- The Markdown writer writes an empty paragraph, or one with only spaces and tabs, as a line `&nbsp;`, which most Markdown readers show as an empty line; the reader reads that line, on its own, as an empty paragraph (#145). An empty paragraph between, before or after other blocks now survives writing and reading back. A paragraph whose line is that text is written escaped (`\&nbsp;`) and reads back as text.
+- A document that ends in an empty paragraph, such as the one after a divider, now ends its Markdown with `&nbsp;`; tests that compare a document's Markdown say so.
+- New tests in `editor-blocks/tests/markdown_empty.rs` and the fixture case `markdown-out/empty-paragraphs`. The specification (B12) gives the form.
+
 ## 2026-12-09: known issues after the fixes since 1.0.0-rc.3
 
 - The known-issues table of `docs/integration.md` lists every open defect again: the two low ones left in the defect log (#134, #136), the anchor that can resolve inside a grapheme (#167), the Markdown, paste and HTML export defects the fixture cases found (#144 to #159), the rest of #45 and the platforms (#98).
