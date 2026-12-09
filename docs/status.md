@@ -10,6 +10,18 @@ Newest first.
 - Normalization now counts an unknown block like a divider at the end of a document: a paragraph follows it, so there is a place to type after it (`editor-commands/tests/normalize.rs` updated).
 - Tests: `editor-blocks/tests/unknown_block.rs` (commands refuse, find, convert, copy, duplicate, paste, round trips, normalization), `editor-gpui/tests/unknown_block.rs` (row, press, typing, caret, find, copy and paste), and the end-to-end scenario `an_unknown_block_is_a_block_without_text` (94 in all); `unknown_types_are_kept` now expects the row and the block selection.
 
+## 2026-12-09: extension API, step 4 (second half): extensions in the embed crate
+
+- `isonomic-editor` has an `extend-preview` feature. With it, `extend::Extensions` holds an app's block specs, checked once by `ExtensionsBuilder::build` (`RegisterError` names the first fault), and `Options::extensions` gives them to an editor: `Editor::new`, `from_markdown` and `open` make it with the standard set and the app's types, and `Editor::load` keeps them. `extend` re-exports what a spec is written with (`BlockSpec`, `BlockSchema`, `PropDef`, `PropRule`, `MenuEntry`, `BlockRef` and the rest). Without the feature nothing changes.
+- `docs/api.md` describes it as a preview. Tests: `isonomic-editor/tests/extend.rs` (run with the feature, as CI does) and a doc example in `extend`.
+
+## 2026-12-09: extension API, step 4 (first half): an app's block specs
+
+- `editor_blocks::Specs` holds the standard set and an app's specs. `Specs::with` checks the app's: each type has an app's name (`namespace.name`, not in the `isonomic` namespace, not a standard name), matches its spec's name, is registered once with a sound schema, and has menu entries only for itself; the first fault is named (`RegisterError`, now with `Menu`). A built set is cheap to clone and never changes.
+- The editor state keeps its `Specs`: its store is made with their registry and its insert menu and the block menu's turn-into rows offer their types. `EditorState::new_with`, `from_markdown_with`, `open_with`, `load_with`, `preview_with` and `over_with` take a set; the constructors without `_with` use the standard set, as before.
+- Not yet: `Extensions` and `Options::extensions` in `isonomic-editor`, behind the `extend-preview` feature, which is the other half of step 4.
+- Tests: `editor-blocks/tests/specs.rs`, `editor-gpui/tests/app_types.rs` (an app type offered and inserted from the insert menu, and among the turn-into types).
+
 ## 2026-12-09: extension API, step 1: names, property rules, checked registration
 
 - `editor_model::names` holds the naming rule of B23: a segment is `[a-z][a-z0-9_]*` of at most 32 bytes, an app's name two to four segments of at most 64 bytes outside the `isonomic` namespace, a standard name one segment, and keys starting with `$` are the editor's.

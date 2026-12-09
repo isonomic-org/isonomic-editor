@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::collections::HashSet;
-use std::sync::Arc;
 
-use editor_blocks::{normalizer, standard_registry};
+use editor_blocks::{Specs, normalizer};
 use editor_commands as cmd;
 use editor_model::{
     BlockDraft, BlockId, Content, Document, IdSource as _, Intent, MarkKind, Marks, Op, Position,
@@ -59,6 +58,8 @@ pub struct EditorState {
     /// it still gives the selection.
     pub(crate) block_range: Option<editor_commands::BlockRange>,
     pub(crate) preset: Preset,
+    /// The block types the menus offer and the registry came from.
+    pub(crate) specs: Specs,
     /// Whether the view is as tall as its text; see [`EditorState::grows`].
     pub(crate) grows: bool,
     /// The code block whose list of languages is open.
@@ -78,30 +79,53 @@ impl EventEmitter<EditorEvent> for EditorState {}
 impl EditorState {
     /// An empty document. `replica` must be unique among the replicas
     /// that will ever edit it.
-    pub fn new(replica: u64, _cx: &mut Context<Self>) -> Self {
-        let mut store = Store::new(Arc::new(standard_registry()), replica);
+    pub fn new(replica: u64, cx: &mut Context<Self>) -> Self {
+        Self::new_with(Specs::standard(), replica, cx)
+    }
+
+    /// An empty document of the types `specs` holds.
+    pub fn new_with(specs: Specs, replica: u64, _cx: &mut Context<Self>) -> Self {
+        let mut store = Store::new(specs.registry(), replica);
         store.set_normalizer(normalizer());
         let block = BlockDraft::new(store.ids().next_id(), kinds::PARAGRAPH);
         let first = Op::InsertBlock { parent: None, index: 0, block };
         let _ = store.apply_unrecorded(&Transaction::new(Intent::Command).op(first));
-        Self::over(store)
+        Self::over_with(store, specs)
     }
 
     /// A document read from Markdown.
-    pub fn from_markdown(markdown: &str, replica: u64, _cx: &mut Context<Self>) -> Self {
-        let registry = Arc::new(standard_registry());
+    pub fn from_markdown(markdown: &str, replica: u64, cx: &mut Context<Self>) -> Self {
+        Self::from_markdown_with(Specs::standard(), markdown, replica, cx)
+    }
+
+    /// A document of the types `specs` holds, read from Markdown.
+    pub fn from_markdown_with(
+        specs: Specs,
+        markdown: &str,
+        replica: u64,
+        _cx: &mut Context<Self>,
+    ) -> Self {
+        let registry = specs.registry();
         let mut store = Store::new(registry.clone(), replica);
         store.set_normalizer(normalizer());
         let doc = editor_formats::from_markdown(markdown, registry, store.ids());
         let tx = Transaction { ops: doc.insert_ops(), selection: None, intent: Intent::Command };
         let _ = store.apply_unrecorded(&tx);
-        Self::over(store)
+        Self::over_with(store, specs)
     }
 
     /// An editor over an existing store.
     pub fn over(store: Store) -> Self {
+        Self::over_with(store, Specs::standard())
+    }
+
+    /// A state over `store`, whose registry `specs` gave, that offers
+    /// the types of `specs` in its menus. A store made with another registry
+    /// offers types it may not know.
+    pub fn over_with(store: Store, specs: Specs) -> Self {
         let mut state = Self {
             store,
+            specs,
             selection: Selection::Blocks(Vec::new()),
             pending: None,
             composing: None,

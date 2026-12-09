@@ -12,9 +12,13 @@ test-support = ["ui/test-support"]
 # Builds on the component library's optional faster backend.
 # A host turns this on for the whole build or not at all.
 fast = ["editor-gpui/fast"]
+# The extension API while it is built (docs/spec/extension.md): an
+# app's own block types. Not stable until it leaves the preview.
+extend-preview = []
 
 [dependencies]
 editor-model.workspace = true
+editor-blocks.workspace = true
 editor-formats.workspace = true
 editor-gpui = { path = "../editor-gpui" }
 ui = { path = "../ui" }

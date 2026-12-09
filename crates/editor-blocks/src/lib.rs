@@ -7,6 +7,10 @@
 //! in the insert menu. How a block is drawn is the view crate's
 //! concern and is not described here.
 
+mod specs;
+
+pub use specs::Specs;
+
 use editor_model::{
     BlockSchema, ChildPolicy, ContentKind, Normalizer, PropDef, PropType, PropValue, Props,
     RegisterError, Registry, kinds,
