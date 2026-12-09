@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: release candidate 1.0.0-rc.6
+
+- The `isonomic-editor` crate is at 1.0.0-rc.6, tagged `v1.0.0-rc.6`. The CHANGELOG section names what changed since 1.0.0-rc.5; `docs/integration.md` pins the new tag and keeps its list of what was fixed since 1.0.0-rc.5.
+
 ## 2026-12-09: text alignment from the block menu
 
 - The component library is pinned at `ef4cf32` (was `60d3866`), which aligns the rows of a paragraph (`ParagraphAlign`, `Paragraph::with_align`) and keeps carets, hit tests and selection on the aligned rows.
