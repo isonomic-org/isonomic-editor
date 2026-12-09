@@ -109,7 +109,7 @@ fn a_transaction_is_one_undo_step(cx: &mut ui::TestAppContext) {
         .op(replace(ids[1], 3..3, "!"))
         .op(replace(ids[1], 0..0, "> "));
     assert!(apply(&state, tx, cx));
-    assert_eq!(markdown(&view, cx), "ONE\n\n> two!\n");
+    assert_eq!(markdown(&view, cx), "ONE\n\n\\> two!\n");
     assert!(state.read_with(cx, |state, _| state.can_undo()));
 
     // Typing after it is a step of its own.
@@ -117,17 +117,17 @@ fn a_transaction_is_one_undo_step(cx: &mut ui::TestAppContext) {
         state.select(Selection::caret(ids[0], 3), cx);
         state.insert_text("?", cx);
     });
-    assert_eq!(markdown(&view, cx), "ONE?\n\n> two!\n");
+    assert_eq!(markdown(&view, cx), "ONE?\n\n\\> two!\n");
 
     state.update(cx, |state, cx| state.undo(cx));
-    assert_eq!(markdown(&view, cx), "ONE\n\n> two!\n");
+    assert_eq!(markdown(&view, cx), "ONE\n\n\\> two!\n");
     state.update(cx, |state, cx| state.undo(cx));
     assert_eq!(markdown(&view, cx), "one\n\ntwo\n", "one undo takes back every operation");
     assert!(!state.read_with(cx, |state, _| state.can_undo()));
     assert!(state.read_with(cx, |state, _| state.can_redo()));
 
     state.update(cx, |state, cx| state.redo(cx));
-    assert_eq!(markdown(&view, cx), "ONE\n\n> two!\n", "and one redo puts them back");
+    assert_eq!(markdown(&view, cx), "ONE\n\n\\> two!\n", "and one redo puts them back");
     assert!(state.read_with(cx, |state, _| state.can_redo()));
     state.update(cx, |state, cx| state.redo(cx));
     assert!(!state.read_with(cx, |state, _| state.can_redo()));

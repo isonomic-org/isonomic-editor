@@ -153,3 +153,21 @@ fn replace_all_and_many_marks_in_a_mebibyte() {
     assert_valid(&session.doc(), "replaced");
     assert_eq!(fingerprint(&reopened(&session.store, 2)), fingerprint(&session.doc()));
 }
+
+#[test]
+#[ignore = "large: 900 KB of Markdown; run with --test scale -- --ignored"]
+fn markdown_with_delimiters_that_have_no_partner() {
+    // Each opener here has no closer; reading searches for each kind
+    // once, so a paragraph near the text limit reads in about linear time.
+    for unit in ["[ ", "<u>a ", "[a](b ", "a<u>"] {
+        let source = unit.repeat(900_000 / unit.len());
+        let doc = editor_formats::from_markdown(
+            &source,
+            editor_qa::registry(),
+            &mut editor_model::SeqIds::new(3),
+        );
+        assert_eq!(doc.root().len(), 1, "{unit:?}");
+        let text = doc.get(doc.root()[0]).unwrap().content.text();
+        assert!(text == source.trim(), "{unit:?}: the text is kept as it is");
+    }
+}

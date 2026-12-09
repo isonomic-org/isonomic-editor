@@ -147,3 +147,33 @@ fn a_tagged_fence_id_does_not_displace_a_later_block() {
     assert_eq!(doc.children(Some(parent)).len(), 1);
     assert_ne!(doc.children(Some(parent))[0], parent);
 }
+
+#[test]
+fn a_tagged_fence_with_an_unreadable_body_is_kept() {
+    let read = |text: &str| from_markdown(text, registry(), &mut SeqIds::new(7));
+    let child = r#"{"children":[{"type":"x"}],"content":{"text":""},"id":"00000000000000070000000000000040","props":{},"tunes":{},"type":"acme.poll"}"#;
+    for body in ["important text", r#"{"type":"acme.poll"}"#, "[1, 2]", child] {
+        let source = format!("```isonomic:acme.poll\n{body}\n```\n\nafter\n");
+        let doc = read(&source);
+        assert_eq!(doc.len(), 2, "{body}");
+        let code = doc.get(doc.root()[0]).unwrap();
+        assert!(code.kind.is(kinds::CODE), "{body}");
+        assert_eq!(code.content.text(), body);
+        assert_eq!(code.props.get("language"), Some(&PropValue::from("isonomic:acme.poll")));
+        // Written out and read again, it is the same block.
+        let again = read(&to_markdown(&doc));
+        assert_eq!(to_markdown(&again), to_markdown(&doc), "{body}");
+        assert_eq!(again.get(again.root()[0]).unwrap().content.text(), body);
+    }
+}
+
+#[test]
+fn an_indented_fence_keeps_lines_indented_less_than_it() {
+    let read = |text: &str| from_markdown(text, registry(), &mut SeqIds::new(7));
+    let doc = read("  ```\n  a\nbc\n\u{e9}\n   d\n \te\n  ```");
+    let code = doc.get(doc.root()[0]).unwrap();
+    assert!(code.kind.is(kinds::CODE));
+    assert_eq!(code.content.text(), "a\nbc\n\u{e9}\n d\ne");
+    let doc = read("    ```\n  x\n\u{3000}y\n    ```");
+    assert_eq!(doc.get(doc.root()[0]).unwrap().content.text(), "x\ny");
+}
