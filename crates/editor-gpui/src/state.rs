@@ -96,6 +96,10 @@ pub struct EditorState {
     /// Grows each time the store may have been changed from outside,
     /// after which nothing is known about what changed.
     pub(crate) outside: u64,
+    /// The document as the selection was last settled on, so a selection
+    /// in a table whose row or column has gone moves to the nearest
+    /// cell of the table it was in.
+    pub(crate) settled: Option<Document>,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -172,6 +176,7 @@ impl EditorState {
             block_drag: None,
             shape_at: 0,
             outside: 0,
+            settled: None,
         };
         state.settle();
         state
@@ -226,6 +231,13 @@ impl EditorState {
     /// what it pointed at.
     pub(crate) fn settle(&mut self) {
         let doc = self.snapshot();
+        let before = self.settled.replace(doc.clone()).unwrap_or_else(|| doc.clone());
+        // A selection in a table moves to the cells that are left (B37).
+        if self.selection.table().is_some()
+            && let Some(kept) = cmd::keep_selection(&before, &doc, &self.selection)
+        {
+            self.selection = kept;
+        }
         let ok = match &self.selection {
             Selection::Text { anchor, head } => {
                 Self::valid(&doc, anchor) && Self::valid(&doc, head)
@@ -234,6 +246,9 @@ impl EditorState {
                 !blocks.is_empty() && blocks.iter().all(|id| doc.contains(*id))
             }
             Selection::Cells { table, .. } => doc.contains(*table),
+            Selection::CellText { table, cell, .. } => {
+                cmd::table_of(&doc, *table).is_some_and(|found| found.has_cell(*cell))
+            }
             _ => false,
         };
         if !ok {

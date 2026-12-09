@@ -1624,6 +1624,7 @@ name = "editor-commands"
 version = "1.0.0-rc.8"
 dependencies = [
  "editor-model 1.0.0-rc.8",
+ "editor-store 1.0.0-rc.8",
 ]
 
 [[package]]

@@ -9,6 +9,7 @@
 
 mod blocks;
 mod build;
+mod cell;
 mod custom;
 mod drop;
 mod find;
@@ -20,10 +21,15 @@ mod outline;
 mod paste;
 mod rules;
 mod structure;
+mod table;
+mod table_commands;
+mod table_keys;
+mod table_select;
 mod text;
 
 pub use blocks::{BlockRange, lift_selection, step_blocks};
 pub use build::block_ranges as selection_ranges;
+pub use cell::table_of;
 pub use custom::{
     BlockCommand, CommandCx, CommandError, Commands, Edit, MOST_ARGS_BYTES, MOST_ARGS_DEPTH,
     MOST_COMMANDS, args_fit,
@@ -49,4 +55,14 @@ pub use structure::{
     convert_block, indent, move_down, move_up, outdent, select_all, set_prop, set_tune,
     split_block, toggle_todo,
 };
+pub use table::{
+    Axis, MoveTo, Side, TABLE, table_clear, table_duplicate_lines, table_insert,
+    table_insert_lines, table_move_lines, table_remove_lines, table_set_column,
+};
+pub use table_commands::{TABLE_COMMANDS, table_commands};
+pub use table_keys::{
+    table_cell_below, table_enter, table_enter_cells, table_extend_cells, table_leave_cell,
+    table_next_cell, table_previous_cell, table_step_cells,
+};
+pub use table_select::{Toward, keep_selection};
 pub use text::{Unit, delete_backward, delete_forward, delete_selection, insert_text};

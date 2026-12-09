@@ -9,12 +9,21 @@ use editor_model::{BlockId, Document, Selection};
 use crate::build::targets;
 
 /// The blocks a text selection touches, as a block selection: what
-/// Escape does. A block selection, or one of cells, has nothing to lift.
+/// Escape does. It lifts one level in a table too: a cell's text to
+/// that cell, selected cells to the table as a block. A block
+/// selection has nothing to lift.
 pub fn lift_selection(doc: &Document, selection: &Selection) -> Option<Selection> {
     match selection {
         Selection::Text { .. } => {
             let blocks = targets(doc, selection);
             (!blocks.is_empty()).then_some(Selection::Blocks(blocks))
+        }
+        Selection::CellText { table, cell, .. } => {
+            let found = crate::cell::table_of(doc, *table)?;
+            found.has_cell(*cell).then(|| Selection::cell(*table, *cell))
+        }
+        Selection::Cells { table, .. } => {
+            doc.contains(*table).then(|| Selection::Blocks(vec![*table]))
         }
         _ => None,
     }

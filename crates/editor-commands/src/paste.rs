@@ -217,6 +217,10 @@ pub fn insert_block(
 /// blocks, with the first and last cut down to the selected text.
 /// Blocks keep their nesting where their parent is selected too.
 pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> {
+    if let Selection::CellText { .. } = selection {
+        // Text in a cell copies as text, as in a paragraph.
+        return crate::cell::copy_text(doc, selection);
+    }
     let whole = |id: BlockId| 0..doc.get(id).map_or(0, |block| block.content.len());
     let ranges: Vec<(BlockId, std::ops::Range<usize>)> = match selection {
         Selection::Text { .. } => crate::build::block_ranges(doc, selection),
@@ -227,6 +231,8 @@ pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> 
             .flat_map(|id| doc.subtree(id))
             .map(|id| (id, whole(id)))
             .collect(),
+        // Copying cells as a table of their own comes with pasting them.
+        Selection::Cells { .. } => Vec::new(),
         _ => Vec::new(),
     };
     // A block of an unknown type that the selection crosses comes
