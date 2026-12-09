@@ -6,7 +6,7 @@ use editor_model::{
     next_grapheme, next_word, prev_grapheme, prev_word,
 };
 
-use crate::build::{Builder, content, delete_range, ordered, targets};
+use crate::build::{Builder, content, delete_range, ordered, replace_op, targets};
 use crate::structure::{join_backward, join_forward};
 
 /// How much a delete key removes.
@@ -40,13 +40,13 @@ pub fn insert_text(
     if start.block == end.block {
         // The hot path: one operation, no scratch document.
         let with = styled(doc);
-        tx.ops.push(Op::ReplaceText { id: start.block, range: start.offset..end.offset, with });
+        tx.ops.push(replace_op(doc, start.block, start.offset..end.offset, with)?);
         return Some(tx);
     }
     let mut build = Builder::new(doc);
     delete_range(&mut build, start, end)?;
     let with = styled(&build.doc);
-    build.push(Op::ReplaceText { id: start.block, range: start.offset..start.offset, with })?;
+    build.push(replace_op(&build.doc, start.block, start.offset..start.offset, with)?)?;
     tx.ops = build.ops;
     Some(tx)
 }

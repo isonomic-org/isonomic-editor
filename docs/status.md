@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: offsets inside a grapheme are refused
+
+- `ReplaceText`, `AddMark` and `RemoveMark` with a range end inside a grapheme cluster are refused with `ModelError::BadRange` and leave the document as it was, and `Store::anchor` returns `None` there, as the specification says (#48). An offset inside a UTF-8 character already was.
+- Commands still take a selection that ends inside a grapheme, as an input method can name one: typing, deleting and Enter widen their operation to the graphemes the selection touches and put the parts outside the selection back with their marks and atoms, so the text comes out as before. Enter with the caret inside a grapheme (typed text joined the one after it) splits after that grapheme. The view anchors marked text, and a selection end inside a grapheme, at the start of that grapheme.
+- Tests: `editor-store/tests/mid_grapheme.rs` is no longer ignored; new `editor-blocks/tests/grapheme_ranges.rs`; `editor-blocks/tests/joining.rs` takes the caret's anchor at the start of its grapheme.
+
 ## 2026-12-09: known issues after the Markdown fixes
 
 - The known issues of `docs/integration.md` drop the Markdown reader issues fixed today (#67, #68, #70, #71) and name the one still open (#128: a mark that starts or ends on a space reads back as literal delimiters).
@@ -36,7 +42,7 @@ Newest first.
 ## 2026-12-09: tests for byte offsets over wide text
 
 - `crates/editor-model/tests/inline_offsets.rs`, `crates/editor-store/tests/offsets.rs` and `crates/editor-store/tests/remote_text.rs` cover byte offsets over emoji sequences, combining marks, CJK and atoms: grapheme boundaries, inserts, deletes and marks at every boundary, anchors, undo, and text edited by another replica.
-- Two known defects are tests marked ignored: offsets inside a grapheme cluster are accepted (#48, `crates/editor-store/tests/mid_grapheme.rs`), and a run length that overflows makes `InlineText::from_runs` panic (#57).
+- Two known defects are tests marked ignored: offsets inside a grapheme cluster are accepted (#48, `crates/editor-store/tests/mid_grapheme.rs`, since fixed), and a run length that overflows makes `InlineText::from_runs` panic (#57).
 
 ## 2026-12-09: tests for the input rules at their edges
 

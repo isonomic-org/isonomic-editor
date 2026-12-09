@@ -6,7 +6,9 @@ use editor_model::{
     Op, PropType, PropValue, Props, Selection, Transaction, kinds,
 };
 
-use crate::build::{Builder, content, delete_range, ordered, retype_props, targets};
+use crate::build::{
+    Builder, ceil_grapheme, content, delete_range, ordered, replace_op, retype_props, targets,
+};
 
 fn done(build: Builder, selection: Selection, intent: Intent) -> Option<Transaction> {
     (!build.ops.is_empty()).then_some(Transaction {
@@ -92,9 +94,12 @@ pub fn split_block(
     let here = Selection::caret(id, 0);
     if let Content::Plain(_) = block.content {
         let with = InlineText::plain("\n");
-        build.push(Op::ReplaceText { id, range: start.offset..start.offset, with })?;
+        build.push(replace_op(&build.doc, id, start.offset..start.offset, with)?)?;
         return done(build, Selection::caret(id, start.offset + 1), Intent::Typing);
     }
+    // A caret inside a grapheme (typed text joined the one after it)
+    // splits after that grapheme, which stays whole.
+    let at = ceil_grapheme(text.text(), start.offset);
     let paragraph = block.kind.is(kinds::PARAGRAPH);
     if text.is_empty() && !paragraph {
         if build.doc.parent(id).is_some() {
@@ -113,14 +118,14 @@ pub fn split_block(
     let new = ids.next_id();
     let continues =
         [kinds::BULLETED, kinds::NUMBERED, kinds::TODO].iter().any(|k| block.kind.is(k));
-    if start.offset == 0 && !text.is_empty() {
+    if at == 0 && !text.is_empty() {
         // An empty block appears above; the text keeps its block.
         let kind = if continues { block.kind.as_str() } else { kinds::PARAGRAPH };
         build.push(Op::InsertBlock { parent, index, block: BlockDraft::new(new, kind) })?;
         return done(build, here, Intent::Command);
     }
-    let tail = text.slice(start.offset..text.len());
-    build.push(Op::ReplaceText { id, range: start.offset..text.len(), with: InlineText::new() })?;
+    let tail = text.slice(at..text.len());
+    build.push(Op::ReplaceText { id, range: at..text.len(), with: InlineText::new() })?;
     let kind = if continues { block.kind.as_str() } else { kinds::PARAGRAPH };
     let draft = BlockDraft::new(new, kind).text(tail);
     let has_children = !block.children.is_empty();

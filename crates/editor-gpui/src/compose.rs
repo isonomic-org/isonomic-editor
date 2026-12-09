@@ -6,16 +6,20 @@
 use std::ops::Range;
 
 use editor_commands as cmd;
-use editor_model::{BlockId, Position};
+use editor_model::{BlockId, Position, is_grapheme_boundary, prev_grapheme};
 use editor_store::Anchor;
 use ui::Context;
 
 use crate::state::EditorState;
 
 /// Marked text: where it starts, held as an anchor so that edits from
-/// elsewhere before it move it along, and the text itself.
+/// elsewhere before it move it along, and the text itself. Marked text
+/// can start inside a grapheme (a composed accent joins the letter
+/// before it), where no anchor can be taken: the anchor is then at the
+/// start of that grapheme and `lead` is how far into it the text starts.
 pub(crate) struct Composing {
     start: Anchor,
+    lead: usize,
     text: String,
 }
 
@@ -26,21 +30,25 @@ impl EditorState {
     pub(crate) fn composing(&self) -> Option<(BlockId, Range<usize>)> {
         let composing = self.composing.as_ref()?;
         let start = self.store.resolve(&composing.start)?;
-        let end = start.offset + composing.text.len();
+        let from = start.offset + composing.lead;
+        let end = from + composing.text.len();
         let doc = self.store.snapshot();
-        let there = doc.get(start.block)?.content.text().get(start.offset..end);
-        (there == Some(composing.text.as_str())).then_some((start.block, start.offset..end))
+        let there = doc.get(start.block)?.content.text().get(from..end);
+        (there == Some(composing.text.as_str())).then_some((start.block, from..end))
     }
 
     /// Marks `text` at `start` of `block` as being composed, if it is
     /// there.
     pub(crate) fn mark(&mut self, block: BlockId, start: usize, text: &str) {
         let doc = self.store.snapshot();
-        let there = doc.get(block).and_then(|b| b.content.text().get(start..start + text.len()));
+        let whole = doc.get(block).map(|b| b.content.text()).unwrap_or_default();
+        let there = whole.get(start..start + text.len());
+        let at =
+            if is_grapheme_boundary(whole, start) { start } else { prev_grapheme(whole, start) };
         self.composing = (!text.is_empty() && there == Some(text))
-            .then(|| self.store.anchor(Position::new(block, start)))
+            .then(|| self.store.anchor(Position::new(block, at)))
             .flatten()
-            .map(|start| Composing { start, text: text.to_owned() });
+            .map(|anchor| Composing { start: anchor, lead: start - at, text: text.to_owned() });
     }
 
     /// Ends the composition and returns the text that was marked.
