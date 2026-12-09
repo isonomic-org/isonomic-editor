@@ -6,14 +6,14 @@
 //! "Block" heading.
 
 use editor_blocks::{ALIGN_TUNE, ALIGNMENTS, BACKGROUND_TUNE, BACKGROUNDS};
-use editor_model::{Block, PropValue};
+use editor_model::{Block, BlockKind, PropType, PropValue, Registry};
 use std::cell::Cell;
 use ui::base::PressableExt as _;
 use ui::component::{ActiveTheme as _, PressTintExt as _};
 use ui::prelude::FluentBuilder as _;
 use ui::{
     AnyElement, Context, Div, InteractiveElement as _, IntoElement as _, MouseButton,
-    ParentElement as _, ScrollHandle, Styled as _, div,
+    ParentElement as _, ScrollHandle, SharedString, Styled as _, div,
 };
 
 use crate::block_menu::BlockAction;
@@ -65,8 +65,11 @@ pub(crate) fn aligns(block: &Block) -> bool {
 }
 
 /// The tune rows of the block menu: the alignments when `aligns`, then
-/// no background and each background.
-pub(crate) fn tune_rows(aligns: bool) -> impl Iterator<Item = (&'static str, BlockAction)> {
+/// no background and each background when `backgrounds`.
+pub(crate) fn tune_rows(
+    aligns: bool,
+    backgrounds: bool,
+) -> impl Iterator<Item = (&'static str, BlockAction)> {
     let aligns = ALIGN_TITLES
         .iter()
         .enumerate()
@@ -74,7 +77,76 @@ pub(crate) fn tune_rows(aligns: bool) -> impl Iterator<Item = (&'static str, Blo
         .map(|(at, title)| (*title, BlockAction::Align(at)));
     let none = std::iter::once(("No background", BlockAction::Background(None)));
     let named = BACKGROUND_TITLES.iter().enumerate();
-    aligns.chain(none).chain(named.map(|(at, title)| (*title, BlockAction::Background(Some(at)))))
+    let named = named.map(|(at, title)| (*title, BlockAction::Background(Some(at))));
+    aligns.chain(none.chain(named).filter(move |_| backgrounds))
+}
+
+/// Whether `name` is one of the standard tunes the editor draws.
+fn standard(name: &str) -> bool {
+    name == ALIGN_TUNE || name == BACKGROUND_TUNE
+}
+
+/// The rows of an app's registered tunes that a block of `kind` takes,
+/// after the standard ones: a switch for a `Bool` tune, one row per
+/// choice for any other.
+pub(crate) fn app_tune_rows(
+    registry: &Registry,
+    kind: &BlockKind,
+) -> Vec<(SharedString, BlockAction)> {
+    let mut rows = Vec::new();
+    for (at, tune) in registry.tunes().iter().enumerate() {
+        if standard(tune.name()) || !registry.takes_tune(kind, tune.name()) {
+            continue;
+        }
+        if tune.def.ty == PropType::Bool {
+            rows.push((SharedString::from(tune.title.clone()), BlockAction::Tune(at, None)));
+        }
+        for (choice, option) in tune.choices.iter().enumerate() {
+            let title = format!("{}: {}", tune.title, option.title);
+            rows.push((SharedString::from(title), BlockAction::Tune(at, Some(choice))));
+        }
+    }
+    rows
+}
+
+/// What an app's tune row writes on `block`: a switch turns over, a
+/// choice is set, or cleared when the block has it already.
+pub(crate) fn app_tune_value(
+    registry: &Registry,
+    block: &Block,
+    action: BlockAction,
+) -> Option<(String, Option<PropValue>)> {
+    let BlockAction::Tune(at, choice) = action else { return None };
+    let tune = registry.tunes().get(at)?;
+    let now = current(tune, block);
+    let wanted = match choice {
+        None => PropValue::Bool(!now.as_bool().unwrap_or(false)),
+        // A choice the block has already goes back to the default.
+        Some(choice) => {
+            let value = tune.choices.get(choice)?.value.clone();
+            if *now == value { tune.def.default.clone() } else { value }
+        }
+    };
+    // The default is written as no value at all.
+    let value = (wanted != tune.def.default).then_some(wanted);
+    Some((tune.name().to_owned(), value))
+}
+
+/// What `block` has for `tune`: what it holds when that fits, else the
+/// default.
+fn current<'a>(tune: &'a editor_model::TuneDef, block: &'a Block) -> &'a PropValue {
+    block.tunes.get(tune.name()).filter(|value| tune.fits(value)).unwrap_or(&tune.def.default)
+}
+
+/// Whether an app's tune row is what `block` has now: checked.
+pub(crate) fn app_tune_on(registry: &Registry, block: Option<&Block>, action: BlockAction) -> bool {
+    let (Some(block), BlockAction::Tune(at, choice)) = (block, action) else { return false };
+    let Some(tune) = registry.tunes().get(at) else { return false };
+    let now = current(tune, block);
+    match choice {
+        None => now.as_bool().unwrap_or(false),
+        Some(choice) => tune.choices.get(choice).is_some_and(|option| option.value == *now),
+    }
 }
 
 /// The value a tune row writes: the tune and its new value, none to
