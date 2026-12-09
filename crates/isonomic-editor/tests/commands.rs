@@ -88,6 +88,37 @@ fn a_command_that_panics_or_is_given_too_much_changes_nothing(cx: &mut TestAppCo
 }
 
 #[ui::test]
+fn numbers_json_cannot_hold_are_refused_and_others_read_back_exactly(cx: &mut TestAppContext) {
+    for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        assert_eq!(CommandArgs::new(PropValue::Float(bad)).as_json(), None);
+        let nested = PropValue::List(vec![PropValue::Int(1), PropValue::Float(bad)]);
+        assert_eq!(CommandArgs::new(nested).value(), None);
+    }
+    for good in [0.1, f64::MIN_POSITIVE, 1e300, -0.0, 1.0] {
+        let back = CommandArgs::new(PropValue::Float(good)).value();
+        let bits = match back {
+            Some(PropValue::Float(read)) => Some(read.to_bits()),
+            _ => None,
+        };
+        assert_eq!(bits, Some(good.to_bits()), "{good}");
+    }
+    for int in [i64::MIN, i64::MAX, 0] {
+        assert_eq!(CommandArgs::new(int).value(), Some(PropValue::Int(int)));
+    }
+    let editor = editor(false, cx);
+    assert!(!cx.update(|cx| editor.run(custom("acme.stamp", PropValue::Float(f64::NAN)), cx)));
+}
+
+#[ui::test]
+fn commands_stay_with_an_editor_across_a_load(cx: &mut TestAppContext) {
+    let editor = editor(false, cx);
+    let bytes = cx.read(|cx| editor.save(cx)).unwrap();
+    cx.update(|cx| editor.load(&bytes, 2, cx)).unwrap();
+    assert!(cx.update(|cx| editor.run(custom("acme.stamp", "after"), cx)));
+    assert_eq!(markdown(&editor, cx), "first\n\nafter\n");
+}
+
+#[ui::test]
 fn a_read_only_editor_runs_no_command(cx: &mut TestAppContext) {
     let editor = editor(true, cx);
     assert!(!cx.update(|cx| editor.run(custom("acme.stamp", "second"), cx)));
@@ -127,4 +158,40 @@ fn a_misnamed_or_repeated_command_is_refused() {
         refused(Extensions::new().command(Named("acme.a")).command(Named("acme.a"))),
         Some(ExtendError::Command(CommandError::Twice("acme.a".into())))
     );
+    let names: Vec<&'static str> =
+        (0..=MOST_COMMANDS).map(|at| &*format!("acme.c{at}").leak()).collect();
+    let many = names.into_iter().fold(Extensions::new(), |set, name| set.command(Named(name)));
+    assert_eq!(refused(many), Some(ExtendError::Command(CommandError::TooMany)));
+}
+
+/// Says it cannot run, or panics when asked.
+struct Unable(&'static str, bool);
+
+impl BlockCommand for Unable {
+    fn name(&self) -> &str {
+        self.0
+    }
+
+    fn run(&self, _: &mut CommandCx<'_>, _: &PropValue) -> Option<Edit> {
+        panic!("never run")
+    }
+
+    fn is_enabled(&self, _: &CommandCx<'_>) -> bool {
+        if self.1 {
+            panic!("the check fails on purpose");
+        }
+        false
+    }
+}
+
+#[ui::test]
+fn a_command_that_cannot_run_does_not_run(cx: &mut TestAppContext) {
+    cx.update(isonomic_editor::init);
+    let set =
+        Extensions::new().command(Unable("acme.off", false)).command(Unable("acme.odd", true));
+    let options = Options::new(1).extensions(set.build().unwrap());
+    let editor = cx.update(|cx| Editor::from_markdown("first\n", options, cx));
+    assert!(!cx.update(|cx| editor.run(custom("acme.off", PropValue::Null), cx)));
+    assert!(!cx.update(|cx| editor.run(custom("acme.odd", PropValue::Null), cx)));
+    assert_eq!(markdown(&editor, cx), "first\n");
 }

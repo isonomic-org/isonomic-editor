@@ -4,8 +4,10 @@
 //! An app's commands in an editor: run by name, on the editor's
 //! selection and, from a block's menu or handle, on that block.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
 use editor_commands::{CommandCx, Commands, Edit};
-use editor_model::{BlockId, Document, Intent, PropValue};
+use editor_model::{BlockId, Intent, PropValue};
 use ui::Context;
 
 use crate::state::EditorState;
@@ -60,19 +62,24 @@ impl EditorState {
         }
     }
 
-    /// Applies what `make` returns for the snapshot as one transaction
-    /// and one undo step. `false` when the editor is read-only, `make`
-    /// returns `None` or an empty edit, or the store refuses it.
+    /// Applies what `make` returns, given the snapshot, the selection,
+    /// `target` and a source of new IDs, as one transaction and one undo
+    /// step. `false` when the editor is read-only, `make` returns `None`
+    /// or an empty edit or panics, or the store refuses it.
     pub fn apply_edit(
         &mut self,
-        make: impl FnOnce(&Document) -> Option<Edit>,
+        target: Option<BlockId>,
+        make: impl FnOnce(&mut CommandCx<'_>) -> Option<Edit>,
         cx: &mut Context<Self>,
     ) -> bool {
         if self.is_read_only() {
             return false;
         }
-        let doc = self.snapshot();
-        let tx = make(&doc).filter(|edit| !edit.is_empty());
+        let (doc, selection) = (self.snapshot(), self.selection.clone());
+        let mut command_cx = CommandCx::new(&doc, &selection, target, self.store.ids());
+        // App code: a panic makes no edit.
+        let made = catch_unwind(AssertUnwindSafe(|| make(&mut command_cx))).ok().flatten();
+        let tx = made.filter(|edit| !edit.is_empty());
         self.run(tx.map(|edit| edit.into_transaction(Intent::Command)), cx)
     }
 }

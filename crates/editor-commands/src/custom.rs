@@ -185,7 +185,10 @@ impl Edit {
         self.ops.is_empty()
     }
 
-    /// The transaction the edit is, with `intent`.
+    /// The transaction the edit is, with `intent`. For the editor's
+    /// own crates: the model's transactions are not part of the stable
+    /// surface.
+    #[doc(hidden)]
     pub fn into_transaction(self, intent: Intent) -> Transaction {
         let mut tx = Transaction::new(intent);
         tx.ops = self.ops;
@@ -263,10 +266,11 @@ impl Commands {
 
     /// The transaction command `name` makes with `args`, or `None` when
     /// no command has that name, the arguments are past the limits, the
-    /// command returns nothing or an empty edit, or it panics.
+    /// command says it cannot run, returns nothing or an empty edit, or
+    /// panics.
     pub fn run(&self, name: &str, cx: &mut CommandCx<'_>, args: &PropValue) -> Option<Transaction> {
         let command = self.get(name)?;
-        if !args_fit(args) {
+        if !args_fit(args) || !self.is_enabled(name, cx) {
             return None;
         }
         let edit = catch_unwind(AssertUnwindSafe(|| command.run(cx, args))).ok()??;

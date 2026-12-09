@@ -276,20 +276,21 @@ impl BlockHandle {
         })
     }
 
-    /// Applies the edit `make` returns for the snapshot of this moment
-    /// and the block's ID, as one transaction and one undo step.
-    /// `false`, with nothing changed, when the block or its editor is
-    /// gone, the editor is read-only, `make` returns `None` or an empty
-    /// edit, or the store refuses it.
+    /// Applies the edit `make` returns, as one transaction and one undo
+    /// step. It gets a [`CommandCx`] of this moment whose target is this
+    /// block, and new IDs from it for blocks it inserts. `false`, with
+    /// nothing changed, when the block or its editor is gone, the
+    /// editor is read-only, `make` returns `None` or an empty edit or
+    /// panics, or the store refuses it.
     pub fn edit(
         &self,
         cx: &mut App,
-        make: impl FnOnce(&Document, BlockId) -> Option<Edit>,
+        make: impl FnOnce(&mut CommandCx<'_>) -> Option<Edit>,
     ) -> bool {
         let Some(state) = self.state.upgrade() else { return false };
         let id = self.id;
         state.update(cx, |state, cx| {
-            state.snapshot().contains(id) && state.apply_edit(|doc| make(doc, id), cx)
+            state.snapshot().contains(id) && state.apply_edit(Some(id), make, cx)
         })
     }
 

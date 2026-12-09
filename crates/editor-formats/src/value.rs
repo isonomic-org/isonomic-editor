@@ -13,10 +13,25 @@ pub const MOST_TEXT_VALUE_LEVELS: usize = 64;
 /// `value` as canonical JSON, or `None` when it nests deeper than
 /// [`MOST_TEXT_VALUE_LEVELS`] or holds a number JSON cannot write.
 pub fn value_to_json(value: &PropValue) -> Option<String> {
-    if value.depth() > MOST_TEXT_VALUE_LEVELS {
+    if value.depth() > MOST_TEXT_VALUE_LEVELS || !finite(value) {
         return None;
     }
     serde_json::to_string(value).ok()
+}
+
+/// Whether every number in `value` is finite: JSON has no NaN and no
+/// infinity. Walked without recursion.
+fn finite(value: &PropValue) -> bool {
+    let mut stack = vec![value];
+    while let Some(value) = stack.pop() {
+        match value {
+            PropValue::Float(number) if !number.is_finite() => return false,
+            PropValue::List(items) => stack.extend(items),
+            PropValue::Map(map) => stack.extend(map.values()),
+            _ => {}
+        }
+    }
+    true
 }
 
 /// The value canonical JSON `text` holds, or `None` when it is not
