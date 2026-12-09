@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: Markdown blocks after a tagged fence with its own ID
+
+- The Markdown reader no longer drops a block when the ID source produces an ID that a block read from a tagged fence already has: every ID the reader draws is checked against the document and a taken one is skipped, so the block gets the next free ID. The same holds for a child in a fence that repeats its parent's ID (#67). IDs stay unique and none is given twice. New test in `editor-blocks/tests/formats.rs`.
+
 ## 2026-12-09: tagged fences that hold no readable block are kept
 
 - A fenced block tagged `isonomic:` whose body is not a readable block (not JSON, or JSON where a block has no valid `id` or `type`, at any depth) is now read as a code block with the same info string and body, so its text stays in the document and is written out again as it was. It used to be dropped without a trace (#70). A tagged block that cannot be added to the document (past a limit) is kept the same way. New test in `editor-blocks/tests/formats.rs`.
