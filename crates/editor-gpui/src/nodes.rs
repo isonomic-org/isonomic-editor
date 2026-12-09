@@ -6,7 +6,7 @@
 use editor_model::{Block, Content, Document, InlineText, PropValue, kinds};
 use ui::SharedString;
 use ui::base::text::editor_host::{
-    BlockNode, CodeBlock, InlineNode, LinkMark, Paragraph, Span, TextMark,
+    BlockNode, CodeBlock, InlineNode, LinkMark, Paragraph, ParagraphAlign, Span, TextMark,
 };
 
 use crate::colors::Highlights;
@@ -37,8 +37,31 @@ pub fn hint_for(block: &Block) -> Option<&'static str> {
     })
 }
 
-fn paragraph(text: &InlineText, key: u64, highlight: Highlights, hint: Option<&str>) -> Paragraph {
+/// How a block's text sits in its width, from its
+/// [`editor_blocks::ALIGN_TUNE`]: `None` for the start edge, which is
+/// also what a name the view does not know gives.
+pub fn align_of(block: &Block) -> Option<ParagraphAlign> {
+    let name = block.tunes.get(editor_blocks::ALIGN_TUNE)?.as_text()?;
+    match name {
+        "center" => Some(ParagraphAlign::Center),
+        "end" => Some(ParagraphAlign::End),
+        "justify" => Some(ParagraphAlign::Justify),
+        _ => None,
+    }
+}
+
+/// A block's text as a leaf, keyed `key`, set in the width as `align`.
+fn paragraph(
+    text: &InlineText,
+    key: u64,
+    highlight: Highlights,
+    hint: Option<&str>,
+    align: Option<ParagraphAlign>,
+) -> Paragraph {
     let mut out = Paragraph::default();
+    if let Some(align) = align {
+        out = out.with_align(align);
+    }
     if text.is_empty() {
         // An empty keyed leaf still reports one line, so the caret has a
         // place without any stand-in text.
@@ -91,7 +114,9 @@ pub fn node_for(
         Content::Plain(text) => InlineText::plain(text),
         Content::None => InlineText::new(),
     };
-    let leaf = || BlockNode::Paragraph(paragraph(&text, key, highlight, hint));
+    // Only text with marks is aligned: code keeps its own layout.
+    let align = matches!(block.content, Content::Inline(_)).then(|| align_of(block)).flatten();
+    let leaf = || BlockNode::Paragraph(paragraph(&text, key, highlight, hint, align));
     let item = |ordered: bool, checked: Option<bool>| BlockNode::List {
         children: vec![BlockNode::ListItem {
             children: vec![leaf()],
@@ -111,7 +136,7 @@ pub fn node_for(
     match block.kind.as_str() {
         kinds::HEADING => BlockNode::Heading {
             level: int(block, "level").unwrap_or(1).clamp(1, 3) as u8,
-            children: paragraph(&text, key, highlight, hint),
+            children: paragraph(&text, key, highlight, hint, align),
             span: None,
         },
         kinds::BULLETED => item(false, None),
@@ -123,7 +148,7 @@ pub fn node_for(
         kinds::TOGGLE => match int(block, "level").unwrap_or(0) {
             level @ 1..=3 => BlockNode::Heading {
                 level: level as u8,
-                children: paragraph(&text, key, highlight, hint),
+                children: paragraph(&text, key, highlight, hint, align),
                 span: None,
             },
             _ => leaf(),

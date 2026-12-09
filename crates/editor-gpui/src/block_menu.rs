@@ -6,9 +6,9 @@
 //! that turns the block into another type, duplicates, moves or
 //! deletes it, or copies a link to it.
 
-use editor_blocks::{BACKGROUND_TUNE, BACKGROUNDS, MenuEntry, Specs};
+use editor_blocks::{MenuEntry, Specs};
 use editor_commands as cmd;
-use editor_model::{BlockId, BlockKind, ContentKind, PropValue, Registry, Selection};
+use editor_model::{BlockId, BlockKind, Content, ContentKind, Registry, Selection};
 use ui::base::PressableExt as _;
 use ui::component::scroll::ScrollableElement as _;
 use ui::component::{
@@ -62,11 +62,10 @@ pub enum BlockAction {
     /// Sets the block's background to this of
     /// [`editor_blocks::BACKGROUNDS`], or clears it.
     Background(Option<usize>),
+    /// Sets how the block's text sits in its width to this of
+    /// [`editor_blocks::ALIGNMENTS`]; the first, start, clears it.
+    Align(usize),
 }
-
-/// The names the block menu gives the backgrounds, in the order of
-/// [`editor_blocks::BACKGROUNDS`].
-const BACKGROUND_TITLES: [&str; 6] = ["Red", "Yellow", "Green", "Blue", "Magenta", "Cyan"];
 
 /// A link to a block: its ID as a fragment, `#block-` and 32 hex
 /// digits. A host with an address for the document puts that before it.
@@ -118,26 +117,24 @@ pub fn turn_into_entries_of(specs: &Specs, registry: &Registry) -> Vec<MenuEntry
     specs.search("").into_iter().filter(|entry| holds_text(&BlockKind::new(entry.kind))).collect()
 }
 
-/// The block menu's rows, in order, for a block that holds text or
-/// one that does not, in a document of `registry`: the types to turn
-/// it into, then what can be done to any block.
+/// The block menu's rows, in order, for a block that holds text with
+/// marks or one that holds no text, in a document of `registry`: the
+/// types to turn it into, how its text sits in its width, then what can
+/// be done to any block. A code block's menu has no alignment rows.
 pub fn block_menu_rows(registry: &Registry, holds_text: bool) -> Vec<(&'static str, BlockAction)> {
-    rows_of(&Specs::standard(), registry, holds_text)
+    rows_of(&Specs::standard(), registry, holds_text, holds_text)
 }
 
 fn rows_of(
     specs: &Specs,
     registry: &Registry,
     holds_text: bool,
+    aligns: bool,
 ) -> Vec<(&'static str, BlockAction)> {
     let turn = turn_into_entries_of(specs, registry).into_iter().enumerate();
     let turn =
         turn.filter(|_| holds_text).map(|(at, entry)| (entry.title, BlockAction::TurnInto(at)));
-    let backgrounds = std::iter::once(("No background", BlockAction::Background(None)));
-    let named = BACKGROUND_TITLES.iter().enumerate();
-    let backgrounds =
-        backgrounds.chain(named.map(|(at, title)| (*title, BlockAction::Background(Some(at)))));
-    turn.chain(backgrounds)
+    turn.chain(crate::block_tunes::tune_rows(aligns))
         .chain([
             ("Duplicate", BlockAction::Duplicate),
             ("Move up", BlockAction::MoveUp),
@@ -157,7 +154,10 @@ impl EditorState {
     pub(crate) fn block_menu_rows(&self) -> Vec<(&'static str, BlockAction)> {
         let Some(menu) = &self.block_menu else { return Vec::new() };
         let doc = self.snapshot();
-        rows_of(&self.specs, doc.registry(), doc.edits_text(menu.block))
+        let holds_text = doc.edits_text(menu.block);
+        // Only text with marks is aligned: code keeps its own layout.
+        let marked = doc.get(menu.block).is_some_and(|b| matches!(b.content, Content::Inline(_)));
+        rows_of(&self.specs, doc.registry(), holds_text, holds_text && marked)
     }
 
     /// Moves the open block menu's row down or up by one, round from
@@ -220,48 +220,15 @@ impl EditorState {
             BlockAction::Delete => cmd::delete_selection(&doc, &selection),
             // Changes nothing in the document; the view writes the link.
             BlockAction::CopyLink => None,
-            BlockAction::Background(color) => {
-                let value = color.and_then(|at| BACKGROUNDS.get(at));
-                let value = value.map(|name| PropValue::Text((*name).to_owned()));
-                cmd::set_tune(&doc, &selection, BACKGROUND_TUNE, value)
+            BlockAction::Background(_) | BlockAction::Align(_) => {
+                let Some((tune, value)) = crate::block_tunes::tune_value(action) else {
+                    return false;
+                };
+                cmd::set_tune(&doc, &selection, tune, value)
             }
         };
         self.run(tx, cx)
     }
-}
-
-/// One background of the block menu: "None", or a letter on that
-/// color, ringed when it is the block's or a key moved to it.
-fn swatch(
-    index: usize,
-    color: Option<usize>,
-    ringed: bool,
-    cx: &mut Context<EditorView>,
-) -> AnyElement {
-    let theme = cx.theme();
-    let (radius, ring, popover) = (theme.radius, theme.ring, theme.popover);
-    let fill = color
-        .and_then(|at| BACKGROUNDS.get(at))
-        .and_then(|name| crate::colors::background_color(name, cx));
-    div()
-        .id(("block-menu-row", index))
-        .px_2()
-        .py_1()
-        .rounded(radius)
-        .border_1()
-        .border_color(if ringed { ring } else { popover })
-        .when_some(fill, |this, fill| this.bg(fill))
-        .pressable(true)
-        .press_tint(cx)
-        .child(if color.is_some() { "A" } else { "None" })
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, _, _, cx| {
-                cx.stop_propagation();
-                this.press_block_action(BlockAction::Background(color), cx);
-            }),
-        )
-        .into_any_element()
 }
 
 /// The handle beside a row: hidden until the row is hovered, or while
@@ -408,24 +375,30 @@ impl EditorView {
             .py_1()
             .flex()
             .flex_col();
-        let current = state.snapshot().get(menu.block).and_then(|block| {
-            let name = block.tunes.get(BACKGROUND_TUNE)?.as_text()?;
-            BACKGROUNDS.iter().position(|known| *known == name)
-        });
-        let mut swatches = Vec::new();
+        let snapshot = state.snapshot();
+        let block = snapshot.get(menu.block);
+        let (mut aligns, mut swatches) = (Vec::new(), Vec::new());
         for (index, (title, action)) in rows.into_iter().enumerate() {
             if index == 0 && turns > 0 {
                 list = list.child(heading("Turn into"));
             }
-            if let BlockAction::Background(color) = action {
-                let on = menu.selected == Some(index);
-                swatches.push(swatch(index, color, on || color == current, cx));
+            let ringed =
+                menu.selected == Some(index) || crate::block_tunes::is_current(block, action);
+            if let Some(chip) = crate::block_tunes::tune_chip(index, action, ringed, cx) {
+                match action {
+                    BlockAction::Align(_) => aligns.push(chip),
+                    _ => swatches.push(chip),
+                }
                 continue;
             }
-            if !swatches.is_empty() {
-                let strip = div().px_3().py_1().flex().flex_row().gap_1();
-                // The block's background, under the block's own heading.
-                list = list.child(heading("Block")).child(strip.children(swatches.drain(..)));
+            if !aligns.is_empty() || !swatches.is_empty() {
+                // The block's tunes, under the block's own heading.
+                list = list.child(heading("Block"));
+                for chips in [&mut aligns, &mut swatches] {
+                    if !chips.is_empty() {
+                        list = list.child(crate::block_tunes::strip(std::mem::take(chips)));
+                    }
+                }
             }
             list = list.child(row(index, title, action, cx));
         }
