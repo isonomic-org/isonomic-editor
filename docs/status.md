@@ -13,6 +13,10 @@ Newest first.
 - Changed in the specification (B35, B36): the rules for load and remote update moved to B36 and say what the code does: a held-back cell counts toward neither limit; the work is redone when order changes too; the flags are named; `table_cell_objects` joins `Limits`.
 - Tests: `editor-store/tests/tables/limits.rs` (a load over each limit and room made again, here and elsewhere; a remote clear in one table releases a held-back cell in another and filling it again holds it back; a keystroke works nothing out; under the limits nothing is worked out; two replicas each make a cell's first edit one short of the cell-object limit, the table stays, flagged, and takes no further cell; cells of removed rows keep counting; a table past twice the limit is left out; a cell past its limits; a document at its limits opens with no pass), `tables/room.rs` (a row inserted elsewhere pushes the last out and undo brings it back; moving a table changes which cells count first; removing a table releases cells in another; a nested atom attribute in a cell). Each checks that the snapshot is what a fresh load under the same limits gives.
 
+## 2026-12-09: editor-qa takes editor-formats only for its tests
+
+- `editor-qa`'s library (`tests/support`) does not use `editor-formats`; it is now a dev-dependency, used by the integration and scale tests only.
+
 ## 2026-12-09: the table block, step 4: tables in canonical JSON
 
 - `editor-formats` writes a table as B40 gives it: a `table` block with `content: null` and its rows, columns and cells as the reserved property `$table`. Rows and columns are in order; a cell is written under its column's ID inside its row, in the form of inline content, only when its text is not empty; `width` and `align` only when set; keys sorted. Cells of removed rows and columns are not written. An atom attribute in a cell nested deeper than 32 levels is not written, so the property stays inside the 64 levels of a value.
