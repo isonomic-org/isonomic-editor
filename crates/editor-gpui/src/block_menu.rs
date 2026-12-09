@@ -8,7 +8,7 @@
 
 use editor_blocks::{MenuEntry, Specs};
 use editor_commands as cmd;
-use editor_model::{BlockId, BlockKind, Content, ContentKind, Registry, Selection};
+use editor_model::{BlockId, BlockKind, ContentKind, Registry, Selection};
 use ui::base::PressableExt as _;
 use ui::component::scroll::ScrollableElement as _;
 use ui::component::{
@@ -118,9 +118,10 @@ pub fn turn_into_entries_of(specs: &Specs, registry: &Registry) -> Vec<MenuEntry
 }
 
 /// The block menu's rows, in order, for a block that holds text with
-/// marks or one that holds no text, in a document of `registry`: the
-/// types to turn it into, how its text sits in its width, then what can
-/// be done to any block. A code block's menu has no alignment rows.
+/// marks (`holds_text`) or one that holds no text, in a document of
+/// `registry`: the types to turn it into, how its text sits in its
+/// width, then what can be done to any block. A code block's menu,
+/// which has no alignment rows, is not described here.
 pub fn block_menu_rows(registry: &Registry, holds_text: bool) -> Vec<(&'static str, BlockAction)> {
     rows_of(&Specs::standard(), registry, holds_text, holds_text)
 }
@@ -155,9 +156,8 @@ impl EditorState {
         let Some(menu) = &self.block_menu else { return Vec::new() };
         let doc = self.snapshot();
         let holds_text = doc.edits_text(menu.block);
-        // Only text with marks is aligned: code keeps its own layout.
-        let marked = doc.get(menu.block).is_some_and(|b| matches!(b.content, Content::Inline(_)));
-        rows_of(&self.specs, doc.registry(), holds_text, holds_text && marked)
+        let aligns = doc.get(menu.block).is_some_and(crate::block_tunes::aligns);
+        rows_of(&self.specs, doc.registry(), holds_text, holds_text && aligns)
     }
 
     /// Moves the open block menu's row down or up by one, round from

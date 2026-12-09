@@ -114,8 +114,7 @@ pub fn node_for(
         Content::Plain(text) => InlineText::plain(text),
         Content::None => InlineText::new(),
     };
-    // Only text with marks is aligned: code keeps its own layout.
-    let align = matches!(block.content, Content::Inline(_)).then(|| align_of(block)).flatten();
+    let align = if crate::block_tunes::aligns(block) { align_of(block) } else { None };
     let leaf = || BlockNode::Paragraph(paragraph(&text, key, highlight, hint, align));
     let item = |ordered: bool, checked: Option<bool>| BlockNode::List {
         children: vec![BlockNode::ListItem {

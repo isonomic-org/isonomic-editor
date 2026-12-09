@@ -96,6 +96,26 @@ fn the_menu_sets_and_clears_the_alignment(cx: &mut ui::TestAppContext) {
 }
 
 #[ui::test]
+fn keys_reach_an_alignment_and_enter_sets_it(cx: &mut ui::TestAppContext) {
+    let (view, cx) = open(cx, "alpha\n");
+    let ids = blocks(&view, cx);
+    view.update(cx, |view, cx| {
+        view.state()
+            .update(cx, |state, cx| state.open_block_menu(ids[0], point(px(10.), px(10.)), cx))
+    });
+    settle(cx);
+    let rows = editor_gpui::block_menu_rows(&editor_blocks::standard_registry(), true);
+    let center = rows.iter().position(|(_, action)| *action == CENTER).expect("a center row");
+    for _ in 0..=center {
+        keys(cx, "down");
+    }
+    let chosen = view.read_with(cx, |view, cx| view.state().read(cx).selected_block_action());
+    assert_eq!(chosen, Some(CENTER));
+    keys(cx, "enter");
+    assert_eq!(tune(&view, ids[0], cx).as_deref(), Some("center"));
+}
+
+#[ui::test]
 fn centred_and_end_text_moves_its_carets_and_clicks_find_them(cx: &mut ui::TestAppContext) {
     let (view, cx) = open(cx, "alpha beta\n\nalpha beta\n\nalpha beta\n");
     let ids = blocks(&view, cx);

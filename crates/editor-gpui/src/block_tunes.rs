@@ -29,6 +29,12 @@ const ALIGN_LABELS: [&str; 4] = ["Start", "Center", "End", "Justify"];
 /// [`editor_blocks::BACKGROUNDS`].
 const BACKGROUND_TITLES: [&str; 6] = ["Red", "Yellow", "Green", "Blue", "Magenta", "Cyan"];
 
+/// Whether `block`'s text is aligned: text with marks is; code keeps
+/// its own layout.
+pub(crate) fn aligns(block: &Block) -> bool {
+    matches!(block.content, editor_model::Content::Inline(_))
+}
+
 /// The tune rows of the block menu: the alignments when `aligns`, then
 /// no background and each background.
 pub(crate) fn tune_rows(aligns: bool) -> impl Iterator<Item = (&'static str, BlockAction)> {
