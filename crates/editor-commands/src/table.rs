@@ -100,14 +100,17 @@ pub(crate) fn in_order(table: &Table, axis: Axis, chosen: &[u128]) -> Option<Vec
     Some(all.into_iter().filter(|id| chosen.contains(id)).collect())
 }
 
-/// The transaction the built operations make, with the selection
-/// carried over to what the table has become.
+/// The transaction the built operations make, with a selection in the
+/// table carried over to what the table has become. Any other
+/// selection is left to the view, which has it already.
 fn finish(doc: &Document, build: Builder, selection: &Selection) -> Option<Transaction> {
     if build.ops.is_empty() {
         return None;
     }
     let mut tx = Transaction::new(Intent::Command);
-    tx.selection = keep_selection(doc, &build.doc, selection);
+    if selection.table().is_some() {
+        tx.selection = keep_selection(doc, &build.doc, selection);
+    }
     tx.ops = build.ops;
     Some(tx)
 }

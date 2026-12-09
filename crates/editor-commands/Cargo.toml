@@ -10,6 +10,7 @@ license.workspace = true
 editor-model.workspace = true
 
 [dev-dependencies]
+editor-store.workspace = true
 
 
 [lints]
