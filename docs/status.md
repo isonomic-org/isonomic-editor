@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: inline Markdown reader in its own file
+
+- The reader of inline Markdown (marks, links and code spans inside a block's text) moves from `editor-formats/src/markdown_in.rs` to `markdown_inline.rs`, unchanged, so that fixes to it keep both files under the size limit.
+
 ## 2026-12-09: Markdown and plain-text import under the caller's limits
 
 - `editor-formats` adds `from_markdown_with_limits` and `from_plain_text_with_limits` (BUG-18). They take `Limits` as `from_json` does: input longer than `paste_bytes` is refused with `FormatError::TooLarge`, the document is built and held to those limits, and the result, `Imported`, names the blocks whose text was cut to the text limit. `from_markdown` and `from_plain_text` are unchanged and keep the default limits.

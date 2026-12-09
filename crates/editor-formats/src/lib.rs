@@ -13,6 +13,7 @@ mod json;
 mod json_inline;
 mod markdown;
 mod markdown_in;
+mod markdown_inline;
 mod plain;
 
 use std::fmt;
