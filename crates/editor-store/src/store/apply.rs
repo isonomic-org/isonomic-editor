@@ -9,7 +9,8 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 use editor_model::{
-    ATOM_CHAR, BlockId, CellKey, Changes, Content, Document, InlineText, Op, TableRead,
+    ATOM_CHAR, BlockId, CellKey, Changes, ColumnId, Content, Document, InlineText, Op, RowId,
+    TableRead,
 };
 
 use super::tally::Tally;
@@ -203,6 +204,7 @@ impl Store {
         let mut texts: Vec<BlockId> = Vec::new();
         let mut spans: HashMap<BlockId, Range<usize>> = HashMap::new();
         let mut cells: Vec<(BlockId, CellKey)> = Vec::new();
+        let mut inserted: Vec<(BlockId, Option<RowId>, Option<ColumnId>)> = Vec::new();
         for Step { op, doomed, kept, table } in steps {
             // The write drops the removed block's own objects.
             for gone in &doomed {
@@ -235,8 +237,12 @@ impl Store {
                         self.by_node.insert(block.node, id);
                     }
                 }
+                // A row or column that comes into a table may have
+                // cells in the replica already, under its ID.
+                Op::InsertRow { row, .. } => inserted.push((id, Some(row), None)),
+                Op::InsertColumn { column, .. } => inserted.push((id, None, Some(column.id))),
                 _ if op.cell().is_some() => {
-                    if let Some(cell) = op.cell().filter(|cell| !cells.contains(&(id, *cell))) {
+                    if let Some(cell) = op.cell() {
                         cells.push((id, cell));
                     }
                 }
@@ -253,13 +259,35 @@ impl Store {
             }
         }
         self.snapshot = draft;
+        for (id, row, column) in inserted {
+            let Some(table) = self.snapshot.get(id).and_then(|block| block.content.table()) else {
+                continue;
+            };
+            let keys: Vec<CellKey> = match (row, column) {
+                (Some(row), _) if table.has_row(row) => {
+                    table.columns().iter().map(|column| CellKey::new(row, column.id)).collect()
+                }
+                (_, Some(column)) if table.column(column).is_some() => {
+                    table.rows().iter().map(|row| CellKey::new(*row, column)).collect()
+                }
+                _ => continue,
+            };
+            cells.extend(keys.into_iter().map(|key| (id, key)));
+        }
+        let mut seen = std::collections::HashSet::new();
+        cells.retain(|cell| seen.insert(*cell));
         // The cells' marks are the replica's, as a block's text's are.
-        for (id, cell) in &cells {
-            let Some(handles) = self.handles.get(id) else { continue };
-            let read = tables::read::cells(&handles.meta, [*cell]);
-            let read = TableRead { cells: read, ..TableRead::default() };
-            if self.snapshot.get(*id).is_some_and(|block| block.content.table().is_some()) {
-                self.snapshot.refresh_table(*id, read)?;
+        let mut tables_read: Vec<BlockId> = cells.iter().map(|(id, _)| *id).collect();
+        tables_read.dedup();
+        for id in tables_read {
+            let Some(handles) = self.handles.get(&id) else { continue };
+            let keys = cells.iter().filter(|(at, _)| *at == id).map(|(_, key)| *key);
+            let read = TableRead {
+                cells: tables::read::cells(&handles.meta, keys),
+                ..TableRead::default()
+            };
+            if self.snapshot.get(id).is_some_and(|block| block.content.table().is_some()) {
+                self.snapshot.refresh_table(id, read)?;
             }
         }
         self.touched.extend(cells);

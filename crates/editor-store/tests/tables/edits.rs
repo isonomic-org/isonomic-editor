@@ -145,3 +145,23 @@ fn saved_bytes_per_cell() {
     eprintln!("saved bytes per filled cell, its four bytes of text included: {per_cell}");
     assert!(per_cell < 100, "{per_cell} bytes a cell");
 }
+
+/// A replica that opens its own saved bytes again draws no row or
+/// column ID the table names, also of rows and columns removed since.
+#[test]
+fn row_and_column_ids_are_never_drawn_again() {
+    let mut store = editor_store::Store::new(registry(), 1);
+    let (row, gone) = (store.ids().next_row(), store.ids().next_row());
+    let column = store.ids().next_column();
+    let draft = TableDraft::new(vec![row, gone], vec![Column::new(column)])
+        .cell(CellKey::new(gone, column), InlineText::plain("kept"));
+    let block = BlockDraft::new(TABLE, "table").table(draft);
+    store.apply(&tx(vec![Op::InsertBlock { parent: None, index: 0, block }]), None).unwrap();
+    edit(&mut store, Op::RemoveRow { table: TABLE, row: gone });
+    let mut again =
+        editor_store::Store::open(registry(), 1, &store.export_snapshot().unwrap()).unwrap();
+    for _ in 0..3 {
+        let next = again.ids().next_row().0;
+        assert!(![row.0, gone.0, column.0].contains(&next), "{next} drawn again");
+    }
+}

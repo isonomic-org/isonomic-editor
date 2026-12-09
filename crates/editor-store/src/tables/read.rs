@@ -103,6 +103,22 @@ pub fn cells(meta: &LoroMap, keys: impl IntoIterator<Item = CellKey>) -> Vec<(Ce
         .collect()
 }
 
+/// Every row and column ID the table's objects name: in its lists and
+/// in the keys of its cells, those of removed rows and columns too, so
+/// that an ID source can skip them all.
+pub fn every_id(meta: &LoroMap) -> Vec<u128> {
+    let mut out = ids(rows_of(meta));
+    out.extend(ids(columns_of(meta)));
+    if let Some(cells) = cells_of(meta) {
+        for key in cells.keys() {
+            if let Some(at) = parse_cell_key(&key) {
+                out.extend([at.row.0, at.column.0]);
+            }
+        }
+    }
+    out
+}
+
 /// What a change named in a table.
 #[derive(Default)]
 pub struct Named {

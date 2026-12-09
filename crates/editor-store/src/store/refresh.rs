@@ -191,6 +191,17 @@ impl Store {
         };
         let keys: Vec<CellKey> = read.cells.iter().map(|(key, _)| *key).collect();
         let lists_read = read.rows.is_some() || read.columns.is_some();
+        // Row and column IDs from elsewhere are never drawn here again.
+        for row in read.rows.iter().flatten() {
+            self.ids.observe(BlockId(row.0));
+        }
+        for column in read.columns.iter().flatten() {
+            self.ids.observe(BlockId(column.id.0));
+        }
+        for key in &keys {
+            self.ids.observe(BlockId(key.row.0));
+            self.ids.observe(BlockId(key.column.0));
+        }
         if read.whole {
             self.all_cells = true;
         }
@@ -200,6 +211,15 @@ impl Store {
             && after.is_some_and(|t| t.rows() != now.rows() || t.columns() != now.columns());
         self.touched.extend(keys.into_iter().map(|key| (id, key)));
         Some((changed, lists))
+    }
+
+    /// Makes sure no row or column ID the table's objects name is
+    /// drawn here again.
+    pub(super) fn observe_table(&mut self, id: BlockId) {
+        let Some(handles) = self.handles.get(&id) else { return };
+        for seen in tables::read::every_id(&handles.meta) {
+            self.ids.observe(BlockId(seen));
+        }
     }
 
     /// Whether a node the snapshot does not have stays out because it,
@@ -250,6 +270,15 @@ impl Store {
         self.snapshot = snapshot;
         self.by_node = handles.iter().map(|(id, block)| (block.node, *id)).collect();
         self.handles = handles;
+        let tables: Vec<BlockId> = self
+            .handles
+            .keys()
+            .copied()
+            .filter(|id| self.snapshot.get(*id).is_some_and(|b| b.content.table().is_some()))
+            .collect();
+        for id in tables {
+            self.observe_table(id);
+        }
         self.exact = exact;
         self.shut = shut;
         self.full_reads += 1;

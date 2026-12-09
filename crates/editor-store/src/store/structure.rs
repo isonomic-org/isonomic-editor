@@ -188,6 +188,7 @@ impl Store {
             && let Some(handles) = self.handles.get(&block.id)
         {
             read::read_table(&mut self.snapshot, block.id, &handles.meta);
+            self.observe_table(block.id);
         }
         changes.record(&op);
         touched.insert(above);
