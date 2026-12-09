@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: editor-qa takes editor-formats only for its tests
+
+- `editor-qa`'s library (`tests/support`) does not use `editor-formats`; it is now a dev-dependency, used by the stress and integration tests only.
+
 ## 2026-12-09: the table block, step 4: tables in canonical JSON
 
 - `editor-formats` writes a table as B40 gives it: a `table` block with `content: null` and its rows, columns and cells as the reserved property `$table`. Rows and columns are in order; a cell is written under its column's ID inside its row, in the form of inline content, only when its text is not empty; `width` and `align` only when set; keys sorted. Cells of removed rows and columns are not written. An atom attribute in a cell nested deeper than 32 levels is not written, so the property stays inside the 64 levels of a value.
