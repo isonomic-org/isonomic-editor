@@ -9,7 +9,7 @@ Newest first.
 - An answer that changes a label makes again only the nodes of the rows that hold that mention: a kept node now also checks its mentions' labels. A denial makes no row again.
 - A mention from elsewhere with an empty ID, an ID over 2,048 bytes or a kind over 64 bytes is not asked and keeps its saved label.
 - Bounded: an editor asks about at most 4,096 different mentions (`MOST_LIVE_LABELS`, B27); past it, mentions show their saved label. There is no eviction, so no mention is asked twice.
-- Tests: `editor-gpui/tests/live_labels.rs` (answered, a long and an empty label, denied, panicking, never answering and a host replaced, many mentions of one ID asking once with only their rows made again, a mention scrolled into view, the bound).
+- Tests: `editor-gpui/tests/live_labels.rs` (answered, with the caret placed at every boundary after the answer; a long and an empty label, denied, panicking, never answering and a host replaced, many mentions of one ID asking once with only their rows made again, a mention scrolled into view, a read-only editor, the bound).
 
 ## 2026-12-09: reading rich text
 

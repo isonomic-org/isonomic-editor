@@ -27,7 +27,7 @@ pub(crate) type MentionKey = (String, String);
 
 enum Label {
     /// Asked; the work is dropped with the editor or its host.
-    Asking(#[allow(dead_code)] Task<()>),
+    Asking { _work: Task<()> },
     /// Answered: the label to draw, or `None` to keep the saved one.
     Known(Option<String>),
 }
@@ -90,7 +90,7 @@ impl Labels {
                     let _ = view.update(cx, |_, cx| cx.notify());
                 }
             });
-            media.borrow_mut().labels.known.insert(key.clone(), (Label::Asking(task), 0));
+            media.borrow_mut().labels.known.insert(key.clone(), (Label::Asking { _work: task }, 0));
         }
     }
 }
@@ -106,7 +106,7 @@ fn settle(media: &Rc<RefCell<Media>>, key: MentionKey, label: Option<String>) ->
     let labels = &mut media.labels;
     // An answer for a host that was replaced is dropped with its work;
     // one that finds no question waiting is not kept.
-    if !matches!(labels.known.get(&key), Some((Label::Asking(_), _))) {
+    if !matches!(labels.known.get(&key), Some((Label::Asking { .. }, _))) {
         return false;
     }
     let stamp = match label.is_some() {

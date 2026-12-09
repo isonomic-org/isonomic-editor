@@ -22,7 +22,7 @@ use common::{keys, markdown, settle};
 use editor_commands::{MOST_LABEL_BYTES, mention_atom};
 use editor_gpui::extend::FaultKind;
 use editor_gpui::host::{Host, HostFuture, Hosted, MentionHit};
-use editor_gpui::{EditorState, EditorView, MOST_LIVE_LABELS};
+use editor_gpui::{EditorState, EditorView, MOST_LIVE_LABELS, Preset};
 use editor_model::{
     BlockDraft, BlockId, IdSource as _, InlineText, Intent, Marks, Op, Position, Transaction, kinds,
 };
@@ -214,6 +214,19 @@ fn an_answer_is_drawn_and_never_written(cx: &mut TestAppContext) {
     fake.give("u1", Some("Ada Lovelace"), cx);
     assert_eq!(drawn(&view, first, cx), "Hi @Ada Lovelace");
     assert!(width(&view, first, cx) > saved, "the longer label is drawn");
+    // The caret still has a place at every boundary of the text.
+    let text = view.read_with(cx, |view, cx| {
+        view.state().read(cx).snapshot().get(first).unwrap().content.text().to_owned()
+    });
+    assert_eq!(view.read_with(cx, |view, _| view.drawn_len(first)), Some(text.len()));
+    let boundaries = (0..=text.len()).filter(|at| editor_model::is_grapheme_boundary(&text, *at));
+    for at in boundaries {
+        let found = view.read_with(cx, |view, cx| {
+            let point = view.caret_point(Position::new(first, at))?;
+            view.position_at(point, cx)
+        });
+        assert_eq!(found.map(|p| (p.block, p.offset)), Some((first, at)), "at {at}");
+    }
     // The document keeps the saved label, for exports and other editors.
     assert_eq!(markdown(&view, cx), "Hi @Ada\n");
     let html =
@@ -351,4 +364,18 @@ fn an_editor_asks_about_so_many_mentions_and_no_more(cx: &mut TestAppContext) {
     keys(cx, "document-end");
     assert_eq!(fake.asked().len(), MOST_LIVE_LABELS, "past it, saved labels are drawn");
     assert!(drawn(&view, first, cx).starts_with("@N@N"));
+}
+
+#[ui::test]
+fn a_read_only_editor_asks_too(cx: &mut TestAppContext) {
+    let (view, cx) = open_with(cx, vec![vec![Piece::User("u1", "Ada")]]);
+    let first = rows(&view, cx)[0];
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| state.set_preset(Preset::ReadOnly, cx))
+    });
+    settle(cx);
+    let fake = hosted(&view, Mode::Later, cx);
+    assert_eq!(fake.asked(), [user("u1")]);
+    fake.give("u1", Some("Ada L."), cx);
+    assert_eq!(drawn(&view, first, cx), "@Ada L.");
 }

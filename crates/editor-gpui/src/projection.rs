@@ -7,10 +7,10 @@
 //! Both are checked against the revisions the document stamps on a
 //! block, and on its ancestors, whenever anything in it changes. A
 //! node is reused while its block's revision and what it is drawn with
-//! are the same, the current labels of its mentions among them. The rows are reused whole while no block was added,
-//! removed or moved since they were listed; otherwise they are listed
-//! again, reusing the rows under every block whose revision is the
-//! same.
+//! are the same, the current labels of its mentions among them. The
+//! rows are reused whole while no block was added, removed or moved
+//! since they were listed; otherwise they are listed again, reusing
+//! the rows under every block whose revision is the same.
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
