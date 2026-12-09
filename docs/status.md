@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: HTML export: line breaks and link schemes
+
+- HTML export writes a line break inside a block's text as `<br>` (#154): a quote, paragraph, heading or list item on two lines used to show as one line in a browser. Code blocks keep their newlines inside `<pre>`.
+- A link's scheme is matched without regard to case (#159): `HTTPS://`, `Http://` and `MAILTO:` are written as links, with the address as it is; other schemes are still written as text.
+- The golden `corpus/tour.html` now shows its two-line quote with `<br>`. The known cases `html-out/quote-lines` and `html-out/link-schemes` run; new case `html-out/line-breaks-in-blocks` and two tests in `editor-blocks/tests/html_export.rs`.
+
 ## 2026-12-09: inline Markdown reader in its own file
 
 - The reader of inline Markdown (marks, links and code spans inside a block's text) moves from `editor-formats/src/markdown_in.rs` to `markdown_inline.rs`, unchanged, so that fixes to it keep both files under the size limit.

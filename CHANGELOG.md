@@ -10,6 +10,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - The Markdown reader reads `----`, `****`, `- - -` and `* * *` as dividers, as it read `---`, `***` and `___` (#156), and a divider line right after a paragraph line comes after that paragraph instead of before it (#144).
 - The Markdown reader treats a non-breaking space at the start of a line as text, so a heading, quote, fence or divider marker after it is text, as a list marker already was (#150); a line that starts with `#` but is not a heading (`#Tag`) continues the paragraph above it (#153).
 - Empty paragraphs survive Markdown: the writer writes one as a line `&nbsp;` and the reader reads that line as an empty paragraph (#145). An empty paragraph after text at the end of a document is written too; the one normalization puts back at the end (as the only block, or after a block with no text, such as a divider) is left out, since reading puts it back.
+- HTML export writes a line break inside block text as `<br>` (#154), and writes a link whose scheme is `https`, `http` or `mailto` in any case as a link instead of text (#159).
 
 ## 1.0.0-rc.4, 2026-12-09
 

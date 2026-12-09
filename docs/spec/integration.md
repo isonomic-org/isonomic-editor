@@ -13,7 +13,7 @@
   - Spaces and tabs at the start of a line are indent, except before a list marker: a list marker is read only after spaces, and a line with a tab before one is a paragraph line. A line that starts with any other space, such as a non-breaking one, is a paragraph line whatever follows, and the space is part of its text. Only a run of `#` followed by a space or by nothing is a heading; any other line that starts with `#` is a paragraph line and continues the paragraph above it.
   - A list item nested past the depth limit is read at the deepest level allowed, after the items already at that level, as a nested paste puts blocks (B19).
   - A line right after a list item or a quote line that has no marker of its own starts a new paragraph; it does not continue the item or the quote.
-- **HTML**: export for publishing and clipboard; import through the allow-list.
+- **HTML**: export for publishing and clipboard; import through the allow-list. A line break in block text is written as `<br>`, except in code blocks, whose `<pre>` keeps newlines. Links are written only for the schemes `https`, `http` and `mailto`, matched in any case; any other link is written as its text.
 - **Importers**: a JSON block format at M4, so existing content moves over.
 
 ## B13. Host
