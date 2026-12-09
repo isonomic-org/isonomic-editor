@@ -11,6 +11,10 @@ Newest first.
 - Not yet: host faults are not listed by `Editor::faults`; `store`, `pick`, `image` (step 11), mentions and link previews (step 12).
 - Tests: `editor-gpui/tests/host.rs` (a fake host gets clicks and keeps the list of schemes, a declining and a panicking host, links to blocks, no host opens through the platform, a host with no methods denies everything), `isonomic-editor/tests/host.rs` (through `Extensions`, kept across a load; no host and a set without one open as before), and the doc example in `host`.
 
+## 2026-12-09: a block handle outlives its editor safely
+
+- Test only: a `BlockHandle` used after its editor is dropped returns `false` from `set_prop`, `clear_prop` and `select` and does not panic (`editor-gpui/tests/block_views.rs`, `a_handle_whose_editor_is_gone_changes_nothing`).
+
 ## 2026-12-09: extension API, step 7, third part: keys and input rules
 
 - `editor-commands`: `InputRule { prefix, kind, props }` (`InputRule::new`, `prop`, `prefix_fits`), `input_rule_with`, which tries an app's rules after the standard ones. An app's rule fires in a paragraph whose text up to the caret is its prefix: the prefix goes and the block takes the rule's type and properties, as one `InputRule` transaction and undo step. A type without text takes it only when the prefix is all the paragraph holds, with a paragraph after it for the caret. `MOST_RULES` (16 per type), `MOST_PREFIX_BYTES` (16).

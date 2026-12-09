@@ -357,6 +357,25 @@ fn a_handle_refuses_what_the_block_may_not_hold_and_a_block_that_is_gone(cx: &mu
     assert!(!f.cx.update(|_, cx| handle.select(cx)));
 }
 
+#[ui::test]
+fn a_handle_whose_editor_is_gone_changes_nothing(cx: &mut TestAppContext) {
+    let f = open(cx, false);
+    let handle = f.handle();
+    let editor = f.state().downgrade();
+    let Fixture { view, cx, seen, _events, .. } = f;
+    // Close the window and let go of every strong reference to the
+    // view, so the editor it holds is dropped.
+    drop((view, _events, seen));
+    cx.update(|window, _| window.remove_window());
+    cx.run_until_parked();
+    assert!(editor.upgrade().is_none(), "the editor is gone");
+
+    let app: &mut TestAppContext = cx;
+    assert!(!app.update(|cx| handle.set_prop(cx, "count", 1)));
+    assert!(!app.update(|cx| handle.clear_prop(cx, "count")));
+    assert!(!app.update(|cx| handle.select(cx)));
+}
+
 /// Adds the number it is given to the target counter's count.
 struct Bump;
 
