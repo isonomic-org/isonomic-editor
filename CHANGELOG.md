@@ -8,6 +8,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 - `Store::open_with_limits` in `editor-store` opens saved bytes under given limits; `Store::open` keeps the defaults (#133).
 
+### Fixed
+
+- A local edit that removes or moves blocks brings in at once a block left out for the limit on blocks or depth that now fits, as a fresh load of the same bytes would (#127).
+
 ## 1.0.0-rc.3, 2026-12-09
 
 Third release candidate: the defects of medium severity in sync, paste and import that reach the embedding surface are fixed, and the Markdown reader and writer keep what they write.

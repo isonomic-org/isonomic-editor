@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: a local edit that makes room brings in a left-out block (#127)
+
+- When blocks are left out for the limit on blocks or depth, a local transaction that removes or moves blocks reads the document again, so a block that now fits comes in at once and is reported as added with what the transaction changed. The snapshot is what a fresh load of the same bytes shows; it used to stay without the block until the next remote change. Other local edits, and every edit to a document with nothing left out, read nothing again. The specification (B19, blocks and depth) now says a left-out block comes in as soon as there is room. New tests in `editor-store/tests/left_out.rs`.
+
 ## 2026-12-09: saved bytes open under given limits (BUG-11, #133)
 
 - `Store::open_with_limits` opens saved bytes under the limits it is given, so a store whose limits are raised or lowered opens its own bytes as it saved them: blocks past the limits are left out and edits are held to them. `Store::open` keeps the default limits. The scale example opens its second replica under the raised block limit it builds with, so at 100,000 blocks nothing is left out. New tests in `editor-store/tests/open_limits.rs`.
