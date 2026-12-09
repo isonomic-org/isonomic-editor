@@ -171,8 +171,13 @@ impl Rows {
         let (state, view) = (self.state.clone(), self.custom.view.clone());
         let mut rcx = RenderContext::from_app(cx).on_link_click(move |url, event, _, cx| {
             if event.modifiers().secondary(cx) {
-                let host = view.as_ref().and_then(|view| view.upgrade());
-                let host = host.and_then(|view| view.read(cx).host().cloned());
+                // A view that is gone opens nothing: its host, if it had
+                // one, cannot be asked, and the platform must not be.
+                let host = match view.as_ref().map(|view| view.upgrade()) {
+                    Some(None) => return,
+                    Some(Some(view)) => view.read(cx).host().cloned(),
+                    None => None,
+                };
                 crate::host::open_link(&state, host.as_ref(), url, cx);
             }
         });

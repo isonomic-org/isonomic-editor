@@ -24,7 +24,6 @@ editor-gpui = { path = "../editor-gpui" }
 ui = { path = "../ui" }
 
 [dev-dependencies]
-editor-gpui = { path = "../editor-gpui" }
 ui = { path = "../ui", features = ["test-support"] }
 
 [lints]
