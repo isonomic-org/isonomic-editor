@@ -8,7 +8,9 @@ use editor_model::{
     Transaction, kinds,
 };
 
-use crate::build::{Builder, caret_after_insert, content, delete_range, ordered, targets};
+use crate::build::{
+    Builder, caret_after_insert, content, delete_range, ordered, replace_op, targets,
+};
 
 /// Pastes a fragment at the selection. One childless text block goes
 /// in as text; anything else goes in as blocks, with fresh IDs: before
@@ -31,7 +33,7 @@ pub fn insert_fragment(
     if let Some(block) = single.filter(|block| block.content.has_text()) {
         let with = block.content.to_inline();
         let old_len = content(&build.doc, target).map_or(0, Content::len);
-        build.push(Op::ReplaceText { id: target, range: start.offset..start.offset, with })?;
+        build.push(replace_op(&build.doc, target, start.offset..start.offset, with)?)?;
         let offset = caret_after_insert(&build.doc, target, start.offset, old_len);
         let caret = Selection::caret(target, offset);
         return Some(Transaction { ops: build.ops, selection: Some(caret), intent: Intent::Paste });

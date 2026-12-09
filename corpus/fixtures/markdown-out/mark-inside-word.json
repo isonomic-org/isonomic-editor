@@ -1,0 +1,22 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "paragraph",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "unbelievable",
+    "marks": [
+     {
+      "type": "bold",
+      "start": 2,
+      "end": 6
+     }
+    ]
+   },
+   "children": []
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+paragraph
+  | "bold " bold
+  | "both" bold italic
+  | " bold" bold
+  | " and "
+  | "italic " italic
+  | "both" bold italic
+  | " italic" italic

@@ -1,0 +1,33 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "bulleted_list",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "a"
+   },
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000002",
+   "type": "divider",
+   "props": {},
+   "tunes": {},
+   "content": {},
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000003",
+   "type": "bulleted_list",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "b"
+   },
+   "children": []
+  }
+ ]
+}

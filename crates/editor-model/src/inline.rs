@@ -63,9 +63,11 @@ impl InlineText {
 
     /// Builds rich text from parts, checking that the runs fit.
     pub fn from_runs(text: String, runs: Vec<Run>) -> Result<Self, ModelError> {
-        let mut at = 0;
+        let mut at: usize = 0;
         for run in &runs {
-            let end = at + run.len;
+            let Some(end) = at.checked_add(run.len) else {
+                return Err(ModelError::BadRuns);
+            };
             if end > text.len() || !text.is_char_boundary(end) {
                 return Err(ModelError::BadRuns);
             }

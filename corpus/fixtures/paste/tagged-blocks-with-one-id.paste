@@ -1,0 +1,9 @@
+‸
+==== markdown
+```isonomic:callout
+{"id":"00000000000000000000000000000001","type":"callout","props":{"icon":"i"},"content":{"text":"c"}}
+```
+
+```isonomic:callout
+{"id":"00000000000000000000000000000001","type":"callout","props":{},"content":{"text":"d"}}
+```

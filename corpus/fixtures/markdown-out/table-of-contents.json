@@ -1,0 +1,25 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "heading",
+   "props": {
+    "level": 1
+   },
+   "tunes": {},
+   "content": {
+    "text": "A"
+   },
+   "children": []
+  },
+  {
+   "id": "00000000000000000000000000000002",
+   "type": "table_of_contents",
+   "props": {},
+   "tunes": {},
+   "content": {},
+   "children": []
+  }
+ ]
+}

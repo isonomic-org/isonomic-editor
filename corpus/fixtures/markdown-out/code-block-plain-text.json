@@ -1,0 +1,17 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000001",
+   "type": "code",
+   "props": {
+    "language": "md"
+   },
+   "tunes": {},
+   "content": {
+    "text": "**not** [md]\n\n# no"
+   },
+   "children": []
+  }
+ ]
+}
