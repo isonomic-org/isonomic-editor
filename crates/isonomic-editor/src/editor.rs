@@ -315,12 +315,28 @@ impl Editor {
         editor_formats::to_markdown(&self.document(cx))
     }
 
+    /// The document's text, an app's blocks through their type's plain
+    /// text form where they have one.
     pub fn plain_text(&self, cx: &App) -> String {
-        editor_formats::to_plain_text(&self.document(cx))
+        let forms = self.inner.read(cx).specs.forms().clone();
+        editor_formats::to_plain_text_with(&self.document(cx), &forms)
     }
 
+    /// The document as HTML, an app's blocks through their type's HTML
+    /// form, held to the allow-list, where they have one.
     pub fn html(&self, cx: &App) -> String {
-        editor_formats::to_html(&self.document(cx))
+        let forms = self.inner.read(cx).specs.forms().clone();
+        editor_formats::to_html_with(&self.document(cx), &forms)
+    }
+
+    /// Markdown for people: an app's blocks through their type's form
+    /// where they have one, which does not read back as the block.
+    /// [`Editor::markdown`] is lossless.
+    #[cfg(feature = "extend-preview")]
+    pub fn readable_markdown(&self, cx: &App) -> String {
+        let forms = self.inner.read(cx).specs.forms().clone();
+        let readable = editor_formats::MarkdownMode::Readable;
+        editor_formats::to_markdown_with(&self.document(cx), readable, &forms)
     }
 
     /// The faults of the app's block views so far, one per type and

@@ -71,6 +71,7 @@ use std::rc::Rc;
 
 use editor_blocks::Specs;
 pub use editor_blocks::{BlockSpec, MenuEntry};
+pub use editor_formats::{Forms, MOST_FORM_BYTES, sanitize_html};
 pub use editor_gpui::Preset;
 use editor_gpui::extend::BlockViews;
 pub use editor_gpui::extend::{

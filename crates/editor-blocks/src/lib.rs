@@ -33,6 +33,12 @@ pub trait BlockSpec: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// The type's readable forms (B25): Markdown for people, HTML and
+    /// plain text. None keeps the default ones.
+    fn forms(&self) -> Option<std::sync::Arc<dyn editor_formats::Forms>> {
+        None
+    }
+
     /// The properties of a block written under version `from` of this
     /// type, as the current version reads them (B28). Pure,
     /// deterministic and total; it leaves keys of a later version as

@@ -4,8 +4,13 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Changed
+
+- HTML export writes a block of an app's type (a name with a dot) as `<div data-block-type="...">` around its text, its children after it, instead of a paragraph. The text an editor copies to the clipboard as Markdown is readable: an app's block goes through its type's Markdown form where it has one; the typed payload beside it is unchanged and still lossless. `Editor::plain_text` and `Editor::html` use an app's forms.
+
 ### Added
 
+- Behind `extend-preview`: readable forms for an app's types (extension API step 8, first part). `BlockSpec::forms` gives `editor_formats::Forms` (`markdown`, `html`, `plain`, each for one block, its children written after it). `to_markdown_with` with `MarkdownMode::Readable`, `to_html_with` and `to_plain_text_with` take a `FormSet` (`Specs::forms`); `Editor::readable_markdown`. HTML from a form passes an allow-list (`sanitize_html`: a fixed set of tags without attributes, links of the allowed schemes, no scripts, styles or comments). A form that panics, gives nothing or gives more than 1 MiB is replaced by the default form. `Editor::markdown` and saved files stay lossless.
 - Behind `extend-preview`: views for an app's types with text (extension API step 6). A view places the element of the block's text, `BlockCx::text`, anywhere in what it draws, and the editor edits it as any text: caret, selection, input methods, marks, undo, paste. Text the view does not place is drawn under its element. `BlockSelection::Text` tells a view where the selection is in its text; `BlockView::hint` is what an empty block says; `BlockView::frame` draws a bar or a fill across the block and its children's rows (`Frame`). A view of a type with text that panics leaves the block drawn as its text alone. `BlockSchema::enter` and `Enter` say what Enter does in the type's text (`Registry::enter`); the standard types keep what they do.
 
 ## 1.0.0-rc.6, 2026-12-09

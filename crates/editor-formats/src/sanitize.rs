@@ -125,6 +125,23 @@ pub fn sanitize_html(markup: &str) -> String {
         if skipping.is_none() {
             escape_text(&markup[at..open], &mut out);
         }
+        let starts_tag = markup[open + 1..]
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, '/' | '!' | '?'));
+        if !starts_tag {
+            // A `<` before anything else is text.
+            if skipping.is_none() {
+                out.push_str("&lt;");
+            }
+            at = open + 1;
+            continue;
+        }
+        if markup[open..].starts_with("<!--") {
+            // A comment, to its end or to the end of the input.
+            at = markup[open + 4..].find("-->").map_or(markup.len(), |end| open + 4 + end + 3);
+            continue;
+        }
         let Some(end) = tag_end(markup, open + 1) else {
             // A `<` that opens no tag is text.
             if skipping.is_none() {

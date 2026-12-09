@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 8, first part: readable forms
+
+- `editor-formats`: `Forms` (`markdown`, `html`, `plain`, each given a `BlockRef`, for one block without its children), `FormSet` (by type, cheap to clone), `MarkdownMode` (`Lossless`, the default, and `Readable`), `to_markdown_with`, `to_html_with`, `to_plain_text_with`, `MOST_FORM_BYTES` (1 MiB). A form is called behind a catch of the unwind; a panic, nothing, or more than the limit gives the default form. Readable Markdown writes the form's lines indented to the block's depth, a blank line after, then the block's children; it is not read back as the block. Lossless Markdown is what it was.
+- `sanitize_html`: the allow-list for markup from elsewhere. It keeps a fixed set of tags (paragraphs, headings, lists, quotes, code, tables, inline marks) with no attributes, and `a` with an `href` of an allowed scheme (`https`, `http`, `mailto`), escaped. It leaves out every other tag and attribute, comments and declarations, and what scripts, styles, frames and templates hold. Text is escaped, entities kept. A form's HTML goes through it.
+- HTML of a block of an app's type without a form: `<div data-block-type="...">` around its text, children after it (B25); before, a paragraph. The fixture `html-out/childless-callout-toggle-unknown` changed accordingly.
+- `editor-blocks`: `BlockSpec::forms`, `Specs::forms`. `editor-gpui`: a copy's Markdown text is readable through the editor's forms; the typed payload stays lossless. `isonomic-editor`: `Editor::plain_text` and `html` use the forms; `Editor::readable_markdown` behind `extend-preview`; `Forms`, `MOST_FORM_BYTES` and `sanitize_html` in `extend`.
+- Not yet (step 8, second part): `BlockSpec::duplicate` on paste and duplicate.
+- Tests: `editor-blocks/tests/forms.rs` (readable and lossless Markdown, a form that panics or is too long, HTML through the allow-list and the default `div`, plain text, the allow-list on fixed cases and on every short string of awkward pieces) and the updated HTML export tests.
+
 ## 2026-12-09: extension API, step 6: the text slot
 
 - `editor_gpui::extend` (and `isonomic_editor::extend`, behind `extend-preview`): an app's view now draws blocks of its types with text too. `BlockCx::text` gives the element of the block's own text once; the view places it anywhere in what it returns, and text it does not place is drawn under what it returns. The editor keeps the caret, selection, input methods, marks, the format toolbar, undo and paste in it, with no code in the view. A press inside such a row places the caret, as in any text; only rows of types without text select the block on a press.
