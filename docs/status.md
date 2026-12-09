@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-09: live mention labels
+
+- A mention in a row being drawn asks the host's `mention(kind, id)` for its current label, behind the host guard, and draws it in place of the saved label. The answer is kept per kind and ID for the editor's life: many mentions of one ID ask once, a mention asks when it is scrolled into view, and frames and edits ask nothing again. A read-only editor asks too.
+- Drawn, never written (B29, now said in the specification): the document keeps the saved label, so exports, copies and editors without a host show it, and an answer makes no edit and no undo step. A label is cut to 256 bytes; `None`, an empty label, a panic (recorded as `FaultKind::Host`) or a future that never ends keeps the saved label. A new host, or none, forgets the answers and drops the questions under way; a late answer from the old host is not kept.
+- An answer that changes a label makes again only the nodes of the rows that hold that mention: a kept node now also checks its mentions' labels. A denial makes no row again.
+- A mention from elsewhere with an empty ID, an ID over 2,048 bytes or a kind over 64 bytes is not asked and keeps its saved label.
+- Bounded: an editor asks about at most 4,096 different mentions (`MOST_LIVE_LABELS`, B27); past it, mentions show their saved label. There is no eviction, so no mention is asked twice.
+- Tests: `editor-gpui/tests/live_labels.rs` (answered, a long and an empty label, denied, panicking, never answering and a host replaced, many mentions of one ID asking once with only their rows made again, a mention scrolled into view, the bound).
+
 ## 2026-12-09: the table block, step 5: commands
 
 - `Selection::CellText { table, cell, anchor, head, affinity }` in `editor-model`: a caret or a range in one cell's text, in UTF-8 bytes on grapheme boundaries, with `Selection::cell_caret`, `cell_range`, `cell` (one whole cell) and `table`. `is_caret` is true for a caret in a cell.

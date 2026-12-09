@@ -7,7 +7,7 @@
 //! Both are checked against the revisions the document stamps on a
 //! block, and on its ancestors, whenever anything in it changes. A
 //! node is reused while its block's revision and what it is drawn with
-//! are the same. The rows are reused whole while no block was added,
+//! are the same, the current labels of its mentions among them. The rows are reused whole while no block was added,
 //! removed or moved since they were listed; otherwise they are listed
 //! again, reusing the rows under every block whose revision is the
 //! same.
@@ -20,6 +20,7 @@ use ui::SharedString;
 use ui::base::text::editor_host::BlockNode;
 
 use crate::colors::Highlights;
+use crate::labels::{Labels, MentionKey, mentions_in};
 use crate::nodes::node_for;
 use crate::state::EditorState;
 
@@ -45,6 +46,22 @@ struct Made {
     hint: Option<SharedString>,
 }
 
+/// A node kept from an earlier frame: what it was made from, the
+/// mentions in it with what their labels were stamped, and the node.
+struct Kept {
+    made: Made,
+    mentions: Rc<[MentionKey]>,
+    stamps: Vec<u64>,
+    node: Rc<BlockNode>,
+}
+
+impl Kept {
+    fn fresh(&self, made: &Made, labels: &Labels) -> bool {
+        let stamps = self.mentions.iter().map(|key| labels.stamp(key));
+        self.made == *made && stamps.eq(self.stamps.iter().copied())
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Projection {
     /// The store generation the cache was made under. A store swapped
@@ -63,7 +80,7 @@ pub(crate) struct Projection {
     /// The rows under a block with children, itself first, and the
     /// block's revision when they were listed.
     subtrees: HashMap<BlockId, (u64, Rc<[BlockId]>)>,
-    nodes: HashMap<BlockId, (Made, Rc<BlockNode>)>,
+    nodes: HashMap<BlockId, Kept>,
     counts: ProjectionCounts,
 }
 
@@ -142,7 +159,8 @@ impl Projection {
     }
 
     /// The node that draws `block`, made again only when the block or
-    /// what it is drawn with changed.
+    /// what it is drawn with changed, and the mentions in it.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn node(
         &mut self,
         doc: &Document,
@@ -151,19 +169,27 @@ impl Projection {
         number: u32,
         highlight: Highlights,
         hint: Option<SharedString>,
-    ) -> Rc<BlockNode> {
+        labels: &Labels,
+    ) -> (Rc<BlockNode>, Rc<[MentionKey]>) {
         let made = Made { rev: doc.rev(block.id), key, number, highlight, hint: hint.clone() };
-        if let Some((was, node)) = self.nodes.get(&block.id)
-            && *was == made
+        if let Some(kept) = self.nodes.get(&block.id)
+            && kept.fresh(&made, labels)
         {
-            return node.clone();
+            return (kept.node.clone(), kept.mentions.clone());
         }
         self.counts.nodes += 1;
         if self.nodes.len() > 2 * doc.len() {
             self.nodes.retain(|id, _| doc.contains(*id));
         }
-        let node = Rc::new(node_for(doc, block, key, number, highlight, hint.as_deref()));
-        self.nodes.insert(block.id, (made, node.clone()));
-        node
+        let node = Rc::new(node_for(doc, block, key, number, highlight, hint.as_deref(), labels));
+        // The same block at the same revision holds the same mentions.
+        let mentions = match self.nodes.get(&block.id) {
+            Some(kept) if kept.made.rev == made.rev => kept.mentions.clone(),
+            _ => mentions_in(block).into(),
+        };
+        let stamps = mentions.iter().map(|key| labels.stamp(key)).collect();
+        let kept = Kept { made, mentions: mentions.clone(), stamps, node: node.clone() };
+        self.nodes.insert(block.id, kept);
+        (node, mentions)
     }
 }

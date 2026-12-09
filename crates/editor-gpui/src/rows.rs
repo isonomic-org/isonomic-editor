@@ -22,6 +22,7 @@ use crate::code::code_block;
 use crate::colors::Highlights;
 use crate::contents::{callout, table_of_contents};
 use crate::custom::CustomRows;
+use crate::labels::{Labels, MentionKey};
 use crate::nodes::hint_for;
 use crate::projection::Projection;
 use crate::state::EditorState;
@@ -120,11 +121,27 @@ impl Rows {
     }
 
     /// The node for a block, from earlier frames when nothing it is
-    /// made from changed.
-    fn node(&self, block: &Block, window: &mut Window, cx: &mut App) -> Rc<BlockNode> {
+    /// made from changed, and the mentions in it.
+    fn node(
+        &self,
+        block: &Block,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (Rc<BlockNode>, Rc<[MentionKey]>) {
         let key = self.keys.borrow_mut().of(block.id);
         let (number, hint) = (self.number(block.id), self.hint(block, window, cx));
-        self.projection.borrow_mut().node(&self.doc, block, key, number, self.highlight, hint)
+        let media = self.custom.media.borrow();
+        let mut projection = self.projection.borrow_mut();
+        projection.node(&self.doc, block, key, number, self.highlight, hint, &media.labels)
+    }
+
+    /// Asks the host for the current labels of the mentions in a row
+    /// being drawn, each once while the editor lives.
+    fn ask_labels(&self, mentions: &[MentionKey], cx: &mut App) {
+        let (Some(host), Some(view)) = (&self.custom.host, &self.custom.view) else { return };
+        if !mentions.is_empty() {
+            Labels::ask(&self.custom.media, host, mentions, view, cx);
+        }
     }
 
     /// An empty block of text with the caret in it says what can be
@@ -150,14 +167,15 @@ impl Rows {
         let Some((id, block)) = block else { return div().into_any_element() };
         let key = self.keys.borrow_mut().of(id);
         self.drawn.borrow_mut().insert(ix, (key, id));
-        let node = self.node(block, window, cx);
+        let (node, mentions) = self.node(block, window, cx);
+        self.ask_labels(&mentions, cx);
         let hint = self.hint(block, window, cx);
         // Spacing depends on what comes before, so build that too.
         let before = ix
             .checked_sub(1)
             .and_then(|at| self.order.get(at))
             .and_then(|id| self.doc.get(*id))
-            .map(|block| self.node(block, window, cx));
+            .map(|block| self.node(block, window, cx).0);
         let last = ix + 1 == self.order.len();
         let flow = match &before {
             Some(before) => FlowPosition::at(&[before, &node], 1, last),
