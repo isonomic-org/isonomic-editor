@@ -1,0 +1,123 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Versions of an app's block type (B28): a block written under an
+//! older version reads through the type's migration, is not written
+//! back when read, and is upgraded by the first edit that sets one of
+//! its properties or tunes.
+
+use std::sync::Arc;
+
+use editor_blocks::{BlockSpec, Specs};
+use editor_commands as cmd;
+use editor_model::*;
+
+/// Version 2 of a poll calls version 1's `count` `votes`.
+struct Poll {
+    panics: bool,
+}
+
+impl BlockSpec for Poll {
+    fn name(&self) -> &'static str {
+        "acme.poll"
+    }
+
+    fn schema(&self) -> BlockSchema {
+        let mut schema = BlockSchema::new("acme.poll", ContentKind::Inline, ChildPolicy::None)
+            .prop(PropDef::new("votes", PropType::Int, PropValue::Int(0)));
+        schema.version = 2;
+        schema
+    }
+
+    fn migrate(&self, from: u32, mut props: Props) -> Props {
+        assert!(!self.panics, "a migration that fails");
+        if from < 2
+            && !props.contains_key("votes")
+            && let Some(count) = props.get("count").cloned()
+        {
+            props.insert("votes".into(), count);
+        }
+        props
+    }
+}
+
+fn doc(panics: bool, props: &[(&str, PropValue)]) -> Document {
+    let specs = Specs::with(vec![Box::new(Poll { panics })]).unwrap();
+    let mut doc = Document::new(specs.registry());
+    let mut block = BlockDraft::new(BlockId(1), "acme.poll");
+    for (key, value) in props {
+        block = block.prop(key, value.clone());
+    }
+    doc.import(&Op::InsertBlock { parent: None, index: 0, block }).unwrap();
+    doc
+}
+
+fn apply(doc: &mut Document, tx: Transaction) {
+    for op in &tx.ops {
+        doc.apply(op).unwrap();
+    }
+}
+
+#[test]
+fn an_older_block_reads_through_the_migration_and_is_not_written_back() {
+    let doc = doc(false, &[("count", PropValue::Int(3))]);
+    let read = doc.block_ref(BlockId(1)).unwrap();
+    assert_eq!(read.prop("votes"), Some(&PropValue::Int(3)));
+    assert!(!read.stored().contains_key("votes"), "reading writes nothing");
+    assert_eq!(stored_version(read.stored()), 1);
+}
+
+#[test]
+fn the_first_edit_writes_the_upgrade() {
+    let mut doc = doc(false, &[("count", PropValue::Int(3))]);
+    let ops = doc.upgrade_ops(BlockId(1));
+    let keys: Vec<&str> = ops
+        .iter()
+        .filter_map(|op| match op {
+            Op::SetProp { key, .. } => Some(key.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(keys, ["votes", VERSION_KEY]);
+    let tune = Some(PropValue::Text("blue".into()));
+    let tx = cmd::set_tune(&doc, &Selection::Blocks(vec![BlockId(1)]), "background", tune).unwrap();
+    apply(&mut doc, tx);
+    let block = doc.get(BlockId(1)).unwrap();
+    assert_eq!(block.props.get("votes"), Some(&PropValue::Int(3)));
+    assert_eq!(block.props.get("count"), Some(&PropValue::Int(3)), "dropped keys stay");
+    assert_eq!(stored_version(&block.props), 2);
+    assert!(doc.migrated(BlockId(1)).is_none() && doc.upgrade_ops(BlockId(1)).is_empty());
+    // An edit of a property writes the upgrade too.
+    let mut doc2 = self::doc(false, &[("count", PropValue::Int(4))]);
+    let tx = cmd::set_prop(&doc2, BlockId(1), "votes", PropValue::Int(5)).unwrap();
+    apply(&mut doc2, tx);
+    assert_eq!(doc2.get(BlockId(1)).unwrap().props.get("votes"), Some(&PropValue::Int(5)));
+    assert_eq!(stored_version(&doc2.get(BlockId(1)).unwrap().props), 2);
+}
+
+#[test]
+fn a_newer_block_and_a_failing_migration_read_as_stored() {
+    let newer = doc(false, &[("count", PropValue::Int(3)), (VERSION_KEY, PropValue::Int(3))]);
+    assert_eq!(newer.block_ref(BlockId(1)).unwrap().prop("votes"), Some(&PropValue::Int(0)));
+    assert!(newer.upgrade_ops(BlockId(1)).is_empty());
+    let failing = doc(true, &[("count", PropValue::Int(3))]);
+    assert_eq!(failing.block_ref(BlockId(1)).unwrap().prop("votes"), Some(&PropValue::Int(0)));
+    assert!(failing.upgrade_ops(BlockId(1)).is_empty());
+    for odd in [PropValue::Int(0), PropValue::Int(-2), PropValue::Text("2".into())] {
+        let props = Props::from([(VERSION_KEY.to_owned(), odd)]);
+        assert_eq!(stored_version(&props), 1);
+    }
+}
+
+#[test]
+fn a_type_without_a_migration_reads_as_stored() {
+    let mut registry = Registry::new();
+    let mut schema = BlockSchema::new("acme.plain", ContentKind::Inline, ChildPolicy::None);
+    schema.version = 2;
+    registry.register(schema).unwrap();
+    let mut doc = Document::new(Arc::new(registry));
+    let block = BlockDraft::new(BlockId(1), "acme.plain").prop("x", PropValue::Int(1));
+    doc.import(&Op::InsertBlock { parent: None, index: 0, block }).unwrap();
+    assert!(doc.migrated(BlockId(1)).is_none());
+    assert!(doc.upgrade_ops(BlockId(1)).is_empty());
+}

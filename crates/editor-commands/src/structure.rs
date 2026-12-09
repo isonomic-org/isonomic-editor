@@ -260,8 +260,10 @@ pub fn set_prop(doc: &Document, id: BlockId, key: &str, value: PropValue) -> Opt
     if !fits || *current == value {
         return None;
     }
-    let op = Op::SetProp { id, key: key.to_owned(), value: Some(value) };
-    Some(Transaction::new(Intent::Command).op(op))
+    // The first edit to a block of an older version writes its upgrade.
+    let mut tx = Transaction::new(Intent::Command);
+    tx.ops = doc.upgrade_ops(id);
+    Some(tx.op(Op::SetProp { id, key: key.to_owned(), value: Some(value) }))
 }
 
 /// Sets a tune, a setting any block can carry such as its background,
@@ -276,6 +278,9 @@ pub fn set_tune(
     let mut tx = Transaction::new(Intent::Command);
     for id in targets(doc, selection) {
         if doc.get(id)?.tunes.get(key) != value.as_ref() {
+            // The first edit to a block of an older version writes its
+            // upgrade.
+            tx.ops.extend(doc.upgrade_ops(id));
             tx = tx.op(Op::SetTune { id, key: key.to_owned(), value: value.clone() });
         }
     }

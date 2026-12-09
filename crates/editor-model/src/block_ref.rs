@@ -9,27 +9,31 @@
 use crate::{Block, BlockId, BlockSchema, Content, Document, PropValue, Props};
 
 /// A block together with its type's schema, for reading.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct BlockRef<'a> {
     block: &'a Block,
     schema: Option<&'a BlockSchema>,
+    /// The properties after migration, for a block of an older version.
+    migrated: Option<Props>,
 }
 
 impl<'a> BlockRef<'a> {
     pub fn new(block: &'a Block, schema: Option<&'a BlockSchema>) -> Self {
-        Self { block, schema }
+        Self { block, schema, migrated: None }
     }
 
     pub fn block(&self) -> &'a Block {
         self.block
     }
 
-    /// The property `name`: the stored value when it fits the type's
-    /// definition, or the definition's default when it is missing or
-    /// does not fit. A property the type does not declare, or any of a
-    /// type nobody registered, reads as stored.
-    pub fn prop(&self, name: &str) -> Option<&'a PropValue> {
-        let stored = self.block.props.get(name);
+    /// The property `name`, after migration for a block of an older
+    /// version (B28): the value when it fits the type's definition, or
+    /// the definition's default when it is missing or does not fit. A
+    /// property the type does not declare, or any of a type nobody
+    /// registered, reads as it is.
+    pub fn prop(&self, name: &str) -> Option<&PropValue> {
+        let props = self.migrated.as_ref().unwrap_or(&self.block.props);
+        let stored = props.get(name);
         let def = self.schema.and_then(|schema| schema.props.iter().find(|def| def.name == name));
         match def {
             Some(def) => Some(stored.filter(|value| def.fits(value)).unwrap_or(&def.default)),
@@ -37,7 +41,8 @@ impl<'a> BlockRef<'a> {
         }
     }
 
-    /// The properties exactly as the document holds them.
+    /// The properties exactly as the document holds them, before any
+    /// migration.
     pub fn stored(&self) -> &'a Props {
         &self.block.props
     }
@@ -47,7 +52,9 @@ impl Document {
     /// The block `id` for total reads of its properties.
     pub fn block_ref(&self, id: BlockId) -> Option<BlockRef<'_>> {
         let block = self.get(id)?;
-        Some(BlockRef::new(block, self.registry().get(&block.kind)))
+        let mut read = BlockRef::new(block, self.registry().get(&block.kind));
+        read.migrated = self.migrated(id);
+        Some(read)
     }
 }
 
