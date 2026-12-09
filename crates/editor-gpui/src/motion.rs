@@ -228,9 +228,16 @@ impl EditorView {
 
     /// While a drag holds the pointer above or below the rows, scrolls
     /// that way, further the further out the pointer is, and extends
-    /// the selection to the text now under it. Called once a frame.
+    /// the selection to the text now under it, or, for dragged blocks,
+    /// moves where they would go to the row now at the edge. Called
+    /// once a frame.
     pub(crate) fn drag_past_edge(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(at) = self.drag_past else { return };
+        let blocks = self.state.read(cx).block_drag().is_some_and(|drag| drag.moving);
+        if !blocks && !self.dragging {
+            self.drag_past = None;
+            return;
+        }
         let view = self.list.viewport_bounds();
         let (top, bottom) = (view.origin.y, view.origin.y + view.size.height);
         let line = window.line_height();
@@ -246,7 +253,11 @@ impl EditorView {
         // The text under the pointer as of the last frame, which drew
         // what the step before this one scrolled to.
         let edge = point(at.x, at.y.clamp(top + line * 0.5, bottom - line * 0.5));
-        if let Some(to) = self.position_at(edge, cx) {
+        if blocks {
+            // Dragged blocks would go where the row now at the edge is.
+            let target = self.drop_place_at(edge, window, cx);
+            self.state.update(cx, |state, cx| state.drag_blocks_to(target, cx));
+        } else if let Some(to) = self.position_at(edge, cx) {
             self.state.update(cx, |state, cx| state.move_head(to, true, cx));
         }
         self.list.scroll_by(by);

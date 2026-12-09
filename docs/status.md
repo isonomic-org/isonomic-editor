@@ -9,6 +9,11 @@ Newest first.
 - Text alignment, the other tune the specification names first, needs the component library's text element to align lines; it is asked for there.
 - Tests: `editor-blocks/tests/tunes.rs` (the command on block selections and a caret, JSON round trip) and two view tests in `editor-gpui/tests/block_menu.rs` (menu, undo and redo, keys and Enter).
 
+## 2026-12-09: scrolling while blocks are dragged
+
+- Blocks dragged by their handle and held past the top or the bottom scroll the rows each frame, as a drag selection does, and where they would go follows the row now at the edge; letting go there moves them (`drag.rs`, `motion.rs`).
+- New end-to-end scenario `a_block_dragged_past_the_bottom_scrolls` (93 in all): the first of 80 paragraphs, held past the bottom, lands past the 30th.
+
 ## 2026-12-09: end-to-end suite through the shared UI QA workflow
 
 - `.github/workflows/editor-e2e.yml` calls the organization's shared UI QA workflow at a fixed commit, on Linux and Windows, every night and by hand, instead of a matrix of its own; macOS stays off. Each system's `runs/editor/` folder is uploaded as `ui-qa-linux` and `ui-qa-windows` (#98).
