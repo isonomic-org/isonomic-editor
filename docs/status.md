@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: undo of a removed block, pinned
+
+- `editor-store` test `undo_removed_block.rs` pins what undo does to a removed block that another replica typed into: typing that arrived before the undo is taken back with the block on every replica, typing that arrives after it is kept, and replicas end the same. B5 states it as a known limit of 1.x, and `docs/integration.md` lists it among the known issues.
+
 ## 2026-12-09: release candidate 1.0.0-rc.8
 
 - The `isonomic-editor` crate is at 1.0.0-rc.8, tagged `v1.0.0-rc.8`. The CHANGELOG section names what changed since 1.0.0-rc.7, with a Breaking part for apps that turned on `extend-preview` (removed) or build and match on the types now `#[non_exhaustive]`; `docs/integration.md` pins the new tag and no longer lists custom block types and the host as not in 1.0. The 1.0.0-rc.6 section moved to `CHANGELOG-rc6.md`.
