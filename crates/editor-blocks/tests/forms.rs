@@ -164,6 +164,26 @@ fn a_long_tag_takes_no_longer_than_its_length() {
 }
 
 #[test]
+fn closers_and_links_never_search_the_open_tags_in_vain() {
+    // Deep nesting with closers and links that match nothing: linear.
+    let deep = "<b>".repeat(100_000);
+    let closers = format!("{deep}{}", "</i>".repeat(100_000));
+    assert_eq!(sanitize_html(&closers), format!("{deep}{}", "</b>".repeat(100_000)));
+    let links = format!("{deep}<a href=https://x>{}", "<a>".repeat(100_000));
+    assert!(sanitize_html(&links).ends_with(&format!("</a>{}", "</b>".repeat(100_000))));
+}
+
+#[test]
+fn names_and_addresses_hold_no_odd_characters() {
+    assert_eq!(sanitize_html("<a\u{e9} href=https://x>t</a\u{e9}>"), "t");
+    assert_eq!(sanitize_html("<a href=https://x\u{0}onclick>t</a>"), "<a>t</a>");
+    assert_eq!(
+        sanitize_html("<a href='https://x/?a=1&amp;b=2'>t</a>"),
+        "<a href=\"https://x/?a=1&amp;b=2\">t</a>"
+    );
+}
+
+#[test]
 fn a_form_that_gives_only_blank_text_is_the_default() {
     struct Blank;
     impl Forms for Blank {

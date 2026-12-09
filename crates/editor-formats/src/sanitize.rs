@@ -56,18 +56,6 @@ pub(crate) fn safe_link(url: &str) -> bool {
     })
 }
 
-fn escape_into(text: &str, out: &mut String) {
-    for ch in text.chars() {
-        match ch {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            other => out.push(other),
-        }
-    }
-}
-
 /// The end of the tag that starts at `from` (just after its `<`): the
 /// index of its `>`, quotes respected. `None` when it never ends.
 fn tag_end(source: &str, from: usize) -> Option<usize> {
@@ -143,6 +131,9 @@ fn attribute<'a>(inside: &'a str, name: &str) -> Option<&'a str> {
 pub fn sanitize_html(markup: &str) -> String {
     let mut out = String::with_capacity(markup.len());
     let mut open: Vec<String> = Vec::new();
+    // How many of each name are open, so a closer or a link never
+    // searches the stack in vain: every entry searched is also closed.
+    let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut at = 0;
     // A tag whose content is being left out, until it closes.
     let mut skipping: Option<String> = None;
@@ -194,12 +185,16 @@ pub fn sanitize_html(markup: &str) -> String {
             continue;
         }
         let closing = inside.starts_with('/');
+        // The name runs to whitespace, `/` or the end; a name with
+        // anything but ASCII letters and digits is no tag kept.
         let name: String = inside
             .trim_start_matches('/')
-            .chars()
-            .take_while(|c| c.is_ascii_alphanumeric())
-            .collect::<String>()
+            .split(|c: char| c.is_ascii_whitespace() || c == '/')
+            .next()
+            .unwrap_or("")
             .to_ascii_lowercase();
+        let name =
+            if name.chars().all(|c| c.is_ascii_alphanumeric()) { name } else { String::new() };
         if let Some(skipped) = &skipping {
             if closing && *skipped == name {
                 skipping = None;
@@ -217,9 +212,14 @@ pub fn sanitize_html(markup: &str) -> String {
         }
         if closing {
             // Closes only a tag opened here, and what was opened in it.
-            if let Some(depth) = open.iter().rposition(|tag| *tag == name) {
+            if counts.get(&name).copied().unwrap_or(0) > 0
+                && let Some(depth) = open.iter().rposition(|tag| *tag == name)
+            {
                 for tag in open.drain(depth..).rev() {
                     out.push_str(&format!("</{tag}>"));
+                    if let Some(count) = counts.get_mut(&tag) {
+                        *count = count.saturating_sub(1);
+                    }
                 }
             }
             continue;
@@ -229,19 +229,21 @@ pub fn sanitize_html(markup: &str) -> String {
             continue;
         }
         if name == "a" {
-            if open.iter().any(|tag| tag == "a") {
+            if counts.get("a").copied().unwrap_or(0) > 0 {
                 continue;
             }
             out.push_str("<a");
-            if let Some(href) = attribute(inside, "href").filter(|href| safe_link(href)) {
+            let href = attribute(inside, "href").filter(|href| !href.chars().any(char::is_control));
+            if let Some(href) = href.filter(|href| safe_link(href)) {
                 out.push_str(" href=\"");
-                escape_into(href, &mut out);
+                escape_text(href, &mut out);
                 out.push('"');
             }
             out.push('>');
         } else {
             out.push_str(&format!("<{name}>"));
         }
+        *counts.entry(name.clone()).or_insert(0) += 1;
         open.push(name);
     }
     for tag in open.into_iter().rev() {
