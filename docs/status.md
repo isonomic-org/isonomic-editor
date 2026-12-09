@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: Markdown line starts: indent is ASCII whitespace, and a heading needs a space
+
+- The Markdown reader takes only spaces and tabs as a line's indent. A non-breaking space, or any other space, at the start of a line is text, so a `#`, `>`, fence or divider after it is text too, as a list marker after it already was (#150). Such a paragraph keeps its leading space through writing and reading back.
+- A line that starts with `#` but is not a heading (`#Tag`, `##` and a tab) continues the paragraph above it instead of ending it (#153). Only a `#` run followed by a space or by nothing is a heading, as for the input rules.
+- New tests in `editor-blocks/tests/markdown_line_start.rs` and the fixture case `markdown-in/non-breaking-space-before-a-marker`; the case `heading-needs-a-space` runs again. The specification (B12) says which whitespace is indent.
+
 ## 2026-12-09: known issues after the fixes since 1.0.0-rc.3
 
 - The known-issues table of `docs/integration.md` lists every open defect again: the two low ones left in the defect log (#134, #136), the anchor that can resolve inside a grapheme (#167), the Markdown, paste and HTML export defects the fixture cases found (#144 to #159), the rest of #45 and the platforms (#98).
