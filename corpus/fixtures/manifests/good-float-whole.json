@@ -1,0 +1,1 @@
+{ "manifest": 1, "api_level": 1, "type": "acme.gauge", "content": "none", "children": "none", "props": [ { "name": "level", "type": "float", "default": 0, "rule": { "range": [0, 1] } }, { "name": "marks", "type": "list", "default": [0, 1], "rule": { "items": { "type": "float", "max": 4 } } } ], "menu": [ { "title": "Gauge", "props": { "level": 1 } } ] }

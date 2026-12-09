@@ -1,0 +1,7 @@
+{
+ "manifest": 1,
+ "api_level": 1,
+ "type": "acme.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+ "content": "inline",
+ "children": "any"
+}

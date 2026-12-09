@@ -56,3 +56,9 @@ impl fmt::Display for FormatError {
 }
 
 impl std::error::Error for FormatError {}
+
+/// The deepest nesting of arrays and objects in JSON `text`, strings
+/// skipped; malformed input gives some number.
+pub fn json_nesting(text: &str) -> usize {
+    json::nesting(text)
+}
