@@ -6,6 +6,24 @@ Newest first.
 
 - Test only: a `BlockHandle` used after its editor is dropped returns `false` from `set_prop`, `clear_prop` and `select` and does not panic (`editor-gpui/tests/block_views.rs`, `a_handle_whose_editor_is_gone_changes_nothing`).
 
+## 2026-12-09: extension API, step 7, second part: block menu rows from a view
+
+- `BlockView::menu` (asked once each time the menu opens, behind the guard) returns `MenuItem`s: `title`, `command`, `args`, `enabled`, `checked`, made with `MenuItem::new` and its builders. The block menu shows them after the turn-into rows and before the tunes and the editor's own rows, at most `MOST_MENU_ITEMS` (32). A checked row shows a check mark; a row that is not enabled, whose command is not registered, or whose command's `is_enabled` says no (or panics), is muted and does nothing.
+- Choosing a row (`BlockAction::Custom(index)`) runs `EditorState::run_command` with the block as the target: one transaction, one undo step. Up, Down and Enter reach the rows as any other.
+- A `menu` that panics adds no rows and is recorded as a fault of the block, like a panicking `render`.
+- `block_menu_rows` and the new `EditorState::open_block_menu_rows` give titles as `SharedString`, since a view's rows are not static text.
+- Tests: `editor-gpui/tests/view_menu.rs` (the rows' place and command, undo, a row not enabled and one with no command, keys and Enter, the limit, a panicking menu).
+
+## 2026-12-09: extension API, step 7, first part: commands
+
+- `editor-commands`: `BlockCommand` (`name`, `run`, `is_enabled`), `CommandCx` (document, selection, target, registry, `new_id`), `Edit` (insert, remove and move a block, set its type, set or clear a property or tune, replace text, add or remove a mark, the selection after it; `into_transaction`), `Commands` (checked when made: names by the rule for an app's names, once, at most 1,024; `CommandError`), `args_fit` and the limits of B27 on arguments (64 KiB as `PropValue::size` counts, 64 levels). `Commands::run` catches a panic and gives `None`, as it does for an empty edit.
+- `editor-formats`: `value_to_json` and `value_from_json`, one property value as canonical JSON text, at most 64 levels.
+- `editor-gpui`: `EditorState::set_commands`, `commands`, `run_command(name, args, target)` and `apply_edit`; `BlockHandle::run` (the command with the handle's block as its target) and `BlockHandle::edit` (an `Edit` made from the snapshot of that moment). Each applied edit is one undo step; a read-only editor applies none.
+- `isonomic-editor`, behind `extend-preview`: `ExtensionsBuilder::command`, `Command::Custom { name, args }`, `CommandArgs` (`new`, `value`, `as_json`; arguments past the limits are held as none and run nothing), `ExtendError`, re-exports of the command types. The commands stay with an editor across `Editor::load`.
+- App code runs behind a guard: a command's `run` and `is_enabled`, and the closure of `BlockHandle::edit`, which gets a `CommandCx` (with the block as its target and new IDs for blocks it inserts). A command whose `is_enabled` says no does not run. Arguments holding NaN or an infinity are held as none, since JSON has neither. `Edit::into_transaction` is hidden from the documentation: the model's transactions stay outside the stable surface.
+- Not yet (the rest of step 7): block menu rows from `BlockView::menu`, keys, input rules, `edit_grouped` and `settle`.
+- Tests: `isonomic-editor/tests/commands.rs` (a command by name and its undo step, a panicking one, arguments past each limit, a read-only editor, arguments compared as canonical text, refused names), `editor-gpui/tests/block_views.rs` (a handle's edit and command on its block, one undo step each).
+
 ## 2026-12-09: extension API, step 6: the text slot
 
 - `editor_gpui::extend` (and `isonomic_editor::extend`, behind `extend-preview`): an app's view now draws blocks of its types with text too. `BlockCx::text` gives the element of the block's own text once; the view places it anywhere in what it returns, and text it does not place is drawn under what it returns. The editor keeps the caret, selection, input methods, marks, the format toolbar, undo and paste in it, with no code in the view. A press inside such a row places the caret, as in any text; only rows of types without text select the block on a press.

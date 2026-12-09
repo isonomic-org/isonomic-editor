@@ -21,6 +21,8 @@ use editor_model::{
 use ui::component::Theme;
 use ui::{AnyElement, App, AppContext as _, Entity, FocusHandle, SharedString, WeakEntity, Window};
 
+pub use editor_commands::{BlockCommand, CommandCx, CommandError, Commands, Edit};
+
 use crate::guard::Guard;
 pub use crate::guard::{
     Clock, Fault, FaultKind, ManualClock, RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND,
@@ -44,10 +46,59 @@ pub trait BlockView: 'static {
         None
     }
 
+    /// Rows the block's menu shows for it, between the types to turn
+    /// it into and the editor's own rows. At most [`MOST_MENU_ITEMS`]
+    /// are shown. Asked when the menu opens.
+    fn menu(&self, _block: &BlockCx<'_>) -> Vec<MenuItem> {
+        Vec::new()
+    }
+
     /// The decoration that joins the block's row and the rows of every
     /// block under it.
     fn frame(&self, _block: &BlockCx<'_>) -> Frame {
         Frame::None
+    }
+}
+
+/// The most block menu rows a view gives (B27); the rest are not shown.
+pub const MOST_MENU_ITEMS: usize = 32;
+
+/// A row of a block's menu that a view gives: it runs the app's command
+/// `command` with `args`, with the block as its target.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct MenuItem {
+    pub title: SharedString,
+    pub command: String,
+    pub args: PropValue,
+    /// A row not enabled is shown muted and does nothing. A row whose
+    /// command is not registered or says it cannot run is not enabled
+    /// either.
+    pub enabled: bool,
+    /// Shown with a check mark, for a setting that is on.
+    pub checked: bool,
+}
+
+impl MenuItem {
+    /// An enabled, unchecked row with no arguments.
+    pub fn new(title: impl Into<SharedString>, command: impl Into<String>) -> Self {
+        let (title, command) = (title.into(), command.into());
+        Self { title, command, args: PropValue::Null, enabled: true, checked: false }
+    }
+
+    pub fn args(mut self, args: impl Into<PropValue>) -> Self {
+        self.args = args.into();
+        self
+    }
+
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    pub fn checked(mut self, checked: bool) -> Self {
+        self.checked = checked;
+        self
     }
 }
 
@@ -223,6 +274,32 @@ impl BlockHandle {
             let op = Op::SetProp { id, key: name.to_owned(), value };
             state.apply(Transaction::new(Intent::Command).op(op), cx)
         })
+    }
+
+    /// Applies the edit `make` returns, as one transaction and one undo
+    /// step. It gets a [`CommandCx`] of this moment whose target is this
+    /// block, and new IDs from it for blocks it inserts. `false`, with
+    /// nothing changed, when the block or its editor is gone, the
+    /// editor is read-only, `make` returns `None` or an empty edit or
+    /// panics, or the store refuses it.
+    pub fn edit(
+        &self,
+        cx: &mut App,
+        make: impl FnOnce(&mut CommandCx<'_>) -> Option<Edit>,
+    ) -> bool {
+        let Some(state) = self.state.upgrade() else { return false };
+        let id = self.id;
+        state.update(cx, |state, cx| {
+            state.snapshot().contains(id) && state.apply_edit(Some(id), make, cx)
+        })
+    }
+
+    /// Runs the app's command `name` with `args` on this block, as its
+    /// menu row would. `false` as for [`EditorState::run_command`].
+    pub fn run(&self, cx: &mut App, name: &str, args: impl Into<PropValue>) -> bool {
+        let Some(state) = self.state.upgrade() else { return false };
+        let (id, args) = (self.id, args.into());
+        state.update(cx, |state, cx| state.run_command(name, &args, Some(id), cx))
     }
 
     /// Selects the block whole. `false` when it is gone.

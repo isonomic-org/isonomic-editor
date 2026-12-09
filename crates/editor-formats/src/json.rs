@@ -166,7 +166,7 @@ const AROUND_VALUES: usize = 4;
 
 /// The deepest nesting of arrays and objects in `text`, strings
 /// skipped. Malformed input gives some number; the parser refuses it.
-fn nesting(text: &str) -> usize {
+pub(crate) fn nesting(text: &str) -> usize {
     let (mut depth, mut most) = (0usize, 0usize);
     let (mut in_string, mut escaped) = (false, false);
     for byte in text.bytes() {
