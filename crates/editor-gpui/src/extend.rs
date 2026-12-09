@@ -145,6 +145,7 @@ pub struct BlockCx<'a> {
     pub(crate) depth: usize,
     pub(crate) handle: BlockHandle,
     pub(crate) guard: &'a RefCell<Guard>,
+    pub(crate) host: Option<&'a crate::host::Hosted>,
     /// The element of the block's own text, until the view takes it.
     pub(crate) text: RefCell<Option<AnyElement>>,
 }
@@ -207,6 +208,13 @@ impl<'a> BlockCx<'a> {
     /// not place is drawn under what it returns.
     pub fn text(&self) -> Option<AnyElement> {
         self.text.borrow_mut().take()
+    }
+
+    /// The editor's host (B29), so a block can keep a file the way the
+    /// standard blocks do. Its calls are guarded and their faults
+    /// recorded by this editor.
+    pub fn host(&self) -> Option<&'a crate::host::Hosted> {
+        self.host
     }
 
     /// A handle to edit the block from event handlers.

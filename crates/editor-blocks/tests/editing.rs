@@ -231,7 +231,9 @@ fn the_insert_menu_finds_and_inserts_blocks() {
     assert_eq!(titles("task"), ["To-do"]);
     assert_eq!(titles("toc"), ["Table of contents"]);
     assert_eq!(titles("note"), ["Callout"]);
-    assert_eq!(titles("").len(), 16);
+    // Image and File among them; a view offers them only with a host.
+    assert_eq!(titles("").len(), 18);
+    assert_eq!(titles("pict"), ["Image"]);
     let mut s = Session::new(1);
     s.type_text("text");
     let entry = &editor_blocks::search_menu(&specs, "divider")[0];

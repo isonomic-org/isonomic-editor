@@ -48,7 +48,7 @@ impl Inner {
             let mut view = EditorView::new(state.clone(), cx);
             view.set_views(views, cx);
             view.set_keys(keys);
-            view.set_host(host);
+            view.set_host(host, cx);
             view
         });
         let events = Self::forward(&state, cx);
