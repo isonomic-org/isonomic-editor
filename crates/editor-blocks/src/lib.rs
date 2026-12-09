@@ -92,6 +92,16 @@ pub const BACKGROUND_TUNE: &str = "background";
 /// document keeps, in the order it shows them.
 pub const BACKGROUNDS: [&str; 6] = ["red", "yellow", "green", "blue", "magenta", "cyan"];
 
+/// The tune that places the rows of a block's text in its width: one
+/// of [`ALIGNMENTS`]. Without it, or with a name a view does not know,
+/// rows begin at the start edge. Start and end follow the direction the
+/// text reads in.
+pub const ALIGN_TUNE: &str = "align";
+
+/// The alignments the block menu offers, by the name the document
+/// keeps, in the order it shows them. `start` is the same as none.
+pub const ALIGNMENTS: [&str; 4] = ["start", "center", "end", "justify"];
+
 /// The tier 2 blocks built so far: callout, toggle (a toggle heading
 /// is a toggle with a level of 1 to 3) and table of contents.
 fn tier_two() -> Vec<Standard> {

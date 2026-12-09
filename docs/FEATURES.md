@@ -18,7 +18,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 6 | Unknown block types kept intact | done | Drawn as the unknown block: one row naming the type, with the first line of its text; selected, moved, copied and deleted as a block, never typed into, converted or searched; its children stay editable |
 | 7 | Prop schema with defaults | done | |
 | 8 | Prop migration by schema version | missing | Schemas carry a version; no migration runs |
-| 9 | Tunes on every block | partial | Stored and serialized; `background` (`editor_blocks::BACKGROUND_TUNE`) colors a block's row in one of six theme colors, set by `editor_commands::set_tune`. Text alignment waits on the component library's text element |
+| 9 | Tunes on every block | partial | Stored and serialized; `background` (`editor_blocks::BACKGROUND_TUNE`) colors a block's row in one of six theme colors, set by `editor_commands::set_tune`; `align` (`editor_blocks::ALIGN_TUNE`) sets the rows of a block's text at the start, centered, at the end or justified |
 | 10 | Snapshots with a revision per block | done | |
 | 11 | Transactions: atomic, normalized, one change summary | done | |
 | 12 | Origins and actors on every transaction | partial | Intent recorded; actors beyond the local replica not yet |
@@ -116,7 +116,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 79 | Insert menu on `/`, filtered, with hover and press | done | Not yet grouped or extensible |
 | 80 | Block handle with the grab cursor, hover and press | done | The open hand at rest and the closed hand while it drags, as the component library's rule for something a person drags; a press without a drag opens the block menu |
 | 81 | Block menu: turn into, duplicate, move, delete | done | Turn into offers the types of the document's own registry |
-| 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; a command-click on such a link goes to the block, opening the toggles around it (`EditorState::follow_block_link`). A row of background swatches sets or clears the block's background, by pointer or by Up, Down and Enter |
+| 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; a command-click on such a link goes to the block, opening the toggles around it (`EditorState::follow_block_link`). A row of alignments and a row of background swatches set or clear the block's alignment and background, by pointer or by Up, Down and Enter |
 | 83 | Moving through the block menu and toolbar with the keys | partial | Up, Down and Enter in the block menu; Option-F10 gives the toolbar the keys, Left, Right, Enter and Escape move, press and leave, into the row of colors too. The row or button the keys are on is marked. Tested in headless windows, not yet checked on macOS |
 | 84 | Format toolbar on selected text | done | |
 | 85 | Link bar | done | |
