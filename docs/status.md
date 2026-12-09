@@ -5,7 +5,7 @@ Newest first.
 ## 2026-12-09: scrolling while blocks are dragged
 
 - Blocks dragged by their handle and held past the top or the bottom scroll the rows each frame, as a drag selection does, and where they would go follows the row now at the edge; letting go there moves them (`drag.rs`, `motion.rs`).
-- New end-to-end scenario `a_block_dragged_past_the_bottom_scrolls` (94 in all): the first of 80 paragraphs, held past the bottom, lands past the 30th.
+- New end-to-end scenario `a_block_dragged_past_the_bottom_scrolls` (93 in all): the first of 80 paragraphs, held past the bottom, lands past the 30th.
 
 ## 2026-12-09: end-to-end suite through the shared UI QA workflow
 

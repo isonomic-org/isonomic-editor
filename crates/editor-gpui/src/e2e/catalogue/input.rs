@@ -47,7 +47,7 @@ fn scrolled_on(probe: Probe) -> Result<(), String> {
     if ix > 30 { Ok(()) } else { Err(format!("the head is at block {ix}")) }
 }
 
-/// Where the first block now is, in document order.
+/// Whether the first paragraph was dropped past the 30th block.
 fn first_moved_down(probe: Probe) -> Result<(), String> {
     let doc = probe.0.state().read(probe.1).snapshot();
     let flat = doc.flat();
