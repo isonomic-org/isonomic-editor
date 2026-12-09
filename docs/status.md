@@ -7,6 +7,18 @@ Newest first.
 - With the Compact preset the rows list sizes itself to its rows (the list's inferred sizing) and the editor and its wrapper take that height instead of filling their parent, so a message box grows as lines are added and shrinks as they go (`EditorState::grows`). The Document preset fills its parent and scrolls, as before; ReadOnly keeps what the editor did, so a compact editor made read-only keeps growing (`EditorState::grows`, `set_grows`; `isonomic-editor` sets it from `Mode::Compact`, read-only or not).
 - `EditorView::rows_bounds` gives where the rows were laid out in the last frame. Tests in `editor-gpui/tests/compact_grows.rs`.
 
+## 2026-12-09: extension API designed
+
+- The design of custom block types and the host interface is in the specification: `docs/spec/extension.md` (B23 to B26: block types and registration, block views, formats and paste, commands) and `docs/spec/extension-host.md` (B27 to B31: limits and faults, versions, the host, which crate holds what, and the order to build it in, fourteen small steps). B6 and B13 point to it. No code changed.
+- What it settles: app types are named `namespace.name` and registered once, before a document opens, in one `Extensions` value given through `Options`; a type nobody registered is kept whole and drawn as an unknown block; a view draws its block and edits only by handing back an `Edit`; no format needs app code; a block's schema version travels as the reserved property `$version`; a panic or a slow view costs the view, never the data.
+
+## 2026-12-09: block backgrounds from the block menu
+
+- The block menu has a row of background swatches, between its types and its block actions: "None" and six theme colors. Pressing one, or reaching it with Up and Down and pressing Enter, sets the block's `background` tune (`editor_blocks::BACKGROUND_TUNE`, names in `BACKGROUNDS`) through the new `editor_commands::set_tune`, one undo step; the row is drawn on the light theme color of that name. A name the view does not know draws no background.
+- The block menu is held to the space below where it opens (at least twelve rems) and its rows scroll past that, so its last rows never fall outside the window; the end-to-end scenario `copy_link_and_follow_it` checks that it fits and reaches Copy link with Up and Enter.
+- Text alignment, the other tune the specification names first, needs the component library's text element to align lines; it is asked for there.
+- Tests: `editor-blocks/tests/tunes.rs` (the command on block selections and a caret, JSON round trip) and two view tests in `editor-gpui/tests/block_menu.rs` (menu, undo and redo, keys and Enter).
+
 ## 2026-12-09: scrolling while blocks are dragged
 
 - Blocks dragged by their handle and held past the top or the bottom scroll the rows each frame, as a drag selection does, and where they would go follows the row now at the edge; letting go there moves them (`drag.rs`, `motion.rs`).

@@ -30,6 +30,13 @@ fn compact_menu_is_short((view, cx): Probe) -> Result<(), String> {
     }
 }
 
+/// The open block menu ends inside the window, 700 pixels high.
+fn block_menu_fits((view, _): Probe) -> Result<(), String> {
+    let menu = view.block_menu_bounds().ok_or("no block menu")?;
+    let bottom = f32::from(menu.bottom());
+    if bottom <= 700. { Ok(()) } else { Err(format!("the menu ends at {bottom}")) }
+}
+
 fn block_link_copied((_, cx): Probe) -> Result<(), String> {
     let text = cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default();
     if text.starts_with("#block-") { Ok(()) } else { Err(format!("clipboard {text:?}")) }
@@ -115,7 +122,8 @@ pub fn scenarios() -> Vec<Scenario> {
             .expect(Check::Kind(0, "heading")),
         Scenario::new("copy_link_and_follow_it", &[82, 59], "go\n\nfirst\n\nsecond\n")
             .click(Target::Handle(2))
-            .click(Target::BlockMenuLast)
+            .expect(Check::Custom("the menu fits the window", block_menu_fits))
+            .keys("up enter")
             .expect(Check::Custom("a link to the block", block_link_copied))
             .then(Step::Click {
                 at: Target::Text { block: 0, offset: 1 },

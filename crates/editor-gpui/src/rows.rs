@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 use editor_model::{Block, BlockId, Document, kinds};
 use ui::base::text::editor_host::{BlockNode, FlowPosition, RenderContext};
+use ui::component::ActiveTheme as _;
 use ui::{
     AnyElement, App, Entity, FocusHandle, Hsla, IntoElement as _, ParentElement as _, Styled as _,
     Window, div,
@@ -201,6 +202,12 @@ impl Rows {
                     _ => node,
                 }
             }
+        };
+        // A background tune colors the whole row, from where its text starts.
+        let background = block.tunes.get(editor_blocks::BACKGROUND_TUNE).and_then(|v| v.as_text());
+        let node = match background.and_then(|name| crate::colors::background_color(name, cx)) {
+            Some(fill) => div().bg(fill).rounded(cx.theme().radius).child(node).into_any_element(),
+            None => node,
         };
         row_with_handle(id, node, grip, indent, &self.frame, window)
     }
