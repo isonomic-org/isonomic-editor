@@ -43,19 +43,27 @@ impl Preset {
     pub fn has_block_menu(self) -> bool {
         self == Preset::Document
     }
-
-    /// Whether the editor is as tall as its text, growing and shrinking
-    /// with it, rather than filling its parent and scrolling: Compact.
-    /// A host that wants it held to some height puts it in a parent
-    /// that scrolls.
-    pub fn grows(self) -> bool {
-        self == Preset::Compact
-    }
 }
 
 impl EditorState {
     pub fn preset(&self) -> Preset {
         self.preset
+    }
+
+    /// Whether the view is as tall as its text, growing and shrinking
+    /// with it, rather than filling its parent and scrolling. Setting
+    /// the Compact preset turns it on and Document turns it off;
+    /// ReadOnly leaves it. A host that wants a growing editor held to
+    /// some height puts it in a parent that scrolls.
+    pub fn grows(&self) -> bool {
+        self.grows
+    }
+
+    pub fn set_grows(&mut self, grows: bool, cx: &mut Context<Self>) {
+        if self.grows != grows {
+            self.grows = grows;
+            cx.notify();
+        }
     }
 
     /// Makes this the kind of editor `preset` says. The submit policy
@@ -67,6 +75,14 @@ impl EditorState {
             Preset::Compact => SubmitPolicy::Submit,
             Preset::Document | Preset::ReadOnly => SubmitPolicy::Newline,
         };
+        // Compact grows with its text, Document fills its parent, and
+        // ReadOnly keeps what the editor did, so a compact editor made
+        // read-only keeps its height.
+        match preset {
+            Preset::Compact => self.grows = true,
+            Preset::Document => self.grows = false,
+            Preset::ReadOnly => {}
+        }
         if !preset.has_block_menu() {
             self.close_block_menu(cx);
         }

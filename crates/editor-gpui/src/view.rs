@@ -309,7 +309,7 @@ impl Render for EditorView {
         };
         // A compact editor is as tall as its rows; any other fills its
         // parent and scrolls.
-        let grows = self.state.read(cx).preset().grows();
+        let grows = self.state.read(cx).grows();
         let rows = list(self.list.clone(), move |ix, window, cx| rows.row(ix, window, cx));
         let rows = match grows {
             true => rows.with_sizing_behavior(ListSizingBehavior::Infer).w_full(),

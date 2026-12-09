@@ -21,7 +21,6 @@ fn compact(view: &Entity<EditorView>, cx: &mut VisualTestContext) {
         view.state().update(cx, |state, cx| state.set_preset(Preset::Compact, cx))
     });
     settle(cx);
-    settle(cx);
 }
 
 #[ui::test]
@@ -33,14 +32,12 @@ fn a_compact_editor_grows_and_shrinks_with_its_text(cx: &mut ui::TestAppContext)
     assert!(one > Pixels::ZERO && one < window / 2., "one line: {one:?} of {window:?}");
     keys(cx, "end shift-enter t w o shift-enter t h r e e");
     settle(cx);
-    settle(cx);
     let three = height(&view, cx);
     assert!(three > one * 2., "three lines are taller: {one:?} then {three:?}");
     // Deleting the two blocks added takes it back to one line.
     for _ in 0..="two\nthree".len() {
         keys(cx, "backspace");
     }
-    settle(cx);
     settle(cx);
     assert_eq!(common::markdown(&view, cx), "one\n");
     let back = height(&view, cx);
