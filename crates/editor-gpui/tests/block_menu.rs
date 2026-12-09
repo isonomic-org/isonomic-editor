@@ -258,13 +258,6 @@ fn keys_scroll_the_moved_to_row_into_view(cx: &mut ui::TestAppContext) {
         let menu = cx.update(|_, cx| view.read(cx).block_menu_bounds()).expect("drawn");
         let selector: &'static str = format!("block-menu-row-{index}").leak();
         let row = cx.debug_bounds(selector).expect("the row is drawn");
-        eprintln!(
-            "{index}: row {:?}..{:?} menu {:?}..{:?}",
-            row.top(),
-            row.bottom(),
-            menu.top(),
-            menu.bottom()
-        );
         row.top() >= menu.top() && row.bottom() <= menu.bottom()
     };
     assert!(!shows(cx, count - 1), "the last row starts out of view");
