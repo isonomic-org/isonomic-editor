@@ -159,3 +159,24 @@ fn blocks_made_or_retyped_here_record_their_version() {
         doc.flat().into_iter().find(|id| doc.get(*id).unwrap().kind.is("acme.poll")).unwrap();
     assert_eq!(stored_version(&doc.get(poll).unwrap().props), 2);
 }
+
+#[test]
+fn a_block_from_a_newer_version_is_not_edited_here() {
+    let mut doc = doc(false, &[("votes", PropValue::Int(3)), (VERSION_KEY, PropValue::Int(3))]);
+    let id = BlockId(1);
+    let refused = [
+        Op::SetProp { id, key: "votes".into(), value: Some(PropValue::Int(4)) },
+        Op::SetProp { id, key: "votes".into(), value: None },
+        Op::SetTune { id, key: "background".into(), value: Some(PropValue::Text("red".into())) },
+        Op::SetKind { id, kind: BlockKind::new(kinds::PARAGRAPH) },
+    ];
+    for op in refused {
+        assert_eq!(doc.apply(&op), Err(ModelError::Newer(id)), "{op:?}");
+    }
+    assert!(cmd::set_tune(&doc, &Selection::Blocks(vec![id]), "background", None).is_none());
+    // It still moves and goes.
+    let para = BlockDraft::new(BlockId(2), kinds::PARAGRAPH);
+    doc.apply(&Op::InsertBlock { parent: None, index: 1, block: para }).unwrap();
+    assert_eq!(doc.apply(&Op::MoveBlock { id, parent: None, index: 1 }), Ok(()));
+    assert_eq!(doc.apply(&Op::RemoveBlock { id }), Ok(()));
+}

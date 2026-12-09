@@ -8,6 +8,7 @@ use crate::BlockId;
 /// Why a model operation was refused. The document is unchanged when
 /// an operation returns an error.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ModelError {
     UnknownBlock(BlockId),
     DuplicateBlock(BlockId),
@@ -26,6 +27,9 @@ pub enum ModelError {
     /// A property would be set to a value that does not fit its
     /// type's definition, or an editor's key to a value it may not hold.
     Unfit(String),
+    /// The block was written by a newer version of its type, which this
+    /// app may not edit (B28).
+    Newer(BlockId),
 }
 
 impl fmt::Display for ModelError {
@@ -40,6 +44,7 @@ impl fmt::Display for ModelError {
             Self::BadRuns => f.write_str("runs do not match the text"),
             Self::Limit(which) => write!(f, "limit exceeded: {which}"),
             Self::Unfit(key) => write!(f, "{key:?} does not fit its definition"),
+            Self::Newer(id) => write!(f, "block {id} was written by a newer version of its type"),
         }
     }
 }

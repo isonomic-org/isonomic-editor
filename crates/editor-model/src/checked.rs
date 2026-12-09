@@ -9,6 +9,7 @@
 //! `$version` to the type's registered version (B28). Blocks inserted
 //! here, as a paste does, and everything from elsewhere are not
 //! checked: a value that does not fit is kept and reads as the default.
+//! A block written by a newer version of its type is not edited here.
 
 use crate::{Document, ModelError, Op, PropValue, names};
 
@@ -17,6 +18,7 @@ pub const VERSION_KEY: &str = "$version";
 
 impl Document {
     pub(crate) fn checked(&self, op: &Op) -> Result<(), ModelError> {
+        self.not_newer(op)?;
         let Op::SetProp { id, key, value: Some(value) } = op else { return Ok(()) };
         let Some(block) = self.get(*id) else { return Ok(()) };
         let schema = self.registry().get(&block.kind);
@@ -30,6 +32,30 @@ impl Document {
             Some(def) if !def.fits(value) => Err(ModelError::Unfit(key.clone())),
             _ => Ok(()),
         }
+    }
+
+    /// Refuses an edit of what a block written by a newer version of
+    /// its type holds (B28): its type, properties, tunes and text. It
+    /// still moves, copies and is removed.
+    fn not_newer(&self, op: &Op) -> Result<(), ModelError> {
+        let id = match op {
+            // Its version is checked as the editor's own key, above; a
+            // type change here may clear it.
+            Op::SetProp { key, .. } if key == VERSION_KEY => return Ok(()),
+            Op::SetKind { id, .. }
+            | Op::SetProp { id, .. }
+            | Op::SetTune { id, .. }
+            | Op::ReplaceText { id, .. }
+            | Op::AddMark { id, .. }
+            | Op::RemoveMark { id, .. } => *id,
+            _ => return Ok(()),
+        };
+        let Some(block) = self.get(id) else { return Ok(()) };
+        let Some(schema) = self.registry().get(&block.kind) else { return Ok(()) };
+        if crate::stored_version(&block.props) > schema.version {
+            return Err(ModelError::Newer(id));
+        }
+        Ok(())
     }
 
     /// As [`Document::apply`], without the checks of this module: for
