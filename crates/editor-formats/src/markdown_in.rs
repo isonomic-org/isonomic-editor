@@ -13,6 +13,7 @@ use crate::FormatError;
 use crate::fit::{Imported, fit};
 use crate::json::draft_from;
 use crate::markdown::FENCE_TAG;
+use crate::markdown_lines::{after_marker, is_divider, list_item};
 
 const DELIMITERS: [(&str, &str, Option<Mark>); 6] = [
     ("**", "**", Some(Mark::Bold)),
@@ -193,35 +194,6 @@ fn rich(source: &str) -> InlineText {
     out
 }
 
-/// What follows `prefix` at the start of `body`, when it is followed by
-/// a space or by nothing: a bare marker is an item with no text.
-fn after_marker<'a>(body: &'a str, prefix: &str) -> Option<&'a str> {
-    let rest = body.strip_prefix(prefix)?;
-    if rest.is_empty() { Some(rest) } else { rest.strip_prefix(' ') }
-}
-
-/// A list line: its indent, its block type, a checkbox state and the
-/// item text. A marker with nothing after it, as the writer leaves an
-/// empty item at the end of a document, is an empty item.
-fn list_item(line: &str) -> Option<(usize, &'static str, Option<bool>, &str)> {
-    let body = line.trim_start_matches(' ');
-    let indent = line.len() - body.len();
-    let body = body.trim_end();
-    for (prefix, checked) in [("- [ ]", false), ("- [x]", true), ("- [X]", true)] {
-        if let Some(text) = after_marker(body, prefix) {
-            return Some((indent, kinds::TODO, Some(checked), text));
-        }
-    }
-    for bullet in ["-", "*", "+"] {
-        if let Some(text) = after_marker(body, bullet) {
-            return Some((indent, kinds::BULLETED, None, text));
-        }
-    }
-    let digits = body.bytes().take_while(u8::is_ascii_digit).count();
-    let text = after_marker(body.get(digits..)?, ".")?;
-    (digits > 0 && digits < 10).then_some((indent, kinds::NUMBERED, None, text))
-}
-
 fn children(value: &Value) -> impl Iterator<Item = &Value> {
     value.get("children").and_then(Value::as_array).into_iter().flatten()
 }
@@ -358,6 +330,7 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
             && quoted.is_none()
             && !trimmed.starts_with('#')
             && !trimmed.starts_with("```")
+            && !is_divider(trimmed)
             && list_item(line).is_none();
         if !continues && !paragraph.is_empty() {
             reader.top(kinds::PARAGRAPH, rich(&paragraph.join(" ")));
@@ -377,7 +350,7 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
                 body.push(dedent(inner, pad));
             }
             reader.fenced(info.trim(), &body.join("\n"));
-        } else if matches!(trimmed, "---" | "***" | "___") {
+        } else if is_divider(trimmed) {
             reader.top(kinds::DIVIDER, InlineText::new());
         } else if let Some((indent, kind, checked, item)) = list_item(line) {
             while reader.lists.last().is_some_and(|(open, _)| *open >= indent) {

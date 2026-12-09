@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: Markdown dividers in every form, where they were written
+
+- The Markdown reader takes a line of three or more `-`, `*` or `_`, all the same character, with spaces or nothing between them, as a divider: `----`, `****`, `- - -` and `* * *` read as one divider each, as `---`, `***` and `___` did (#156). A divider line right after a paragraph line ends the paragraph, so the divider comes after it instead of before it (#144).
+- The writer escapes the first dash of a bulleted item whose line would read as a divider (an item with the text `- -` is written `- \- -`), so it reads back as the same item. The line-start rules the reader and writer share moved into `editor-formats/src/markdown_lines.rs`.
+- New tests in `editor-blocks/tests/markdown_dividers.rs` and the fixture case `markdown-in/divider-after-a-line`; the cases `divider-forms` and `marks-empty-pairs` run again.
+
 ## 2026-12-09: Markdown and plain-text import under the caller's limits
 
 - `editor-formats` adds `from_markdown_with_limits` and `from_plain_text_with_limits` (BUG-18). They take `Limits` as `from_json` does: input longer than `paste_bytes` is refused with `FormatError::TooLarge`, the document is built and held to those limits, and the result, `Imported`, names the blocks whose text was cut to the text limit. `from_markdown` and `from_plain_text` are unchanged and keep the default limits.
