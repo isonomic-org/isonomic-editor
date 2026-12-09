@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: tests for damaged, stale and out-of-order remote bytes
+
+- `crates/editor-store/tests/remote_bytes.rs` covers bytes from other replicas: every truncation and flipped byte of a snapshot or an update is refused or read as a valid document and leaves the receiver as it was, bad and stale version markers, an update that arrives before the one it builds on, the same bytes twice, IDs kept clear of the ones in opened bytes, structure past a limit left out, and repairs after an import kept out of the undo history.
+- `crates/editor-store/tests/raw_documents.rs` covers well-formed bytes that are not a valid document: malformed blocks skipped with their children, text with unexpected attributes and characters, and a document with no block tree.
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.
