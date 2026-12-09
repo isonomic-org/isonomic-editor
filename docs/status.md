@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: extension API designed
+
+- The design of custom block types and the host interface is in the specification: `docs/spec/extension.md` (B23 to B26: block types and registration, block views, formats and paste, commands) and `docs/spec/extension-host.md` (B27 to B31: limits and faults, versions, the host, which crate holds what, and the order to build it in, fourteen small steps). B6 and B13 point to it. No code changed.
+- What it settles: app types are named `namespace.name` and registered once, before a document opens, in one `Extensions` value given through `Options`; a type nobody registered is kept whole and drawn as an unknown block; a view draws its block and edits only by handing back an `Edit`; no format needs app code; a block's schema version travels as the reserved property `$version`; a panic or a slow view costs the view, never the data.
+
 ## 2026-12-09: end-to-end suite through the shared UI QA workflow
 
 - `.github/workflows/editor-e2e.yml` calls the organization's shared UI QA workflow at a fixed commit, on Linux and Windows, every night and by hand, instead of a matrix of its own; macOS stays off. Each system's `runs/editor/` folder is uploaded as `ui-qa-linux` and `ui-qa-windows` (#98).

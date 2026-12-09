@@ -20,6 +20,8 @@
 
 ## B13. Host
 
+The trait below is the outline; the design to build from is B29 in [the extension API, part 2](extension-host.md), which holds where the two differ.
+
 ```rust
 pub trait Host {
     fn resolve_image(&self, src: &ImageRef) -> ImageLoad;
