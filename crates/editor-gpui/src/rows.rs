@@ -201,6 +201,9 @@ impl Rows {
         // panicked is drawn as an unknown block, or as its text alone.
         let custom = known && self.custom.draws(block);
         let text = custom && doc.edits_text(id);
+        // A type without text that has a view is never drawn as text,
+        // also while its view is not called.
+        let opaque = known && self.custom.has_view(&block.kind) && !doc.edits_text(id);
         let drawn = match custom {
             true => {
                 let element = text.then(|| {
@@ -212,7 +215,7 @@ impl Rows {
         };
         let node = match drawn {
             Some(row) => row,
-            None => self.standard(block, node, flow, &rcx, custom && !text, window, cx),
+            None => self.standard(block, node, flow, &rcx, opaque, window, cx),
         };
         // A background tune colors the whole row, from where its text starts.
         let background = block.tunes.get(editor_blocks::BACKGROUND_TUNE).and_then(|v| v.as_text());
@@ -223,6 +226,7 @@ impl Rows {
         let frames = self.custom.frames(&self.doc, block, &self.state, &self.focus, window, cx);
         let (gutter, step) = (window.rem_size() * GUTTER_REMS, window.rem_size() * INDENT_REMS);
         let marks = crate::custom::frame_marks(&frames, gutter, step, cx);
+        self.frame.borrow_mut().marks.insert(id, marks.len());
         row_with_handle(id, node, grip, indent, marks, &self.frame, window)
     }
 

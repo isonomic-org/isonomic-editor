@@ -136,9 +136,8 @@ impl ExtensionsBuilder {
         self
     }
 
-    /// Adds a block type drawn by `view`. So far a view draws only a
-    /// type without text (`ContentKind::None`); a type with text keeps
-    /// the editor's own drawing.
+    /// Adds a block type drawn by `view`. A type with text gets the
+    /// element of its text to place (`BlockCx::text`).
     pub fn block_with_view(mut self, spec: impl BlockSpec, view: impl BlockView) -> Self {
         self.views.push((spec.schema().kind, Rc::new(view)));
         self.block(spec)

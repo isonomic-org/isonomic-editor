@@ -14,7 +14,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use common::{keys, markdown, settle, type_text};
+use common::{keys, markdown, selection, settle, type_text};
 use editor_blocks::{BlockSpec, Specs};
 use editor_gpui::extend::{
     BlockCx, BlockHandle, BlockSelection, BlockView, BlockViews, Fault, FaultKind, ManualClock,
@@ -184,6 +184,14 @@ impl Fixture<'_> {
         })
     }
 
+    /// Presses the middle of the counter's row.
+    fn press_row(&mut self) {
+        let id = self.counter;
+        let row = self.view.read_with(self.cx, |view, _| view.row_bounds(id)).expect("a row");
+        self.cx.simulate_click(row.center(), Modifiers::none());
+        settle(self.cx);
+    }
+
     fn state(&self) -> Entity<EditorState> {
         self.view.read_with(&*self.cx, |view, _| view.state().clone())
     }
@@ -245,10 +253,14 @@ fn a_view_that_panics_falls_back_and_the_editor_keeps_working(cx: &mut TestAppCo
     assert_eq!(f.faults(), vec![(FaultKind::Panicked, 1)]);
     assert_eq!(f.heard.borrow().len(), 1, "subscribers hear of it once");
 
-    // The block is not retried until it changes.
+    // The block is not retried until it changes, and stays a row of
+    // its own: a press on it selects it.
     let renders = f.seen.renders.get();
     f.frame();
+    f.frame();
     assert_eq!(f.seen.renders.get(), renders);
+    f.press_row();
+    assert_eq!(selection(&f.view, f.cx), Selection::Blocks(vec![f.counter]));
 
     // Typing elsewhere still works, and the data is untouched.
     let state = f.state();
@@ -266,6 +278,9 @@ fn a_view_that_panics_falls_back_and_the_editor_keeps_working(cx: &mut TestAppCo
     assert!(f.cx.update(|_, cx| handle.set_prop(cx, "count", 2)));
     settle(f.cx);
     assert!(f.suspended(), "three panics suspend the type");
+    f.frame();
+    f.press_row();
+    assert_eq!(selection(&f.view, f.cx), Selection::Blocks(vec![f.counter]));
     assert_eq!(f.faults(), vec![(FaultKind::Panicked, 3), (FaultKind::Suspended, 1)]);
     assert_eq!(f.stored_count(), Some(PropValue::Int(2)), "a fault costs the view, not the data");
 
