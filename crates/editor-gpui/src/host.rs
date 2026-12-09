@@ -4,8 +4,8 @@
 //! The host (B29): what an editor asks the app for when it needs the
 //! outside. The editor never opens an address, reads a path or fetches
 //! anything itself; every method has a default that denies, so an app
-//! writes only what it has to offer. Links, images and files go
-//! through it; mentions and link previews are not asked for yet.
+//! writes only what it has to offer. Links, images, files, mentions
+//! and link previews go through it.
 
 use std::cell::RefCell;
 use std::fmt;
@@ -108,6 +108,8 @@ pub trait Host: 'static {
 pub struct Hosted {
     host: Rc<dyn Host>,
     editor: Option<Editor>,
+    /// The app's own mention kinds, with their group titles.
+    kinds: Rc<Vec<(String, String)>>,
 }
 
 /// The editor a host's calls are made for, which records their faults.
@@ -173,7 +175,18 @@ impl fmt::Debug for Hosted {
 
 impl Hosted {
     pub fn new(host: impl Host) -> Self {
-        Self { host: Rc::new(host), editor: None }
+        Self { host: Rc::new(host), editor: None, kinds: Rc::default() }
+    }
+
+    /// The same host, asked for mentions of `kinds` (name, group title)
+    /// besides the standard ones.
+    pub fn with_mention_kinds(mut self, kinds: Vec<(String, String)>) -> Self {
+        self.kinds = Rc::new(kinds);
+        self
+    }
+
+    pub fn mention_kinds(&self) -> &[(String, String)] {
+        &self.kinds
     }
 
     /// Whether two are the same host, made once and cloned.
@@ -190,7 +203,7 @@ impl Hosted {
         cx: &App,
     ) -> Self {
         let editor = Editor { guard: Rc::downgrade(guard), view, cx: cx.to_async() };
-        Self { host: self.host.clone(), editor: Some(editor) }
+        Self { host: self.host.clone(), editor: Some(editor), kinds: self.kinds.clone() }
     }
 
     /// Runs a call; `None` when it panicked.
@@ -265,6 +278,24 @@ impl Hosted {
         self.guard(future.unwrap_or_else(|| Box::pin(std::future::ready(panicked()))), panicked)
     }
 
+    /// [`Host::search_mentions`]; nothing when it panics.
+    pub fn search_mentions(&self, kind: &str, query: &str) -> HostFuture<Vec<MentionHit>> {
+        let future = self.call(|host| host.search_mentions(kind, query)).unwrap_or_else(none);
+        self.guard(future, Vec::new)
+    }
+
+    /// [`Host::mention`]; nothing when it panics.
+    pub fn mention(&self, kind: &str, id: &str) -> HostFuture<Option<MentionHit>> {
+        let future = self.call(|host| host.mention(kind, id)).unwrap_or_else(none);
+        self.guard(future, || None)
+    }
+
+    /// [`Host::preview_link`]; nothing when it panics.
+    pub fn preview_link(&self, url: &str) -> HostFuture<Option<LinkPreview>> {
+        let future = self.call(|host| host.preview_link(url)).unwrap_or_else(none);
+        self.guard(future, || None)
+    }
+
     /// [`Host::image`]; [`ImageLoad::Denied`] when it panics, and a
     /// pending image gives none when its future panics.
     pub fn image(&self, reference: &str) -> ImageLoad {
@@ -311,14 +342,17 @@ impl EditorView {
             (Some(old), Some(new)) => old.same(new),
             _ => false,
         };
-        if !same {
-            // Images were the old host's answers.
-            let forgotten = self.custom.media.borrow_mut().forget_images();
-            drop(forgotten);
-        }
-        self.custom.host = host.map(|host| host.attach(&self.custom.guard, view, cx));
+        let forgotten = (!same).then(|| self.custom.media.borrow_mut().forget_host());
+        let old = std::mem::replace(
+            &mut self.custom.host,
+            host.map(|host| host.attach(&self.custom.guard, view, cx)),
+        );
+        // What the old host gave (images that may draw themselves, its
+        // futures) and the host itself are app code: their drops are
+        // caught too.
+        let _ = catch_unwind(AssertUnwindSafe(move || drop((forgotten, old))));
         let takes = self.custom.host.is_some();
-        self.state.update(cx, |state, _| state.takes_files = takes);
+        self.state.update(cx, |state, _| state.has_host = takes);
         cx.notify();
     }
 

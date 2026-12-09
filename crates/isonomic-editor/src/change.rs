@@ -40,7 +40,9 @@ impl Change {
             #[cfg(not(feature = "extend-preview"))]
             EditorEvent::Faulted(_) => return None,
             // The view fills the block; it is no change of its own.
-            EditorEvent::Choose { .. } => return None,
+            EditorEvent::Choose { .. }
+            | EditorEvent::MentionQuery { .. }
+            | EditorEvent::Address { .. } => return None,
         })
     }
 

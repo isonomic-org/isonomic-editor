@@ -5,6 +5,7 @@
 
 use editor_model::{Block, Content, Document, InlineText, PropValue, kinds};
 use ui::SharedString;
+use ui::base::text::MarkdownNode;
 use ui::base::text::editor_host::{
     BlockNode, CodeBlock, InlineNode, LinkMark, Paragraph, ParagraphAlign, Span, TextMark,
 };
@@ -70,29 +71,62 @@ fn paragraph(
         }
         return out.with_leaf_key(key);
     }
-    let marks = text
-        .spans()
-        .filter(|(_, run)| !run.marks.is_plain())
-        .map(|(range, run)| {
-            let marks = &run.marks;
-            let mark = TextMark {
-                bold: marks.bold,
-                italic: marks.italic,
-                strikethrough: marks.strike,
-                underline: marks.underline,
-                code: marks.code,
-                highlight: marks.highlight.as_deref().map(|name| highlight.of(name)),
-                link: marks.link.as_ref().map(|url| LinkMark {
-                    url: SharedString::from(url.clone()),
-                    identifier: None,
-                    title: None,
-                }),
-            };
-            (range, mark)
-        })
-        .collect();
-    out.push(InlineNode::new(text.text().to_owned()).marks(marks));
+    // Text between atoms is one run with its marks; an atom is drawn
+    // as its label, standing for its one placeholder character.
+    let mut start = 0;
+    let mut marks = Vec::new();
+    for (range, run) in text.spans() {
+        let Some(atom) = &run.atom else {
+            if !run.marks.is_plain() {
+                marks.push((range.start - start..range.end - start, mark(&run.marks, highlight)));
+            }
+            continue;
+        };
+        let before = text.text().get(start..range.start).unwrap_or_default();
+        if !before.is_empty() {
+            out.push(InlineNode::new(before.to_owned()).marks(std::mem::take(&mut marks)));
+        }
+        marks.clear();
+        let shown = MarkdownNode::new("atom", ()).text(atom_label(atom));
+        let len = shown.as_text().len();
+        let marked = (!run.marks.is_plain()).then(|| (0..len, mark(&run.marks, highlight)));
+        out.push(InlineNode::custom(shown).marks(marked.into_iter().collect()));
+        start = range.end;
+    }
+    let rest = text.text().get(start..).unwrap_or_default();
+    if !rest.is_empty() || start == 0 {
+        out.push(InlineNode::new(rest.to_owned()).marks(marks));
+    }
     out.with_leaf_key(key)
+}
+
+/// How a run's marks are drawn.
+fn mark(marks: &editor_model::Marks, highlight: Highlights) -> TextMark {
+    TextMark {
+        bold: marks.bold,
+        italic: marks.italic,
+        strikethrough: marks.strike,
+        underline: marks.underline,
+        code: marks.code,
+        highlight: marks.highlight.as_deref().map(|name| highlight.of(name)),
+        link: marks.link.as_ref().map(|url| LinkMark {
+            url: SharedString::from(url.clone()),
+            identifier: None,
+            title: None,
+        }),
+    }
+}
+
+/// What an inline atom shows: a mention's saved label after `@`, or
+/// the atom's kind.
+pub fn atom_label(atom: &editor_model::Atom) -> String {
+    match editor_commands::mention_of(atom) {
+        // A label from elsewhere may be longer than one chosen here.
+        Some((_, _, label)) if !label.is_empty() => {
+            format!("@{}", editor_commands::cut_to(label, editor_commands::MOST_LABEL_BYTES))
+        }
+        _ => atom.kind.clone(),
+    }
 }
 
 fn int(block: &Block, key: &str) -> Option<i64> {
@@ -156,7 +190,7 @@ pub fn node_for(
             _ => leaf(),
         },
         // Drawn by the view as a list of headings, with no text leaf.
-        kinds::TABLE_OF_CONTENTS | kinds::IMAGE | kinds::FILE => {
+        kinds::TABLE_OF_CONTENTS | kinds::IMAGE | kinds::FILE | kinds::BOOKMARK => {
             BlockNode::Paragraph(Paragraph::default())
         }
         kinds::QUOTE => BlockNode::Blockquote { children: vec![leaf()], span: None },

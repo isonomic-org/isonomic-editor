@@ -94,12 +94,12 @@ impl EditorState {
 
     /// The insert menu's entries that the preset offers.
     pub(crate) fn offered(&self, entries: Vec<MenuEntry>) -> Vec<MenuEntry> {
-        // Images and files are offered only to an editor with a host.
-        let media = |kind: &str| kind == kinds::IMAGE || kind == kinds::FILE;
+        // Images, files and bookmarks are offered only with a host.
+        let media = |kind: &str| [kinds::IMAGE, kinds::FILE, kinds::BOOKMARK].contains(&kind);
         entries
             .into_iter()
             .filter(|entry| self.preset.offers(entry.kind))
-            .filter(|entry| self.takes_files || !media(entry.kind))
+            .filter(|entry| self.has_host || !media(entry.kind))
             .collect()
     }
 

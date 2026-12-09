@@ -13,6 +13,7 @@ mod custom;
 mod drop;
 mod find;
 mod marks;
+mod mention;
 mod menu;
 mod normalize;
 mod outline;
@@ -31,6 +32,10 @@ pub use drop::{DropPlace, can_drop, move_blocks};
 pub use find::{find_text, replace_matches, replaceable_matches};
 pub use marks::{
     selection_has, selection_value, set_color, set_link, toggle_highlight, toggle_mark,
+};
+pub use mention::{
+    MENTION_ATOM, MENTION_TRIGGER, MOST_LABEL_BYTES, cut_to, insert_mention, mention_atom,
+    mention_of, mention_query, mention_trigger,
 };
 pub use menu::{MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
 pub use normalize::normalize;

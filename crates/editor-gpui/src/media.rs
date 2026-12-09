@@ -16,7 +16,8 @@ use std::task::Poll;
 use editor_blocks::media;
 use editor_commands::Edit;
 use editor_model::{BlockId, Props, kinds};
-use ui::{App, Context, ImageSource, Task, WeakEntity};
+use ui::base::input::InputState;
+use ui::{App, Context, Entity, ImageSource, Subscription, Task, WeakEntity};
 
 use crate::host::{HostError, HostFuture, Hosted, ImageLoad, Incoming, Pick, Progress, Stored};
 use crate::state::EditorEvent;
@@ -58,6 +59,14 @@ pub(crate) struct Media {
     uploads: HashMap<BlockId, Upload>,
     waiting: VecDeque<BlockId>,
     images: HashMap<String, Shown>,
+    /// The mention search under way; a newer one replaces it.
+    pub(crate) search: Option<Task<()>>,
+    /// Bookmark blocks whose preview was asked for, with the work.
+    pub(crate) previews: HashMap<BlockId, (String, Task<()>)>,
+    /// The address fields of empty bookmark blocks.
+    pub(crate) fields: HashMap<BlockId, (Entity<InputState>, Subscription)>,
+    /// The bookmark whose field takes the keyboard when next drawn.
+    pub(crate) focus_field: Option<BlockId>,
     /// The choices the host is asked for, by the block they fill.
     picks: HashMap<BlockId, Task<()>>,
 }
@@ -69,13 +78,17 @@ impl Media {
     #[must_use]
     pub fn clear(&mut self) -> Box<dyn std::any::Any> {
         self.waiting.clear();
-        Box::new((std::mem::take(&mut self.uploads), std::mem::take(&mut self.picks)))
+        let bookmarks = (std::mem::take(&mut self.previews), std::mem::take(&mut self.fields));
+        let work = (std::mem::take(&mut self.uploads), std::mem::take(&mut self.picks));
+        Box::new((work, self.search.take(), bookmarks))
     }
 
-    /// Forgets the images the host gave, as when another host is set.
+    /// Forgets what the host gave and was asked, as when another host
+    /// is set: its images, its previews under way, its mention search.
     #[must_use]
-    pub fn forget_images(&mut self) -> Box<dyn std::any::Any> {
-        Box::new(std::mem::take(&mut self.images))
+    pub fn forget_host(&mut self) -> Box<dyn std::any::Any> {
+        let previews = std::mem::take(&mut self.previews);
+        Box::new((std::mem::take(&mut self.images), previews, self.search.take()))
     }
 
     pub fn status(&self, block: BlockId) -> Option<UploadStatus> {
@@ -388,6 +401,8 @@ impl EditorView {
         let doc = self.state.read(cx).snapshot();
         let keep = |id| doc.get(id).is_some_and(|b| is_media(&b.kind));
         let gone = self.custom.media.borrow_mut().prune(keep);
+        let unmarked = self.custom.media.borrow_mut().prune_bookmarks(&doc);
+        drop(unmarked);
         // Let go outside the borrow: a host's future may do anything
         // when it is dropped.
         let any = !gone.0.is_empty() || !gone.1.is_empty();
@@ -403,6 +418,11 @@ impl EditorView {
             EditorEvent::Edited | EditorEvent::Merged => self.prune_uploads(cx),
             EditorEvent::Choose { block, what } => {
                 self.choose_for(*block, *what, cx);
+            }
+            EditorEvent::MentionQuery { query, asked } => self.search_mentions(query, *asked, cx),
+            EditorEvent::Address { block } => {
+                self.custom.media.borrow_mut().focus_field = Some(*block);
+                cx.notify();
             }
             _ => {}
         }

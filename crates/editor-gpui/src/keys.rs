@@ -42,6 +42,10 @@ impl EditorState {
         if self.insert_menu().is_some() {
             return self.choose_menu_entry(None, cx);
         }
+        if self.mention_shown() {
+            self.choose_mention(None, cx);
+            return;
+        }
         if self.submit == SubmitPolicy::Submit && !modified {
             cx.emit(EditorEvent::Submitted);
             return;
@@ -54,6 +58,9 @@ impl EditorState {
     pub fn cancel(&mut self, cx: &mut Context<Self>) {
         if self.cancel_block_drag(cx) {
             return;
+        }
+        if self.mention_shown() {
+            return self.close_mention(cx);
         }
         let menus = self.insert_menu().is_some() || self.block_menu().is_some();
         if menus || self.language_picker().is_some() {
@@ -205,7 +212,9 @@ impl EditorView {
     /// while one is open, and move the caret otherwise.
     fn move_or_step_menu(&mut self, down: bool, cx: &mut Context<Self>) {
         let state = self.state.read(cx);
-        if state.insert_menu().is_some() {
+        if state.mention_shown() {
+            self.edit(cx, |s, cx| s.step_mention(down, cx));
+        } else if state.insert_menu().is_some() {
             self.edit(cx, |s, cx| s.step_menu(down, cx));
         } else if state.block_menu().is_some() {
             self.edit(cx, |s, cx| s.step_block_menu(down, cx));

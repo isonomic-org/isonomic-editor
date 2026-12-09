@@ -259,6 +259,9 @@ impl Rows {
             kinds::IMAGE | kinds::FILE => {
                 crate::media_rows::media_row(block, key, &self.custom, state, cx)
             }
+            kinds::BOOKMARK => {
+                crate::media_rows::bookmark_row(block, key, &self.custom, state, window, cx)
+            }
             kind => {
                 let node =
                     node.render_with_id(("editor-block", key as usize), flow, rcx, window, cx);

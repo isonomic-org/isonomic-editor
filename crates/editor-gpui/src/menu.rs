@@ -21,9 +21,9 @@ use crate::state::{EditorEvent, EditorState};
 use crate::view::EditorView;
 
 /// The narrowest the menu is drawn, in rems.
-const MENU_REMS: f32 = 14.;
+pub(crate) const MENU_REMS: f32 = 14.;
 /// The gap between the caret's line and the menu, in rems.
-const GAP_REMS: f32 = 0.25;
+pub(crate) const GAP_REMS: f32 = 0.25;
 /// The space above and below each row's text together, in rems.
 const ROW_PADDING_REMS: f32 = 0.5;
 
@@ -108,11 +108,15 @@ impl EditorState {
             kinds::FILE => Some(Pick::File),
             _ => None,
         };
-        let made = what.and_then(|_| tx.as_ref().and_then(|tx| made_block(tx, entry.kind)));
+        let asks = what.is_some() || entry.kind == kinds::BOOKMARK;
+        let made = asks.then(|| tx.as_ref().and_then(|tx| made_block(tx, entry.kind))).flatten();
         if self.run(tx, cx)
-            && let (Some(what), Some(block)) = (what, made)
+            && let Some(block) = made
         {
-            cx.emit(EditorEvent::Choose { block, what });
+            cx.emit(match what {
+                Some(what) => EditorEvent::Choose { block, what },
+                None => EditorEvent::Address { block },
+            });
         }
         cx.notify();
     }
@@ -141,6 +145,9 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         self.menu_drawn.set(None);
+        if let Some(mentions) = self.render_mentions(window, cx) {
+            return Some(mentions);
+        }
         let drawn = self.menu_drawn.clone();
         let menu = self.state.read(cx).insert_menu()?.clone();
         let (over, under) = {

@@ -5,8 +5,9 @@
 //! for the block's reference, or the file's name and size; while the
 //! block is empty, how its upload goes, with Retry and Remove when it
 //! failed, or a control to choose one. With no host, a placeholder.
+//! Bookmark blocks: the address and the preview the host gave for it.
 
-use editor_blocks::media;
+use editor_blocks::{bookmark, media};
 use editor_commands::Edit;
 use editor_model::{Block, BlockId, kinds};
 use ui::base::PressableExt as _;
@@ -168,4 +169,80 @@ fn remove(state: &Entity<EditorState>, id: BlockId, cx: &mut App) {
     state.update(cx, |state, cx| {
         state.apply_edit(Some(id), |_| Some(Edit::new().remove_block(id)), cx)
     });
+}
+
+/// The row of bookmark block `block`: a field for its address while it
+/// has none (in an editor with a host), else its preview, or its
+/// address until the preview arrives. A press opens the address as a
+/// link does. The preview is asked for once, when the block has an
+/// address and no title, and settled into it.
+pub(crate) fn bookmark_row(
+    block: &Block,
+    key: u64,
+    rows: &CustomRows,
+    state: &Entity<EditorState>,
+    window: &mut ui::Window,
+    cx: &mut App,
+) -> AnyElement {
+    let text = |name: &str| block.props.get(name).and_then(|v| v.as_text()).unwrap_or_default();
+    let url = text(bookmark::URL).to_owned();
+    let read_only = state.read(cx).is_read_only();
+    let theme = cx.theme();
+    let (muted, radius, border) = (theme.muted_foreground, theme.radius, theme.border);
+    let frame = div()
+        .id(("bookmark-block", key as usize))
+        .w_full()
+        .px_3()
+        .py_2()
+        .rounded(radius)
+        .border_1()
+        .border_color(border)
+        .flex()
+        .flex_col();
+    if url.is_empty() {
+        let Some(input) =
+            rows.host.as_ref().filter(|_| !read_only).map(|_| {
+                crate::media::Media::address_field(&rows.media, block.id, state, window, cx)
+            })
+        else {
+            return frame.text_color(muted).child("Bookmark").into_any_element();
+        };
+        let focus = rows.media.borrow().focus_field == Some(block.id);
+        if focus {
+            rows.media.borrow_mut().focus_field = None;
+            ui::Focusable::focus_handle(&input, cx).focus(window, cx);
+        }
+        return frame
+            .child(ui::component::input::Input::new(&input).appearance(false))
+            .into_any_element();
+    }
+    // A preview is shown only for the address it was given for; a new
+    // address is asked about. A read-only editor writes nothing, so it
+    // asks nothing.
+    let fresh = text(bookmark::PREVIEWED) == url;
+    if let Some(host) = rows.host.as_ref().filter(|_| !fresh && !read_only) {
+        crate::media::Media::preview(&rows.media, host, block.id, &url, state, cx);
+    }
+    let field = |name: &str| if fresh { text(name) } else { "" };
+    let (title, description, site) =
+        (field(bookmark::TITLE), field(bookmark::DESCRIPTION), field(bookmark::SITE));
+    let shown = if title.is_empty() { url.clone() } else { title.to_owned() };
+    let (host, state) = (rows.host.clone(), state.clone());
+    frame
+        .pressable(true)
+        .press_tint(cx)
+        .child(div().text_color(cx.theme().foreground).child(shown))
+        .when(!description.is_empty(), |row| {
+            row.child(div().text_sm().text_color(muted).child(description.to_owned()))
+        })
+        .child(div().text_xs().text_color(muted).child(if site.is_empty() {
+            url.clone()
+        } else {
+            site.to_owned()
+        }))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(move |_, _, cx| {
+            crate::host::open_link(&state, host.as_ref(), &url, cx);
+        })
+        .into_any_element()
 }

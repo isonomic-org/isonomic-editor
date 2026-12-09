@@ -157,6 +157,9 @@ impl EditorView {
         if let Some(id) = self.checkbox_at(event.position, window, cx) {
             return self.state.update(cx, |state, cx| state.toggle_todo(id, cx));
         }
+        if self.open_mention_at(event.position, cx) {
+            return;
+        }
         let Some(to) = self.position_at(event.position, cx) else { return };
         // The command modifier with a click opens a link, which the
         // row's own link handler does; the caret stays where it was.
