@@ -7,7 +7,7 @@ use editor_model::{
     BlockId, Content, Document, Intent, Mark, MarkKind, Op, Selection, Transaction,
 };
 
-use crate::build::{block_ranges, content};
+use crate::build::{block_ranges, ceil_grapheme, content, floor_grapheme};
 
 fn covers(doc: &Document, ranges: &[(BlockId, Range<usize>)], kind: MarkKind) -> bool {
     ranges.iter().all(|(id, range)| match content(doc, *id) {
@@ -22,6 +22,11 @@ fn marked_ranges(doc: &Document, selection: &Selection) -> Vec<(BlockId, Range<u
         .into_iter()
         .filter(|(id, range)| {
             range.start < range.end && matches!(content(doc, *id), Some(Content::Inline(_)))
+        })
+        .map(|(id, range)| {
+            // An end inside a grapheme takes in the whole grapheme.
+            let text = content(doc, id).map_or("", Content::text);
+            (id, floor_grapheme(text, range.start)..ceil_grapheme(text, range.end))
         })
         .collect()
 }
@@ -135,10 +140,8 @@ fn set_valued(
         Some(value) => toggle_mark(doc, selection, kind, Some(value)),
         None => {
             let mut tx = Transaction::new(Intent::Command).select(selection.clone());
-            for (id, range) in block_ranges(doc, selection) {
-                if range.start < range.end && matches!(content(doc, id), Some(Content::Inline(_))) {
-                    tx.ops.push(Op::RemoveMark { id, range, kind });
-                }
+            for (id, range) in marked_ranges(doc, selection) {
+                tx.ops.push(Op::RemoveMark { id, range, kind });
             }
             (!tx.ops.is_empty()).then_some(tx)
         }

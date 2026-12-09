@@ -17,7 +17,7 @@ use crate::build::past_grapheme;
 /// match lies inside one block and never overlaps the one before it.
 /// Its ends are grapheme boundaries, so it can be selected as it is.
 pub fn find_text(doc: &Document, query: &str) -> Vec<(BlockId, Range<usize>)> {
-    let needle: Vec<char> = query.chars().flat_map(char::to_lowercase).collect();
+    let needle: Vec<char> = query.chars().flat_map(fold).collect();
     let mut found = Vec::new();
     if needle.is_empty() {
         return found;
@@ -47,7 +47,7 @@ fn next_match(text: &str, from: usize, needle: &[char]) -> Option<Range<usize>> 
 fn match_at(text: &str, start: usize, needle: &[char]) -> Option<usize> {
     let mut matched = 0;
     for (at, character) in text.get(start..)?.char_indices() {
-        for lower in character.to_lowercase() {
+        for lower in fold(character) {
             if needle.get(matched) != Some(&lower) {
                 return None;
             }
@@ -58,6 +58,13 @@ fn match_at(text: &str, start: usize, needle: &[char]) -> Option<usize> {
         }
     }
     None
+}
+
+/// A character as find compares it: in lower case, with the
+/// word-final sigma taken as the ordinary one, since lowering a capital
+/// sigma one character at a time always gives the ordinary one.
+fn fold(character: char) -> impl Iterator<Item = char> {
+    character.to_lowercase().map(|lower| if lower == 'ς' { 'σ' } else { lower })
 }
 
 /// The matches [`replace_matches`] would replace, by block in the

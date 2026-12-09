@@ -2,7 +2,7 @@
 
 Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run them with `cargo test -p editor-qa --test stress --test integration --no-fail-fast -- --ignored`, a run that fails while the defects stand. The large-document checks are a separate target that shows no defect and passes: `cargo test -p editor-qa --test scale -- --ignored`. Costs come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000` and are given as growth with size, or as a ratio to a comparable operation, because absolute times depend on the machine.
 
-Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-10, BUG-13, BUG-14 and BUG-15; the tests of BUG-03 to BUG-10, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 6 (0 high, 1 medium, 5 low). A fixed entry keeps its report and says what changed.
+Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-11, BUG-13 to BUG-15, BUG-17 and BUG-19; the tests of BUG-03 to BUG-10, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 3 (0 high, 0 medium, 3 low). A fixed entry keeps its report and says what changed.
 
 | ID | Severity | Title |
 |---|---|---|
@@ -16,34 +16,27 @@ Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. W
 | BUG-08 | medium | A remote edit can grow a block's text past the local limit (issue #50) (fixed) |
 | BUG-09 | medium | Property values have no size limit; `Limits::props` counts keys (fixed) |
 | BUG-10 | medium | Markdown and plain-text import drop an over-long paragraph without a trace (fixed) |
-| BUG-11 | medium | `Store::open` always uses the default limits |
+| BUG-11 | medium | `Store::open` always uses the default limits (fixed) |
 | BUG-12 | low | Building or pasting many blocks in one transaction grows faster than linear |
 | BUG-13 | low | Anchors cannot be serialized, so they cannot travel as presence (fixed) |
 | BUG-14 | low | Copying or duplicating a block selection that names a block and its child does nothing (fixed) |
 | BUG-15 | low | A nested paste near the depth limit is dropped whole (fixed) |
 | BUG-16 | low | Concurrent trailing-paragraph repairs leave two empty paragraphs |
-| BUG-17 | low | The change summary carries no text ranges, which the specification promises |
+| BUG-17 | low | The change summary carries no text ranges, which the specification promises (fixed) |
 | BUG-18 | low | `from_markdown` and `from_plain_text` take no limits |
-| BUG-19 | low | Every recorded change sums the whole undo history |
+| BUG-19 | low | Every recorded change sums the whole undo history (fixed) |
 
 ## High
 
-All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed.md`](bugs-fixed.md), with the fixed entries of lower severity.
+All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed-high.md`](bugs-fixed-high.md).
 
 ## Medium
 
-
-### BUG-11: `Store::open` always uses the default limits
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`Store::open`).
-- **Repro:** steps: create a store with `Store::with_limits(.., Limits { blocks: 100_000, .. })`, save 60,000 blocks, `Store::open` the bytes: 10,000 blocks are left out. The `scale` example at 100,000 blocks shows it.
-- **Expected:** an embedder that raises or lowers a limit can open saved bytes with it.
-- **Actual:** there is no way to pass limits when opening; the opened store also refuses edits the saving store allowed.
-- **Suggested fix:** add `Store::open_with_limits` (and make `open` call it with the defaults).
+BUG-11 is fixed too; its entry is in [`bugs-fixed.md`](bugs-fixed.md).
 
 ## Low
 
-BUG-13, BUG-14 and BUG-15 are fixed; their entries are in [`bugs-fixed.md`](bugs-fixed.md).
+BUG-13 to BUG-15, BUG-17 and BUG-19 are fixed; their entries are in [`bugs-fixed.md`](bugs-fixed.md).
 
 ### BUG-12: Building or pasting many blocks in one transaction grows faster than linear
 
@@ -61,14 +54,6 @@ BUG-13, BUG-14 and BUG-15 are fixed; their entries are in [`bugs-fixed.md`](bugs
 - **Actual:** two, one from each replica's repair. The document stays valid; it just grows an extra block each time this happens.
 - **Suggested fix:** let the repair remove a second empty trailing paragraph it did not create, deterministically (for example the one with the higher ID), after an import.
 
-### BUG-17: The change summary carries no text ranges
-
-- **Crate and place:** `editor-model`, `crates/editor-model/src/ops.rs` (`Changes`).
-- **Repro:** read the API: `Changes` lists blocks only.
-- **Expected:** the specification (B5) says a transaction emits blocks added, removed, moved and changed, and text ranges changed.
-- **Actual:** no ranges; a host that wants to redraw or re-index only the edited span cannot.
-- **Suggested fix:** add the ranges or change the specification.
-
 ### BUG-18: `from_markdown` and `from_plain_text` take no limits
 
 - **Crate and place:** `editor-formats`, `crates/editor-formats/src/markdown_in.rs` (`from_markdown`), `crates/editor-formats/src/plain.rs` (`from_plain_text`).
@@ -76,14 +61,6 @@ BUG-13, BUG-14 and BUG-15 are fixed; their entries are in [`bugs-fixed.md`](bugs
 - **Expected:** an import is held to the caller's limits, including the import size.
 - **Actual:** the defaults always; the size check is left to each caller.
 - **Suggested fix:** take `Limits` as `from_json` does and refuse input past `paste_bytes`.
-
-### BUG-19: Every recorded change sums the whole undo history
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (the step trimming in `apply_recorded`).
-- **Repro:** read the code: `total` sums every step's commits on each recorded change, and trimming removes from the front of a `Vec`.
-- **Expected:** constant work per change.
-- **Actual:** linear in the history (up to 100,000 commits).
-- **Suggested fix:** keep a running total and a `VecDeque`.
 
 ## Checked and found sound
 

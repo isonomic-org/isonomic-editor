@@ -8,7 +8,7 @@ use std::ops::Range;
 
 use editor_model::{
     BlockDraft, BlockId, Content, Document, IdSource, InlineText, Op, Position, Props, Selection,
-    kinds,
+    is_grapheme_boundary, kinds, next_grapheme, prev_grapheme,
 };
 
 /// Builds a list of operations against a scratch copy of the
@@ -60,6 +60,51 @@ impl Builder {
 
 pub fn content(doc: &Document, id: BlockId) -> Option<&Content> {
     doc.get(id).map(|block| &block.content)
+}
+
+/// An operation that replaces `range` of a block's text with `with`,
+/// where either end of the range may fall inside a grapheme (an input
+/// method can name such a range). The range is widened to the
+/// graphemes it touches, and the parts of them outside the range are
+/// put back around `with` with their marks and atoms, so the
+/// operation's ends are grapheme boundaries and the text comes out as
+/// if `range` alone had been replaced. `None` when the block has no
+/// text or the range is not in it on character boundaries.
+pub fn replace_op(
+    doc: &Document,
+    id: BlockId,
+    range: Range<usize>,
+    with: InlineText,
+) -> Option<Op> {
+    let content = content(doc, id).filter(|content| content.has_text())?;
+    let text = content.text();
+    let fits = range.start <= range.end
+        && range.end <= text.len()
+        && text.is_char_boundary(range.start)
+        && text.is_char_boundary(range.end);
+    if !fits {
+        return None;
+    }
+    let start = floor_grapheme(text, range.start);
+    let end = ceil_grapheme(text, range.end);
+    if (start, end) == (range.start, range.end) {
+        return Some(Op::ReplaceText { id, range, with });
+    }
+    let old = content.to_inline();
+    let mut joined = old.slice(start..range.start);
+    joined.append(&with);
+    joined.append(&old.slice(range.end..end));
+    Some(Op::ReplaceText { id, range: start..end, with: joined })
+}
+
+/// The grapheme boundary at or before `offset`.
+pub fn floor_grapheme(text: &str, offset: usize) -> usize {
+    if is_grapheme_boundary(text, offset) { offset } else { prev_grapheme(text, offset) }
+}
+
+/// The grapheme boundary at or after `offset`.
+pub fn ceil_grapheme(text: &str, offset: usize) -> usize {
+    if is_grapheme_boundary(text, offset) { offset } else { next_grapheme(text, offset) }
 }
 
 /// Whether a position names existing text on a character boundary.
@@ -154,12 +199,8 @@ pub fn delete_range(build: &mut Builder, start: Position, end: Position) -> Opti
         if start.offset == end.offset {
             return Some(());
         }
-        let with = InlineText::new();
-        return build.push(Op::ReplaceText {
-            id: start.block,
-            range: start.offset..end.offset,
-            with,
-        });
+        let op = replace_op(&build.doc, start.block, start.offset..end.offset, InlineText::new())?;
+        return build.push(op);
     }
     let flat = build.doc.flat();
     let first = flat.iter().position(|id| *id == start.block)?;
@@ -168,7 +209,7 @@ pub fn delete_range(build: &mut Builder, start: Position, end: Position) -> Opti
     let tail = content(&build.doc, end.block)?.to_inline();
     let tail = tail.slice(end.offset..tail.len());
     let len = content(&build.doc, start.block)?.len();
-    build.push(Op::ReplaceText { id: start.block, range: start.offset..len, with: tail })?;
+    build.push(replace_op(&build.doc, start.block, start.offset..len, tail)?)?;
     // Blocks under a removed block that lie past the selection survive:
     // they move out to follow the topmost removed ancestor.
     for id in doomed.iter().rev() {

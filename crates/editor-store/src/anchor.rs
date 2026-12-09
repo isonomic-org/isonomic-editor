@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use editor_model::{Affinity, BlockId, Document, Position};
+use editor_model::{Affinity, BlockId, Document, Position, is_grapheme_boundary};
 use loro::cursor::{Cursor, Side};
 
 use crate::Store;
@@ -30,11 +30,14 @@ impl Anchor {
 }
 
 impl Store {
-    /// An anchor at a position, or `None` when the block is gone or
-    /// has no text.
+    /// An anchor at a position, or `None` when the block is gone, has
+    /// no text, or the offset is not a grapheme boundary in it.
     pub fn anchor(&self, at: Position) -> Option<Anchor> {
         let block = self.snapshot.get(at.block)?;
         let text = block.content.text();
+        if !is_grapheme_boundary(text, at.offset) {
+            return None;
+        }
         let chars = text.get(..at.offset)?.chars().count();
         let cursor = self.handles.get(&at.block)?.text.get_cursor(chars, Side::Middle);
         Some(Anchor {
