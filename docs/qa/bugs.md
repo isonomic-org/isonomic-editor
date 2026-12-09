@@ -2,7 +2,7 @@
 
 Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run them with `cargo test -p editor-qa --test stress --test integration --no-fail-fast -- --ignored`, a run that fails while the defects stand. The large-document checks are a separate target that shows no defect and passes: `cargo test -p editor-qa --test scale -- --ignored`. Costs come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000` and are given as growth with size, or as a ratio to a comparable operation, because absolute times depend on the machine.
 
-Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-06, BUG-09, BUG-14 and BUG-15; the tests of BUG-03 to BUG-06, BUG-09, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 10 (0 high, 4 medium, 6 low). A fixed entry keeps its report and says what changed.
+Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-07, BUG-09, BUG-14 and BUG-15; the tests of BUG-03 to BUG-07, BUG-09, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 9 (0 high, 3 medium, 6 low). A fixed entry keeps its report and says what changed.
 
 | ID | Severity | Title |
 |---|---|---|
@@ -12,7 +12,7 @@ Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. W
 | BUG-04 | high | A transaction that changes nothing records an undo step that undoes the step before it (fixed) |
 | BUG-05 | high | A refused transaction can roll back part of the user's previous edit (fixed) |
 | BUG-06 | medium | Undo and redo of any structural change re-read the whole document (fixed) |
-| BUG-07 | medium | Each remote edit to a block left out for a limit re-reads the whole document |
+| BUG-07 | medium | Each remote edit to a block left out for a limit re-reads the whole document (fixed) |
 | BUG-08 | medium | A remote edit can grow a block's text past the local limit (issue #50) |
 | BUG-09 | medium | Property values have no size limit; `Limits::props` counts keys (fixed) |
 | BUG-10 | medium | Markdown and plain-text import drop an over-long paragraph without a trace |
@@ -32,13 +32,6 @@ All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed.md`](bu
 
 ## Medium
 
-### BUG-07: Each remote edit to a block left out for a limit re-reads the whole document
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe`, for a block not in `by_node`).
-- **Repro:** `integration::remote::remote_edits_past_the_block_limit_do_not_re_read_everything`; `scale` example at 100,000 blocks, where the receiver is opened with the default 50,000-block limit ("remote key" makes 101 full reads).
-- **Expected:** an edit to a block the snapshot does not hold changes nothing locally and costs little.
-- **Actual:** the block is not in `by_node`, so every such update re-reads the whole document. Ten remote keystrokes give ten full reads. Related to issue #51.
-- **Suggested fix:** remember the nodes left out on load and ignore their events (or re-read only when the left-out set may change).
 
 ### BUG-08: A remote edit can grow a block's text past the local limit
 

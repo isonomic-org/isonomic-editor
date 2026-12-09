@@ -7,7 +7,7 @@ mod repair;
 mod structure;
 mod tally;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -53,6 +53,9 @@ pub struct Store {
     /// The snapshot holds every node of the replicated tree, so a
     /// place in one is the same place in the other.
     exact: bool,
+    /// Nodes the last full read left out whatever they hold; see
+    /// [`read::Materialized::shut`].
+    shut: HashSet<TreeID>,
     full_reads: usize,
     generation: u64,
     pub(crate) doc: LoroDoc,
@@ -116,6 +119,7 @@ impl Store {
             _subscription: subscription,
             by_node: HashMap::new(),
             exact: true,
+            shut: HashSet::new(),
             full_reads: 0,
             generation: next_generation(),
             ids: SeqIds::new(doc.peer_id()),
