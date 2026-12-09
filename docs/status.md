@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: pasting and dropping images and files
+
+- With a host, a paste of the clipboard's files, or of its images when it holds no text, and files dropped from outside the app, make an empty image or file block each where they were pasted or dropped, one undo step for all, and go to `Host::store` as the insert menu's choices do: the reference and facts are settled with no step of their own, Retry and Remove on failure, at most 16 uploads at once.
+- Decided in the specification (B27, B29): files win over text on the clipboard (a copied file's text is its name), text wins over images (a copied table's picture beside its text), and a copy from an editor pastes as before. Images are named `image.<format>` and typed by their format; a file is named and typed by its path's name and extension and the path is never read. A paste puts the blocks where a paste puts blocks (in place of a range, before or after the caret's block, in place of an empty paragraph). A drop shows the block drag's drop line, before or after a row, and selects the blocks it puts in. Limits: 32 images and files per paste or drop (`MOST_FILES_IN`), 32 MiB per pasted image (`MOST_PASTED_BYTES`); the rest are left out.
+- Without a host, in a read-only editor, or where the document or a compact editor takes no image or file blocks, nothing comes in this way and nothing changes: a paste reads its text as before, and a drag from outside shows no line.
+- New in the view crate: `EditorView::bring_in(files, at, cx)`, `file_drop_place`, `clipboard_files`, `path_file`.
+- Tests: `editor-gpui/tests/files_in.rs` (a pasted image through the host and undo; files pasted in place of an empty paragraph, one step; no host, and text beside files or images; the limits; read-only and compact editors; a drop where the line shows, one step; a drag that leaves, and one with no host).
+
 ## 2026-12-09: live mention labels
 
 - A mention in a row being drawn asks the host's `mention(kind, id)` for its current label, behind the host guard, and draws it in place of the saved label. The answer is kept per kind and ID for the editor's life: many mentions of one ID ask once, a mention asks when it is scrolled into view, and frames and edits ask nothing again. A read-only editor asks too.

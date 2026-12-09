@@ -208,12 +208,20 @@ impl EditorView {
         self.frame.borrow().rows.get(&id).copied()
     }
 
-    /// The line where dragged blocks would go. It is worked out once
-    /// the rows are laid out, so it is drawn over them, deferred.
+    /// The line where dragged blocks, or files dragged in from outside,
+    /// would go. It is worked out once the rows are laid out, so it is
+    /// drawn over them, deferred.
     pub(crate) fn render_drop_line(&self, cx: &App) -> Option<AnyElement> {
         self.frame.borrow_mut().drop_line = None;
         let state = self.state.read(cx);
-        let place = state.block_drag().filter(|drag| drag.moving)?.target?;
+        // Files that left the window, or were let go, show nothing.
+        if !cx.has_active_drag() {
+            self.custom.media.borrow_mut().file_drop = None;
+        }
+        let place = match state.block_drag().filter(|drag| drag.moving) {
+            Some(drag) => drag.target?,
+            None => self.custom.media.borrow().file_drop?,
+        };
         let doc = state.snapshot();
         let frame = self.frame.clone();
         let color = cx.theme().primary;
