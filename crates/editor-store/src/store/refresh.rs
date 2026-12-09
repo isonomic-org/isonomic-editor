@@ -111,7 +111,7 @@ impl Store {
             let Some(id) = self.by_node.get(node).copied() else {
                 // A change to a block that is no longer in the tree.
                 let absent = gone.contains(node) || self.tree.is_node_deleted(node).ok()?;
-                if absent || self.held_out(*node) {
+                if absent || self.shut.contains(node) || self.held_out(*node) {
                     continue;
                 }
                 return None;
@@ -158,7 +158,7 @@ impl Store {
     /// Re-reads the replicated document and reports what differs from
     /// the previous snapshot.
     pub(super) fn rebuild(&mut self) -> Changes {
-        let (snapshot, handles, exact) =
+        let read::Materialized { doc: snapshot, handles, exact, shut } =
             read::materialize(&self.tree, &self.registry, &self.limits);
         let changes = read::diff(&self.snapshot, &snapshot);
         for id in &changes.added {
@@ -168,6 +168,7 @@ impl Store {
         self.by_node = handles.iter().map(|(id, block)| (block.node, *id)).collect();
         self.handles = handles;
         self.exact = exact;
+        self.shut = shut;
         self.full_reads += 1;
         self.generation = super::next_generation();
         changes
