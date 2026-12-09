@@ -96,6 +96,15 @@ fn values_fit_their_definition() {
     assert!(list.fits(&PropValue::List(vec![PropValue::Int(1)])));
     assert!(!list.fits(&PropValue::List(vec![PropValue::Text("x".into())])));
     assert!(!list.fits(&PropValue::List(vec![PropValue::Int(1); 3])));
+    let float = PropDef::new("f", PropType::Float, PropValue::Float(0.))
+        .rule(PropRule::Range { min: 0., max: 1. });
+    assert!(float.fits(&PropValue::Float(0.5)));
+    assert!(
+        !float.fits(&PropValue::Float(f64::NAN)) && !float.fits(&PropValue::Float(f64::INFINITY))
+    );
+    let wrong = PropDef::new("w", PropType::Text, PropValue::Text(String::new()))
+        .rule(PropRule::Range { min: 0., max: 1. });
+    assert!(!wrong.fits(&PropValue::Text("x".into())), "a rule for another type never passes");
     let any = PropDef::new("a", PropType::Any, PropValue::Null);
     assert!(any.fits(&PropValue::Map(Props::new())));
 }

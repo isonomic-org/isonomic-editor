@@ -67,7 +67,8 @@ impl PropDef {
         self
     }
 
-    /// Whether `value` has the declared type and passes the rule.
+    /// Whether `value` has the declared type and passes the rule. A
+    /// range is exact for whole numbers within ±2^53.
     pub fn fits(&self, value: &PropValue) -> bool {
         has_type(self.ty, value)
             && match (&self.rule, value) {
@@ -133,7 +134,9 @@ impl std::fmt::Display for RegisterError {
                 write!(f, "{kind}: the default of {prop:?} does not fit")
             }
             Self::Version(kind) => write!(f, "{kind}: versions start at 1"),
-            Self::TooManyProps(kind) => write!(f, "{kind}: more than 64 properties"),
+            Self::TooManyProps(kind) => {
+                write!(f, "{kind}: more than {MOST_DECLARED_PROPS} properties")
+            }
         }
     }
 }
