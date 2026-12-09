@@ -64,3 +64,49 @@ fn a_bad_set_names_its_first_fault() {
         Specs::with(vec![Box::new(Note { name: "acme.note", menu_kind: kinds::PARAGRAPH })]);
     assert_eq!(other.err(), Some(RegisterError::Menu("acme.note".into())));
 }
+
+/// A type whose input rules are `rules`, as `(prefix, kind)`.
+struct Ruled(&'static str, Vec<(&'static str, &'static str)>);
+
+impl BlockSpec for Ruled {
+    fn name(&self) -> &'static str {
+        self.0
+    }
+
+    fn schema(&self) -> BlockSchema {
+        BlockSchema::new(self.0, ContentKind::Inline, ChildPolicy::None)
+    }
+
+    fn rules(&self) -> Vec<editor_commands::InputRule> {
+        self.1.iter().map(|(prefix, kind)| editor_commands::InputRule::new(*prefix, kind)).collect()
+    }
+}
+
+#[test]
+fn input_rules_are_checked_and_kept() {
+    let ruled = |name, rules| Box::new(Ruled(name, rules)) as Box<dyn BlockSpec>;
+    let specs = Specs::with(vec![ruled("acme.a", vec![("!! ", "acme.a")])]).unwrap();
+    assert_eq!(specs.rules().len(), 1);
+    assert!(Specs::standard().rules().is_empty());
+    let refused = |specs: Vec<Box<dyn BlockSpec>>| Specs::with(specs).err();
+    let rule = |kind: &str| Some(RegisterError::Rule(kind.into()));
+    assert_eq!(refused(vec![ruled("acme.a", vec![("!! ", "paragraph")])]), rule("acme.a"));
+    assert_eq!(refused(vec![ruled("acme.a", vec![("# ", "acme.a")])]), rule("acme.a"));
+    assert_eq!(refused(vec![ruled("acme.a", vec![("", "acme.a")])]), rule("acme.a"));
+    let long = "x".repeat(editor_commands::MOST_PREFIX_BYTES + 1).leak();
+    assert_eq!(refused(vec![ruled("acme.a", vec![(long, "acme.a")])]), rule("acme.a"));
+    let two =
+        vec![ruled("acme.a", vec![("!! ", "acme.a")]), ruled("acme.b", vec![("!! ", "acme.b")])];
+    assert_eq!(refused(two), rule("acme.b"));
+    // A prefix that starts another, or that another starts, would hide
+    // it: `#` before `# `, `!` before `!! `.
+    for hides in ["#", "-", "1", "[", ">", "`", "# x"] {
+        let refusal = refused(vec![ruled("acme.a", vec![(hides, "acme.a")])]);
+        assert_eq!(refusal, rule("acme.a"), "{hides}");
+    }
+    let nested =
+        vec![ruled("acme.a", vec![("!! ", "acme.a")]), ruled("acme.b", vec![("!", "acme.b")])];
+    assert_eq!(refused(nested), rule("acme.b"));
+    let many = vec![("!", "acme.a"); editor_commands::MOST_RULES + 1];
+    assert_eq!(refused(vec![ruled("acme.a", many)]), rule("acme.a"));
+}

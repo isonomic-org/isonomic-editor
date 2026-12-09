@@ -39,7 +39,7 @@ pub use paste::{
     copy_fragment, duplicate_blocks, insert_block, insert_fragment, paste_as_written,
     pastes_as_written, restrict_fragment,
 };
-pub use rules::input_rule;
+pub use rules::{InputRule, MOST_PREFIX_BYTES, MOST_RULES, input_rule, input_rule_with};
 pub use structure::{
     convert_block, indent, move_down, move_up, outdent, select_all, set_prop, set_tune,
     split_block, toggle_todo,
