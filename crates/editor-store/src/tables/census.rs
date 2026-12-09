@@ -91,6 +91,17 @@ pub struct Census {
     pub total: usize,
     /// How many times the cells held back were worked out anew.
     pub passes: usize,
+    /// The tables read since the counts were last brought up to date.
+    pub read: HashSet<BlockId>,
+}
+
+impl Census {
+    /// Drops a table's census, and its count from the document's.
+    pub fn forget(&mut self, id: BlockId) {
+        if let Some(left) = self.tables.remove(&id) {
+            self.total = self.total.saturating_sub(left.counted);
+        }
+    }
 }
 
 pub fn table_of(doc: &Document, id: BlockId) -> Option<&Table> {

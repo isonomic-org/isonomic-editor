@@ -11,4 +11,5 @@ mod limits;
 mod merges;
 mod raw;
 mod room;
+mod stale;
 mod support;

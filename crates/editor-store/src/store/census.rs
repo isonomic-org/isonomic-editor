@@ -15,13 +15,15 @@ use std::collections::{HashMap, HashSet};
 use editor_model::{BlockId, CellKey, Changes, ColumnId, RowId, TableRead};
 
 use super::Store;
-use crate::tables::census::{TableCensus, table_of, take};
+use crate::tables::census::{table_of, take};
 use crate::tables::{self, read::Named};
 
 impl Store {
     /// Takes a read of a table into the snapshot; whether it changed.
     pub(super) fn take_table(&mut self, id: BlockId, read: TableRead) -> Option<bool> {
         let meta = &self.handles.get(&id)?.meta;
+        // Its counts and flag are brought up to date with the others.
+        self.census.read.insert(id);
         let census = self.census.tables.entry(id).or_default();
         take(&mut self.snapshot, census, (id, meta), read, &self.limits).ok()
     }
@@ -34,7 +36,7 @@ impl Store {
         let Some(handles) = self.handles.get(&id) else { return };
         let read = tables::read::whole(&handles.meta, &self.limits);
         // A table read whole starts again.
-        self.census.tables.insert(id, TableCensus::default());
+        self.census.forget(id);
         self.take_table(id, read);
     }
 
@@ -70,12 +72,26 @@ impl Store {
             self.snapshot.flat()
         } else {
             let mut seen = HashSet::new();
-            let ids = changes.added.iter().chain(&changes.changed).copied();
+            let ids = changes.added.iter().chain(&changes.changed).chain(&changes.rows).copied();
+            let read = std::mem::take(&mut self.census.read);
             ids.chain(self.touched.iter().map(|(id, _)| *id))
+                .chain(read)
                 .filter(|id| seen.insert(*id))
                 .collect()
         };
+        if all {
+            self.census.read.clear();
+        }
         named.retain(|id| table_of(&self.snapshot, *id).is_some());
+        // A row or column removed here changed the snapshot alone: the
+        // census lets go of its cells too.
+        for id in &changes.rows {
+            if let (Some(table), Some(census)) =
+                (table_of(&self.snapshot, *id), self.census.tables.get_mut(id))
+            {
+                census.keep(table);
+            }
+        }
         // Order decides which cells are held back.
         let mut moved = !changes.rows.is_empty() || !changes.moved.is_empty();
         let census = &mut self.census;
@@ -129,7 +145,7 @@ impl Store {
                 table.columns().iter().enumerate().map(|(at, column)| (column.id, at)).collect();
             let mut keys: Vec<CellKey> =
                 table.filled_cells().into_iter().map(|(key, _)| key).collect();
-            keys.extend(census.held.iter().copied());
+            keys.extend(census.held.iter().copied().filter(|key| table.has_cell(*key)));
             keys.sort_by_key(|key| {
                 (rows.get(&key.row).copied(), columns.get(&key.column).copied())
             });

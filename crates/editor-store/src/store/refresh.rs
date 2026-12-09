@@ -155,6 +155,10 @@ impl Store {
                 return None;
             }
             let (kind, props, tunes, text) = read::block_of(id, handles, &self.registry)?;
+            if read::table_past_ceiling(&handles.meta, self.registry.content(&kind), &self.limits) {
+                // A block whose type became a table past the ceiling.
+                return None;
+            }
             let was = self.snapshot.get(id).and_then(|block| block.content.table().cloned());
             // The block holds what the replica holds, past a content
             // limit or not, so offsets in one are offsets in the other;
@@ -195,7 +199,7 @@ impl Store {
             (Some(_), None) => return Some((false, false)),
             (None, _) => {
                 // A block that has just become a table starts again.
-                self.census.tables.remove(&id);
+                self.census.forget(id);
                 tables::read::whole(&handles.meta, &self.limits)
             }
         };

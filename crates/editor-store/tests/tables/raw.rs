@@ -181,3 +181,20 @@ fn a_table_block_without_its_objects_reads_empty_and_gets_them_on_its_first_edit
     assert!(undone.rows().is_empty() && undone.filled() == 0);
     assert_reopens(&store);
 }
+
+#[test]
+fn a_block_whose_type_becomes_a_table_past_the_cell_objects_stays_out() {
+    let limits = Limits { table_cell_objects: 1, ..Limits::DEFAULT };
+    let store = store_with(1, 2, 2);
+    let raw = Raw::of(&store);
+    raw.table().insert("kind", kinds::PARAGRAPH).unwrap();
+    raw.doc.commit();
+    let bytes = raw.doc.export(ExportMode::Snapshot).unwrap();
+    let mut b =
+        editor_store::Store::open_with_limits(registry(), 2, &bytes, limits.clone()).unwrap();
+    assert!(b.snapshot().get(TABLE).is_some_and(|block| block.content.table().is_none()));
+    raw.table().insert("kind", "table").unwrap();
+    raw.send(&mut b);
+    assert!(!b.snapshot().contains(TABLE), "four cell objects, past twice the limit");
+    assert_fresh_under(&b, &limits);
+}

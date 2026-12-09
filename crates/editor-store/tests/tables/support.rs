@@ -96,3 +96,22 @@ pub fn assert_reopens(store: &Store) {
         assert_eq!(ours.get(id), fresh.get(id), "block {id}");
     }
 }
+
+/// Opens what `store` holds under `limits`.
+pub fn open_under(store: &Store, replica: u64, limits: &Limits) -> Store {
+    let bytes = store.export_snapshot().unwrap();
+    Store::open_with_limits(registry(), replica, &bytes, limits.clone()).unwrap()
+}
+
+/// The snapshot and its flags are what a fresh replica under the same
+/// limits reads.
+#[track_caller]
+pub fn assert_fresh_under(store: &Store, limits: &Limits) {
+    let fresh = open_under(store, 98, limits).snapshot();
+    let ours = store.snapshot();
+    assert_eq!(ours.flat(), fresh.flat());
+    for id in ours.flat() {
+        assert_eq!(ours.get(id), fresh.get(id), "block {id}");
+        assert_eq!(ours.over_limit(id), fresh.over_limit(id), "block {id}");
+    }
+}
