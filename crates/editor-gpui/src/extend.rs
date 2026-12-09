@@ -21,6 +21,8 @@ use editor_model::{
 use ui::component::Theme;
 use ui::{AnyElement, App, AppContext as _, Entity, FocusHandle, SharedString, WeakEntity, Window};
 
+pub use editor_commands::{BlockCommand, CommandCx, CommandError, Commands, Edit};
+
 use crate::guard::Guard;
 pub use crate::guard::{
     Clock, Fault, FaultKind, ManualClock, RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND,
@@ -223,6 +225,31 @@ impl BlockHandle {
             let op = Op::SetProp { id, key: name.to_owned(), value };
             state.apply(Transaction::new(Intent::Command).op(op), cx)
         })
+    }
+
+    /// Applies the edit `make` returns for the snapshot of this moment
+    /// and the block's ID, as one transaction and one undo step.
+    /// `false`, with nothing changed, when the block or its editor is
+    /// gone, the editor is read-only, `make` returns `None` or an empty
+    /// edit, or the store refuses it.
+    pub fn edit(
+        &self,
+        cx: &mut App,
+        make: impl FnOnce(&Document, BlockId) -> Option<Edit>,
+    ) -> bool {
+        let Some(state) = self.state.upgrade() else { return false };
+        let id = self.id;
+        state.update(cx, |state, cx| {
+            state.snapshot().contains(id) && state.apply_edit(|doc| make(doc, id), cx)
+        })
+    }
+
+    /// Runs the app's command `name` with `args` on this block, as its
+    /// menu row would. `false` as for [`EditorState::run_command`].
+    pub fn run(&self, cx: &mut App, name: &str, args: impl Into<PropValue>) -> bool {
+        let Some(state) = self.state.upgrade() else { return false };
+        let (id, args) = (self.id, args.into());
+        state.update(cx, |state, cx| state.run_command(name, &args, Some(id), cx))
     }
 
     /// Selects the block whole. `false` when it is gone.

@@ -14,7 +14,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
-use common::{markdown, settle, type_text};
+use common::{keys, markdown, settle, type_text};
 use editor_blocks::{BlockSpec, Specs};
 use editor_gpui::extend::{
     BlockCx, BlockHandle, BlockSelection, BlockView, BlockViews, Fault, FaultKind, ManualClock,
@@ -340,4 +340,52 @@ fn a_handle_refuses_what_the_block_may_not_hold_and_a_block_that_is_gone(cx: &mu
     settle(f.cx);
     assert!(!f.cx.update(|_, cx| handle.set_prop(cx, "count", 1)));
     assert!(!f.cx.update(|_, cx| handle.select(cx)));
+}
+
+/// Adds the number it is given to the target counter's count.
+struct Bump;
+
+impl editor_gpui::extend::BlockCommand for Bump {
+    fn name(&self) -> &str {
+        "acme.counter.bump"
+    }
+
+    fn run(
+        &self,
+        cx: &mut editor_gpui::extend::CommandCx<'_>,
+        args: &PropValue,
+    ) -> Option<editor_gpui::extend::Edit> {
+        let id = cx.target()?;
+        let now = cx.document().block_ref(id)?.prop("count")?.as_int()?;
+        let next = now + args.as_int()?;
+        Some(editor_gpui::extend::Edit::new().set_prop(id, "count", next))
+    }
+}
+
+#[ui::test]
+fn a_handle_edits_and_runs_commands_on_its_block(cx: &mut TestAppContext) {
+    let mut f = open(cx, false);
+    let commands = editor_gpui::extend::Commands::new(vec![std::sync::Arc::new(Bump)]).unwrap();
+    f.state().update(f.cx, |state, _| state.set_commands(commands));
+    let handle = f.handle();
+    let edit = |doc: &editor_model::Document, id| {
+        assert!(doc.contains(id));
+        Some(editor_gpui::extend::Edit::new().set_prop(id, "count", 3))
+    };
+    assert!(f.cx.update(|_, cx| handle.edit(cx, edit)));
+    assert_eq!(f.stored_count(), Some(PropValue::Int(3)));
+    assert!(f.cx.update(|_, cx| handle.run(cx, "acme.counter.bump", 4)));
+    assert_eq!(f.stored_count(), Some(PropValue::Int(7)));
+
+    // No edit, an unknown command, a value the rule refuses: nothing.
+    assert!(!f.cx.update(|_, cx| handle.edit(cx, |_, _| None)));
+    assert!(!f.cx.update(|_, cx| handle.run(cx, "acme.counter.other", 1)));
+    assert!(!f.cx.update(|_, cx| handle.run(cx, "acme.counter.bump", 500)));
+    assert_eq!(f.stored_count(), Some(PropValue::Int(7)));
+
+    // Each edit was one undo step.
+    keys(f.cx, "secondary-z");
+    assert_eq!(f.stored_count(), Some(PropValue::Int(3)));
+    keys(f.cx, "secondary-z");
+    assert_eq!(f.stored_count(), None);
 }
