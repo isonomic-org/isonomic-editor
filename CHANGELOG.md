@@ -8,6 +8,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 - Fixture replay tests: small input files with expected outputs under `corpus/fixtures/` for the Markdown reader and writer, paste, input rules and HTML export, updated with `UPDATE_GOLDEN=1`, with open defects listed by issue (#76).
 
+## 1.0.0-rc.3, 2026-12-09
+
+Third release candidate: the defects of medium severity in sync, paste and import that reach the embedding surface are fixed, and the Markdown reader and writer keep what they write.
+
 ### Fixed
 
 - Reading Markdown with a tagged fenced block whose ID the ID source produces later no longer drops a later block (#67).
