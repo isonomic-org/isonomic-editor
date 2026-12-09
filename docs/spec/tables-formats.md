@@ -1,6 +1,6 @@
 # Isonomic Editor: Tables, part 3: formats, paste, compatibility, crates and build plan
 
-Continues [part 1](tables.md) (B32 to B36) and [part 2](tables-view.md) (B37 to B39).
+Continues [part 1](tables.md) (B32 to B35) and [part 2](tables-view.md) (B36 to B39).
 
 ## B40. Formats
 
@@ -90,7 +90,7 @@ Paste as plain text puts the text in the cell as written. A paste that would pas
 - loads and merges documents and updates with tables, and keeps every table whole in its replica;
 - shows a table as an unknown block named `table` (1.0 itself shows an empty line of text; typing there changes the block's own text object, which a table does not read);
 - can move and delete the block, and undo both. Its *duplicate* and *paste* build a new block from what it read, so the copy has no rows: a later version shows it as an empty table;
-- sends updates a table-aware replica merges with no loss.
+- sends updates a table-aware replica merges with no loss. A table it deleted and brought back by undo, while another replica typed into a cell, shows that text: the block's objects come back with the block, and the cell is read by its key (B33).
 
 **Canonical JSON and Markdown.** An earlier reader keeps a table as an unknown block with its `$table` property, and writes it back as it read it; the tagged fence carries the same JSON. Two bounds are the earlier reader's own. It holds a block's properties to 1 MiB, so it leaves out a table whose `$table` is larger, as it leaves out any block past a limit: with the IDs and keys written around each cell that is a table of about 10,000 filled cells of a few words. Saved bytes and updates have no such bound. This goes into the known issues of `docs/integration.md` with step 13. And it reads a pipe table as paragraphs of text.
 
@@ -117,18 +117,18 @@ Every headless crate stays headless and builds for WebAssembly: a server or an a
 
 ## B44. Build plan
 
-Small pull requests, in order; each has its tests and leaves the editor working. `store.rs` is split before step 2a touches it (rule 10).
+Small pull requests, in order; each has its tests and leaves the editor working.
 
 | | Change | Tested by |
 |---|---|---|
-| 0 | **Before the 1.0.0 tag,** a pull request of its own: `Content` and `Selection` marked `#[non_exhaustive]`; `RowId` and `ColumnId` widened to 128 bits | The crate's own matches gain wildcard arms; a changelog line |
-| 1 | Model: the types of B32, `Content::Table`, `TableDraft` and `BlockDraft::table`, the operations of B34 on `Document`, limits for edits made here, `Changes` | Unit tests per operation and per refusal; property test: random table operations never panic and every result passes the invariants |
-| 2a | Store: the replicated form, every table object mergeable, reading and partial re-reading, undo, the unknown-block reading of a stored `$table` (B36, rule 6) | Convergence fuzzing with two and three replicas over all table operations, updates exchanged in random order, ending identical with no repair, including "removed on both, undone on both, removed again"; the same empty cell filled on two replicas, one undoes, the other's text stays; a value that is no mergeable text at a cell key; an undone row removal keeps text typed elsewhere; an update with cells is taken in by the store of 1.0.0-rc.1 and comes out of it unchanged; saved bytes per cell measured |
-| 2b | Store: limits on load and remote update (left out, held back, flagged), running cell counts | A load over each limit, and room made again; a remote clear in one table releases a held-back cell in another; cold opens at 50,000 and 200,000 filled cells measured against the budgets of B35 |
+| 0 | **In 1.0.0,** a change of its own: `Content` and `Selection` marked `#[non_exhaustive]`; `RowId` and `ColumnId` widened to 128 bits | The matches on both enums across the crates gain wildcard arms (an unknown `Content` reads as no text, an unknown `Selection` selects nothing); a changelog line |
+| 1 | Model: the types of B32, `Content::Table`, `TableDraft` and `BlockDraft::table`, the operations of B34 on `Document`, limits for edits made here, `Changes`. Every wildcard arm step 0 put on a match of `Content` is gone over: a table gets its own arm wherever no text is the wrong answer | Unit tests per operation and per refusal; property test: random table operations never panic and every result passes the invariants |
+| 2a | Store: the replicated form, every table object mergeable, reading and partial re-reading, undo, entries made in a commit undo passes over (committed before `apply_steps` takes the version it rolls back to, so a refused edit never undoes the step before it), the unknown-block reading of a stored `$table` (B36, rule 6) | Convergence fuzzing with two and three replicas over all table operations, updates exchanged in random order, ending identical with no repair, including "removed on both, undone on both, removed again"; the same empty cell filled on two replicas, one undoes, the other's text stays; a plain value, a plain object and a mergeable object of another kind at a cell key; a cell's first edit refused part way leaves the earlier undo step in place; a table deleted and brought back by undo while another replica typed into a cell shows that text, also when the delete and undo are made in the store of 1.0.0-rc.1; an undone row removal keeps text typed elsewhere; an update with cells is taken in by the store of 1.0.0-rc.1 and comes out of it unchanged; saved bytes per cell measured |
+| 2b | Store: limits on load and remote update (left out, held back, flagged), running cell counts | A load over each limit, and room made again; a remote clear in one table releases a held-back cell in another; two replicas each make a cell's first edit at 199,999 cell objects and the table stays in the document, flagged, and takes no further cell; cold opens at 50,000 and 200,000 filled cells measured against the budgets of B35 |
 | 3 | Cell anchors and anchor bytes version 2 | An anchor follows edits in its cell and moves of its row; version 1 bytes unchanged; damaged and foreign bytes give `None` |
 | 4 | Canonical JSON: `$table` written and read | Golden files in `corpus/`; a fixture read with a registry that has no table type and written back byte for byte; damaged `$table` values read without error |
-| 5 | Commands: `Selection::CellText`, the table methods of `Edit`, text commands over a cell, the commands of B39, the key moves of B37 | A test per command and per refusal; property test: random command sequences in and around tables keep the invariants; undo steps counted per case |
-| 6 | `TableSpec`, the insert-menu row, the commands in the standard set | A table inserted from the menu, saved and reopened; a command run through `Command::Custom`; an app's type that declares table content is refused |
+| 5 | Commands: `Selection::CellText`, the table methods of `Edit`, text commands over a cell, the commands of B39, the key moves of B37. The wildcard arms on matches of `Selection` are gone over as those on `Content` were | A test per command and per refusal; property test: random command sequences in and around tables keep the invariants; undo steps counted per case |
+| 6 | `TableSpec` joins the standard set: the `table` schema, the insert-menu row, the commands. Until step 8 the view draws a table as an unknown block | A table inserted from the menu, saved and reopened; a command run through `Command::Custom`; an app's type that declares table content is refused |
 | 7 | Markdown in and out, the fit rule, readable mode; HTML export; plain text | Fixtures in `corpus/fixtures/markdown-in`, `markdown-out` and `html-out`: escapes, alignment, short and long rows, nesting under a list item, each case that falls back to the fence (leading and trailing spaces in a cell among them), tables past a limit, a fallback longer than one block's text |
 | 8 | View: table rows in the row index, cells as leaves, caret, typing, input methods, Tab, Enter and arrows | Headless view tests; counter tests: one leaf per keystroke and no rows listed in a 10,000-row table; a composition in a cell is one undo step |
 | 9 | View: cell selection by drag and by Shift with arrows, islands, Escape, clearing, marks over cells | View tests for each row of the key tables; a selection that survives a remote row move and a remote row removal |
@@ -137,4 +137,4 @@ Small pull requests, in order; each has its tests and leaves the editor working.
 | 12 | Copy, cut and paste of cells and tables; the paste table of B41 | Fixtures in `corpus/fixtures/paste`; a paste past each limit changes nothing |
 | 13 | Find and replace in cells; roles for assistive technology; `docs/FEATURES.md`, `docs/api.md`, `docs/keys.md`, the known issue of B42 in `docs/integration.md` | Find steps through cells in row order and replaces in one transaction; role tests; the doc tests |
 
-Step 0 changes what an app compiles against and comes first, alone. Steps 1 to 4 are headless. Step 7 depends only on step 4, and step 12 on steps 7 and 9. M3's exit criterion for tables (B21) is met by the tests of steps 2a, 7 and 11.
+Step 0 changes what an app compiles against and comes first, alone. Steps 1 to 4 are headless. Steps 1 to 5 test with a registry of their own that holds the `table` schema; the standard set has no table before step 6, so no document gets one from the insert menu or a paste before then. Step 7 depends only on step 4, and step 12 on steps 7 and 9. M3's exit criterion for tables (B21) is met by the tests of steps 2a, 7 and 11.

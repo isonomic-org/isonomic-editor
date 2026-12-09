@@ -1,6 +1,19 @@
-# Isonomic Editor: Tables, part 2: selection, keys and the view
+# Isonomic Editor: Tables, part 2: read rules, selection, keys and the view
 
-Continues [part 1](tables.md) (B32 to B36); [part 3](tables-formats.md) has formats, paste, compatibility and the build plan.
+Continues [part 1](tables.md) (B32 to B35); [part 3](tables-formats.md) has formats, paste, compatibility and the build plan.
+
+## B36. Normalization and read rules
+
+**Normalization adds no rule that writes.** A table needs no repair after any merge (B33), so there is nothing for two replicas to fight over. The rules that already exist apply: a table has no children, so a block that ends up under one is lifted out after it; a document that ends with a table gets a paragraph after it. B8's sentence on cell keys is a read rule, below.
+
+**Read rules** decide what the document shows of what the replica holds. They are pure functions of the replica's state, the same on every replica, used alike by `refresh`, the canonical JSON reader and the typed clipboard payload:
+
+1. An entry of `rows` or `cols` that is not an ID in its written form is passed over. An ID that appears again later in the same list counts only at its first place.
+2. A cell key that does not name a present row and a present column is ignored. So is a column setting for a column that is not there.
+3. A setting that does not fit (a width that is not a number from 2 to 60, an unknown alignment) reads as absent. `header_row` and `header_column` read as any property does (B23).
+4. A cell's text is read as any block's text is; an empty text is no cell.
+5. A block of type `table` without the lists (its type was set by a damaged or hostile update) reads as an empty table, and is edited like one (B33). A block of another type ignores table objects it carries.
+6. A `table` block that carries the property `$table` in the replica reads as an unknown block (B42).
 
 ## B37. Selection, keys and undo
 
