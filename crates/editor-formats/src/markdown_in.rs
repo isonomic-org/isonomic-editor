@@ -50,6 +50,13 @@ fn list_item(line: &str) -> Option<(usize, &'static str, Option<bool>, &str)> {
     (digits > 0 && digits < 10).then_some((indent, kinds::NUMBERED, None, text))
 }
 
+/// Whether a line opens a fenced block: three or more backticks and an
+/// info string with no backtick in it. A line such as ``` ``` `` ``` ```
+/// is a code span in a paragraph.
+fn opens_fence(trimmed: &str) -> bool {
+    trimmed.starts_with("```") && !trimmed.trim_start_matches('`').contains('`')
+}
+
 fn children(value: &Value) -> impl Iterator<Item = &Value> {
     value.get("children").and_then(Value::as_array).into_iter().flatten()
 }
@@ -185,7 +192,7 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
         let continues = !trimmed.is_empty()
             && quoted.is_none()
             && !trimmed.starts_with('#')
-            && !trimmed.starts_with("```")
+            && !opens_fence(trimmed)
             && list_item(line).is_none();
         if !continues && !paragraph.is_empty() {
             reader.top(kinds::PARAGRAPH, rich(&paragraph.join(" ")));
@@ -193,7 +200,7 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
         }
         if let Some(rest) = quoted {
             quote.push(rest);
-        } else if trimmed.starts_with("```") {
+        } else if opens_fence(trimmed) {
             let ticks = trimmed.bytes().take_while(|b| *b == b'`').count();
             let (fence, info) = trimmed.split_at(ticks);
             let pad = line.len() - line.trim_start().len();

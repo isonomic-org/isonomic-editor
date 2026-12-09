@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-09: Markdown code spans with backticks
+
+- The Markdown writer writes code-marked text that holds backticks between a run of backticks longer than any inside it, ``` ``a`b`` ```, with a space inside each end when the text starts or ends with a backtick, or starts and ends with a space (#158). It used to turn each backtick into `'`. Adjacent code runs that differ only in marks Markdown has no form for are written as one span.
+- The reader ends a code span at the next run of exactly as many backticks and takes one space off each end of a span that starts and ends with a space and is not all spaces. A run of backticks with no partner, such as an empty pair, stays as text (#149); it used to disappear. Runs of backticks are found in one pass over the text, so reading stays about linear.
+- A line that starts with three or more backticks opens a fenced block only when no backtick follows in its info string; otherwise it is a paragraph that starts with a code span.
+- New tests in `editor-blocks/tests/markdown_code.rs`, among them a seeded round trip over code text made of backticks, spaces, backslashes and delimiters between other text; a unit test that runs of backticks without a partner are searched for once; new fixture cases `markdown-in/code-span-backtick-runs` and `markdown-in/code-span-at-line-start`; the known case for #158 runs.
+
 ## 2026-12-09: inline Markdown reader in its own file
 
 - The reader of inline Markdown (marks, links and code spans inside a block's text) moves from `editor-formats/src/markdown_in.rs` to `markdown_inline.rs`, unchanged, so that fixes to it keep both files under the size limit.

@@ -3,6 +3,8 @@
 
 //! Reading inline Markdown: the marks and links inside one block's text.
 
+use std::collections::BTreeMap;
+
 use editor_model::{DEFAULT_HIGHLIGHT, InlineText, Mark, Marks};
 
 const DELIMITERS: [(&str, &str, Option<Mark>); 6] = [
@@ -28,11 +30,40 @@ struct Closers<'s> {
     text: &'s str,
     /// Per kind: where the last search started and what it found.
     memo: Vec<(&'static str, bool, usize, Option<usize>)>,
+    /// Runs of backticks by length: where each starts, in order, and
+    /// how many of them the reading has passed. Found on first use.
+    ticks: Option<BTreeMap<usize, (Vec<usize>, usize)>>,
 }
 
 impl<'s> Closers<'s> {
     fn new(text: &'s str) -> Self {
-        Self { text, memo: Vec::new() }
+        Self { text, memo: Vec::new(), ticks: None }
+    }
+
+    /// Where the first run of exactly `len` backticks after the byte at
+    /// `after` starts. The reading moves forward only, so each run is
+    /// passed once.
+    fn ticks(&mut self, len: usize, after: usize) -> Option<usize> {
+        let text = self.text;
+        let runs = self.ticks.get_or_insert_with(|| {
+            note_scanned(text.len());
+            let mut runs: BTreeMap<usize, (Vec<usize>, usize)> = BTreeMap::new();
+            let bytes = text.as_bytes();
+            let mut at = 0;
+            while at < bytes.len() {
+                let run = bytes[at..].iter().take_while(|b| **b == b'`').count();
+                if run > 0 {
+                    runs.entry(run).or_default().0.push(at);
+                }
+                at += run.max(1);
+            }
+            runs
+        });
+        let (starts, passed) = runs.get_mut(&len)?;
+        while starts.get(*passed).is_some_and(|&at| at <= after) {
+            *passed += 1;
+        }
+        starts.get(*passed).copied()
     }
 
     /// The first unescaped `close` after the byte at `after`.
@@ -131,13 +162,25 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
             rest = chars.as_str();
             continue;
         }
-        if ch == '`'
-            && let Some(end) = closers.plain("`", at)
-        {
+        if ch == '`' {
+            // A code span runs to the next run of as many backticks;
+            // a run with no partner is text.
+            let len = rest.bytes().take_while(|b| *b == b'`').count();
+            let Some(end) = closers.ticks(len, at) else {
+                plain.push_str(&rest[..len]);
+                rest = &rest[len..];
+                continue;
+            };
             flush(&mut plain, out);
-            let code = &source[at + 1..end];
+            let code = &source[at + len..end];
+            // One space at each end is padding, unless all is spaces.
+            let padded = code.len() >= 2
+                && code.starts_with(' ')
+                && code.ends_with(' ')
+                && !code.bytes().all(|b| b == b' ');
+            let code = if padded { &code[1..code.len() - 1] } else { code };
             out.append(&InlineText::styled(code, marks.clone().with(Mark::Code)));
-            rest = &source[end + 1..];
+            rest = &source[end + len..];
             continue;
         }
         if ch == '['
@@ -212,6 +255,18 @@ mod tests {
             assert!(scanned <= 4 * source.len(), "{unit:?}: {scanned} bytes");
             assert!(out.runs().len() >= 4_000, "{unit:?} is marked");
         }
+    }
+
+    #[test]
+    fn backtick_runs_without_a_partner_are_searched_for_once() {
+        // Runs of every length from 3 to 300, none with a partner, then
+        // many short spans.
+        let mut source: String = (3..=300).map(|len| "`".repeat(len) + "a").collect();
+        source.push_str(&"``b``c".repeat(2_000));
+        let (scanned, out) = work(&source);
+        assert!(scanned <= 4 * source.len(), "{scanned} bytes");
+        assert!(out.runs().len() >= 2_000);
+        assert!(out.text().starts_with("```a````a"));
     }
 
     #[test]
