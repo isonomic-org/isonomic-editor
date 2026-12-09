@@ -49,7 +49,7 @@ struct Silent;
 impl Host for Silent {}
 
 fn give_host(view: &Entity<EditorView>, host: Option<Hosted>, cx: &mut VisualTestContext) {
-    view.update(cx, |view, cx| view.state().update(cx, |state, _| state.set_host(host)));
+    view.update(cx, |view, _| view.set_host(host));
 }
 
 fn fake(

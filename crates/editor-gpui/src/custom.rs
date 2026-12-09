@@ -13,11 +13,12 @@ use editor_model::{Block, BlockId, BlockKind, ContentKind, Document};
 use ui::component::{ActiveTheme as _, Theme};
 use ui::{
     AnyElement, App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement as _,
-    MouseButton, ParentElement as _, Styled as _, Window, div,
+    MouseButton, ParentElement as _, Styled as _, WeakEntity, Window, div,
 };
 
 use crate::extend::{BlockCx, BlockHandle, BlockSelection, BlockViews};
 use crate::guard::{Fault, Guard};
+use crate::host::Hosted;
 use crate::state::{EditorEvent, EditorState};
 use crate::unknown::is_selected;
 use crate::view::EditorView;
@@ -28,13 +29,17 @@ use crate::view::EditorView;
 pub(crate) struct Custom {
     views: BlockViews,
     guard: Rc<RefCell<Guard>>,
+    /// The app's host, if it gave one (B29).
+    pub host: Option<Hosted>,
 }
 
 impl Custom {
     /// Starts a frame of `doc` and gives what its rows share.
-    pub fn frame(&self, doc: &Document) -> CustomRows {
+    pub fn frame(&self, doc: &Document, view: WeakEntity<EditorView>) -> CustomRows {
         self.guard.borrow_mut().begin_frame(doc);
-        CustomRows::new(self.views.clone(), self.guard.clone())
+        let mut rows = CustomRows::new(self.views.clone(), self.guard.clone());
+        rows.view = Some(view);
+        rows
     }
 }
 
@@ -43,7 +48,7 @@ impl EditorView {
     /// record of faults.
     pub fn set_views(&mut self, views: BlockViews, cx: &mut Context<Self>) {
         let guard = Rc::new(RefCell::new(Guard::new(views.keep_slow)));
-        self.custom = Custom { views, guard };
+        self.custom = Custom { views, guard, host: self.custom.host.take() };
         cx.notify();
     }
 
@@ -79,11 +84,13 @@ pub(crate) struct CustomRows {
     pub guard: Rc<RefCell<Guard>>,
     /// The theme, copied on the first custom row of the frame.
     pub theme: RefCell<Option<Rc<Theme>>>,
+    /// The view the rows are drawn by, which holds the host.
+    pub view: Option<WeakEntity<EditorView>>,
 }
 
 impl CustomRows {
     pub fn new(views: BlockViews, guard: Rc<RefCell<Guard>>) -> Self {
-        Self { views, guard, theme: RefCell::new(None) }
+        Self { views, guard, theme: RefCell::new(None), view: None }
     }
 
     fn theme(&self, cx: &App) -> Rc<Theme> {

@@ -75,8 +75,6 @@ pub struct EditorState {
     /// Grows each time the store may have been changed from outside,
     /// after which nothing is known about what changed.
     pub(crate) outside: u64,
-    /// The app's host (B29), if it gave one.
-    pub(crate) host: Option<crate::host::Hosted>,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -147,7 +145,6 @@ impl EditorState {
             block_drag: None,
             shape_at: 0,
             outside: 0,
-            host: None,
         };
         state.settle();
         state

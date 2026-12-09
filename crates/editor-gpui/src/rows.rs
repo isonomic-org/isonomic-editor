@@ -161,10 +161,12 @@ impl Rows {
         // at. Here it takes the command modifier: a link to a block of
         // this document goes to it, and only web and mail addresses open,
         // through the app's host when it gave one.
-        let state = self.state.clone();
+        let (state, view) = (self.state.clone(), self.custom.view.clone());
         let mut rcx = RenderContext::from_app(cx).on_link_click(move |url, event, _, cx| {
             if event.modifiers().secondary(cx) {
-                crate::host::open_link(&state, url, cx);
+                let host = view.as_ref().and_then(|view| view.upgrade());
+                let host = host.and_then(|view| view.read(cx).host().cloned());
+                crate::host::open_link(&state, host.as_ref(), url, cx);
             }
         });
         if let Some(hint) = hint {

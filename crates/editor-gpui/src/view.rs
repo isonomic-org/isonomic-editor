@@ -295,7 +295,7 @@ impl Render for EditorView {
             frame.language_choices.clear();
             frame.rows.clear();
         }
-        let custom = self.custom.frame(&doc);
+        let custom = self.custom.frame(&doc, cx.weak_entity());
         let rows = Rows {
             custom,
             frame: self.frame.clone(),

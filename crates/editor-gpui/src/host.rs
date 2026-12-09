@@ -302,12 +302,17 @@ impl Hosted {
 /// opens only when it is a web or mail address: with a host, through
 /// [`Host::open_link`]; with none, through the platform. `true` when
 /// the link was followed or opened.
-pub(crate) fn open_link(state: &Entity<EditorState>, url: &str, cx: &mut App) -> bool {
+pub(crate) fn open_link(
+    state: &Entity<EditorState>,
+    host: Option<&Hosted>,
+    url: &str,
+    cx: &mut App,
+) -> bool {
     if state.update(cx, |state, cx| state.follow_block_link(url, cx)) {
         return true;
     }
     let Some(url) = crate::openable(url) else { return false };
-    match state.read(cx).host.clone() {
+    match host {
         Some(host) => host.open_link(&url),
         None => {
             cx.open_url(&url);
@@ -316,23 +321,22 @@ pub(crate) fn open_link(state: &Entity<EditorState>, url: &str, cx: &mut App) ->
     }
 }
 
-impl EditorState {
+impl crate::EditorView {
     /// Sends what needs the outside to `host`; `None` goes back to what
-    /// an editor does without one. A view given another state hands
-    /// its host on.
+    /// an editor does without one. The view keeps it when it is given
+    /// another state.
     pub fn set_host(&mut self, host: Option<Hosted>) {
-        self.host = host;
+        self.custom.host = host;
     }
 
     pub fn host(&self) -> Option<&Hosted> {
-        self.host.as_ref()
+        self.custom.host.as_ref()
     }
-}
 
-impl crate::EditorView {
     /// Opens `url` as a click on a link with the command modifier
     /// does. `true` when it was followed or opened.
     pub fn open_link(&mut self, url: &str, cx: &mut ui::Context<Self>) -> bool {
-        open_link(&self.state.clone(), url, cx)
+        let host = self.custom.host.clone();
+        open_link(&self.state.clone(), host.as_ref(), url, cx)
     }
 }
