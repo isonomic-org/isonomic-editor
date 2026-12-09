@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: paste into a code block as written
+
+- Text pasted into a code block goes in as it is written, line breaks included (#151): no Markdown is read, so `**x**` stays `**x**`, and no blocks are made. The same goes for paste as plain text, whose lines used to become paragraphs after the code block. A typed payload copied from the editor is still read first. Line ends are made `\n`; text past the paste limit is refused.
+- `editor-commands` adds `pastes_as_written` (the selection starts in a block that holds plain text) and `paste_as_written`, which the view and the paste fixtures use.
+- New fixture cases `paste/into-a-code-block` and `paste/plain-over-a-range-from-a-code-block`, and a view test in `editor-gpui/tests/clipboard.rs`.
+
 ## 2026-12-09: known issues after the fixes since 1.0.0-rc.3
 
 - The known-issues table of `docs/integration.md` lists every open defect again: the two low ones left in the defect log (#134, #136), the anchor that can resolve inside a grapheme (#167), the Markdown, paste and HTML export defects the fixture cases found (#144 to #159), the rest of #45 and the platforms (#98).
