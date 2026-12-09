@@ -34,6 +34,7 @@ pub mod e2e;
 pub mod extend;
 mod find;
 mod guard;
+pub mod host;
 mod input;
 mod keys;
 mod lines;
