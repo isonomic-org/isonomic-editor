@@ -113,7 +113,7 @@ fn an_anchor_moves_back_when_an_accent_is_typed_after_it() {
 }
 
 #[test]
-fn an_anchor_that_follows_a_split_lands_on_a_boundary() {
+fn an_anchor_that_follows_a_split_with_an_accent_before_it_lands_on_a_boundary() {
     let (mut one, mut two, id) = pair("one t\u{301}wo!");
     let anchor = two.anchor(Position::new(id, 8)).unwrap();
     let new = one.ids().next_id();
