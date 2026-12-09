@@ -85,7 +85,7 @@ let set = Extensions::new().tune(status).block(Task).build().expect("a well-form
 
 ## Declared blocks
 
-A block from a third party is data, not code: a manifest gives its schema, menu rows and Markdown choice as JSON, at an `API_LEVEL` (`docs/spec/manifest.md`). `read_manifest` reads the text into a spec, or names what is wrong with it (`ManifestError`): bad JSON, a field out of its limits, a level this editor does not have. It opens no file. Its view, if it has one, is the app's.
+A block from a third party is data, not code: a manifest gives its schema, menu rows, Markdown choice and the tunes it takes as JSON, at an `API_LEVEL` (`docs/spec/manifest.md`). `read_manifest` reads the text into a spec, or names what is wrong with it (`ManifestError`): bad JSON, a field out of its limits, a level this editor does not have. It opens no file. Its view, if it has one, is the app's.
 
 ```rust
 use isonomic_editor::extend::*;
@@ -97,6 +97,20 @@ let set = Extensions::new().block(spec).build().expect("a well-formed set");
 # let _ = set;
 
 assert!(read_manifest(r#"{ "manifest": 1, "api_level": 99, "type": "acme.x" }"#).is_err());
+```
+
+`tunes` says which registered tunes the type takes: `"all"` (the default), `"none"`, or a list of names, each a standard tune's or an app's, each once, at most `MOST_ONLY_TUNES`. It came with API level 2, so a manifest that gives it names level 2 or more. A misnamed or repeated name is refused as `ManifestError::Tune`.
+
+```rust
+use isonomic_editor::extend::*;
+
+let manifest = r#"{ "manifest": 1, "api_level": 2, "type": "acme.note",
+                   "content": "inline", "children": "none", "tunes": ["background"] }"#;
+let spec = read_manifest(manifest).expect("a good manifest");
+assert_eq!(spec.schema().tunes, TunePolicy::Only(vec!["background".into()]));
+
+let twice = manifest.replace(r#"["background"]"#, r#"["background", "background"]"#);
+assert_eq!(read_manifest(&twice).err(), Some(ManifestError::Tune("background".into())));
 ```
 
 ## Copies

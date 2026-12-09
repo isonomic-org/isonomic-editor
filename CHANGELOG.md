@@ -7,6 +7,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Added
 
 - Canonical JSON writes and reads tables: a `table` block carries its rows, columns and cells in the reserved property `$table`, with `content: null`. Reading takes damaged values without error, passing over what it cannot read, and leaves out rows, columns and cells past the table limits. A reader without a table type keeps the block, `$table` included, and writes it back unchanged. No standard block type holds a table yet.
+- A declared block's manifest can name the tunes its type takes: `"tunes": "all"` (the default), `"none"`, or a list of tune names, each once, at most 64 (`extend::MOST_ONLY_TUNES`). A misnamed or repeated name is refused as the new `ManifestError::Tune`. `extend::API_LEVEL` is 2; a manifest that gives `tunes` names level 2. The manifest format stays 1.
 
 ## 1.0.0-rc.8, 2026-12-09
 
