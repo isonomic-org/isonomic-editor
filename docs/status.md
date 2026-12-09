@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: tests for the HTML export
+
+- `crates/editor-blocks/tests/html_export.rs` covers the HTML export: text escaped once in every block type and under marks, link targets that cannot leave their attribute and unsafe schemes dropped with their text kept, marks nesting and closing in order, atoms, heading levels and to-do states of every shape, lists opening and closing where their kind changes and nesting to the depth limit, blocks with no form of their own, repeatable export, and large documents.
+- Three known defects are tests marked ignored: a heading level below 1 written as `<h3>` (#43), an atom's label not written (#46), and child blocks written inside `<p>` (#47).
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.
