@@ -25,14 +25,16 @@ fn nested(session: &mut Session, depth: usize) -> Vec<editor_model::BlockId> {
 /// Copying a block selection that names a block and its child copies
 /// the block once, with the child under it.
 #[test]
-#[ignore = "BUG-14"]
 fn copying_a_parent_and_its_child() {
     let mut session = Session::new(1);
     session.type_text("parent");
     let chain = nested(&mut session, 2);
     let doc = session.doc();
     let fragment = cmd::copy_fragment(&doc, &Selection::Blocks(chain.clone()));
-    assert!(fragment.is_some(), "copy of a parent and its child gave nothing");
+    let fragment = fragment.expect("copy of a parent and its child gave nothing");
+    assert_eq!(fragment.root().len(), 1, "the parent is copied once");
+    assert_eq!(fragment.len(), 2, "the child is copied once");
+    assert_eq!(fragment.children(Some(fragment.root()[0])).len(), 1, "the child is under it");
     let tx = cmd::duplicate_blocks(&doc, &Selection::Blocks(chain), session.store.ids());
     assert!(tx.is_some(), "duplicate of a parent and its child did nothing");
 }

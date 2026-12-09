@@ -186,9 +186,11 @@ pub fn insert_block(
 pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> {
     let ranges: Vec<(BlockId, std::ops::Range<usize>)> = match selection {
         Selection::Text { .. } => crate::build::block_ranges(doc, selection),
-        Selection::Blocks(blocks) => blocks
-            .iter()
-            .flat_map(|id| doc.subtree(*id))
+        // A selected block under another selected block comes along
+        // with it, once.
+        Selection::Blocks(_) => targets(doc, selection)
+            .into_iter()
+            .flat_map(|id| doc.subtree(id))
             .map(|id| (id, 0..doc.get(id).map_or(0, |block| block.content.len())))
             .collect(),
         Selection::Cells { .. } => Vec::new(),
