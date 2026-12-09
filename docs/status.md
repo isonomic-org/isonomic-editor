@@ -11,6 +11,14 @@ Newest first.
 - Bounded: an editor asks about at most 4,096 different mentions (`MOST_LIVE_LABELS`, B27); past it, mentions show their saved label. There is no eviction, so no mention is asked twice.
 - Tests: `editor-gpui/tests/live_labels.rs` (answered, a long and an empty label, denied, panicking, never answering and a host replaced, many mentions of one ID asking once with only their rows made again, a mention scrolled into view, the bound).
 
+## 2026-12-09: reading rich text
+
+- `isonomic_editor::model` names `RichText`, `Span` and `InlineAtom`: a borrowed, read-only view of a block's or a table cell's rich text. `RichText::new` takes any `InlineText`, `of_block` a block whose content is rich text, `of_cell` a filled cell. `spans` gives the runs in order with their byte ranges, text and marks (`has`, `value` for a link's address or a color's name, `marks` in the order of `MarkKind::ALL`, `is_plain`); `ranges(kind)` the longest ranges where a mark holds with one value, joined across runs that overlapping marks split; `atoms` each inline atom with its kind, range and attributes.
+- Additive by construction (B28): the three types are opaque, read through methods, and the iterators are `impl Iterator`. The model's `Run`, `Atom` and `Marks` stay internal, so no literal of them in the workspace changes. Specified in B4, and named in B28's stable list and `docs/api.md`'s.
+- Offsets: every edge the editor makes is a grapheme boundary; text from elsewhere can put a mark's edge inside a grapheme, and the reader gives it as it is, on a character boundary.
+- `docs/api.md` drops the reader from its list of what is not in 1.0 and has a compiled example (links and mentions in paragraphs and cells).
+- Tests: `isonomic-editor/tests/rich_text.rs` (empty text, plain text, overlapping marks, valued marks that differ, emoji and combining marks, atoms at both ends and side by side with their attributes, a block's and a cell's text alike, a code block and an empty cell giving none); `stable_names.rs` names every method.
+
 ## 2026-12-09: the table block, step 5: commands
 
 - `Selection::CellText { table, cell, anchor, head, affinity }` in `editor-model`: a caret or a range in one cell's text, in UTF-8 bytes on grapheme boundaries, with `Selection::cell_caret`, `cell_range`, `cell` (one whole cell) and `table`. `is_caret` is true for a caret in a cell.

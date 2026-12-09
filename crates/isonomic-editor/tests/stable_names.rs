@@ -24,7 +24,8 @@ use isonomic_editor::host::{
     Progress, Source, Stored, deny, none,
 };
 use isonomic_editor::model::{
-    Align, CellKey, Column, ColumnSetting, MarkKind, Selection, TableDraft, TextMark,
+    Align, CellKey, Column, ColumnSetting, Document, InlineAtom, MarkKind, RichText, Selection,
+    Span, TableDraft, TextMark,
 };
 use isonomic_editor::{Change, Command, Editor, Options};
 
@@ -114,8 +115,31 @@ fn command_reach(cx: &mut CommandCx<'_>) {
     };
 }
 
+/// The reader of rich text, over a block's text and a cell's.
+fn rich_reach(doc: &Document, id: isonomic_editor::model::BlockId, cell: CellKey) {
+    let Some(block) = doc.get(id) else { return };
+    let texts = RichText::of_block(block)
+        .into_iter()
+        .chain(block.content.table().and_then(|table| RichText::of_cell(table, cell)));
+    for text in texts {
+        let _: (&str, usize, bool) = (text.text(), text.len(), text.is_empty());
+        let _: Option<std::ops::Range<usize>> = text.ranges(MarkKind::Bold).next().map(|r| r.0);
+        for span in text.spans() {
+            let span: Span<'_> = span;
+            let _ = (span.range(), span.text(), span.is_plain(), span.has(MarkKind::Link));
+            let _: Option<&str> = span.value(MarkKind::Link);
+            let _: Vec<MarkKind> = span.marks().collect();
+            let _: Option<InlineAtom<'_>> = span.atom();
+        }
+        for atom in text.atoms() {
+            let _ = (atom.kind(), atom.range(), atom.attr("label"), atom.attrs().count());
+        }
+    }
+    let _ = RichText::new;
+}
+
 #[test]
 fn the_stable_names_exist() {
-    let _ = (entry_points, view_reach, command_reach);
+    let _ = (entry_points, view_reach, command_reach, rich_reach);
     let _: u32 = API_LEVEL;
 }
