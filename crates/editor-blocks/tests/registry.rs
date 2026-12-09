@@ -10,3 +10,29 @@ fn the_standard_set_registers_whole() {
         assert!(registry.is_known(&spec.schema().kind));
     }
 }
+
+#[test]
+fn a_block_converts_to_a_type_whose_property_the_old_type_would_refuse() {
+    use std::sync::Arc;
+
+    use editor_model::*;
+    let mut registry = Registry::new();
+    for (kind, max) in [("acme.a", 1.), ("acme.b", 9.)] {
+        let rule = PropRule::Range { min: 0., max };
+        let size = PropDef::new("size", PropType::Int, PropValue::Int(0)).rule(rule);
+        let schema = BlockSchema::new(kind, ContentKind::Inline, ChildPolicy::None).prop(size);
+        registry.register(schema).unwrap();
+    }
+    let mut doc = Document::new(Arc::new(registry));
+    let block = BlockDraft::new(BlockId(1), "acme.a");
+    doc.apply(&Op::InsertBlock { parent: None, index: 0, block }).unwrap();
+    let props = Props::from([("size".to_owned(), PropValue::Int(5))]);
+    let selection = Selection::Blocks(vec![BlockId(1)]);
+    let tx = editor_commands::convert_block(&doc, &selection, "acme.b", &props).expect("a change");
+    for op in &tx.ops {
+        doc.apply(op).expect("every step fits");
+    }
+    let block = doc.get(BlockId(1)).unwrap();
+    assert!(block.kind.is("acme.b"));
+    assert_eq!(block.props.get("size"), Some(&PropValue::Int(5)));
+}

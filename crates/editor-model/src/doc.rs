@@ -219,6 +219,7 @@ impl Document {
     pub fn apply(&mut self, op: &Op) -> Result<(), ModelError> {
         self.check(op)?;
         self.bounds(op)?;
+        self.checked(op)?;
         self.perform(op)
     }
 
@@ -261,7 +262,7 @@ impl Document {
         }
     }
 
-    fn perform(&mut self, op: &Op) -> Result<(), ModelError> {
+    pub(crate) fn perform(&mut self, op: &Op) -> Result<(), ModelError> {
         let inner = Arc::make_mut(&mut self.inner);
         inner.revision += 1;
         match op {
@@ -406,7 +407,7 @@ impl Document {
         Ok(true)
     }
 
-    fn check(&self, op: &Op) -> Result<(), ModelError> {
+    pub(crate) fn check(&self, op: &Op) -> Result<(), ModelError> {
         let known = |id: BlockId| {
             if self.contains(id) { Ok(()) } else { Err(ModelError::UnknownBlock(id)) }
         };

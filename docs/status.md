@@ -12,6 +12,25 @@ Newest first.
 - Not yet (later steps): the text slot for `Inline` and `Plain` types (a view of a type with text is not used), `width`, `menu`, `frame`, `hint`, `label`, `activate` and keys inside a block's own fields, `edit` with `Edit`, `host`. The checked writes of step 2 are not in yet, so a value that does not fit is not refused by the store.
 - Tests: `editor-gpui/tests/block_views.rs` (a view that draws and edits, one that panics, one that is slow under a manual clock, `keep_slow_views`), unit tests of the guard, `isonomic-editor/tests/extend.rs` (a panic reported as `Change::Faulted`), `examples/embed/tests/demo.rs` (the rating), and the doc example in `extend`.
 
+## 2026-12-09: extension API, step 2b: block type versions
+
+- `BlockSpec::migrate(from, props)` (default: unchanged) gives an older block's properties as the current version reads them. `Specs::with` hands it to the registry for every app type past version 1 (`Registry::set_migrate`, `editor_model::Migrate`).
+- `Document::migrated` runs it for a block whose `$version` (`stored_version`: a whole number of at least 1, else 1) is below the registered version, behind a guard: a migration that panics reads the block as stored. `BlockRef::prop` reads through it. Nothing is written when a document is read.
+- `Document::upgrade_ops` gives what the first edit writes: each key whose migrated value differs and fits, then `$version`; keys the migration drops stay. `editor_commands::set_prop` and `set_tune` put them before their own operation. A block newer than the app is not migrated.
+- A block made or retyped here is written under its type's version: the command builder records `$version` after a type change and on new blocks from the insert menu, and convert keeps the editor's `$` keys. `set_prop` compares with what the block reads after migration.
+- Next: the view caches migrated properties by block and revision (now each read migrates again), and a block newer than the app is not edited (now `set_prop` and `set_tune` still write it).
+- Tests: `editor-blocks/tests/migration.rs`.
+
+## 2026-12-09: extension API, step 2a: checked writes
+
+- `Document::apply`, and so `Store::apply`, refuses an `Op::SetProp` that sets a declared property of a registered type to a value that does not fit (`ModelError::Unfit`); the transaction is refused whole and nothing is written. An undeclared key is not checked, so properties of a later app version survive. Of the keys that start with `$`, an edit may only set `$version` (`editor_model::VERSION_KEY`) to the type's registered version, 1 for a type nobody registered.
+- Blocks inserted here, as a paste does, are not checked, and neither is what comes from elsewhere: `Document::import` and a store's reading back from its replica keep a value that does not fit, which reads as the default (`BlockRef::prop`).
+- `convert_block`, and a paste into an empty paragraph, now set the block's type before its properties, so the properties are checked against the type they belong to.
+- Migration on read and the upgrade on the first edit, the other half of step 2, wait on how a spec's `migrate` reaches the model, which holds only schemas.
+- Tests: `editor-model/tests/checked_writes.rs`, `editor-store/tests/checked_writes.rs` (two replicas on app versions with different rules).
+
+
+
 ## 2026-12-09: extension API, step 3: the unknown block
 
 - A block whose type the document's registry does not know is kept whole, as before (ID, type, properties, tunes, text with its marks and atoms, children; normalization leaves it alone and it takes any child), and is now drawn as the *unknown block*: one row that names its type in muted text, with the first line of its text when it has any (`editor-gpui/src/unknown.rs`). Its children are drawn under it as usual and stay editable. Until now it was drawn, and edited, as text.

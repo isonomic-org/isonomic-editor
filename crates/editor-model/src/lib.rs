@@ -11,12 +11,14 @@
 mod block;
 mod block_ref;
 mod bounds;
+mod checked;
 mod doc;
 mod error;
 mod ids;
 mod inline;
 mod limits;
 mod marks;
+mod migrate;
 pub mod names;
 mod nesting;
 mod nodes;
@@ -27,6 +29,7 @@ mod value;
 
 pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
 pub use block_ref::BlockRef;
+pub use checked::VERSION_KEY;
 pub use doc::Document;
 pub use error::ModelError;
 pub use ids::{BlockId, ColumnId, IdSource, RowId, SeqIds};
@@ -36,6 +39,7 @@ pub use inline::{
 };
 pub use limits::Limits;
 pub use marks::{DEFAULT_HIGHLIGHT, Mark, MarkKind, Marks};
+pub use migrate::{Migrate, MigrateFn, stored_version};
 pub use ops::{Changes, Intent, Normalizer, Op, Transaction};
 pub use position::{Affinity, Position, Selection};
 pub use schema::{

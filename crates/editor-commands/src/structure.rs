@@ -220,10 +220,12 @@ pub fn convert_block(
         if !doc.registry().is_known(&block.kind) {
             continue;
         }
-        retype_props(&mut build, id, props)?;
+        // The type first, so that the new properties are checked
+        // against the type they belong to.
         if !block.kind.is(kind) {
             build.push(Op::SetKind { id, kind: BlockKind::new(kind) })?;
         }
+        retype_props(&mut build, id, props)?;
     }
     let selection = match selection.head() {
         Some(head) if content(&build.doc, head.block).is_some_and(|c| c.len() < head.offset) => {
@@ -254,12 +256,16 @@ pub fn set_prop(doc: &Document, id: BlockId, key: &str, value: PropValue) -> Opt
     let schema = doc.registry().get(&block.kind)?;
     let def = schema.props.iter().find(|def| def.name == key)?;
     let fits = def.fits(&value);
-    let current = block.props.get(key).unwrap_or(&def.default);
+    // As the block reads, after any migration.
+    let read = doc.block_ref(id)?;
+    let current = read.prop(key).unwrap_or(&def.default);
     if !fits || *current == value {
         return None;
     }
-    let op = Op::SetProp { id, key: key.to_owned(), value: Some(value) };
-    Some(Transaction::new(Intent::Command).op(op))
+    // The first edit to a block of an older version writes its upgrade.
+    let mut tx = Transaction::new(Intent::Command);
+    tx.ops = doc.upgrade_ops(id);
+    Some(tx.op(Op::SetProp { id, key: key.to_owned(), value: Some(value) }))
 }
 
 /// Sets a tune, a setting any block can carry such as its background,
@@ -274,6 +280,9 @@ pub fn set_tune(
     let mut tx = Transaction::new(Intent::Command);
     for id in targets(doc, selection) {
         if doc.get(id)?.tunes.get(key) != value.as_ref() {
+            // The first edit to a block of an older version writes its
+            // upgrade.
+            tx.ops.extend(doc.upgrade_ops(id));
             tx = tx.op(Op::SetTune { id, key: key.to_owned(), value: value.clone() });
         }
     }

@@ -177,6 +177,7 @@ impl BlockSchema {
 #[derive(Clone, Debug, Default)]
 pub struct Registry {
     blocks: HashMap<BlockKind, BlockSchema>,
+    pub(crate) migrations: HashMap<BlockKind, crate::Migrate>,
 }
 
 impl Registry {

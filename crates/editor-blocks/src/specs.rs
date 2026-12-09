@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use editor_model::{RegisterError, Registry, names};
+use editor_model::{Migrate, RegisterError, Registry, names};
 
 use crate::{BlockSpec, MenuEntry, search_menu, standard};
 
@@ -54,8 +54,20 @@ impl Specs {
             }
             registry.register(schema)?;
         }
+        let first_app = specs.len();
         specs.extend(app);
-        Ok(Self { specs: Arc::new(specs), registry: Arc::new(registry) })
+        let specs = Arc::new(specs);
+        // A type past its first version reads older blocks through its
+        // spec's migration.
+        for at in first_app..specs.len() {
+            let schema = specs[at].schema();
+            if schema.version > 1 {
+                let all = specs.clone();
+                let migrate = Migrate(Arc::new(move |from, props| all[at].migrate(from, props)));
+                registry.set_migrate(&schema.kind, migrate);
+            }
+        }
+        Ok(Self { specs, registry: Arc::new(registry) })
     }
 
     /// Whether `other` is this very set, made once and cloned.

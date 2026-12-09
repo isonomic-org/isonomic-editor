@@ -32,6 +32,16 @@ pub trait BlockSpec: Send + Sync + 'static {
     fn menu(&self) -> Vec<MenuEntry> {
         Vec::new()
     }
+
+    /// The properties of a block written under version `from` of this
+    /// type, as the current version reads them (B28). Pure,
+    /// deterministic and total; it leaves keys of a later version as
+    /// they are. It must not panic: a panic is caught, and the block
+    /// read as stored, only in builds that unwind. The default changes
+    /// nothing.
+    fn migrate(&self, _from: u32, props: Props) -> Props {
+        props
+    }
 }
 
 struct Standard {

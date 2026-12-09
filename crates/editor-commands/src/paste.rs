@@ -174,6 +174,8 @@ pub fn insert_block(
         && current.content.is_empty()
         && current.children.is_empty();
     let id = if reuse {
+        // The type first, so that its properties are checked against it.
+        build.push(Op::SetKind { id: at.block, kind: BlockKind::new(kind) })?;
         for (key, value) in props {
             build.push(Op::SetProp {
                 id: at.block,
@@ -181,7 +183,6 @@ pub fn insert_block(
                 value: Some(value.clone()),
             })?;
         }
-        build.push(Op::SetKind { id: at.block, kind: BlockKind::new(kind) })?;
         at.block
     } else {
         let id = ids.next_id();
@@ -190,6 +191,7 @@ pub fn insert_block(
         let parent = doc.parent(at.block);
         let index = doc.index_in_parent(at.block)? + 1;
         build.push(Op::InsertBlock { parent, index, block })?;
+        build.stamp(id)?;
         id
     };
     let caret = if content(&build.doc, id).is_some_and(Content::has_text) {
