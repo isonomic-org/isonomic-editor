@@ -72,7 +72,9 @@ impl EditorView {
     pub(crate) fn ask_block_menu_items(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (doc, block) = {
             let state = self.state.read(cx);
-            let Some(menu) = state.block_menu().filter(|menu| menu.items.is_none()) else {
+            // A read-only editor shows no rows of a view (B24).
+            let open = state.block_menu().filter(|_| !state.is_read_only());
+            let Some(menu) = open.filter(|menu| menu.items.is_none()) else {
                 return;
             };
             (state.snapshot(), menu.block)
