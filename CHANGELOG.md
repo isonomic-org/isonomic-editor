@@ -4,7 +4,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## 1.0.0-rc.6, 2026-12-09
 
-Sixth release candidate: a block of a type the app does not register is drawn as one row and no longer edited as text (apps on 1.0 notice this); the block menu sets a block's background and how its text sits in its width; rows scroll while blocks are dragged past an edge; a Compact editor grows with its text; Markdown fixes for tab-indented lists, deep fences and code inside marks. The component library is pinned at `ef4cf32`. The extension API's first steps are in behind the `extend-preview` feature, which is not part of the stable surface.
+Sixth release candidate: a block of a type the app does not register is drawn as one row and no longer edited as text (apps on 1.0 notice this); the block menu sets a block's background and how its text sits in its width; rows scroll while blocks are dragged past an edge; a Compact editor grows with its text; Markdown fixes for tab-indented lists, deep fences and code inside marks. The component library is pinned at `ef4cf32`. The extension API's first steps are in; in the `isonomic-editor` crate they are only behind the `extend-preview` feature, which is not part of the stable surface.
 
 ### Changed
 
