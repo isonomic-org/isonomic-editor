@@ -11,6 +11,7 @@
 mod block;
 mod block_ref;
 mod bounds;
+mod checked;
 mod doc;
 mod error;
 mod ids;
@@ -27,6 +28,7 @@ mod value;
 
 pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
 pub use block_ref::BlockRef;
+pub use checked::VERSION_KEY;
 pub use doc::Document;
 pub use error::ModelError;
 pub use ids::{BlockId, ColumnId, IdSource, RowId, SeqIds};

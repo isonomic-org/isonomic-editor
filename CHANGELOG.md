@@ -10,6 +10,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - Tunes in the block menu: a row of swatches sets a block's background to one of six theme colors or clears it (`editor_blocks::BACKGROUND_TUNE`, `editor_commands::set_tune`); the row is drawn in that color. Canonical JSON keeps it; Markdown and HTML drop it.
 - A Compact editor is as tall as its text, growing and shrinking with it, instead of filling its parent (`EditorState::grows`); a host holds it to a height by putting it in a parent that scrolls. `EditorView::rows_bounds` tells where the rows were laid out.
 - In `editor-model`: the rule for block type names (`names`, B23), rules on declared properties (`PropRule`, `PropDef::fits`), checked registration (`Registry::register` returns a `RegisterError` naming the first fault, and a refused type changes nothing), and total reads of properties (`Document::block_ref`, `BlockRef::prop`: a stored value that does not fit reads as the default). The first step of the extension API (B31).
+- Checked writes (extension API, step 2 of B31, first half): an edit made here that sets a declared property of a registered type to a value that does not fit its definition is refused whole with `ModelError::Unfit`, and of the editor's own `$` keys only `$version`, at the type's registered version, may be set (`VERSION_KEY`). Blocks inserted as a paste does, imports and updates from other replicas keep such a value; it reads as the default.
 
 ### Fixed
 
