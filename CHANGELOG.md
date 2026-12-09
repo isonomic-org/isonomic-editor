@@ -15,6 +15,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
+- `isonomic_editor::model` names `Table`, `Column`, `Align`, `CellKey`, `RowId` and `ColumnId`, and `Content` has a `Table` case: a table's rows, columns and cell texts. A table has no text of its own (`Content::text` is empty, `has_text` false). No standard block type holds a table yet.
 - `docs/extending.md`: the guide to adding block types (specs, views with and without text, commands, keys and typed prefixes, faults, data and versions), its examples compiled as tests with the `extend-preview` feature.
 - Behind `extend-preview`: `BlockSpec::duplicate` clears, in the properties of a pasted or duplicated block of the type, what must not exist twice (a vote count, an outside ID); the block it came from keeps them. `Registry::set_duplicate` and `Registry::duplicated` in `editor-model`. A hook that panics leaves the copy as it was. Extension API step 8 is complete.
 - Behind `extend-preview`: `host::Host`, what an editor asks the app for when it needs the outside, every method denying by default, given with `ExtensionsBuilder::host`. With a host, a command-click on a web or mail link goes to `Host::open_link` instead of the platform; without one, links open as before. A host that panics counts as a denial. Step 10 of the extension API.

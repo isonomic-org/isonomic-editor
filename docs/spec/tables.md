@@ -80,13 +80,12 @@ Rows held as lists of cells would not have these properties: a column inserted w
 
 ## B34. Operations
 
-Today's nine operations (B5) stay. Seven are added, two existing ones extend, and nothing else may change a table:
+Today's nine operations (B5) stay. Ten are added, `InsertBlock` extends, and nothing else may change a table:
 
 ```rust
 pub enum Op {
-    // ... the nine of today, with these two changes:
+    // ... the nine of today, with this change:
     // InsertBlock: BlockDraft gains `table: Option<TableDraft>`, set with `BlockDraft::table(draft)`
-    // ReplaceText, AddMark, RemoveMark: gain `cell: Option<CellKey>`; None is the block's own text
 
     InsertRow    { table: BlockId, index: usize, row: RowId },
     RemoveRow    { table: BlockId, row: RowId },
@@ -95,6 +94,9 @@ pub enum Op {
     RemoveColumn { table: BlockId, column: ColumnId },
     MoveColumn   { table: BlockId, column: ColumnId, index: usize },
     SetColumn    { table: BlockId, column: ColumnId, set: ColumnSetting },
+    ReplaceCellText { table: BlockId, cell: CellKey, range: Range<usize>, with: InlineText },
+    AddCellMark     { table: BlockId, cell: CellKey, range: Range<usize>, mark: Mark },
+    RemoveCellMark  { table: BlockId, cell: CellKey, range: Range<usize>, kind: MarkKind },
 }
 pub struct TableDraft { pub rows: Vec<RowId>, pub columns: Vec<Column>, pub cells: Vec<(CellKey, InlineText)> }
 pub enum ColumnSetting { Width(Option<f64>), Align(Option<Align>) }   // None clears
@@ -102,9 +104,10 @@ pub enum ColumnSetting { Width(Option<f64>), Align(Option<Align>) }   // None cl
 
 - **Column settings** are not properties: they are set only by `SetColumn`, one setting at a time, so a width set here and an alignment set there both hold. They do not count toward the property limits, are not in `props`, and `SetProp` and `set_prop` cannot reach them. A value out of range is refused locally.
 - **`BlockDraft`** has public fields, so its new field breaks struct literals inside this repository; step 1 changes them to `BlockDraft::new` and the builders.
-- **Cell text.** `ReplaceText { id: table, cell: Some(key), range, with }` edits a cell; the store creates the cell's object on the first one. Ranges are UTF-8 bytes on grapheme boundaries of the cell's text. `AddMark` and `RemoveMark` likewise.
+- **Cell text.** `ReplaceCellText { table, cell, range, with }` edits a cell; the store creates the cell's object on the first one. Ranges are UTF-8 bytes on grapheme boundaries of the cell's text; an empty cell's text is empty. `AddCellMark` and `RemoveCellMark` likewise. They are operations of their own rather than a cell field on the text operations, so code that handles a block's text cannot apply a cell's edit to the block by mistake. The text operations on a table are refused, as on any block without text.
 - **What the model refuses,** whole and unchanged, as for any operation: a table that is not there or is not a `table`; a row or column ID that is not in the list (remove, move, cell text), or is already in it (insert); an index past the end; a range off a boundary; anything past a limit (B35); `SetKind` to or from `table` (a table is not turned into anything, and nothing into a table); a `TableDraft` with a repeated ID, a cell that names no row or column of the draft, or on a block that is not a `table`; a local write of the reserved property `$table` (B40).
-- **`Op::target`** is the table block for all of them.
+- **`Op::target`** is the table block for all of them. `Op::is_table_edit`, `changes_lists` and `cell` tell them apart.
+- **Errors.** `ModelError` gains `NotTable`, `TableKind` (the `SetKind` refused, which binds edits made here only: from elsewhere it is taken, B36 rule 5), `UnknownRow`, `UnknownColumn`, `UnknownCell`, `DuplicateRow`, `DuplicateColumn` and `DuplicateCell`; a width out of range is `Unfit("column width")`.
 - **Changes.** A table whose lists, settings or cells changed is in `Changes::changed`. `Changes` gains `cells: Vec<(BlockId, CellKey, Range<usize>)>`, one span per changed cell, as `Changes::text` has one per changed block, and `rows: Vec<BlockId>`, the tables whose row or column list changed (the view lists their rows again, B38). A consumer of the change feed (B20) that indexes text reads `cells` beside `text`.
 - **`Edit`** (B26), the stable builder, gains the same: `insert_row`, `remove_row`, `move_row`, `insert_column`, `remove_column`, `move_column`, `set_column` (`SetColumn`), `replace_cell_text`, `add_cell_mark`, `remove_cell_mark`, and `insert_table` beside `insert`. `CommandCx`'s source of new IDs gives row and column IDs too.
 
@@ -137,3 +140,4 @@ A table of 10,000 by 200 may exist; it may not be full: 10,000 rows of five fill
   - An atom attribute nested too deep is left out alone, as in B19.
   - A list entry that is not an ID, or an ID that is already earlier in the list, is passed over (B36).
 - `Document::over_limit` flags the table block with `table rows`, `table columns` or `table cells`.
+- **In `Limits`:** `table_rows`, `table_columns`, `table_cells`, `document_cells`, `cell_text_bytes`, `cell_runs`, `cell_value_depth` (cell objects are the store's, step 2b). `Document::filled_cells` is the document's count.
