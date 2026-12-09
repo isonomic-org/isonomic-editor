@@ -1,14 +1,14 @@
 # Integrating the editor
 
-How an app takes the editor in, end to end, as of version 1.0.0-rc.2. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
+How an app takes the editor in, end to end, as of version 1.0.0-rc.3. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
 
 ## 1. Setup
 
-1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.2` tag:
+1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.3` tag:
 
    ```toml
    [dependencies]
-   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.2" }
+   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.3" }
    ```
 
    The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
@@ -58,7 +58,7 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.2. The calls 
 
 ## 7. Limits
 
-Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.2 the limits are the defaults below and an app cannot change them through this crate.
+Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.3 the limits are the defaults below and an app cannot change them through this crate.
 
 | Limit | Default |
 |---|---|
@@ -87,7 +87,9 @@ Found by the stress, integration and end-to-end tests. None of them panics in a 
 
 Fixed since 1.0.0-rc.1: a transaction applied by the app that changes nothing no longer records an undo step, a refused transaction no longer takes back part of the edit before it, and a replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86, #87, #88). Replace-all, bulk marks and commands on large block selections now grow about linearly (#84, #85). The format toolbar no longer opens over the search field for the match the search selected (#95). Blocks pasted with the caret at the start of a block go in before it (#97). When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96). Undo and redo of a structural change, and imports, follow the changes block by block instead of reading the whole document again (#89). A block's properties and tunes have a byte limit (#91).
 
-Fixed since 1.0.0-rc.2: copying or duplicating a block selection that holds both a block and one of its children copies the block once, with the child under it (#93). A nested paste that would go past the depth limit goes in, with the blocks past the limit lifted to the deepest level allowed (#94). A remote edit to a block left out for the block or depth limit no longer reads the whole document again (#90), and a block inserted after a left-out block lands where it was put (#51). A block another replica takes past a content limit is held as that replica holds it, flagged by `Document::over_limit`, cannot grow here, and is left out past four times the limit; replicas never show different text for it (#50). A paragraph whose text starts with a block marker (`- `, `1. `, `# `, `> `, `---`) is written to Markdown with the marker escaped, so it reads back as the same paragraph (#61). Empty headings and empty list items, to-dos included, keep their type through Markdown, also at the end of a document (#63, #64). Text that is both bold and italic, or has one inside or next to the other, keeps its marks through Markdown (#59). The Markdown reader keeps code lines indented less than their fence (#68), keeps a tagged fence that holds no readable block as a code block (#70), never lets a fence's ID displace a later block (#67), and reads in about linear time (#71). A Markdown or plain-text paragraph over the text limit is cut to the limit instead of dropped (#92). Text operations and anchors refuse offsets inside a grapheme cluster (#48).
+Fixed since 1.0.0-rc.2: copying or duplicating a block selection that holds both a block and one of its children copies the block once, with the child under it (#93). A nested paste that would go past the depth limit goes in, with the blocks past the limit lifted to the deepest level allowed (#94). A remote edit to a block left out for the block or depth limit no longer reads the whole document again (#90), and a block inserted after a left-out block lands where it was put (#51). A block another replica takes past a content limit is held as that replica holds it, flagged by `Document::over_limit`, cannot grow here, and is left out past four times the limit; replicas never show different text for it (#50). A paragraph whose text starts with a block marker (`- `, `+ `, `1. `, `# `, `> `, `---`) is written to Markdown with the marker escaped, so it reads back as the same paragraph (#61). Empty headings and empty list items, to-dos included, keep their type through Markdown, also at the end of a document (#63, #64). Text that is both bold and italic, or has one inside or next to the other, keeps its marks through Markdown (#59). The Markdown reader keeps code lines indented less than their fence (#68), keeps a tagged fence that holds no readable block as a code block (#70), never lets a fence's ID displace a later block (#67), and reads in about linear time (#71). A Markdown or plain-text paragraph over the text limit is cut to the limit instead of dropped (#92).
+
+Fixed since 1.0.0-rc.3: text operations and anchors refuse offsets inside a grapheme cluster, and an input method can still replace part of one (#48).
 
 Not in 1.0: opening a long document in the background through this crate, the host interface (images, files, mentions and links handled by the app), custom block types, presence and remote carets, and configurable limits.
 
