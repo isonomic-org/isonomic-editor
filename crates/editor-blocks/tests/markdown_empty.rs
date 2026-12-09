@@ -140,7 +140,7 @@ fn an_empty_paragraph_is_written_as_a_line_of_its_own() {
 fn empty_paragraphs_keep_their_place_anywhere() {
     let p = |id, body| text(id, kinds::PARAGRAPH, body);
     let documents = [
-        vec![p(1, "")],
+        vec![p(1, ""), p(2, "a")],
         vec![p(1, ""), p(2, ""), p(3, "")],
         vec![p(1, ""), p(2, "a"), p(3, "")],
         vec![text(1, kinds::BULLETED, "a"), p(2, ""), text(3, kinds::BULLETED, "b")],
@@ -172,4 +172,15 @@ fn a_paragraph_with_the_empty_line_as_its_text_keeps_it() {
     let expected: Vec<_> =
         ["a", "", "b"].map(|body| (kinds::PARAGRAPH.to_string(), body.to_string())).into();
     assert_eq!(shape(&read("a\n&nbsp;\nb")), expected);
+}
+
+#[test]
+fn the_empty_paragraph_normalization_puts_back_is_not_written() {
+    let p = |id, body| text(id, kinds::PARAGRAPH, body);
+    // As the only block, or after a block with no text, reading puts it
+    // back, so it is left out; after text it is written.
+    assert_eq!(to_markdown(&doc_of(vec![p(1, "")])), "\n");
+    let divider = BlockDraft::new(BlockId(1), kinds::DIVIDER);
+    assert_eq!(to_markdown(&doc_of(vec![divider, p(2, "")])), "---\n");
+    assert_eq!(to_markdown(&doc_of(vec![p(1, "a"), p(2, "")])), "a\n\n&nbsp;\n");
 }

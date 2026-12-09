@@ -382,11 +382,31 @@ fn write_blocks(doc: &Document, ids: &[BlockId], indent: usize, out: &mut String
     }
 }
 
+/// The top-level blocks to write: all of them, less the empty
+/// paragraph that normalization puts back at the end of a document
+/// (as its only block, or after a block with no text), so that a
+/// document is not written with an empty line it gets back anyway.
+fn written_root(doc: &Document) -> &[BlockId] {
+    let root = doc.root();
+    let Some((last, rest)) = root.split_last() else {
+        return root;
+    };
+    let repaired = doc.get(*last).is_some_and(|block| {
+        block.kind.is(kinds::PARAGRAPH)
+            && block.content.text().is_empty()
+            && doc.children(Some(*last)).is_empty()
+    }) && rest
+        .last()
+        .and_then(|id| doc.get(*id))
+        .is_none_or(|before| !before.content.has_text());
+    if repaired { rest } else { root }
+}
+
 /// Markdown for the document. Blocks with no Markdown form are
 /// written as tagged fenced blocks so they survive a round trip.
 pub fn to_markdown(doc: &Document) -> String {
     let mut out = String::new();
-    write_blocks(doc, doc.root(), 0, &mut out);
+    write_blocks(doc, written_root(doc), 0, &mut out);
     let trimmed = out.trim_end().len();
     out.truncate(trimmed);
     out.push('\n');
