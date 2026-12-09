@@ -198,6 +198,7 @@ fn block(
         Content::Plain(text) if !text.is_empty() => {
             out.push_str(&format!("{pad}  | {text:?}\n"));
         }
+        Content::Table(table) => table_outline(table, &pad, out),
         _ => {}
     }
     if let Some(Selection::Text { anchor, head }) = selection {
@@ -213,6 +214,40 @@ fn block(
     }
     for child in &block.children {
         self::block(doc, *child, selection, depth + 1, out);
+    }
+}
+
+/// A table: its columns (`-` or the alignment, then any width), then
+/// each row and, by column number, the runs of its cells with text.
+fn table_outline(table: &Table, pad: &str, out: &mut String) {
+    let columns: Vec<String> = table
+        .columns()
+        .iter()
+        .map(|column| {
+            let align = match column.align {
+                Some(Align::Left) => "left",
+                Some(Align::Center) => "center",
+                Some(Align::Right) => "right",
+                _ => "-",
+            };
+            match column.width {
+                Some(width) => format!("{align}@{width}"),
+                None => align.to_owned(),
+            }
+        })
+        .collect();
+    out.push_str(&format!("{pad}  columns {}\n", columns.join(" ")));
+    for (at, row) in table.rows().iter().enumerate() {
+        out.push_str(&format!("{pad}  row {at}\n"));
+        for (index, column) in table.columns().iter().enumerate() {
+            let Some(text) = table.cell(CellKey::new(*row, column.id)) else { continue };
+            for (range, run) in text.spans() {
+                out.push_str(&format!(
+                    "{pad}    {index} | {}\n",
+                    run_text(&text.text()[range], run)
+                ));
+            }
+        }
     }
 }
 

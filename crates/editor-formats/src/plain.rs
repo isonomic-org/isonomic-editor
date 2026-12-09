@@ -6,7 +6,8 @@ use std::sync::Arc;
 use crate::FormatError;
 use crate::fit::{Imported, fit};
 use editor_model::{
-    ATOM_CHAR, BlockDraft, Document, IdSource, InlineText, Limits, Op, Registry, kinds,
+    ATOM_CHAR, BlockDraft, CellKey, Document, IdSource, InlineText, Limits, Op, Registry, Table,
+    kinds,
 };
 
 /// The document's text, one block per line, children indented.
@@ -29,6 +30,10 @@ pub fn to_plain_text_with(doc: &Document, forms: &crate::FormSet) -> String {
             }
             continue;
         }
+        if let Some(table) = block.content.table() {
+            table_text(table, &indent, &mut out);
+            continue;
+        }
         if !block.content.has_text() {
             continue;
         }
@@ -37,6 +42,28 @@ pub fn to_plain_text_with(doc: &Document, forms: &crate::FormSet) -> String {
         out.push('\n');
     }
     out
+}
+
+/// A table, one line per row, cells joined by tabs; a tab or line
+/// break inside a cell is written as a space. A table with no column
+/// writes nothing.
+fn table_text(table: &Table, indent: &str, out: &mut String) {
+    if table.columns().is_empty() {
+        return;
+    }
+    for row in table.rows() {
+        out.push_str(indent);
+        for (index, column) in table.columns().iter().enumerate() {
+            if index > 0 {
+                out.push('\t');
+            }
+            let text = table.cell(CellKey::new(*row, column.id)).map_or("", InlineText::text);
+            for ch in text.chars().filter(|ch| *ch != ATOM_CHAR) {
+                out.push(if matches!(ch, '\t' | '\n') { ' ' } else { ch });
+            }
+        }
+        out.push('\n');
+    }
 }
 
 /// Reads text as it is, with no Markdown: each line becomes a
