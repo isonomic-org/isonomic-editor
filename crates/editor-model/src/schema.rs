@@ -155,8 +155,8 @@ pub const MOST_DECLARED_PROPS: usize = 64;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Enter {
-    /// Splits it into a block of the same type with default
-    /// properties, as list items do.
+    /// Splits it into a block of the same type with no properties set,
+    /// which read as their defaults, as list items do.
     SameKind,
     /// Splits it, continuing with a paragraph.
     Paragraph,

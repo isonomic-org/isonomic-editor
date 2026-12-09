@@ -67,6 +67,12 @@ impl EditorView {
         was
     }
 
+    /// How many frames of blocks around it, its own included, block
+    /// `id`'s row drew in the last frame.
+    pub fn frame_marks(&self, id: BlockId) -> usize {
+        self.frame.borrow().marks.get(&id).copied().unwrap_or(0)
+    }
+
     /// Whether block `id` was drawn by its type's view in the last
     /// frame, not as an unknown block.
     pub fn drawn_by_view(&self, id: BlockId) -> bool {
@@ -80,15 +86,22 @@ pub(crate) struct CustomRows {
     pub guard: Rc<RefCell<Guard>>,
     /// The theme, copied on the first custom row of the frame.
     pub theme: RefCell<Option<Rc<Theme>>>,
+    /// Each block's own frame, asked of its view once a frame.
+    frames: RefCell<std::collections::HashMap<BlockId, Frame>>,
 }
 
 impl CustomRows {
     pub fn new(views: BlockViews, guard: Rc<RefCell<Guard>>) -> Self {
-        Self { views, guard, theme: RefCell::new(None) }
+        Self { views, guard, theme: RefCell::new(None), frames: RefCell::default() }
     }
 
     fn theme(&self, cx: &App) -> Rc<Theme> {
         self.theme.borrow_mut().get_or_insert_with(|| Rc::new(cx.theme().clone())).clone()
+    }
+
+    /// Whether blocks of `kind` have a view, called or not.
+    pub fn has_view(&self, kind: &BlockKind) -> bool {
+        self.views.get(kind).is_some()
     }
 
     /// Whether `block` is drawn by a view: its type has one, and it is
@@ -222,11 +235,16 @@ impl CustomRows {
             let call = |view: &dyn BlockView, block: &BlockCx<'_>, _: &mut Window, _: &mut App| {
                 view.frame(block)
             };
-            if let Some(framed) = doc.get(id)
-                && let Some((frame, _)) =
+            let known = self.frames.borrow().get(&id).cloned();
+            let frame = known.unwrap_or_else(|| {
+                let asked = doc.get(id).and_then(|framed| {
                     self.call(doc, framed, None, state, focus, window, cx, call)
-                && frame != Frame::None
-            {
+                });
+                let frame = asked.map(|(frame, _)| frame).unwrap_or_default();
+                self.frames.borrow_mut().insert(id, frame.clone());
+                frame
+            });
+            if frame != Frame::None {
                 frames.push((doc.depth(id).saturating_sub(1), frame));
             }
             at = doc.parent(id);

@@ -294,6 +294,7 @@ impl Render for EditorView {
             frame.language_buttons.clear();
             frame.language_choices.clear();
             frame.rows.clear();
+            frame.marks.clear();
         }
         let custom = self.custom.frame(&doc);
         let rows = Rows {

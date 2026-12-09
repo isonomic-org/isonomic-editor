@@ -54,6 +54,9 @@ struct Seen {
     selection: RefCell<Option<BlockSelection>>,
     panic: Cell<bool>,
     frames: Cell<u32>,
+    /// The color its frame names; none draws no frame.
+    frame: RefCell<Option<&'static str>>,
+    hint: RefCell<&'static str>,
 }
 
 /// Draws a mark before the block's text; `place` says whether it puts
@@ -79,12 +82,15 @@ impl BlockView for TextView {
     }
 
     fn hint(&self, _: &BlockCx<'_>) -> Option<SharedString> {
-        Some("Write a note".into())
+        Some(SharedString::new_static(*self.seen.hint.borrow()))
     }
 
     fn frame(&self, _: &BlockCx<'_>) -> Frame {
         self.seen.frames.set(self.seen.frames.get() + 1);
-        Frame::Bar("blue".into())
+        match *self.seen.frame.borrow() {
+            Some(name) => Frame::Bar(name.into()),
+            None => Frame::None,
+        }
     }
 }
 
@@ -106,6 +112,8 @@ fn open(cx: &mut TestAppContext) -> Fixture<'_> {
     ])
     .unwrap();
     let seen = Rc::<Seen>::default();
+    seen.hint.replace("Write a note");
+    seen.frame.replace(Some("blue"));
     let view_of = |place| Rc::new(TextView { place, seen: seen.clone() }) as Rc<dyn BlockView>;
     let views = BlockViews::new(
         vec![
@@ -174,6 +182,16 @@ impl Fixture<'_> {
 
     fn drawn_by_view(&mut self, id: BlockId) -> bool {
         self.view.read_with(self.cx, |view, _| view.drawn_by_view(id))
+    }
+
+    /// Draws exactly one more frame.
+    fn frame(&mut self) {
+        self.view.update(self.cx, |_, cx| cx.notify());
+        self.cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+
+    fn marks(&mut self, id: BlockId) -> usize {
+        self.view.read_with(self.cx, |view, _| view.frame_marks(id))
     }
 
     fn caret(&mut self, at: Position) -> Option<ui::Point<ui::Pixels>> {
@@ -256,26 +274,59 @@ fn enter_follows_the_type(cx: &mut TestAppContext) {
 fn an_empty_block_shows_the_views_hint(cx: &mut TestAppContext) {
     let mut f = open(cx);
     let note = f.add(NOTE, "", None);
-    let start = f.caret(Position::new(note, 0)).unwrap();
-    let end = f.caret(Position::new(note, 999)).unwrap();
-    assert!(end.x - start.x > ui::px(10.), "the hint is drawn");
+    let width = |f: &mut Fixture<'_>| {
+        let start = f.caret(Position::new(note, 0)).unwrap();
+        f.caret(Position::new(note, 999)).unwrap().x - start.x
+    };
+    let long = width(&mut f);
+    f.seen.hint.replace("W");
+    f.frame();
+    settle(f.cx);
+    let short = width(&mut f);
+    assert!(short > ui::px(1.), "a hint is drawn");
+    assert!(long > short * 4., "the view's own words: {long:?} against {short:?}");
     assert!(!f.markdown().contains("Write a note"), "and is not part of the document");
 }
 
 #[ui::test]
-fn frames_are_asked_for_the_block_and_its_children(cx: &mut TestAppContext) {
+fn a_frame_marks_the_block_and_its_children(cx: &mut TestAppContext) {
     let mut f = open(cx);
     let note = f.add(NOTE, "outer", None);
-    let asked = f.seen.frames.get();
+    f.seen.frames.set(0);
+    f.frame();
+    let alone = f.seen.frames.get();
     let child = f.add("paragraph", "inner", Some(note));
-    assert!(f.seen.frames.get() >= asked + 2, "the child's row asks its parent's view");
-    assert!(f.caret(Position::new(child, 0)).is_some());
+    let after = f.add("paragraph", "after", None);
+    f.seen.frames.set(0);
+    f.frame();
+    assert_eq!(f.seen.frames.get(), alone, "asked as often however many rows are under it");
+    assert_eq!((f.marks(note), f.marks(child), f.marks(after)), (1, 1, 0));
+    // A color the editor does not know draws nothing; nor does none.
+    f.seen.frame.replace(Some("nope"));
+    f.frame();
+    assert_eq!((f.marks(note), f.marks(child)), (0, 0));
+    f.seen.frame.replace(None);
+    f.frame();
+    assert_eq!((f.marks(note), f.marks(child)), (0, 0));
+}
+
+#[ui::test]
+fn a_press_in_its_text_places_the_caret(cx: &mut TestAppContext) {
+    let mut f = open(cx);
+    let note = f.add(NOTE, "alpha beta", None);
+    f.select(Selection::caret(note, 0));
+    let at = f.caret(Position::new(note, 6)).unwrap();
+    f.cx.simulate_click(at + ui::point(ui::px(0.5), ui::px(6.)), ui::Modifiers::none());
+    settle(f.cx);
+    let selection = f.view.read_with(f.cx, |view, cx| view.state().read(cx).selection().clone());
+    assert_eq!(selection, Selection::caret(note, 6));
 }
 
 #[ui::test]
 fn a_view_that_panics_leaves_its_text_editable(cx: &mut TestAppContext) {
     let mut f = open(cx);
     let note = f.add(NOTE, "kept", None);
+    assert!(f.drawn_by_view(note), "drawn by its view first");
     f.seen.panic.set(true);
     f.view.update(f.cx, |_, cx| cx.notify());
     settle(f.cx);
@@ -284,4 +335,5 @@ fn a_view_that_panics_leaves_its_text_editable(cx: &mut TestAppContext) {
     f.select(Selection::caret(note, 4));
     type_text(f.cx, "!");
     assert_eq!(f.text(note), "kept!");
+    assert_eq!(f.markdown().matches("kept!").count(), 1, "typed into one place");
 }
