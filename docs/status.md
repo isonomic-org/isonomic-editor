@@ -9,6 +9,16 @@ Newest first.
 - The writer writes a link address that holds a backtick in angle brackets with the backtick escaped, so the backtick starts no code span. A raw backtick in an address written by hand can still pair with a later one and hide a mark's closer; the text is kept.
 - New tests in `editor-blocks/tests/markdown_code_in_marks.rs`, among them a seeded round trip over bold, italic, strikethrough and code laid over text made of asterisks, underscores, backticks, `=` and `~`.
 
+## 2026-12-09: deeply nested blocks carried in Markdown
+
+- The Markdown reader reads the canonical JSON in a tagged fence with the canonical reader's parser, under the document's limits on block depth and value nesting (#183). Before, the fence was parsed with a fixed nesting limit, so 31 levels of blocks without a Markdown form, each holding a value 64 levels deep, came back as one code block holding their JSON.
+- New test in `editor-formats/tests/nesting.rs`: 31 levels of such blocks write to Markdown and read back with their IDs, depths, properties and text, on a 2 MiB stack.
+
+## 2026-12-09: Markdown list items indented with tabs
+
+- The Markdown reader counts a tab before a list marker to the next multiple of four columns (#184): `- a`, then a tab and `- b`, reads as `b` nested under `a`, as with four spaces; before, the line read as a paragraph. The specification (B12) says so.
+- New tests in `editor-blocks/tests/markdown_tabs.rs`; the case of a tab before `- b` in `markdown_markers.rs`, which expected a paragraph, is gone.
+
 ## 2026-12-09: release candidate 1.0.0-rc.5
 
 - The `isonomic-editor` crate is at 1.0.0-rc.5, tagged `v1.0.0-rc.5`. The CHANGELOG section names what changed since 1.0.0-rc.4; `docs/integration.md` pins the new tag and keeps its list of what was fixed since 1.0.0-rc.4.

@@ -6,6 +6,8 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- The Markdown reader takes a tab before a list marker as indent to the next multiple of four columns, so list items indented with tabs nest as items indented with spaces do, instead of reading as a paragraph (#184).
+- Blocks carried in a Markdown fence read back as blocks also when they nest deeply and hold values as deep as the limit allows: the fence is read under the same limits on nesting as the canonical JSON reader, instead of a fixed one that turned such a fence into a code block (#183).
 - Code spans bind before bold, italic, strikethrough, underline and highlight in Markdown: a delimiter inside code that sits in such a mark is code and no longer closes the mark early, and asterisks in code no longer count when a run of three closes bold and italic together (#185). A link address that holds a backtick is written in angle brackets with the backtick escaped, so it starts no code span.
 
 ## 1.0.0-rc.5, 2026-12-09
