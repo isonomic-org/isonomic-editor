@@ -49,7 +49,11 @@ pub fn clipboard_files(item: &ClipboardItem) -> Vec<Incoming> {
         .take(MOST_FILES_IN)
         .map(|path| path_file(path))
         .collect();
-    if !paths.is_empty() || item.text().is_some_and(|text| !text.is_empty()) {
+    let text = item.entries().iter().any(|entry| match entry {
+        ClipboardEntry::String(text) => !text.text().is_empty(),
+        _ => false,
+    });
+    if !paths.is_empty() || text {
         return paths;
     }
     let images = item.entries().iter().filter_map(|entry| match entry {
@@ -71,7 +75,8 @@ pub fn clipboard_files(item: &ClipboardItem) -> Vec<Incoming> {
 }
 
 /// A file the platform gave by its path, named and typed by the path
-/// alone: the editor never reads it.
+/// alone: the editor never reads it. A path with no file name, such as
+/// `/`, is named `file`; a name that is not UTF-8 is read lossily.
 pub fn path_file(path: &Path) -> Incoming {
     let name = path.file_name().map(|name| name.to_string_lossy().into_owned());
     let extension = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase());
@@ -127,12 +132,8 @@ impl EditorState {
         cx: &mut Context<Self>,
     ) -> Vec<(BlockId, Incoming)> {
         let doc = self.snapshot();
-        let preset = self.preset();
-        let takes = |kind: &str| {
-            doc.registry().is_known(&editor_model::BlockKind::new(kind)) && preset.offers(kind)
-        };
-        let files: Vec<Incoming> =
-            files.into_iter().filter(|file| takes(kind_for(file))).take(MOST_FILES_IN).collect();
+        let takes = |file: &Incoming| self.takes_kind(&doc, kind_for(file));
+        let files: Vec<Incoming> = files.into_iter().filter(takes).take(MOST_FILES_IN).collect();
         if self.is_read_only() || files.is_empty() {
             return Vec::new();
         }
@@ -155,6 +156,20 @@ impl EditorState {
             return Vec::new();
         }
         made.into_iter().zip(files).collect()
+    }
+
+    /// Whether this editor takes blocks of `kind` that come in: its
+    /// document knows the type and its preset offers it.
+    fn takes_kind(&self, doc: &Document, kind: &str) -> bool {
+        doc.registry().is_known(&editor_model::BlockKind::new(kind)) && self.preset().offers(kind)
+    }
+
+    /// Whether files can come in at all: not read-only, and an image
+    /// or a file block is taken.
+    pub(crate) fn takes_files(&self) -> bool {
+        let doc = self.snapshot();
+        let any = [kinds::IMAGE, kinds::FILE].iter().any(|kind| self.takes_kind(&doc, kind));
+        !self.is_read_only() && any
     }
 
     /// The blocks put in as a paste puts them: in place of a selected
@@ -214,9 +229,24 @@ impl EditorView {
         any
     }
 
-    /// Whether files dragged in from outside would come in.
+    /// Files dropped from outside at `at`. A drop with no place to go
+    /// brings nothing in: `false`.
+    #[doc(hidden)]
+    pub fn drop_files(
+        &mut self,
+        paths: &[std::path::PathBuf],
+        at: Option<DropPlace>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(place) = at else { return false };
+        let files = paths.iter().take(MOST_FILES_IN).map(|path| path_file(path));
+        self.bring_in(files.collect(), Some(place), cx)
+    }
+
+    /// Whether files dragged in from outside would come in: with a
+    /// host, into an editor that takes image or file blocks.
     fn takes_files(&self, cx: &ui::App) -> bool {
-        self.custom.host.is_some() && !self.state.read(cx).is_read_only()
+        self.custom.host.is_some() && self.state.read(cx).takes_files()
     }
 
     /// Where files dragged in from outside would go, while they are
@@ -252,9 +282,8 @@ impl EditorView {
                 if !this.takes_files(cx) {
                     return;
                 }
-                let place = this.drop_place_at(window.mouse_position(), window, cx).or(shown);
-                let files = paths.paths().iter().take(MOST_FILES_IN).map(|p| path_file(p));
-                this.bring_in(files.collect(), place, cx);
+                let at = this.drop_place_at(window.mouse_position(), window, cx).or(shown);
+                this.drop_files(paths.paths(), at, cx);
                 cx.notify();
             }))
     }
