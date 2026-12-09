@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: the guide to adding block types
+
+- `docs/extending.md`: how an app adds block types: a spec and its properties, giving the set to an editor, a view for a type without text and one with text (`BlockCx::text`, `hint`, `frame`, `enter`), commands (`BlockCommand`, `Command::Custom`, handles, menu rows), keys and typed prefixes, faults and limits, data and versions. Its examples are compiled as tests of `isonomic-editor` with `extend-preview` (`ExtendingGuide`), as `docs/api.md`'s are without it; `docs/api.md` points to it. Sections for forms, tunes, declared blocks and the host follow as those land. Part of step 14 of the build plan.
+
 ## 2026-12-09: extension API, step 10: the host, and links through it
 
 - `editor_gpui::host` (re-exported as `isonomic_editor::host` behind `extend-preview`): the `Host` trait of B29 with every method defaulting to a denial (`open_link`, `open_file`, `open_mention` give `false`; `image` gives `ImageLoad::Denied`; `store` a ready `Err(HostError::Denied)`; `pick`, `preview_link`, `search_mentions` and `mention` nothing), `HostFuture`, `deny`, `none` and the data types (`Incoming` with `Source`, `Stored`, `Progress`, `Pick`, `LinkPreview`, `MentionHit`, `HostError`). Only `open_link` is called so far.
