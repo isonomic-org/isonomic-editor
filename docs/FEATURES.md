@@ -83,7 +83,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | # | Feature | Status | Notes |
 |---|---|---|---|
 | 58 | Bold, italic, underline, strike, inline code | done | Keys and the toolbar |
-| 59 | Link | done | Link bar, Command-K, Command-click opens allowed schemes |
+| 59 | Link | done | Link bar, Command-K, Command-click opens allowed schemes, through the app's `Host::open_link` when it gives one |
 | 60 | Highlight | partial | Toolbar button and Command-Shift-H, in the default color where text has none; a named highlight is kept and drawn in the theme's light color of that name. Tested in headless windows, not yet checked on macOS |
 | 61 | Text color | partial | Six theme colors from the toolbar's Color row, drawn in the text; a swatch shows as on only when all of the selection has its color. Tested in headless windows, not yet checked on macOS. Markdown drops it; the clipboard's typed payload keeps it |
 | 62 | Expanding and non-expanding marks at the trailing edge | done | |

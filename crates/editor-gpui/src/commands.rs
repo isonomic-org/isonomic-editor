@@ -82,4 +82,89 @@ impl EditorState {
         let tx = made.filter(|edit| !edit.is_empty());
         self.run(tx.map(|edit| edit.into_transaction(Intent::Command)), cx)
     }
+
+    /// As [`EditorState::apply_edit`] on `target`, but one undo step
+    /// with the edits before it of the same `key` on the same block,
+    /// when no other local change came between them; changes merged
+    /// from other replicas do not break the run.
+    pub fn apply_grouped(
+        &mut self,
+        target: BlockId,
+        key: &str,
+        make: impl FnOnce(&mut CommandCx<'_>) -> Option<Edit>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let joins = self.group.as_ref().is_some_and(|(block, last, at)| {
+            *block == target && last == key && *at == self.local_changes
+        });
+        self.store.join_next(joins);
+        let before = self.store.version();
+        let done = self.apply_edit(Some(target), make, cx);
+        // A call that applied nothing leaves no request behind.
+        self.store.join_next(false);
+        // Only an edit that wrote something starts or goes on with a
+        // run: one that changed nothing made no step to join.
+        if done && self.store.version() != before {
+            self.group = Some((target, key.to_owned(), self.local_changes));
+        }
+        done
+    }
+
+    /// As [`EditorState::apply_edit`] on `target`, but as no undo step
+    /// of its own: what the person did not do by hand, such as a result
+    /// that arrived. Undo passes over it, and undoing the step that
+    /// made the block takes the block away with what was settled into
+    /// it. The selection stays, and a run of grouped edits goes on. It
+    /// clears what redo would bring back, as any change does. It edits
+    /// only `target` and what is under it: an edit that reaches any
+    /// other block is refused whole.
+    pub fn settle_edit(
+        &mut self,
+        target: BlockId,
+        make: impl FnOnce(&mut CommandCx<'_>) -> Option<Edit>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.is_read_only() {
+            return false;
+        }
+        let (doc, selection) = (self.snapshot(), self.selection.clone());
+        let mut command_cx = CommandCx::new(&doc, &selection, Some(target), self.store.ids());
+        let made = catch_unwind(AssertUnwindSafe(|| make(&mut command_cx))).ok().flatten();
+        let Some(edit) = made.filter(|edit| !edit.is_empty() && doc.contains(target)) else {
+            return false;
+        };
+        let mut tx = edit.into_transaction(Intent::Command);
+        tx.selection = None;
+        // Inside: the block, what is under it, and what the edit inserts
+        // there. It may not remove the block itself, which undo could
+        // not bring back.
+        let mut inserted = std::collections::HashSet::new();
+        let mut reaches_out = false;
+        for op in &tx.ops {
+            let within =
+                |id: BlockId| id == target || doc.is_ancestor(target, id) || inserted.contains(&id);
+            reaches_out |= match op {
+                editor_model::Op::InsertBlock { parent, block, .. } => {
+                    let inside = parent.is_some_and(within);
+                    if inside {
+                        inserted.insert(block.id);
+                    }
+                    !inside
+                }
+                editor_model::Op::MoveBlock { id, parent, .. } => {
+                    *id == target || !within(*id) || !parent.is_some_and(within)
+                }
+                editor_model::Op::RemoveBlock { id } => *id == target || !within(*id),
+                op => !within(op.target()),
+            };
+        }
+        if reaches_out {
+            return false;
+        }
+        let Ok(changes) = self.store.apply_unrecorded(&tx) else { return false };
+        self.reshaped(&changes);
+        self.settle();
+        self.edited_as(crate::state::EditorEvent::Edited, cx);
+        true
+    }
 }
