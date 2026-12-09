@@ -148,6 +148,11 @@ impl EditorView {
             }))
             .on_action(cx.listener(|this, _: &Paste, _, cx| {
                 let Some(item) = cx.read_from_clipboard() else { return };
+                // Images and files go to the host; with none, the text
+                // is pasted as before.
+                if this.bring_in(crate::files_in::clipboard_files(&item), None, cx) {
+                    return;
+                }
                 let Some(text) = item.text() else { return };
                 let payload = item.metadata().cloned();
                 this.state.update(cx, |state, cx| {
