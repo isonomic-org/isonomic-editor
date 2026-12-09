@@ -5,7 +5,7 @@ Newest first.
 ## 2026-12-09: extension API, step 4 (first half): an app's block specs
 
 - `editor_blocks::Specs` holds the standard set and an app's specs. `Specs::with` checks the app's: each type has an app's name (`namespace.name`, not in the `isonomic` namespace, not a standard name), matches its spec's name, is registered once with a sound schema, and has menu entries only for itself; the first fault is named (`RegisterError`, now with `Menu`). A built set is cheap to clone and never changes.
-- The editor state keeps its `Specs`: its store is made with their registry and its insert menu and the block menu's turn-into rows offer their types. `EditorState::new_with`, `from_markdown_with`, `open_with` and `over_with` take a set; the constructors without `_with` use the standard set, as before.
+- The editor state keeps its `Specs`: its store is made with their registry and its insert menu and the block menu's turn-into rows offer their types. `EditorState::new_with`, `from_markdown_with`, `open_with`, `load_with`, `preview_with` and `over_with` take a set; the constructors without `_with` use the standard set, as before.
 - Not yet: `Extensions` and `Options::extensions` in `isonomic-editor`, behind the `extend-preview` feature, which is the other half of step 4.
 - Tests: `editor-blocks/tests/specs.rs`, `editor-gpui/tests/app_types.rs` (an app type offered and inserted from the insert menu, and among the turn-into types).
 

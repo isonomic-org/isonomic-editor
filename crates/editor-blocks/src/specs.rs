@@ -38,7 +38,8 @@ impl Specs {
     /// type whose name is not an app's name (`namespace.name`, B23), a
     /// type registered twice, a fault in a schema
     /// ([`Registry::register`]), or a menu entry of an app spec that
-    /// inserts another type.
+    /// inserts another type. A menu entry's property that does not fit
+    /// its definition is kept and reads as the default.
     pub fn with(app: Vec<Box<dyn BlockSpec>>) -> Result<Self, RegisterError> {
         let mut specs = standard();
         let mut registry = crate::try_registry_of(&specs)?;
@@ -62,6 +63,7 @@ impl Specs {
         self.registry.clone()
     }
 
+    /// Every spec, the standard set first.
     pub fn all(&self) -> &[Box<dyn BlockSpec>] {
         &self.specs
     }
