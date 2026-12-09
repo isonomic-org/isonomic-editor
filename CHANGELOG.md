@@ -4,6 +4,14 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Added
+
+- Behind `extend-preview`: `host::Host`, what an editor asks the app for when it needs the outside, every method denying by default, given with `ExtensionsBuilder::host`. With a host, a command-click on a web or mail link goes to `Host::open_link` instead of the platform; without one, links open as before. A host that panics counts as a denial. Step 10 of the extension API.
+
+## 1.0.0-rc.6, 2026-12-09
+
+Sixth release candidate: a block of a type the app does not register is drawn as one row and no longer edited as text (apps on 1.0 notice this); the block menu sets a block's background and how its text sits in its width; rows scroll while blocks are dragged past an edge; a Compact editor grows with its text; Markdown fixes for tab-indented lists, deep fences and code inside marks. The component library is pinned at `ef4cf32`. The extension API's first steps are in; in the `isonomic-editor` crate they are only behind the `extend-preview` feature, which is not part of the stable surface.
+
 ### Changed
 
 - The component library is pinned at `ef4cf32`, which lays out aligned paragraphs. An app that takes the library from a local copy needs that commit or a later one.
@@ -21,7 +29,6 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - Checked writes (extension API, step 2 of B31, first half): an edit made here that sets a declared property of a registered type to a value that does not fit its definition is refused whole with `ModelError::Unfit`, and of the editor's own `$` keys only `$version`, at the type's registered version, may be set (`VERSION_KEY`). Blocks inserted as a paste does, imports and updates from other replicas keep such a value; it reads as the default.
 - Block type versions (extension API, step 2, second half): `BlockSpec::migrate`, which `editor_blocks::Specs` hands to the registry for a type past version 1 (`Registry::set_migrate`, `Migrate`). A block whose `$version` is older reads through it (`Document::migrated`, `BlockRef::prop`) and is never written back on load; `Document::upgrade_ops` gives the changed keys and `$version`, which `set_prop` and `set_tune` write with the first edit. A newer block, or a migration that panics, reads as stored. Blocks made or retyped here record their type's version. In the extension preview, `BlockRef::prop` now borrows from the `BlockRef` rather than the document.
 - Behind `extend-preview`: block views for an app's types without text. `ExtensionsBuilder::block_with_view(spec, view)` gives a type an `extend::BlockView`, which draws the block from a read-only `BlockCx` (block, properties, document, selection, focus, mode, theme, depth, per-block state) and edits it only through a `BlockHandle` (`set_prop`, `clear_prop`, `select`, `focus_editor`), one undo step per edit. Every call is timed by a clock (`ExtensionsBuilder::clock`, `ManualClock` for tests) and guarded: a panic draws that block as an unknown block until it changes, and three panics, or calls over 50 ms in three frames in a row, suspend the type until `Editor::resume` (`keep_slow_views` keeps slow ones). `Editor::faults`, `Editor::is_suspended` and `Change::Faulted` report faults once per type and kind. Step 5 of the extension API; `examples/embed` shows a rating block.
-- Behind `extend-preview`: `host::Host`, what an editor asks the app for when it needs the outside, every method denying by default, given with `ExtensionsBuilder::host`. With a host, a command-click on a web or mail link goes to `Host::open_link` instead of the platform; without one, links open as before. A host that panics counts as a denial. Step 10 of the extension API.
 - A block written by a newer version of its type than the app registers is not edited here (B28): a local change of its type, properties, tunes or text is refused with the new `ModelError::Newer`; it still moves, copies and is removed. `ModelError` is now `#[non_exhaustive]`.
 
 ### Fixed
