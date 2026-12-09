@@ -33,16 +33,16 @@ Continues [part 1](extension.md) (B23 to B26).
 **Render budget.** `render` runs on the drawing thread for each custom row in view, each frame. Its budget is 1 ms a row on the reference machine of B16, so a screen of custom blocks still fits a frame. The editor times each call with the clock it is given (a fixed one in tests):
 
 - Over 1 ms: counted. `Editor::faults` reports the count per type; nothing else happens.
-- Over 50 ms: a *strike*. Three strikes in a row for one type suspend that type in that editor: its blocks are drawn as unknown blocks, with their data untouched, until the editor is made again.
+- Over 50 ms: a *strike*. Strikes in three different frames in a row for one type suspend that type in that editor: its blocks are drawn as unknown blocks, with their data untouched, until `Editor::resume(kind)` or until the editor is made again. `Extensions::keep_slow_views` turns suspension for slowness off; panics always suspend. Tests advance the clock they give the editor by hand, so a suspension test needs no real time.
 
 The editor cannot stop a hook that never returns. Hooks are native code the app compiled in, and are trusted to end; a block from a third party runs no native code at all (B30).
 
-**Faults.** No panic from app code leaves the editor. Every call into a spec, view, command, form or host runs behind a guard that catches the unwind. Hooks get only shared, immutable data, so nothing of the editor's is left half-changed. (A build that aborts on panic cannot be guarded; such an app accepts that its own panics end it.)
+**Faults.** No panic from app code leaves the editor. Every call into a spec, view, command, form or host runs behind a guard that catches the unwind. Spec, command, form, migration and host hooks get only shared, immutable data, so a caught panic leaves nothing half-changed. View hooks get the framework's window and app context; the guard catches a panic in the call itself and falls back as below, but a panic that leaves the framework's own state inconsistent, or one raised later while the returned element is laid out, painted or handles an event, is not guaranteed to be recoverable. (A build that aborts on panic cannot be guarded; such an app accepts that its own panics end it.)
 
 | Where the fault is | What the editor does |
 |---|---|
 | `render`, `menu`, `frame`, `hint`, `label`, `activate` panic | That block is drawn as an unknown block until its revision changes. Three panics for one type suspend the type, as above |
-| A hook calls the `Editor` from inside the call | The same: the call is refused and counts as a panic |
+| A hook calls the `Editor` from inside the call | The framework refuses the re-entrant call by panicking; the guard counts it as a panic |
 | `Command::run` or a handle's closure panics | Nothing is applied; `run` returns `false` |
 | An `Edit` breaks a rule of the store | Refused whole; the document is unchanged; `false` |
 | `migrate` panics, or returns properties over a limit | The block reads as stored and is drawn as an unknown block; it is not edited |
@@ -64,18 +64,18 @@ Each fault is recorded once per type and kind of fault. `Editor::faults(cx)` lis
 
 - It runs on read, when a block's `$version` is lower than the registered one. The view caches the result by block ID and revision.
 - It is never written back on load, so opening an old document on two machines makes no edits.
-- The first local edit to such a block writes it: the transaction that sets a property also sets every key migration changed, and `$version`. Two replicas that upgrade the same block write the same values and converge.
+- The first local edit to such a block writes it: the transaction that sets a property also sets every key migration changed, and `$version`. Two replicas on the same app version that upgrade the same block write the same values and converge. `migrate` must accept properties that already hold keys of a later version, written by a concurrent upgrade from a newer app, and leave those keys as they are. The upgrade writes only the keys whose migrated value differs from the stored one; keys migration drops are left in place, not cleared. "First local edit" means the first local transaction that sets a property or tune of the block; moves and text edits do not upgrade it. A `$version` that is not a whole number of at least 1 reads as 1. A user's write to a key that migration also writes can be lost to a concurrent upgrade, as any two writes to one key are (last writer wins).
 
-**A block newer than the app** (`$version` higher than registered) is drawn as an unknown block that says a newer version is needed. It moves, copies, deletes and round-trips; nothing in it is edited or migrated. A local transaction may set `$version` only to the registered version.
+**A block newer than the app** (`$version` higher than registered) is drawn as an unknown block that says a newer version is needed; its children stay editable, as under an unknown type. It moves, copies, deletes and round-trips; nothing in it is edited or migrated. A local transaction may set `$version` only to the registered version.
 
 **A type the app stopped registering** is an unknown type (B23). Bringing it back loses nothing.
 
 **The crate.** `isonomic-editor` follows semantic versioning.
 
 - The extension API comes in minor versions of 1.x. While it is being built it sits behind the cargo feature `extend-preview`, outside the stability promise; when M4 closes the feature goes away and the API is additive-only.
-- Stable from then on, under `isonomic_editor::extend` and `isonomic_editor::host`: `Extensions` and its builder, `RegisterError`, `BlockSpec`, `BlockSchema`, `ContentKind`, `ChildPolicy`, `TunePolicy`, `Enter`, `PropDef`, `PropType`, `PropRule`, `PropValue`, `Props`, `TuneDef`, `MenuEntry`, `InputRule`, `Forms`, `BlockRef`, `BlockView`, `BlockCx`, `BlockHandle`, `MenuItem`, `Frame`, `Command` (the trait is `extend::Command`), `CommandCx`, `Edit`, `Scope`, `Fault`, `Host` and its data types.
+- Stable from then on, under `isonomic_editor::extend` and `isonomic_editor::host`: `Extensions` and its builder, `RegisterError`, `BlockSpec`, `BlockSchema`, `ContentKind`, `ChildPolicy`, `TunePolicy`, `Enter`, `PropDef`, `PropType`, `PropRule`, `PropValue`, `Props`, `TuneDef`, `MenuEntry`, `InputRule`, `Forms`, `BlockRef`, `BlockView`, `BlockCx`, `BlockHandle`, `MenuItem`, `Frame`, `Command::Custom` with `CommandArgs`, `BlockCommand`, `CommandCx`, `Edit`, `Scope`, `Fault`, `Host` and its data types.
 - How they stay stable: traits gain only methods with defaults; structs and enums are `#[non_exhaustive]` and built through constructors and setters; `BlockCx`, `CommandCx` and `BlockRef` are opaque and read through methods.
-- Elements a view returns are the UI framework's, reached through `isonomic_editor::ui`. That re-export follows the component library pin; a pin that changes how elements are written is named in the changelog and comes only in a minor version.
+- Elements a view returns are the UI framework's, reached through `isonomic_editor::ui`. That re-export follows the component library pin; a pin that changes how elements are written, or changes `AnyElement`, `Window` or `App`, is a minor version and is announced in the changelog.
 - Data: canonical JSON stays `isonomic.doc/1`. Saved bytes and updates written by any 1.x are read by every later 1.x. Bytes written by a later 1.x with custom blocks are read by an earlier one, which keeps the blocks as unknown types. (Version 1.0 draws an unknown type as editable text; typing there changes its text and nothing else.)
 - `extend::API_LEVEL` is a number that goes up with each addition a declared block (B30) can use. A manifest names the level it needs; one that needs more than the editor has is refused at registration.
 
@@ -113,7 +113,7 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 2. It inserts the image or file block at once, without a reference, as one undo step. The preview and the progress bar are view state on this replica; other replicas see an empty image block until step 4.
 3. It calls `store`. The host reports progress through `Progress::set(0.0..=1.0)`.
 4. On `Ok(Stored { reference, name, mime, bytes, width, height })` the editor settles the reference and the facts into the block's properties (B26): no undo step of its own.
-5. On an error the block stays, empty, and its row offers Retry and Remove. An app closed in mid-upload leaves an empty block that offers to choose again.
+5. On an error the block stays, empty, and its row offers Retry and Remove. An app closed in mid-upload leaves an empty block that offers to choose again. Redo of an upload that was undone gives the same: an empty block that offers to choose again.
 
 **Images out.** For each image block in view the editor asks `image(reference)`: `Ready(source)`, `Pending(future)` or `Denied` (a placeholder). It keeps the answer per reference while the editor lives. `open_file` is called for a click on a file block.
 
@@ -123,7 +123,7 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 
 **Mentions.** Typing `@` opens the mention menu when the host answers at all.
 
-- Each change of the query calls `search_mentions(kind, query)` and drops the call before it. Kinds are `user`, `page`, `date` and names of the app's own (`acme.ticket`).
+- Each change of the query calls `search_mentions(kind, query)` for each mention kind and drops the calls before it; hits are grouped by kind. The kinds are `user`, `page`, `date` and those the app registers with `Extensions::mention_kind(name, title)` (`acme.ticket`), named by the rule of B23.
 - Choosing a `MentionHit { kind, id, label, detail, icon }` inserts an inline atom holding kind, ID and label. The label is saved, so exports and an editor without a host still show it.
 - `mention(kind, id)` lets the view show the current label and state (a renamed person). What it returns is drawn, not written: a rename never edits documents.
 - `open_mention` is called for a click.
@@ -140,7 +140,7 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 | `Forms`, `BlockRef`, the Markdown mode, HTML through the allow-list, the reference function | `editor-formats` | Text in and out; no view |
 | `BlockSpec`, the standard set, the headless half of `Extensions` (specs and commands), the manifest reader, the guard | `editor-blocks` | Where specs already live |
 | `BlockView`, `BlockCx`, `BlockHandle`, the unknown block, budgets and suspension, `Host` and its flows | `editor-gpui` | It draws: the view crate is where the UI framework is reached, through `ui` |
-| `Extensions` builder, `Options::extensions`, `Command::Custom`, `Change::Faulted`, `Editor::faults`, the `extend` and `host` modules | `isonomic-editor` | The stable surface; an app depends on nothing else |
+| `Extensions` builder, `Options::extensions`, `Command::Custom` with `CommandArgs`, `Change::Faulted`, `Editor::faults`, the `extend` and `host` modules | `isonomic-editor` | The stable surface; an app depends on nothing else |
 
 The headless crates stay headless: a spec, a command or a form may be used by a server or an agent with no view linked. The headless half of a set can be built alone (`editor_blocks::Specs`), and gives the registry, the forms and the commands.
 
@@ -153,12 +153,12 @@ Small pull requests, in order; each has its tests and leaves the editor working.
 | | Change | Tested by |
 |---|---|---|
 | 1 | Name rule; `Registry::register` returns a result; `PropRule`; total reads (`BlockRef::prop`) | Unit tests: names, duplicates, defaults that do not fit, reads of bad values |
-| 2 | Checked writes in `Store::apply`; `$version`; migration on read; upgrade on the first edit | Property test: replicas on two app versions converge and never panic; a refused write changes nothing |
-| 3 | The unknown block: its row, block-only selection, no typing, no conversion | View tests and an end-to-end scenario; `docs/FEATURES.md` row 6 |
+| 2 | Checked writes in `Store::apply`; `$version`; migration on read; upgrade on the first edit | Property test: replicas on three app versions, upgrading the same block concurrently, converge and never panic; a refused write changes nothing |
+| 3 | The unknown block: its row, block-only selection, no typing, no conversion; `Registry::content` and every text command check `is_known`; a changelog line, since 1.0 apps see unknown types change | View tests and an end-to-end scenario; `docs/FEATURES.md` row 6 |
 | 4 | `Extensions`, `Options::extensions`; the registry, insert menu and turn-into rows come from the set instead of the standard set alone | A custom type inserted from the menu, saved, reopened with and without registration |
 | 5 | `BlockView`, `BlockCx`, `BlockHandle` for blocks without text; the guard; suspension | A view that panics and one that is slow (fixed clock) fall back; an example block in `examples/embed` |
 | 6 | The text slot for `Inline` and `Plain`; `enter`; `hint`; `frame` | Typing, input method, marks, undo and paste inside a custom text block |
-| 7 | `Command`, `Edit`, `Command::Custom`, block menu rows, keys, input rules, `edit_grouped`, `settle` | Undo steps counted per case; a panicking command changes nothing |
+| 7 | `BlockCommand`, `Edit`, `Command::Custom` with `CommandArgs`, block menu rows, keys, input rules, `edit_grouped`, `settle` | Undo steps counted per case; a panicking command changes nothing |
 | 8 | `Forms`, the readable Markdown mode, HTML through the allow-list, `duplicate` | Fixtures under `corpus/fixtures/`; unsafe markup from a form is stripped |
 | 9 | The tune registry and the block menu's tunes | A tune set, synced and undone |
 | 10 | `Host` with deny-all defaults; links through it | A fake host; no host keeps today's behaviour |
