@@ -33,11 +33,14 @@ struct Closers<'s> {
     /// Runs of backticks by length: where each starts, in order, and
     /// how many of them the reading has passed. Found on first use.
     ticks: Option<BTreeMap<usize, (Vec<usize>, usize)>>,
+    /// The code spans, as byte ranges in order, which a closer of a
+    /// mark is never inside. Found on first use.
+    spans: Option<Vec<(usize, usize)>>,
 }
 
 impl<'s> Closers<'s> {
     fn new(text: &'s str) -> Self {
-        Self { text, memo: Vec::new(), ticks: None }
+        Self { text, memo: Vec::new(), ticks: None, spans: None }
     }
 
     /// Where the first run of exactly `len` backticks after the byte at
@@ -79,6 +82,9 @@ impl<'s> Closers<'s> {
                 return found;
             }
         }
+        if self.spans.is_none() && marks_text(close) {
+            self.spans = Some(code_spans(self.text));
+        }
         let found = self.scan(close, escapes, after);
         let entry = (close, escapes, after, found);
         match slot {
@@ -100,6 +106,15 @@ impl<'s> Closers<'s> {
             };
             let at = from + found;
             note_scanned(found + close.len());
+            // Code spans bind first: a mark's closer inside one is code.
+            let inside = self.spans.as_ref().filter(|_| marks_text(close)).and_then(|spans| {
+                let (start, end) = *spans.get(spans.partition_point(|(_, end)| *end <= at))?;
+                (start < at).then_some(end)
+            });
+            if let Some(end) = inside {
+                from = end;
+                continue;
+            }
             if at == after {
                 from = at + 1;
                 continue;
@@ -126,6 +141,50 @@ impl<'s> Closers<'s> {
             from = at + 1;
         }
     }
+}
+
+/// Whether `close` ends a mark around text, as opposed to a link's
+/// text or address, which are found before code spans are.
+fn marks_text(close: &str) -> bool {
+    !matches!(close, "](" | ")" | ">")
+}
+
+/// The code spans of `text` as the reader finds them: from a run of
+/// backticks not escaped to the next run of exactly as many, with a run
+/// that has no partner left as text. Linear in the text.
+fn code_spans(text: &str) -> Vec<(usize, usize)> {
+    let bytes = text.as_bytes();
+    let mut runs: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    let mut at = 0;
+    while at < bytes.len() {
+        let run = bytes[at..].iter().take_while(|b| **b == b'`').count();
+        if run > 0 {
+            runs.entry(run).or_default().push(at);
+        }
+        at += run.max(1);
+    }
+    let mut spans = Vec::new();
+    let mut at = 0;
+    while at < bytes.len() {
+        match bytes[at] {
+            b'\\' => at += 2,
+            b'`' => {
+                let len = bytes[at..].iter().take_while(|b| **b == b'`').count();
+                let partner = runs.get(&len).and_then(|starts| {
+                    starts.get(starts.partition_point(|start| *start <= at)).copied()
+                });
+                match partner {
+                    Some(end) => {
+                        spans.push((at, end + len));
+                        at = end + len;
+                    }
+                    None => at += len,
+                }
+            }
+            _ => at += 1,
+        }
+    }
+    spans
 }
 
 #[cfg(test)]
@@ -177,19 +236,29 @@ fn run_of_three(text: &str) -> bool {
     text.starts_with("***")
 }
 
-/// How many unescaped asterisks `text` holds, and how many pairs of
-/// them stand next to each other (`**`).
-fn stars(text: &str) -> (usize, usize) {
+/// How many unescaped asterisks `text` holds outside code spans, and
+/// how many pairs of them stand next to each other (`**`). `text`
+/// starts at byte `base` of the text whose code spans are `spans`.
+fn stars(text: &str, base: usize, spans: &[(usize, usize)]) -> (usize, usize) {
     let (mut single, mut double, mut run) = (0, 0, 0);
-    let mut bytes = text.bytes();
-    while let Some(byte) = bytes.next() {
+    let bytes = text.as_bytes();
+    let mut at = 0;
+    while at < bytes.len() {
+        let byte = bytes[at];
+        at += 1;
         if byte == b'*' {
             run += 1;
             continue;
         }
         (single, double, run) = (single + run, double + run / 2, 0);
         if byte == b'\\' {
-            bytes.next();
+            at += 1;
+        } else if byte == b'`' {
+            // Asterisks in a code span are code, not delimiters.
+            let found = spans.binary_search_by_key(&(base + at - 1), |(start, _)| *start);
+            if let Ok(index) = found {
+                at = spans[index].1.saturating_sub(base).max(at);
+            }
         }
     }
     (single + run, double + run / 2)
@@ -203,8 +272,10 @@ fn stars(text: &str) -> (usize, usize) {
 /// and what is left of the run opens what follows (`*a **b*****c**`).
 /// Bold opened by such a run is read as italic around bold when what it
 /// would mark leaves an italic open (`***a** b*`).
-fn emphasis_end(source: &str, open: &str, inner: usize, end: usize) -> Option<usize> {
-    let (single, double) = stars(&source[inner..end]);
+fn emphasis_end(closers: &Closers, open: &str, inner: usize, end: usize) -> Option<usize> {
+    let source = closers.text;
+    let spans = closers.spans.as_deref().unwrap_or_default();
+    let (single, double) = stars(&source[inner..end], inner, spans);
     match open {
         "**" if run_of_three(&source[end..]) && single % 2 == 1 => Some(end + 1),
         "**" if run_of_three(&source[inner - 2..]) && single % 2 == 1 => None,
@@ -282,7 +353,7 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
                 && !(in_word && open.starts_with('_'))
                 && !source[inner..].starts_with(char::is_whitespace)
                 && let Some(end) = closers.close(close, inner)
-                && let Some(end) = emphasis_end(source, open, inner, end)
+                && let Some(end) = emphasis_end(&closers, open, inner, end)
                 && let Some(mark) = mark
             {
                 flush(&mut plain, out);
