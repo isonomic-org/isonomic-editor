@@ -149,6 +149,36 @@ impl std::error::Error for RegisterError {}
 /// The most properties a type declares (B27).
 pub const MOST_DECLARED_PROPS: usize = 64;
 
+/// What Enter does in a block of a type, with the caret inside its
+/// text (B24). In an empty block of a type that splits, Enter leaves
+/// its container instead, and then makes it a paragraph.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Enter {
+    /// Splits it into a block of the same type with default
+    /// properties, as list items do.
+    SameKind,
+    /// Splits it, continuing with a paragraph.
+    Paragraph,
+    /// Puts a line break in its text, as code does. A type whose text
+    /// is plain always does this, whatever it declares.
+    LineBreak,
+}
+
+impl Enter {
+    /// What Enter does in a type of this name and content unless it
+    /// declares otherwise: a line break in plain text, the same type in
+    /// the standard list items, a paragraph after anything else.
+    pub fn default_for(kind: &str, content: ContentKind) -> Self {
+        use crate::kinds::{BULLETED, NUMBERED, TODO};
+        match content {
+            ContentKind::Plain => Self::LineBreak,
+            _ if [BULLETED, NUMBERED, TODO].contains(&kind) => Self::SameKind,
+            _ => Self::Paragraph,
+        }
+    }
+}
+
 /// A block type, as data.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BlockSchema {
@@ -157,11 +187,21 @@ pub struct BlockSchema {
     pub children: ChildPolicy,
     pub props: Vec<PropDef>,
     pub version: u32,
+    /// What Enter does inside its text: [`Enter::default_for`] unless
+    /// set with [`BlockSchema::enter`].
+    pub enter: Enter,
 }
 
 impl BlockSchema {
     pub fn new(kind: &str, content: ContentKind, children: ChildPolicy) -> Self {
-        Self { kind: BlockKind::new(kind), content, children, props: Vec::new(), version: 1 }
+        let enter = Enter::default_for(kind, content);
+        Self { kind: BlockKind::new(kind), content, children, props: Vec::new(), version: 1, enter }
+    }
+
+    /// Declares what Enter does inside the type's text.
+    pub fn enter(mut self, enter: Enter) -> Self {
+        self.enter = enter;
+        self
     }
 
     pub fn prop(mut self, def: PropDef) -> Self {
@@ -235,6 +275,17 @@ impl Registry {
     /// [`Registry::edits_text`].
     pub fn content(&self, kind: &BlockKind) -> ContentKind {
         self.get(kind).map_or(ContentKind::Inline, |schema| schema.content)
+    }
+
+    /// What Enter does in a block of `kind`: the type's declaration,
+    /// a line break for plain text, a paragraph for a type nobody
+    /// registered.
+    pub fn enter(&self, kind: &BlockKind) -> Enter {
+        match self.get(kind) {
+            Some(schema) if schema.content == ContentKind::Plain => Enter::LineBreak,
+            Some(schema) => schema.enter,
+            None => Enter::Paragraph,
+        }
     }
 
     /// Whether the editor edits this block's text: its type is

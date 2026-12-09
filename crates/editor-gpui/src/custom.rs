@@ -1,22 +1,23 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The row of a block an app's view draws: the call behind the guard,
-//! and the row around what it returns. A press on the row selects the
-//! block, as for any block without text.
+//! The row of a block an app's view draws: the calls behind the guard,
+//! and the row around what it returns. A press on the row of a block
+//! without text selects the block; in a block with text the editor
+//! places the caret, as in any text.
 
 use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 
-use editor_model::{Block, BlockId, BlockKind, ContentKind, Document};
+use editor_model::{Block, BlockId, BlockKind, Document, Selection};
 use ui::component::{ActiveTheme as _, Theme};
 use ui::{
     AnyElement, App, Context, Entity, FocusHandle, InteractiveElement as _, IntoElement as _,
-    MouseButton, ParentElement as _, Styled as _, Window, div,
+    MouseButton, ParentElement as _, SharedString, Styled as _, Window, div,
 };
 
-use crate::extend::{BlockCx, BlockHandle, BlockSelection, BlockViews};
+use crate::extend::{BlockCx, BlockHandle, BlockSelection, BlockView, BlockViews, Frame};
 use crate::guard::{Fault, Guard};
 use crate::state::{EditorEvent, EditorState};
 use crate::unknown::is_selected;
@@ -90,63 +91,148 @@ impl CustomRows {
         self.theme.borrow_mut().get_or_insert_with(|| Rc::new(cx.theme().clone())).clone()
     }
 
-    /// Whether `block` is drawn by a view: its type has one, has no
-    /// text, and is neither suspended nor faulted on this block.
-    pub fn draws(&self, doc: &Document, block: &Block) -> bool {
-        self.views.get(&block.kind).is_some()
-            && doc.registry().content(&block.kind) == ContentKind::None
-            && self.guard.borrow().shows(block)
+    /// Whether `block` is drawn by a view: its type has one, and it is
+    /// neither suspended nor faulted on this block.
+    pub fn draws(&self, block: &Block) -> bool {
+        self.views.get(&block.kind).is_some() && self.guard.borrow().shows(block)
     }
 
-    /// The element `block`'s view returns, or `None` when the call
-    /// panicked; the guard has recorded the fault then.
+    /// Calls `call` on `block`'s view behind the guard, timed, with a
+    /// [`BlockCx`] holding `text`. `None` when the block has no view,
+    /// is not shown, or the call panicked; the guard has recorded the
+    /// fault then.
+    #[allow(clippy::too_many_arguments)]
+    fn call<R>(
+        &self,
+        doc: &Document,
+        block: &Block,
+        text: Option<AnyElement>,
+        state: &Entity<EditorState>,
+        focus: &FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+        call: impl FnOnce(&dyn BlockView, &BlockCx<'_>, &mut Window, &mut App) -> R,
+    ) -> Option<(R, Option<AnyElement>)> {
+        if !self.draws(block) {
+            return None;
+        }
+        let view = self.views.get(&block.kind)?.clone();
+        let theme = self.theme(cx);
+        let (preset, selection) = {
+            let state = state.read(cx);
+            (state.preset(), selection_of(doc, state.selection(), block.id))
+        };
+        let touched = selection != BlockSelection::None;
+        let block_cx = BlockCx {
+            block: doc.block_ref(block.id)?,
+            doc,
+            selection,
+            focused: touched && focus.contains_focused(window, cx),
+            preset,
+            theme: &theme,
+            depth: doc.depth(block.id).saturating_sub(1),
+            handle: BlockHandle { id: block.id, state: state.downgrade(), focus: focus.clone() },
+            guard: &self.guard,
+            text: RefCell::new(text),
+        };
+        let start = self.views.clock.now();
+        let done = catch_unwind(AssertUnwindSafe(|| call(&*view, &block_cx, window, cx)));
+        let took = self.views.clock.now().saturating_sub(start);
+        let mut guard = self.guard.borrow_mut();
+        match done {
+            Ok(out) => {
+                guard.timed(&block.kind, took);
+                Some((out, block_cx.text.take()))
+            }
+            Err(_) => {
+                guard.panicked(block, doc.rev(block.id));
+                None
+            }
+        }
+    }
+
+    /// The element `block`'s view returns, in its row, with `text`, the
+    /// element of its own text, where the view placed it or under what
+    /// it returned. `None` when the view is not called or panicked; the
+    /// row is drawn some other way then.
     #[allow(clippy::too_many_arguments)]
     pub fn render(
         &self,
         doc: &Document,
         block: &Block,
         key: u64,
+        text: Option<AnyElement>,
         state: &Entity<EditorState>,
         focus: &FocusHandle,
         window: &mut Window,
         cx: &mut App,
     ) -> Option<AnyElement> {
-        let view = self.views.get(&block.kind)?.clone();
-        let theme = self.theme(cx);
-        let (preset, selection) = {
-            let state = state.read(cx);
-            (state.preset(), is_selected(doc, state.selection(), block.id))
-        };
-        let block_cx = BlockCx {
-            block: doc.block_ref(block.id)?,
-            doc,
-            selection: if selection { BlockSelection::Block } else { BlockSelection::None },
-            focused: selection && focus.contains_focused(window, cx),
-            preset,
-            theme: &theme,
-            depth: doc.depth(block.id).saturating_sub(1),
-            handle: BlockHandle { id: block.id, state: state.downgrade(), focus: focus.clone() },
-            guard: &self.guard,
-        };
-        let start = self.views.clock.now();
-        let drawn = catch_unwind(AssertUnwindSafe(|| view.render(&block_cx, window, cx)));
-        let took = self.views.clock.now().saturating_sub(start);
-        let element = {
-            let mut guard = self.guard.borrow_mut();
-            match drawn {
-                Ok(element) => {
-                    guard.timed(&block.kind, took);
-                    guard.drawn(block.id);
-                    Some(element)
-                }
-                Err(_) => {
-                    guard.panicked(block, doc.rev(block.id));
-                    None
-                }
-            }
-        };
+        let has_text = text.is_some();
+        let drawn = self.call(doc, block, text, state, focus, window, cx, |view, block, w, cx| {
+            view.render(block, w, cx)
+        });
+        if drawn.is_some() {
+            self.guard.borrow_mut().drawn(block.id);
+        }
         self.send_faults(state, cx);
-        Some(row(element?, block, key, state, focus))
+        let (element, unplaced) = drawn?;
+        let element = match unplaced {
+            Some(text) => div().flex().flex_col().child(element).child(text).into_any_element(),
+            None => element,
+        };
+        Some(row(element, block, key, has_text, state, focus))
+    }
+
+    /// What an empty block of `block`'s type says, from its view.
+    pub fn hint(
+        &self,
+        doc: &Document,
+        block: &Block,
+        state: &Entity<EditorState>,
+        focus: &FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<SharedString> {
+        let call = |view: &dyn BlockView, block: &BlockCx<'_>, _: &mut Window, _: &mut App| {
+            view.hint(block)
+        };
+        let hint = self.call(doc, block, None, state, focus, window, cx, call);
+        self.send_faults(state, cx);
+        hint?.0.filter(|hint| !hint.is_empty())
+    }
+
+    /// The frames that `block`'s row is drawn in: its own and its
+    /// ancestors', each with the depth of the block that gives it, the
+    /// outermost first.
+    pub fn frames(
+        &self,
+        doc: &Document,
+        block: &Block,
+        state: &Entity<EditorState>,
+        focus: &FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<(usize, Frame)> {
+        if self.views.is_empty() {
+            return Vec::new();
+        }
+        let mut frames = Vec::new();
+        let mut at = Some(block.id);
+        while let Some(id) = at {
+            let call = |view: &dyn BlockView, block: &BlockCx<'_>, _: &mut Window, _: &mut App| {
+                view.frame(block)
+            };
+            if let Some(framed) = doc.get(id)
+                && let Some((frame, _)) = self.call(doc, framed, None, state, focus, window, cx, call)
+                && frame != Frame::None
+            {
+                frames.push((doc.depth(id).saturating_sub(1), frame));
+            }
+            at = doc.parent(id);
+        }
+        self.send_faults(state, cx);
+        frames.reverse();
+        frames
     }
 
     /// Tells the editor's subscribers of faults recorded for the first
@@ -168,23 +254,44 @@ impl CustomRows {
     }
 }
 
-/// The row around a view's element: as wide as it is given, clipped,
-/// and a press selects the block.
+/// How the selection meets block `id`: its text when the whole
+/// selection is in it, the block when it is selected or a selection
+/// crosses it.
+fn selection_of(doc: &Document, selection: &Selection, id: BlockId) -> BlockSelection {
+    if let Selection::Text { anchor, head } = selection
+        && anchor.block == id
+        && head.block == id
+    {
+        let (a, b) = (anchor.offset, head.offset);
+        return BlockSelection::Text(a.min(b)..a.max(b));
+    }
+    match is_selected(doc, selection, id) {
+        true => BlockSelection::Block,
+        false => BlockSelection::None,
+    }
+}
+
+/// The row around a view's element: as wide as it is given, clipped.
+/// A press on the row of a block without text selects the block.
 fn row(
     element: AnyElement,
     block: &Block,
     key: u64,
+    has_text: bool,
     state: &Entity<EditorState>,
     focus: &FocusHandle,
 ) -> AnyElement {
     let (id, state, focus) = (block.id, state.clone(), focus.clone());
-    div()
+    let row = div()
         .id(("custom-block", key as usize))
         .w_full()
         .min_w_0()
         .overflow_hidden()
-        .child(element)
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
+        .child(element);
+    if has_text {
+        return row.into_any_element();
+    }
+    row.on_mouse_down(MouseButton::Left, move |_, window, cx| {
             cx.stop_propagation();
             window.focus(&focus, cx);
             state.update(cx, |state, cx| {
