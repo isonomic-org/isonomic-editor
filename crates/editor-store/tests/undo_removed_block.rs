@@ -5,7 +5,8 @@
 //! the behaviour B5 documents: the block comes back as it was removed.
 //! Typing that reached this replica before the undo is taken back with
 //! it; typing that reaches it after the undo is kept. Every replica ends
-//! the same.
+//! the same. The intended behaviour keeps both (the block comes back in
+//! its merged state); the first test changes to expect that when it does.
 
 mod common;
 
