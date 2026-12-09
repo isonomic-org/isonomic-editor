@@ -13,6 +13,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - A local edit that removes or moves blocks brings in at once a block left out for the limit on blocks or depth that now fits, as a fresh load of the same bytes would (#127).
 - Recording an undo step takes the same work however long the history is; it used to add up the whole history each time (#135).
 - `InlineText::from_runs` refuses runs whose lengths overflow instead of panicking in a debug build or accepting runs that do not cover the text in a release build (#57).
+- Find matches a word-final sigma whatever its case: a search for `οδος` finds `ΟΔΟΣ`, and the other way round (#53).
 
 ## 1.0.0-rc.3, 2026-12-09
 

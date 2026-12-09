@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: find matches a word-final sigma in any case
+
+- `find_text` takes the word-final sigma (`ς`) as the ordinary one (`σ`) on both sides, so a search for `οδος` finds `ΟΔΟΣ` and the other way round; a capital sigma lowers to `σ` one character at a time, which missed every word-final one (#53). The test in `editor-blocks/tests/find_replace.rs` is no longer ignored.
+
 ## 2026-12-09: rich text from runs with a huge length
 
 - `InlineText::from_runs` refuses runs whose lengths add up past the largest offset with `ModelError::BadRuns`, on every build. A debug build used to panic on them, and a release build could accept runs that no longer cover the text (#57). The test in `editor-model/tests/inline_offsets.rs` is no longer ignored.
@@ -66,7 +70,7 @@ Newest first.
 ## 2026-12-09: tests for find and replace at their edges
 
 - `crates/editor-blocks/tests/find_replace.rs` covers find and replace at their edges: matches at block edges that never overlap, case ignored in every script, document order through nesting and every kind of text, marks across and inside a match, multi-byte replacements, the caret after replace-all, ranges inside a character or from an older document, a replacement over the text limit, convergence on two replicas, and replace-all as one undo step.
-- A known defect is a test marked ignored: a word-final sigma is not found when the case differs (#53).
+- A known defect is a test marked ignored: a word-final sigma is not found when the case differs (#53, since fixed).
 
 ## 2026-12-09: tests for damaged, stale and out-of-order remote bytes
 
