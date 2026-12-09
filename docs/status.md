@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: a limit on how deep property values nest
+
+- `Limits::value_depth` (64 by default) bounds how deep a property, tune or atom attribute value nests; `PropValue::depth` measures it without recursion (#45). An edit that would hold a deeper value (a new block, `SetProp`, `SetTune`, text with such an atom) is refused with `ModelError::Limit("value nesting")` and changes nothing.
+- On load and remote update (`Document::adopt`, `refresh`, `set_text`) and on import (`Document::import`, used by the canonical JSON reader and for blocks carried in Markdown fences) only the value nested too deep is left out; the block, its text and its atoms stay, and `Document::over_limit` flags it. The ceiling is still measured on what the replica holds. The same bytes and limits always make the same document; a replica keeps the value and it comes in once another replica brings it within the limit. Markdown import names such blocks in `Imported::cut`.
+- The canonical JSON reader now makes room for exactly the nesting a document written under its limits needs (two levels per block level, at most 128, plus four around a value nested as deep as `value_depth` allows, at most 128). A document of 128 block levels with values nested 64 deep in every block writes and reads back on a 2 MiB stack in a debug build. B19 in the spec gains the rule; the ignored test for #45 is replaced by tests in `editor-model/tests/nesting.rs`, `editor-formats/tests/nesting.rs` and `editor-store/tests/value_depth.rs`.
+
 ## 2026-12-09: anchors always resolve to a grapheme boundary
 
 - `Store::resolve` moves an anchor back to the start of its grapheme when an edit joined the text around it into one, for instance a remote edit that removes the letter between another letter and its accent (#167). Before, the anchor kept pointing between the letter and the accent. This holds for the position an anchor reaches by following its text through a split too.

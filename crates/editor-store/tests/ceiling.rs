@@ -22,6 +22,7 @@ const LIMITS: Limits = Limits {
     props: 2,
     paste_bytes: 16 << 20,
     ceiling: 4,
+    value_depth: 64,
 };
 
 /// What a fresh replica with the same limits reads from the bytes.
