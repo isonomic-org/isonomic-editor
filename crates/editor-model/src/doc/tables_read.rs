@@ -145,6 +145,7 @@ impl Document {
     /// Brings a table block's rows, columns and cells in line with what
     /// a store read, and reports whether anything differed. Meant for
     /// stores; editing goes through [`Document::apply`].
+    #[doc(hidden)]
     pub fn refresh_table(&mut self, id: BlockId, read: TableRead) -> Result<bool, ModelError> {
         let block = self.get(id).ok_or(ModelError::UnknownBlock(id))?;
         let Content::Table(table) = &block.content else { return Err(ModelError::NotTable(id)) };

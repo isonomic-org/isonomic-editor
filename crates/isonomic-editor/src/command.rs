@@ -73,7 +73,6 @@ pub enum Command {
     /// selection. Nothing happens when the editor is read-only, no
     /// command has the name, the arguments are past the limits, the
     /// command's `is_enabled` says no, or it makes no edit or panics.
-    #[cfg(feature = "extend-preview")]
     Custom {
         name: String,
         args: CommandArgs,
@@ -84,11 +83,9 @@ pub enum Command {
 /// text so that [`Command`] compares as bytes. Arguments past the
 /// limits (64 KiB, nested 64 levels) are held as none, and a command
 /// given them does not run.
-#[cfg(feature = "extend-preview")]
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct CommandArgs(Option<String>);
 
-#[cfg(feature = "extend-preview")]
 impl CommandArgs {
     pub fn new(value: impl Into<editor_model::PropValue>) -> Self {
         let value = value.into();
@@ -110,7 +107,6 @@ impl CommandArgs {
     }
 }
 
-#[cfg(feature = "extend-preview")]
 impl Default for CommandArgs {
     /// No arguments: null.
     fn default() -> Self {

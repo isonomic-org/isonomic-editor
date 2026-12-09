@@ -7,6 +7,7 @@ use crate::{Block, BlockKind, PropValue, kinds, names};
 
 /// What kind of text a block carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ContentKind {
     /// Rich text: marks and inline atoms.
     Inline,
@@ -21,6 +22,7 @@ pub enum ContentKind {
 
 /// Which children a block may hold.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ChildPolicy {
     None,
     Any,
@@ -28,6 +30,7 @@ pub enum ChildPolicy {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PropType {
     Bool,
     Int,
@@ -40,6 +43,7 @@ pub enum PropType {
 
 /// What a declared property's value must also satisfy, past its type.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum PropRule {
     /// An `Int` or `Float` from `min` to `max`, both included.
     Range { min: f64, max: f64 },
@@ -53,6 +57,7 @@ pub enum PropRule {
 
 /// One declared property: its name, type, default and rule.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct PropDef {
     pub name: String,
     pub ty: PropType,
@@ -194,6 +199,7 @@ impl Enter {
 
 /// A block type, as data.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct BlockSchema {
     pub kind: BlockKind,
     pub content: ContentKind,
@@ -213,6 +219,13 @@ impl BlockSchema {
         let enter = Enter::default_for(kind, content);
         let (props, tunes) = (Vec::new(), crate::TunePolicy::All);
         Self { kind: BlockKind::new(kind), content, children, props, version: 1, enter, tunes }
+    }
+
+    /// The type's version (B28), from 1. Raise it only when an older
+    /// app must not edit the block.
+    pub fn version(mut self, version: u32) -> Self {
+        self.version = version;
+        self
     }
 
     /// Declares which registered tunes the type takes.

@@ -66,7 +66,7 @@ impl Store {
             None => 0,
         };
         let offset = text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte);
-        let here = Position { block: anchor.block, offset, affinity: anchor.affinity };
+        let here = Position::new(anchor.block, offset).with_affinity(anchor.affinity);
         let at = split_off(&self.snapshot, anchor, here).unwrap_or(here);
         on_grapheme(&self.snapshot, at)
     }
@@ -126,7 +126,7 @@ fn split_off(doc: &Document, anchor: &Anchor, here: Position) -> Option<Position
     let mut offset = anchor.offset - start;
     for (id, text) in parts {
         if offset <= text.len() {
-            return Some(Position { block: id, offset, affinity: anchor.affinity });
+            return Some(Position::new(id, offset).with_affinity(anchor.affinity));
         }
         offset -= text.len();
     }

@@ -1,9 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! An app's own block types (docs/spec/extension.md), behind the
-//! `extend-preview` feature while the extension API is built: what
-//! is here may still change.
+//! An app's own block types (docs/spec/extension.md). Part of the
+//! stable surface: from 1.0 it only grows, with defaulted trait methods
+//! and new constructors and setters (B28).
 //!
 //! A type without text can have a view of its own (B24): it draws the
 //! block with the theme's tokens and edits it only through the
@@ -27,7 +27,7 @@
 //!         BlockSchema::new("acme.poll", ContentKind::Inline, ChildPolicy::None)
 //!     }
 //!     fn menu(&self) -> Vec<MenuEntry> {
-//!         vec![MenuEntry { title: "Poll", keywords: &["vote"], kind: "acme.poll", props: Props::new() }]
+//!         vec![MenuEntry::new("Poll", &["vote"], "acme.poll")]
 //!     }
 //! }
 //!

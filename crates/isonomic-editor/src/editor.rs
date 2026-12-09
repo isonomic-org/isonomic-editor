@@ -37,19 +37,12 @@ pub struct Options {
     /// other replicas are still merged.
     pub read_only: bool,
     /// An app's own block types, added to the standard set.
-    #[cfg(feature = "extend-preview")]
     pub extensions: Option<crate::extend::Extensions>,
 }
 
 impl Options {
     pub fn new(replica: u64) -> Self {
-        Self {
-            replica,
-            mode: Mode::Document,
-            read_only: false,
-            #[cfg(feature = "extend-preview")]
-            extensions: None,
-        }
+        Self { replica, mode: Mode::Document, read_only: false, extensions: None }
     }
 
     pub fn mode(mut self, mode: Mode) -> Self {
@@ -58,7 +51,6 @@ impl Options {
     }
 
     /// Gives the editor an app's own block types.
-    #[cfg(feature = "extend-preview")]
     pub fn extensions(mut self, extensions: crate::extend::Extensions) -> Self {
         self.extensions = Some(extensions);
         self
@@ -66,7 +58,6 @@ impl Options {
 
     /// The block types an editor made with these options knows.
     pub(crate) fn specs(&self) -> Specs {
-        #[cfg(feature = "extend-preview")]
         if let Some(extensions) = &self.extensions {
             return extensions.specs.clone();
         }
@@ -76,7 +67,6 @@ impl Options {
     /// The views of the block types an editor made with these options
     /// knows.
     pub(crate) fn views(&self) -> editor_gpui::extend::BlockViews {
-        #[cfg(feature = "extend-preview")]
         if let Some(extensions) = &self.extensions {
             return extensions.views.clone();
         }
@@ -85,7 +75,6 @@ impl Options {
 
     /// The host of an editor made with these options, if it has one.
     pub(crate) fn host(&self) -> Option<editor_gpui::host::Hosted> {
-        #[cfg(feature = "extend-preview")]
         if let Some(extensions) = &self.extensions {
             return extensions.host.clone();
         }
@@ -94,7 +83,6 @@ impl Options {
 
     /// The keys of an app an editor made with these options reads.
     pub(crate) fn keys(&self) -> editor_gpui::extend::AppKeys {
-        #[cfg(feature = "extend-preview")]
         if let Some(extensions) = &self.extensions {
             return extensions.keys.clone();
         }
@@ -103,7 +91,6 @@ impl Options {
 
     /// The commands of an app an editor made with these options runs.
     pub(crate) fn commands(&self) -> editor_commands::Commands {
-        #[cfg(feature = "extend-preview")]
         if let Some(extensions) = &self.extensions {
             return extensions.commands.clone();
         }
@@ -289,7 +276,6 @@ impl Editor {
             Command::Undo => state.undo(cx),
             Command::Redo => state.redo(cx),
             Command::SelectAll => state.select_all(cx),
-            #[cfg(feature = "extend-preview")]
             Command::Custom { name, args } => {
                 if let Some(args) = args.value() {
                     state.run_command(&name, &args, None, cx);
@@ -366,7 +352,6 @@ impl Editor {
     /// Markdown for people: an app's blocks through their type's form
     /// where they have one, which does not read back as the block.
     /// [`Editor::markdown`] is lossless.
-    #[cfg(feature = "extend-preview")]
     pub fn readable_markdown(&self, cx: &App) -> String {
         let forms = self.inner.read(cx).specs.forms().clone();
         let readable = editor_formats::MarkdownMode::Readable;
@@ -375,14 +360,12 @@ impl Editor {
 
     /// The faults of the app's block views so far, one per type and
     /// kind of fault, with how often each happened (B27).
-    #[cfg(feature = "extend-preview")]
     pub fn faults(&self, cx: &App) -> Vec<crate::extend::Fault> {
         self.inner.read(cx).view.read(cx).faults()
     }
 
     /// Whether blocks of type `kind` are drawn as unknown blocks
     /// because its view panicked or was too slow.
-    #[cfg(feature = "extend-preview")]
     pub fn is_suspended(&self, kind: &str, cx: &App) -> bool {
         let kind = editor_model::BlockKind::new(kind);
         self.inner.read(cx).view.read(cx).is_suspended(&kind)
@@ -390,7 +373,6 @@ impl Editor {
 
     /// Lets type `kind`'s view draw its blocks again. `true` when it
     /// was suspended.
-    #[cfg(feature = "extend-preview")]
     pub fn resume(&self, kind: &str, cx: &mut App) -> bool {
         let kind = editor_model::BlockKind::new(kind);
         let view = self.inner.read(cx).view.clone();

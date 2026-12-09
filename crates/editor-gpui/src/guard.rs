@@ -96,6 +96,7 @@ pub enum FaultKind {
 
 /// One kind of fault of one type, and how often it happened.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Fault {
     pub kind: BlockKind,
     pub fault: FaultKind,

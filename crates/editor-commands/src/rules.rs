@@ -36,6 +36,7 @@ pub const MOST_PREFIX_BYTES: usize = 16;
 /// A typed prefix that turns a paragraph into a block of `kind` with
 /// `props` (B24): an app's type gives its own through its spec.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct InputRule {
     pub prefix: String,
     pub kind: BlockKind,

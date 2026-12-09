@@ -1,9 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What an editor asks the app for when it needs the outside (B29),
-//! behind the `extend-preview` feature while the extension API is
-//! built. The editor never opens an address, reads a path or fetches
+//! What an editor asks the app for when it needs the outside (B29).
+//! Part of the stable surface. The editor never opens an address, reads a path or fetches
 //! anything itself. Every method of [`Host`] has a default that
 //! denies, so a host is written only as far as the app has something
 //! to offer; it is given with [`crate::extend::ExtensionsBuilder::host`].
@@ -46,6 +45,6 @@
 //! ```
 
 pub use editor_gpui::host::{
-    Host, HostError, HostFuture, ImageLoad, Incoming, LinkPreview, MentionHit, Pick, Progress,
-    Source, Stored, deny, none,
+    Host, HostError, HostFuture, Hosted, ImageLoad, Incoming, LinkPreview, MentionHit, Pick,
+    Progress, Source, Stored, deny, none,
 };

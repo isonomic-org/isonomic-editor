@@ -1,9 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! An app's host through `ExtensionsBuilder::host`, behind the
-//! `extend-preview` feature.
-#![cfg(feature = "extend-preview")]
+//! An app's host through `ExtensionsBuilder::host`.
 
 extern crate ui as gpui;
 

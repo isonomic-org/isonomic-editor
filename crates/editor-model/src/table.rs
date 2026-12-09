@@ -15,6 +15,7 @@ use crate::{ColumnId, InlineText, RowId};
 
 /// A cell's place: its row and its column.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub struct CellKey {
     pub row: RowId,
     pub column: ColumnId,
@@ -286,12 +287,14 @@ impl Table {
     }
 
     /// Changes when the cell's text does; 0 for an empty cell.
+    #[doc(hidden)]
     pub fn revision(&self, key: CellKey) -> u64 {
         self.cells.get(&key).map_or(0, |cell| cell.rev)
     }
 
     /// Changes when any of the row's cells does; 0 for a row that is
     /// not listed.
+    #[doc(hidden)]
     pub fn row_revision(&self, row: RowId) -> u64 {
         self.row_revs.get(&row).copied().unwrap_or(0)
     }
@@ -303,6 +306,7 @@ impl Table {
 
     /// Whether the cell's text is held back, past a cell limit (B35):
     /// it reads as empty and takes no edit.
+    #[doc(hidden)]
     pub fn held_back(&self, key: CellKey) -> bool {
         self.held.contains(&key)
     }
@@ -322,6 +326,7 @@ impl Table {
     }
 
     /// The draft that inserts this table again, with the same IDs.
+    #[doc(hidden)]
     pub fn to_draft(&self) -> TableDraft {
         let cells = self.filled_cells().into_iter().map(|(key, text)| (key, text.clone()));
         TableDraft {

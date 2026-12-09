@@ -45,10 +45,12 @@ impl std::fmt::Debug for Document {
 }
 
 impl Document {
+    #[doc(hidden)]
     pub fn new(registry: Arc<Registry>) -> Self {
         Self::with_limits(registry, Limits::default())
     }
 
+    #[doc(hidden)]
     pub fn with_limits(registry: Arc<Registry>, limits: Limits) -> Self {
         let inner = Inner {
             registry,
@@ -61,10 +63,12 @@ impl Document {
         Self { inner: Arc::new(inner) }
     }
 
+    #[doc(hidden)]
     pub fn registry(&self) -> &Arc<Registry> {
         &self.inner.registry
     }
 
+    #[doc(hidden)]
     pub fn limits(&self) -> &Limits {
         &self.inner.limits
     }
@@ -217,6 +221,7 @@ impl Document {
     }
 
     /// The operations that rebuild this document in an empty one.
+    #[doc(hidden)]
     pub fn insert_ops(&self) -> Vec<Op> {
         let mut ops = Vec::with_capacity(self.len());
         for id in self.flat() {
@@ -233,6 +238,7 @@ impl Document {
     }
 
     /// Applies one operation. On error the document is unchanged.
+    #[doc(hidden)]
     pub fn apply(&mut self, op: &Op) -> Result<(), ModelError> {
         self.check(op)?;
         self.bounds(op)?;

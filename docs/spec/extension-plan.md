@@ -40,3 +40,5 @@ Small pull requests, in order; each has its tests and leaves the editor working.
 | 14 | Freeze: the guide in `docs/api.md` with compiled examples, an authoring guide, `extend-preview` removed | The doc tests; a check that the stable names exist |
 
 Steps 1 to 3 change no public surface and can go in at once. Steps 10 to 12 depend only on step 4.
+
+All fourteen steps are built. With step 14 the `extend-preview` feature is gone; the guide is `docs/extending.md` with `docs/extending-more.md`, compiled as doc tests, and `crates/isonomic-editor/tests/stable_names.rs` names every stable name.

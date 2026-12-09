@@ -16,6 +16,7 @@ pub const MOST_TUNES: usize = 1024;
 
 /// One value a tune offers, with what the block menu calls it.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct TuneChoice {
     pub value: PropValue,
     pub title: String,
@@ -23,6 +24,7 @@ pub struct TuneChoice {
 
 /// A tune: a setting any block of a type that takes it may carry.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct TuneDef {
     /// Its name, type, default and rule, as a property's.
     pub def: PropDef,

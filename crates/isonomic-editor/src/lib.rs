@@ -35,9 +35,7 @@ mod change;
 mod command;
 mod editor;
 mod error;
-#[cfg(feature = "extend-preview")]
 pub mod extend;
-#[cfg(feature = "extend-preview")]
 pub mod host;
 mod inner;
 pub mod theme;
@@ -54,9 +52,11 @@ pub use ui;
 /// The document's vocabulary: what a selection, a position and a
 /// block are.
 pub mod model {
+    /// A mark on a stretch of text, as `extend::Edit::add_mark` takes it.
+    pub use editor_model::Mark as TextMark;
     pub use editor_model::{
         Affinity, Align, Block, BlockId, CellKey, Column, ColumnId, Content, Document, InlineText,
-        Position, RowId, Selection, Table, kinds,
+        MarkKind, Position, RowId, Selection, Table, kinds,
     };
 }
 
@@ -76,6 +76,11 @@ pub fn init(cx: &mut ui::App) {
 pub struct Guide;
 
 /// The guide to adding block types, its examples compiled as tests.
-#[cfg(all(doctest, feature = "extend-preview"))]
+#[cfg(doctest)]
 #[doc = include_str!("../../../docs/extending.md")]
 pub struct ExtendingGuide;
+
+/// The guide's second part, its examples compiled as tests.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/extending-more.md")]
+pub struct ExtendingGuideMore;

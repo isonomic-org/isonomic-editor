@@ -33,11 +33,26 @@ use editor_model::{
 
 /// One way to insert a block from a menu.
 #[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct MenuEntry {
     pub title: &'static str,
     pub keywords: &'static [&'static str],
     pub kind: &'static str,
     pub props: Props,
+}
+
+impl MenuEntry {
+    /// A row titled `title`, found also by `keywords`, that inserts a
+    /// block of `kind` with no properties.
+    pub fn new(title: &'static str, keywords: &'static [&'static str], kind: &'static str) -> Self {
+        Self { title, keywords, kind, props: Props::new() }
+    }
+
+    /// The properties the inserted block starts with.
+    pub fn props(mut self, props: Props) -> Self {
+        self.props = props;
+        self
+    }
 }
 
 /// A block type.

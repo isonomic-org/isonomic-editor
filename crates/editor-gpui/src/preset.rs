@@ -13,6 +13,7 @@ use crate::state::EditorState;
 
 /// The kinds of editor the view can be.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Preset {
     /// A full page: every block type, the block handle and menu, and
     /// Enter splits a block.

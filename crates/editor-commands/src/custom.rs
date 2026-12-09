@@ -53,6 +53,7 @@ pub struct CommandCx<'a> {
 }
 
 impl<'a> CommandCx<'a> {
+    #[doc(hidden)]
     pub fn new(
         doc: &'a Document,
         selection: &'a Selection,
@@ -75,8 +76,19 @@ impl<'a> CommandCx<'a> {
         self.target
     }
 
+    #[doc(hidden)]
     pub fn registry(&self) -> &'a Registry {
         self.doc.registry()
+    }
+
+    /// Whether this editor knows block type `kind`.
+    pub fn is_known(&self, kind: &str) -> bool {
+        self.doc.registry().is_known(&editor_model::BlockKind::new(kind))
+    }
+
+    /// The schema of block type `kind`, when this editor knows it.
+    pub fn schema(&self, kind: &str) -> Option<&'a editor_model::BlockSchema> {
+        self.doc.registry().get(&editor_model::BlockKind::new(kind))
     }
 
     /// An ID for a block the edit inserts, never used before.

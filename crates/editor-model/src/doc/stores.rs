@@ -14,6 +14,7 @@ impl Document {
     /// a new block holds is taken as it is, past a content limit or
     /// not, up to the ceiling ([`crate::Limits::ceiling`]). Meant for stores;
     /// editing goes through [`Document::apply`].
+    #[doc(hidden)]
     pub fn adopt(&mut self, op: &Op) -> Result<(), ModelError> {
         self.check(op)?;
         match op {
@@ -54,6 +55,7 @@ impl Document {
 
     /// Overwrites a block's text with what a store read back. Meant
     /// for stores; editing goes through [`Document::apply`].
+    #[doc(hidden)]
     pub fn set_text(&mut self, id: BlockId, mut text: InlineText) -> Result<(), ModelError> {
         if !self.contains(id) {
             return Err(ModelError::UnknownBlock(id));
@@ -80,6 +82,7 @@ impl Document {
     /// ([`Document::over_limit`] tells), and is refused, unchanged,
     /// past the ceiling ([`crate::Limits::ceiling`]). Meant for stores;
     /// editing goes through [`Document::apply`].
+    #[doc(hidden)]
     pub fn refresh(
         &mut self,
         id: BlockId,

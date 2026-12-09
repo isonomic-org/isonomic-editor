@@ -22,7 +22,6 @@ pub enum Change {
     Submitted,
     /// An app's block view faulted in a way it had not yet: once per
     /// type and kind of fault. [`crate::Editor::faults`] has the counts.
-    #[cfg(feature = "extend-preview")]
     Faulted(crate::extend::Fault),
 }
 
@@ -35,10 +34,7 @@ impl Change {
             EditorEvent::SelectionChanged => Change::Selection,
             EditorEvent::Submitted => Change::Submitted,
             EditorEvent::Merged => Change::Merged,
-            #[cfg(feature = "extend-preview")]
             EditorEvent::Faulted(fault) => Change::Faulted(fault.clone()),
-            #[cfg(not(feature = "extend-preview"))]
-            EditorEvent::Faulted(_) => return None,
             // The view fills the block; it is no change of its own.
             EditorEvent::Choose { .. }
             | EditorEvent::MentionQuery { .. }

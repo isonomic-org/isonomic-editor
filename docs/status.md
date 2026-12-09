@@ -2,6 +2,16 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 14: the extension API is stable
+
+- The `extend-preview` feature is removed: `isonomic_editor::extend` and `isonomic_editor::host`, `Options::extensions`, `Command::Custom` with `CommandArgs` and `Change::Faulted` are always built and part of the stable surface. `examples/embed` and the tests no longer name the feature.
+- B28's promises checked and made to hold: `#[non_exhaustive]` on `MenuEntry` (new `MenuEntry::new` and `props`), `BlockSchema`, `PropDef`, `TuneDef`, `TuneChoice`, `InputRule`, `Fault`, `PropValue`, `ContentKind`, `ChildPolicy`, `PropRule`, `PropType` and `Preset`; `editor-store` keeps a kind of value it does not know as none. Traits already gain only defaulted methods; `BlockCx`, `CommandCx` and `BlockRef` are opaque. B28's list no longer names `Scope`, which keys never had (`key`, `key_in`).
+- `docs/extending-more.md`, compiled as doc tests beside `docs/extending.md`: readable forms, registered tunes, declared blocks, copies, grouped and settled edits, the host. `docs/api.md` folds the extension API into the stable surface and lists its names.
+- Not frozen as internals: `Hosted` is re-exported as an opaque handle, its plumbing hidden; `CommandCx::new` and `registry`, `BlockRef::new`, and the `model` types' internal methods are `#[doc(hidden)]`, outside the stable surface. `Block`, `Position`, `CellKey`, `Mark` (`model::TextMark`) and `MarkKind` are `#[non_exhaustive]`; `Position::with_affinity` and `BlockSchema::version` are new. B28 records that names given once are `&'static str` by design. `editor-store` has a round-trip test with every kind of value.
+- After the table store merged: its store plumbing on `Document` (`refresh_table`, `adopt`, `set_text`, `refresh`) is `#[doc(hidden)]` too.
+- M4 is done.
+- Tests: `isonomic-editor/tests/stable_names.rs` names every stable name and implements each trait with only what it requires; the guides' examples.
+
 ## 2026-12-09: the table block, step 2a: the replicated form
 
 - `editor-store` keeps tables (B33): a table block's map holds `rows` and `cols`, movable lists of 22-character IDs, and `cells`, a map from a 44-character cell key to the cell's text; all three, and every cell's text, are mergeable children, which two replicas that make one at once make alike. Column settings are plain values under `col:<column>:width` and `col:<column>:align`. A new table's objects and cells are written with the block, in its undo step.

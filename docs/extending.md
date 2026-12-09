@@ -1,6 +1,6 @@
 # Adding block types
 
-How an app adds its own blocks to the editor: what it declares, how a block is drawn and edited, the commands, keys and input rules around it, and the faults the editor guards against. The calls are in the `isonomic_editor::extend` module, behind the `extend-preview` feature until the extension API is frozen; what it names may change until then. Every code block here is compiled as a test (`cargo test -p isonomic-editor --features extend-preview --doc`). The design behind it is in `docs/spec/extension.md` and the files beside it.
+How an app adds its own blocks to the editor: what it declares, how a block is drawn and edited, the commands, keys and input rules around it, and the faults the editor guards against. The calls are in the `isonomic_editor::extend` and `isonomic_editor::host` modules, part of the stable surface: from 1.0 they only grow. Every code block here is compiled as a test (`cargo test -p isonomic-editor --doc`). [Part 2](extending-more.md) covers readable forms, tunes, declared blocks, copies, grouped and settled edits and the host. The design behind it is in `docs/spec/extension.md` and the files beside it.
 
 ## Contents
 
@@ -12,6 +12,7 @@ How an app adds its own blocks to the editor: what it declares, how a block is d
 - [Keys and typed prefixes](#keys-and-typed-prefixes)
 - [Faults and limits](#faults-and-limits)
 - [Data and versions](#data-and-versions)
+- Part 2: [readable forms, tunes, declared blocks, copies, grouped and settled edits, the host](extending-more.md)
 
 ## A block type
 
@@ -36,7 +37,7 @@ impl BlockSpec for Poll {
     }
 
     fn menu(&self) -> Vec<MenuEntry> {
-        vec![MenuEntry { title: "Poll", keywords: &["vote", "survey"], kind: "acme.poll", props: Props::new() }]
+        vec![MenuEntry::new("Poll", &["vote", "survey"], "acme.poll")]
     }
 }
 

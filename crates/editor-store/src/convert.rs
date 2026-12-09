@@ -23,6 +23,10 @@ pub fn to_value(value: &PropValue) -> LoroValue {
                 map.iter().map(|(key, value)| (key.clone(), to_value(value))).collect();
             LoroValue::from(map)
         }
+        // A kind of value this version does not know is kept as none.
+        // A new `PropValue` case needs an arm here and in `within`, and a
+        // value in the round-trip test below.
+        _ => LoroValue::Null,
     }
 }
 
@@ -115,4 +119,29 @@ pub fn inline_from(delta: &[TextDelta]) -> InlineText {
         }
     }
     InlineText::from_runs(text.clone(), runs).unwrap_or_else(|_| InlineText::plain(&text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One value of every kind round-trips through the replicated form.
+    /// Extend it with every new `PropValue` case.
+    #[test]
+    fn every_kind_of_value_round_trips() {
+        let mut map = BTreeMap::new();
+        map.insert("nested".to_owned(), PropValue::List(vec![PropValue::Int(1), PropValue::Null]));
+        let values = [
+            PropValue::Null,
+            PropValue::Bool(true),
+            PropValue::Int(-7),
+            PropValue::Float(2.5),
+            PropValue::Text("a ü".into()),
+            PropValue::List(vec![PropValue::Text("x".into()), PropValue::Bool(false)]),
+            PropValue::Map(map),
+        ];
+        for value in values {
+            assert_eq!(from_value(&to_value(&value)), value, "{value:?}");
+        }
+    }
 }
