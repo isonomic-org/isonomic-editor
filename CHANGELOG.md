@@ -2,10 +2,13 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
-## Unreleased
+## 1.0.0-rc.2, 2026-12-09
+
+Second release candidate: the defects found in 1.0.0-rc.1 of high severity and in the window are fixed, and hosts resolve a working set of dependencies without the editor's lock file.
 
 ### Fixed
 
+- While a search is open, the format toolbar no longer opens over the search field for the match the search selected (#95).
 - Undo and redo of a structural change, and imports of remote changes, follow the changes block by block instead of reading the whole document again (#89). Edits made on this replica count the bytes of a block's properties and tunes and are refused past the limit, and a block from elsewhere past a limit is held as the replica holds it, up to a ceiling (#91).
 - When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96).
 - Blocks pasted with the caret at the start of a block go in before it, so blocks cut and pasted at the start of the block that follows go back where they were (#97).
