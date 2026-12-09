@@ -163,6 +163,13 @@ impl EditorView {
         }
         let target = self.drop_place_at(at, window, cx);
         self.state.update(cx, |state, cx| state.drag_blocks_to(target, cx));
+        // Held past the top or the bottom, the rows scroll each frame.
+        let view = self.list.viewport_bounds();
+        let past = at.y < view.origin.y || at.y > view.origin.y + view.size.height;
+        self.drag_past = past.then_some(at);
+        if past {
+            cx.notify();
+        }
         if !self.grabbing {
             self.grabbing = true;
             cx.notify();
@@ -173,6 +180,7 @@ impl EditorView {
     /// The button came up: lets go of any blocks picked up.
     pub(crate) fn release_blocks(&mut self, cx: &mut Context<Self>) {
         self.grabbing = false;
+        self.drag_past = None;
         self.state.update(cx, |state, cx| state.release_handle(cx));
     }
 

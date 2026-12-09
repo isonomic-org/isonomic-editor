@@ -4,6 +4,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Added
+
+- While blocks dragged by their handle are held past the top or the bottom of the editor, the rows scroll, faster the further out the pointer is, and the line that shows where they would go follows the row at the edge.
+
 ### Fixed
 
 - The Markdown reader takes a tab before a list marker as indent to the next multiple of four columns, so list items indented with tabs nest as items indented with spaces do, instead of reading as a paragraph (#184).

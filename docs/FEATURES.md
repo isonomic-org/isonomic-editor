@@ -99,7 +99,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 67 | IME composition, one undo step, UTF-16 at the boundary | partial | Built; marked text fires no input rule or menu until committed and follows edits from other replicas. Not yet verified on macOS with Japanese, Chinese and Korean |
 | 68 | Click, Shift-click, double and triple click | done | |
 | 69 | Drag selection with edge auto-scroll | done | |
-| 70 | Drag and drop of blocks by the handle | partial | A press on the handle picks up the block or the block selection it is in; a line shows where it would go (before, after, or a level in as first children), Escape puts it back, letting go is one undo step (`editor_commands::move_blocks`). Tested in headless windows, not yet checked on macOS. No scrolling while a drag is held past the top or bottom |
+| 70 | Drag and drop of blocks by the handle | partial | A press on the handle picks up the block or the block selection it is in; a line shows where it would go (before, after, or a level in as first children), Escape puts it back, letting go is one undo step (`editor_commands::move_blocks`). Tested in headless windows, not yet checked on macOS. Held past the top or bottom, the rows scroll and the line follows the row at the edge |
 | 71 | Files dropped from outside go to `Host` | missing | |
 | 72 | Copy and cut as Markdown | done | |
 | 73 | Paste Markdown as text or blocks | done | |
