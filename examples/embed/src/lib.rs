@@ -9,9 +9,13 @@
 //! both. Save writes the document to a file and Load reads it back into
 //! both; Tick line puts a tick before the line with the caret, an edit
 //! the app makes itself; the right-hand replica can be made read-only,
-//! and the theme switched between light and dark.
+//! and the theme switched between light and dark. The document also
+//! holds a block of the demo's own type, a rating drawn by the demo's
+//! view (`rating`).
 
 use std::path::PathBuf;
+
+pub mod rating;
 
 use isonomic_editor::model::Selection;
 use isonomic_editor::theme::{self, Appearance};
@@ -27,7 +31,14 @@ use isonomic_editor::{Change, Command, Editor, Mark, Options};
 pub const TICK: &str = "\u{2714} ";
 
 /// What a new document holds.
-pub const SAMPLE: &str = "# Shared notes\n\nType on either side; the other side follows.\n\n- [ ] Save, then change something, then Load\n- [ ] Make the right side read-only\n";
+pub const SAMPLE: &str = concat!(
+    "# Shared notes\n\nType on either side; the other side follows.\n\n",
+    "- [ ] Save, then change something, then Load\n- [ ] Make the right side read-only\n\n",
+    "How useful is this? Press a star:\n\n",
+    "```isonomic:demo.rating\n",
+    r#"{"children":[],"content":null,"id":"5a3f0c2e9b7d41e8a6c4f1b2d3e5a7c9","props":{"stars":3},"tunes":{},"type":"demo.rating"}"#,
+    "\n```\n",
+);
 
 pub struct Demo {
     left: Editor,
@@ -44,9 +55,14 @@ impl Demo {
     /// Opens the document saved at `path`, or a new one when there is
     /// none or it cannot be read.
     pub fn new(path: PathBuf, cx: &mut Context<Self>) -> Self {
+        // The demo's own block type; without it, a rating would show as
+        // an unknown block and the rest would work as before.
+        let options = |replica| match rating::extensions() {
+            Ok(extensions) => Options::new(replica).extensions(extensions),
+            Err(_) => Options::new(replica),
+        };
         let saved = std::fs::read(&path).ok();
-        let opened =
-            saved.as_deref().and_then(|bytes| Editor::open(bytes, Options::new(1), cx).ok());
+        let opened = saved.as_deref().and_then(|bytes| Editor::open(bytes, options(1), cx).ok());
         let status = match (&saved, &opened) {
             (Some(_), Some(_)) => format!("Opened {}", path.display()),
             (Some(_), None) => {
@@ -54,13 +70,13 @@ impl Demo {
             }
             (None, _) => "New document".to_owned(),
         };
-        let left = opened.unwrap_or_else(|| Editor::from_markdown(SAMPLE, Options::new(1), cx));
+        let left = opened.unwrap_or_else(|| Editor::from_markdown(SAMPLE, options(1), cx));
         // The second replica starts from the first one's bytes, as a
         // second device or a second user would.
         let right = left
             .save(cx)
-            .and_then(|bytes| Editor::open(&bytes, Options::new(2), cx))
-            .unwrap_or_else(|_| Editor::new(Options::new(2), cx));
+            .and_then(|bytes| Editor::open(&bytes, options(2), cx))
+            .unwrap_or_else(|_| Editor::new(options(2), cx));
         let _sync = [forward(&left, &right, cx), forward(&right, &left, cx)];
         Self { left, right, path, status: status.into(), next_replica: 3, _sync }
     }

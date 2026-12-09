@@ -5,8 +5,17 @@
 //! `extend-preview` feature while the extension API is built: what
 //! is here may still change.
 //!
+//! A type without text can have a view of its own (B24): it draws the
+//! block with the theme's tokens and edits it only through the
+//! block's handle, behind a guard that falls back to the unknown-block
+//! row when the view panics or is too slow (B27).
+//!
 //! ```
 //! use isonomic_editor::extend::*;
+//! use isonomic_editor::ui::{
+//!     AnyElement, App, InteractiveElement as _, IntoElement as _, ParentElement as _,
+//!     StatefulInteractiveElement as _, Window, div,
+//! };
 //!
 //! struct Poll;
 //!
@@ -22,7 +31,39 @@
 //!     }
 //! }
 //!
-//! let extensions = Extensions::new().block(Poll).build().expect("a sound set");
+//! struct Likes;
+//!
+//! impl BlockSpec for Likes {
+//!     fn name(&self) -> &'static str {
+//!         "acme.likes"
+//!     }
+//!     fn schema(&self) -> BlockSchema {
+//!         let count = PropDef::new("count", PropType::Int, PropValue::Int(0));
+//!         BlockSchema::new("acme.likes", ContentKind::None, ChildPolicy::None).prop(count)
+//!     }
+//! }
+//!
+//! struct LikesView;
+//!
+//! impl BlockView for LikesView {
+//!     fn render(&self, block: &BlockCx<'_>, _: &mut Window, _: &mut App) -> AnyElement {
+//!         let count = block.prop("count").and_then(PropValue::as_int).unwrap_or(0);
+//!         let handle = block.handle();
+//!         div()
+//!             .id("like")
+//!             .child(format!("{count} likes"))
+//!             .on_click(move |_, _, cx| {
+//!                 handle.set_prop(cx, "count", count + 1);
+//!             })
+//!             .into_any_element()
+//!     }
+//! }
+//!
+//! let extensions = Extensions::new()
+//!     .block(Poll)
+//!     .block_with_view(Likes, LikesView)
+//!     .build()
+//!     .expect("a sound set");
 //! # let _ = extensions;
 //! ```
 

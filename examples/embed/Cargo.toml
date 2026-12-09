@@ -7,10 +7,10 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-isonomic-editor = { path = "../../crates/isonomic-editor" }
+isonomic-editor = { path = "../../crates/isonomic-editor", features = ["extend-preview"] }
 
 [dev-dependencies]
-isonomic-editor = { path = "../../crates/isonomic-editor", features = ["test-support"] }
+isonomic-editor = { path = "../../crates/isonomic-editor", features = ["extend-preview", "test-support"] }
 
 [lints]
 workspace = true
