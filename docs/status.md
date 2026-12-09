@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: blocks from a newer version are not edited
+
+- `Document::apply`, and so `Store::apply` and every command, refuses a local `SetKind`, `SetProp`, `SetTune`, `ReplaceText`, `AddMark` or `RemoveMark` on a block whose `$version` is past its type's registered version (`ModelError::Newer`). Moving, copying and removing it still work, and updates from other replicas are taken in as before. `$version` itself stays under the check of the editor's own keys.
+- `ModelError` is `#[non_exhaustive]`, so a variant added later breaks no match outside the crate.
+- Test: `editor-blocks/tests/migration.rs`.
+
 ## 2026-12-09: extension API, step 5: block views for custom blocks without text
 
 - `editor_gpui::extend` (re-exported by `isonomic_editor::extend` behind `extend-preview`): `BlockView::render` draws a block of an app's type without text (`ContentKind::None`). It gets a read-only `BlockCx` for the call: the block of the frame's snapshot (`id`, `block`, `prop`, read as `BlockRef::prop` reads), `document`, `selection` (`BlockSelection::None` or `Block`), `is_focused`, `is_read_only`, `mode`, `theme`, `depth`, `handle` and `state::<T>` (the view's own per-block state, never saved, dropped when the block leaves the document). The row around what it returns is as wide as it is given and clipped; a press on it selects the block.
