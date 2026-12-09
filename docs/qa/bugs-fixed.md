@@ -100,3 +100,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** it holds 100 bytes.
 - **Suggested fix:** as in issue #50: check limits in `Document::refresh` and truncate or keep the old text.
 - **Fixed:** by design, with the store-correctness change: the specification (B19) now holds a block that another replica took past a content limit exactly as the replica holds it, so no replica's text differs from another's and offsets mean the same in all of them. Cutting it to 64 bytes, as this entry first asked, would have left this replica with other text than the rest. The block is flagged by `Document::over_limit`, an edit here that would grow it is refused, and past the ceiling (four times the limit) it is left out until another replica cuts it down. The same holds for marks and properties (issue #50). The test now checks this: `stress::limits::remote_text_past_the_local_limit` (no longer ignored), with the store's cases in `editor-store/tests/limits.rs` and `editor-store/tests/ceiling.rs`.
+
+### BUG-10: Markdown and plain-text import drop an over-long paragraph
+
+- **Crate and place:** `editor-formats`, `crates/editor-formats/src/markdown_in.rs` (`Reader::add`), `crates/editor-formats/src/plain.rs` (`from_plain_text`).
+- **Repro:** `integration::formats::an_over_long_paragraph_is_truncated_not_dropped`. Steps: Markdown "before", a paragraph of 1 MiB + 10 bytes, "after".
+- **Expected:** three blocks, the long one cut to the limit (B19: exceeding a limit degrades by truncating, a placeholder or refusing the update).
+- **Actual:** two blocks; the long paragraph is gone and nothing reports it.
+- **Suggested fix:** truncate the text to the limit on a grapheme boundary before inserting, or insert a placeholder, and let the caller know.
+- **Fixed:** Markdown and plain-text import cut a block's text that is past the text limit to the limit, on a grapheme boundary, and keep the block; the specification (B19) now says so. Nothing tells the caller that a block was cut; `from_markdown` and `from_plain_text` still return a document only, and still take no limits (BUG-18). A block past the limit on runs of marks is still left out. Tests: `integration::formats::an_over_long_paragraph_is_truncated_not_dropped` (no longer ignored) and `integration::formats::an_over_long_paragraph_is_cut_on_a_grapheme_boundary`.

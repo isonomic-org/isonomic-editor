@@ -9,6 +9,7 @@ use editor_model::{
 };
 use serde_json::Value;
 
+use crate::fit::fit;
 use crate::json::draft_from;
 use crate::markdown::FENCE_TAG;
 
@@ -151,6 +152,7 @@ impl Reader<'_> {
     fn add(&mut self, parent: Option<BlockId>, block: BlockDraft) -> Option<BlockId> {
         let id = block.id;
         let index = self.doc.children(parent).len();
+        let block = fit(block, self.doc.limits());
         self.doc.apply(&Op::InsertBlock { parent, index, block }).ok().map(|()| id)
     }
 
