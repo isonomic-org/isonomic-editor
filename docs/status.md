@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: Markdown reading in about linear time
+
+- The Markdown reader no longer takes time growing with the square of a paragraph's length when it holds many delimiters with no partner (`[`, `<u>`, a link with no closing parenthesis and the others) (#71). Each paragraph searches for each kind of closer once: a kind with no closer after some point is not searched for again, and a closer found further on is used until reading passes it. A 100 KB paragraph of `[ ` took 0.9 s in a release build and now takes about 3 ms. A paragraph with many short marked spans (`*a*b` repeated) already reads in one pass, about 5 ms for 40 KB; such a paragraph is past the limit on runs and is still left out, which is a separate issue.
+- Whether a delimiter is a closer no longer depends on where the search for it started: one preceded by an odd run of backslashes is skipped and the next one is tried, also when the two overlap. So bold text `*`, written `**\***`, reads back as bold; it used to come back as literal asterisks.
+- New tests: unit tests in `editor-formats` that count the bytes searched for closers (at most four times the input, on fixed inputs), and `scale::markdown_with_delimiters_that_have_no_partner` (900 KB paragraphs).
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.
