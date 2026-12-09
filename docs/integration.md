@@ -1,14 +1,14 @@
 # Integrating the editor
 
-How an app takes the editor in, end to end, as of version 1.0.0-rc.7. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
+How an app takes the editor in, end to end, as of version 1.0.0-rc.8. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
 
 ## 1. Setup
 
-1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.7` tag:
+1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.8` tag:
 
    ```toml
    [dependencies]
-   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.7" }
+   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.8" }
    ```
 
    The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
@@ -58,7 +58,7 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.7. The calls 
 
 ## 7. Limits
 
-Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.7 the limits are the defaults below and an app cannot change them through this crate.
+Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.8 the limits are the defaults below and an app cannot change them through this crate.
 
 | Limit | Default |
 |---|---|
@@ -97,7 +97,9 @@ Fixed since 1.0.0-rc.5: List items indented with tabs nest in Markdown as items 
 
 Fixed since 1.0.0-rc.6: Up and Down in the block menu scroll the row they move to into view when the menu is shorter than its rows, so Enter never acts on a row that does not show (#197). Marks and tunes set over a selection that holds a block from a newer version of its type skip that block and change the rest instead of refusing the whole selection (#217).
 
-Not in 1.0: opening a long document in the background through this crate, the host interface (images, files, mentions and links handled by the app), custom block types, presence and remote carets, and configurable limits.
+Since 1.0.0-rc.8 the extension API (custom block types, an app's commands, keys and tunes, and the host interface for images, files, mentions and links) is part of the stable surface, without a cargo feature; see [`extending.md`](extending.md).
+
+Not in 1.0: opening a long document in the background through this crate, tables, presence and remote carets, and configurable limits.
 
 ## 9. Checking an integration
 
