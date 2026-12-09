@@ -18,7 +18,7 @@
 //! Nothing may follow. The block's text is not sent: the receiving
 //! store takes it, and the block after it, from its own document.
 
-use editor_model::{Affinity, BlockId, is_grapheme_boundary};
+use editor_model::{Affinity, BlockId, is_grapheme_boundary, prev_grapheme};
 use loro::ContainerTrait;
 use loro::cursor::Cursor;
 
@@ -53,7 +53,10 @@ impl Store {
     /// the block, and follows its text from there on as an anchor
     /// taken here does. `None` when the bytes are damaged or of an
     /// unknown version, the block is not here or has no text, or the
-    /// marker is not in that block's text.
+    /// marker is not in that block's text. A marker that falls inside a
+    /// grapheme here, because edits joined the text around it, is moved
+    /// back to the start of that grapheme. Without a marker the sent
+    /// offset must be a grapheme boundary of the text here.
     /// A marker for text this replica has not received yet also gives
     /// `None`; decode it again after the next merge. A split made here
     /// before the anchor is decoded is not followed: the anchor lands at
@@ -82,6 +85,9 @@ impl Store {
         let handles = self.handles.get(&block)?;
         let (cursor, offset) = if marker.is_empty() {
             let offset = usize::try_from(sent).ok()?;
+            if !is_grapheme_boundary(text, offset) {
+                return None;
+            }
             (None, offset)
         } else {
             let cursor = Cursor::decode(marker).ok()?;
@@ -89,12 +95,12 @@ impl Store {
                 return None;
             }
             let chars = self.doc.get_cursor_pos(&cursor).ok()?.current.pos;
-            let offset = text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte);
+            let mut offset = text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte);
+            if !is_grapheme_boundary(text, offset) {
+                offset = prev_grapheme(text, offset);
+            }
             (Some(cursor), offset)
         };
-        if !is_grapheme_boundary(text, offset) {
-            return None;
-        }
         Some(Anchor {
             block,
             cursor,

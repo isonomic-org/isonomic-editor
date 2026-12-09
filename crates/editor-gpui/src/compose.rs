@@ -6,7 +6,7 @@
 use std::ops::Range;
 
 use editor_commands as cmd;
-use editor_model::{BlockId, Position, is_grapheme_boundary, prev_grapheme};
+use editor_model::{BlockId, Position, is_grapheme_boundary, next_grapheme, prev_grapheme};
 use editor_store::Anchor;
 use ui::Context;
 
@@ -30,11 +30,18 @@ impl EditorState {
     pub(crate) fn composing(&self) -> Option<(BlockId, Range<usize>)> {
         let composing = self.composing.as_ref()?;
         let start = self.store.resolve(&composing.start)?;
-        let from = start.offset + composing.lead;
-        let end = from + composing.text.len();
         let doc = self.store.snapshot();
-        let there = doc.get(start.block)?.content.text().get(from..end);
-        (there == Some(composing.text.as_str())).then_some((start.block, from..end))
+        let whole = doc.get(start.block)?.content.text();
+        // An edit that joins the start into the grapheme before it moves
+        // the resolved start back to that grapheme's start; the marked
+        // text is then further on, still inside that grapheme.
+        let last = next_grapheme(whole, start.offset);
+        (start.offset..=last).filter(|at| whole.is_char_boundary(*at)).find_map(|at| {
+            let from = at.checked_add(composing.lead)?;
+            let end = from.checked_add(composing.text.len())?;
+            (whole.get(from..end) == Some(composing.text.as_str()))
+                .then_some((start.block, from..end))
+        })
     }
 
     /// Marks `text` at `start` of `block` as being composed, if it is
