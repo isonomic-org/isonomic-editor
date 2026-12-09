@@ -1,6 +1,6 @@
 # Isonomic Editor: Tables, part 3: formats, paste, compatibility, crates and build plan
 
-Continues [part 1](tables.md) (B32 to B35) and [part 2](tables-view.md) (B36 to B39).
+Continues [part 1](tables.md) (B32 to B35) and [part 2](tables-view.md) (B36 to B39); [part 4](tables-text.md) has the text formats of B40.
 
 ## B40. Formats
 
@@ -37,22 +37,7 @@ Continues [part 1](tables.md) (B32 to B35) and [part 2](tables-view.md) (B36 to 
 - **Nesting.** `$table` nests at most 8 levels around an atom attribute, and such an attribute at most 32 (B35), so the whole value is inside the 64 levels every 1.x reader takes for a property value (B19). The writer leaves out an atom attribute in a cell nested deeper than 32 levels; the reader leaves out one nested deeper than the cell limit, the atom and its cell kept. The reader's bound on a document's nesting leaves room for the 9 levels around such an attribute in a block.
 - **The typed clipboard payload** is canonical JSON, so it carries tables the same way.
 
-**Markdown.** Pipe tables, both ways.
-
-```markdown
-| Name | Total |
-| :--- | ---: |
-| Pears \| apples | **12** |
-```
-
-- **Writing.** A row is a line that starts and ends with a pipe, cells between pipes with one space each side. The second line is the delimiter row: `---`, `:---`, `:---:` or `---:` per column for no, left, center or right alignment. A cell is written as inline Markdown (B12), with a pipe in its text written `\|`, in code spans too, and an empty cell as nothing between its pipes. The table is indented to its depth like any block.
-- **What fits.** A pipe table always has a header row and holds one line per row. In the lossless mode (B25) a table *fits* when its pipe form reads back as the same table but for its IDs, which are not written, as a paragraph's ID is not. The writer first checks what can never fit (`header_row` false, `header_column` true, no row or no column, a column with a width, a cell with a line break), then writes the pipe form, reads it and compares; so a cell whose text starts or ends with a space, which the pipe form would lose, does not fit. A table that does not fit is written as the tagged fence `` ```isonomic:table `` holding its canonical JSON, which loses nothing. In the readable mode every table is a pipe table: the first row is the header whatever `header_row` says, a line break in a cell is written `<br>`, widths and the header column are dropped, and an empty table is written as nothing.
-- **Reading.** A table starts at a line that holds at least one unescaped pipe and is followed by a delimiter row with the same number of cells; it runs to the first line that is blank or holds no pipe. The outer pipes may be missing. `\|` is a pipe in a cell's text; `<br>` in a cell is a line break. A row with fewer cells than the header leaves the rest empty. A row with more keeps the excess, pipes included, as text at the end of its last cell, so nothing is dropped. The result has `header_row` true and new IDs. A table past the row or column limit, or whose cells would take it or the document past a cell limit, is read as a code block holding its lines (B35); lines past the text limit of a block go on in a further code block, split at a line end, so none is cut. Lines with pipes and no delimiter row stay paragraphs.
-- **Round trip.** Reading what the lossless writer wrote gives the same table but for its IDs; the fixtures of `corpus/fixtures/markdown-in` and `markdown-out` pin each case.
-
-**HTML export.** `<table>`, with a `<colgroup>` of one `<col>` per column, carrying a `style` width in `rem` when the column has one. The header row is a `<thead>` of `<th scope="col">`, the other rows a `<tbody>`; with `header_column` the first cell of each body row is `<th scope="row">`. Alignment is `style="text-align: …"` on each cell of the column. Cells hold inline HTML as a paragraph does, line breaks as `<br>`. The allow-list (B25) admits these elements, `scope`, and those two style properties with values the writer itself formats. An empty table writes nothing.
-
-**Plain text.** One line per row, cells joined by tabs; a tab or line break inside a cell is written as a space. This is also what pastes into a grid of another application.
+**Markdown, HTML export and plain text** are in [part 4](tables-text.md).
 
 ## B41. Copy and paste
 

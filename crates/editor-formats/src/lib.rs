@@ -10,6 +10,7 @@
 mod fit;
 mod forms;
 mod html;
+mod html_table;
 mod json;
 mod json_inline;
 mod json_table;
@@ -18,6 +19,9 @@ mod markdown_flank;
 mod markdown_in;
 mod markdown_inline;
 mod markdown_lines;
+mod markdown_table;
+mod markdown_table_in;
+mod pipe;
 mod plain;
 mod sanitize;
 mod value;

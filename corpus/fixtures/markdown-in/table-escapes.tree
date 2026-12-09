@@ -1,0 +1,17 @@
+table
+  columns - -
+  row 0
+    0 | "Text"
+    1 | "Code"
+  row 1
+    0 | "a | b"
+    1 | "x | y" code
+  row 2
+    0 | "one\ntwo\nthree"
+    1 | "a\nb" code
+  row 3
+    0 | "<br> stays"
+    1 | "back\\slash"
+  row 4
+    0 | "*not italic*"
+    1 | "italic" italic

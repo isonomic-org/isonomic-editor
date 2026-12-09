@@ -1,6 +1,6 @@
 # Isonomic Editor: Tables, part 2: read rules, selection, keys and the view
 
-Continues [part 1](tables.md) (B32 to B35); [part 3](tables-formats.md) has formats, paste, compatibility and the build plan.
+Continues [part 1](tables.md) (B32 to B35); [part 3](tables-formats.md) has formats, paste, compatibility and the build plan, and [part 4](tables-text.md) the text formats.
 
 ## B36. Normalization and read rules
 

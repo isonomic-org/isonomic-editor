@@ -1,0 +1,12 @@
+table
+  columns - left center right
+  row 0
+    0 | "none"
+    1 | "left"
+    2 | "center"
+    3 | "right"
+  row 1
+    0 | "a"
+    1 | "b"
+    2 | "c"
+    3 | "d"

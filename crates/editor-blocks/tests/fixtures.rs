@@ -17,8 +17,19 @@ use editor_model::*;
 use editor_store::Store;
 use replay::{open, outline, replay, sections};
 
+/// The standard set with a `table` type of its own, which the standard
+/// set takes in a later step.
+fn registry() -> Arc<Registry> {
+    let mut registry = standard_registry();
+    let table = BlockSchema::new("table", ContentKind::Table, ChildPolicy::None)
+        .prop(PropDef::new("header_row", PropType::Bool, PropValue::Bool(true)))
+        .prop(PropDef::new("header_column", PropType::Bool, PropValue::Bool(false)));
+    registry.register(table).expect("the table type registers");
+    Arc::new(registry)
+}
+
 fn read(ext: &str, source: &str) -> Document {
-    let registry = Arc::new(standard_registry());
+    let registry = registry();
     match ext {
         "json" => from_json(source, registry, Limits::default()).expect("the case is a document"),
         _ => from_markdown(source, registry, &mut SeqIds::new(1)),
@@ -29,6 +40,28 @@ fn read(ext: &str, source: &str) -> Document {
 #[test]
 fn markdown_in() {
     replay("markdown-in", &["md"], "tree", |ext, source| outline(&read(ext, source), None));
+}
+
+/// Markdown in without a table type: every case but the tables reads
+/// as it does with one, so the table type changes nothing else.
+#[test]
+fn markdown_in_without_a_table_type() {
+    let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/fixtures/markdown-in");
+    let mut read = 0;
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+        let Some(case) = name.strip_suffix(".md").filter(|case| !case.starts_with("table-")) else {
+            continue;
+        };
+        let source = std::fs::read_to_string(&path).unwrap();
+        let doc = from_markdown(&source, Arc::new(standard_registry()), &mut SeqIds::new(1));
+        let expected = std::fs::read_to_string(dir.join(format!("{case}.tree"))).unwrap();
+        assert_eq!(outline(&doc, None), expected, "{case}");
+        read += 1;
+    }
+    assert!(read > 20, "the cases were found");
 }
 
 /// Markdown out: the text the writer makes. Reading it back must give

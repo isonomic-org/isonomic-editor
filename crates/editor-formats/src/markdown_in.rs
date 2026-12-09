@@ -76,7 +76,7 @@ fn readable(value: &Value) -> bool {
 
 /// `line` without the whitespace before it, up to `pad` bytes of it.
 /// Code text is never removed.
-fn dedent(line: &str, pad: usize) -> &str {
+pub(crate) fn dedent(line: &str, pad: usize) -> &str {
     let mut cut = 0;
     for ch in line.chars() {
         if !ch.is_whitespace() || cut + ch.len_utf8() > pad {
@@ -87,12 +87,12 @@ fn dedent(line: &str, pad: usize) -> &str {
     &line[cut..]
 }
 
-struct Reader<'a> {
-    doc: Document,
-    ids: &'a mut dyn IdSource,
+pub(crate) struct Reader<'a> {
+    pub(crate) doc: Document,
+    pub(crate) ids: &'a mut dyn IdSource,
     /// Open list items: (indent, block).
-    lists: Vec<(usize, BlockId)>,
-    cut: Vec<BlockId>,
+    pub(crate) lists: Vec<(usize, BlockId)>,
+    pub(crate) cut: Vec<BlockId>,
 }
 
 impl Reader<'_> {
@@ -101,7 +101,7 @@ impl Reader<'_> {
     /// produce later; such IDs are skipped, so no block is refused.
     /// The source is asked at most once more than there are blocks,
     /// which finds a free ID when it never repeats one.
-    fn fresh(&mut self) -> BlockId {
+    pub(crate) fn fresh(&mut self) -> BlockId {
         let mut id = self.ids.next_id();
         for _ in 0..self.doc.len() {
             if !self.doc.contains(id) {
@@ -112,7 +112,7 @@ impl Reader<'_> {
         id
     }
 
-    fn add(&mut self, parent: Option<BlockId>, block: BlockDraft) -> Option<BlockId> {
+    pub(crate) fn add(&mut self, parent: Option<BlockId>, block: BlockDraft) -> Option<BlockId> {
         let id = block.id;
         let index = self.doc.children(parent).len();
         let (block, shortened) = fit(block, self.doc.limits());
@@ -130,14 +130,16 @@ impl Reader<'_> {
         self.add(None, draft)
     }
 
-    fn fenced(&mut self, info: &str, body: &str) {
-        self.lists.clear();
+    /// A fenced block, nested under the open list item it is indented
+    /// past.
+    fn fenced(&mut self, indent: usize, info: &str, body: &str) {
+        let parent = self.nest(indent);
         // A tagged fence that does not hold a readable block stays as
         // a code block with its info string, so nothing is lost.
         if info.starts_with(FENCE_TAG)
             && let Ok(value) = crate::json::parse(body, self.doc.limits())
             && readable(&value)
-            && self.embedded(None, &value).is_some()
+            && self.embedded(parent, &value).is_some()
         {
             return;
         }
@@ -145,7 +147,7 @@ impl Reader<'_> {
         if !info.is_empty() {
             draft = draft.prop("language", info);
         }
-        self.add(None, draft);
+        self.add(parent, draft);
     }
 
     /// A block carried as canonical JSON. It keeps its ID unless that
@@ -190,6 +192,7 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
     let mut reader = Reader { doc, ids, lists: Vec::new(), cut: Vec::new() };
     let mut paragraph: Vec<&str> = Vec::new();
     let mut quote: Vec<&str> = Vec::new();
+    let tables = reader.reads_tables();
     let mut lines = text.lines().peekable();
     while let Some(line) = lines.next() {
         // Only ASCII whitespace is indent. Any other space, such as a
@@ -199,6 +202,26 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
         if quoted.is_none() && !quote.is_empty() {
             reader.top(kinds::QUOTE, rich(&quote.join("\n")));
             quote.clear();
+        }
+        // A pipe table runs to the first line that is blank or holds no
+        // pipe.
+        if tables
+            && quoted.is_none()
+            && list_item(line).is_none()
+            && !opens_fence(trimmed)
+            && lines.peek().is_some_and(|next| crate::pipe::starts_table(trimmed, next))
+        {
+            if !paragraph.is_empty() {
+                reader.top(kinds::PARAGRAPH, rich(&join_lines(&paragraph)));
+                paragraph.clear();
+            }
+            let mut rows = vec![line];
+            rows.extend(lines.next());
+            while let Some(row) = lines.next_if(|row| crate::pipe::has_pipe(row.trim_ascii())) {
+                rows.push(row);
+            }
+            reader.table(&rows);
+            continue;
         }
         let continues = !trimmed.is_empty()
             && quoted.is_none()
@@ -224,7 +247,8 @@ fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Lim
                 }
                 body.push(dedent(inner, pad));
             }
-            reader.fenced(info.trim(), &body.join("\n"));
+            let indent = crate::markdown_table_in::indent_of(line);
+            reader.fenced(indent, info.trim(), &body.join("\n"));
         } else if is_divider(trimmed) {
             reader.top(kinds::DIVIDER, InlineText::new());
         } else if let Some((indent, kind, checked, item)) = list_item(line) {
