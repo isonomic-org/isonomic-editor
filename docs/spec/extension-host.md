@@ -120,7 +120,9 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 
 **Export.** `to_html` and `to_markdown` take an optional function from a reference to an address. Without one, or where it gives none, an image is written as its name and a file as its name: a reference is never written into an export as if it were an address.
 
-**Links.** A click that opens a link (B11) first passes the scheme allow-list (`https`, `http`, `mailto`), then goes to `open_link`. A link to a block of this document is followed by the editor itself; one to a block that is not here goes to the host. `preview_link` feeds the bookmark block: the editor asks once when the block is made, and settles `LinkPreview { title, description, site, image }` into its properties, so other replicas and later opens need no host. The image is a reference like any other.
+**Links.** A click that opens a link (B11) first passes the scheme allow-list (`https`, `http`, `mailto`), then goes to `open_link`. A link to a block of this document is followed by the editor itself; one to a block that is not here goes to the host when its address passes the list. The host gets the address as the list gives it (a bare domain with `https://` before it). When it declines, nothing opens.
+
+Built with step 10 of B31: the trait with every method's default and the data types, `ExtensionsBuilder::host`, and `open_link`. A host call is guarded as the view's are; a panic counts as a denial but is not yet listed by `Editor::faults`. The other methods are not called until steps 11 and 12. `preview_link` feeds the bookmark block: the editor asks once when the block is made, and settles `LinkPreview { title, description, site, image }` into its properties, so other replicas and later opens need no host. The image is a reference like any other.
 
 **Mentions.** Typing `@` opens the mention menu when the host answers at all.
 
