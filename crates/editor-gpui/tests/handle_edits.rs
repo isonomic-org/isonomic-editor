@@ -184,7 +184,7 @@ fn a_settled_edit_is_no_undo_step_and_goes_with_its_block(cx: &mut TestAppContex
 
 #[ui::test]
 fn a_settled_edit_reaches_nothing_outside_its_block(cx: &mut TestAppContext) {
-    let mut f = open(cx);
+    let f = open(cx);
     let (handle, view) = (f.handle.clone(), f.view.clone());
     let other = view.read_with(f.cx, |view, cx| view.state().read(cx).snapshot().root()[0]);
     let outside = move |_: &mut CommandCx<'_>| Some(Edit::new().set_prop(other, "x", 1_i64));
@@ -201,7 +201,7 @@ fn a_settled_edit_reaches_nothing_outside_its_block(cx: &mut TestAppContext) {
 
 #[ui::test]
 fn a_settled_edit_may_fill_in_what_it_inserts_under_its_block(cx: &mut TestAppContext) {
-    let mut f = open(cx);
+    let f = open(cx);
     let handle = f.handle.clone();
     let fill = |cx: &mut CommandCx<'_>| {
         let (dial, child) = (cx.target()?, cx.new_id());
