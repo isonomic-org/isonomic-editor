@@ -70,10 +70,10 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 48 | Callout | partial | An `icon` prop, a muted background and the icon before the text; tested in headless windows, not yet checked on macOS. The icon cannot be changed from the view, and children are drawn under it, outside its background |
 | 49 | Toggle and toggle heading, collapsing their children | partial | One type with a `level` (0 a toggle list, 1 to 3 a toggle heading). The triangle and Command-Enter collapse it; the caret steps over hidden rows and selecting inside opens it. Collapsing is the view's and is not saved. Tested in headless windows, not yet checked on macOS |
 | 50 | Table | missing | |
-| 51 | Image, file, bookmark | partial | Image and file blocks through the app's `Host`: chosen from the insert menu, kept by `store` with progress, Retry and Remove on failure, drawn from `image`, a file opened by `open_file`. No bookmark yet |
+| 51 | Image, file, bookmark | done | Image and file blocks through the app's `Host`: chosen from the insert menu, kept by `store` with progress, Retry and Remove on failure, drawn from `image`, a file opened by `open_file`. Bookmark: an address typed in its row, its preview from `preview_link` asked once and kept |
 | 52 | Columns | missing | |
 | 53 | Equation (block and inline) | missing | |
-| 54 | Mention, date, page link | missing | Inline nodes can now be built (R3 met) |
+| 54 | Mention, date, page link | partial | Mentions of people, pages, dates and an app's kinds from the host, saved with their label and drawn as `@label`; a click opens one through `open_mention`. No date or page-link atoms of their own |
 | 55 | Table of contents | partial | Lists headings and toggle headings by level (`editor_commands::outline`); pressing one takes the caret there. Tested in headless windows, not yet checked on macOS |
 | 56 | View, grid and canvas blocks | missing | Adapters live outside this repository |
 | 57 | Synced block, button, template, AI block | missing | M5 |
@@ -123,7 +123,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 86 | Placeholder in an empty block | done | While the caret is in it: the paragraph's invitation, and the type's name in headings, lists, to-dos, quotes, callouts and toggles (`hint_for`). Code draws its own leaf and shows none |
 | 87 | Find, with every match shaded | done | |
 | 88 | Replace and replace all, one undo step | partial | Built and tested; find and replace run on the main thread, not off it as B20 asks |
-| 89 | Mention and page-link pickers from `Host` | missing | |
+| 89 | Mention and page-link pickers from `Host` | partial | `@` opens the mention menu with the host's hits, grouped by kind; replaced searches are dropped. No page-link picker |
 | 90 | Table grips | missing | |
 | 91 | Presets: Document, Compact, ReadOnly | partial | `EditorState::set_preset`. Compact: fewer block types (`COMPACT_KINDS`) in the menu, keys and input rules, no handle or block menu, Enter submits. ReadOnly: no edits, undo or redo, no handle, menus, toolbar or language list. Tested in headless windows, not yet checked on macOS. A Compact paste is held to Compact's types: other types with text become paragraphs, those without are left out (`editor_commands::restrict_fragment`). Compact is as tall as its text, growing and shrinking with it (`EditorState::grows`); a host holds it to a height by putting it in a parent that scrolls |
 | 92 | Explicit cursors on every interactive element | done | I-beam on text, the pointing hand with hover and press on every button, row, box, color swatch, toggle triangle, table of contents entry, code language button and language in its list; the open hand on a block handle and the closed hand while blocks are dragged |

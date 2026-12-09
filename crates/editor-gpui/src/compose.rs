@@ -82,5 +82,6 @@ impl EditorState {
         let rule = cmd::input_rule_with(&doc, &self.selection, self.store.ids(), rules);
         self.run(rule.filter(|tx| self.offers_tx(tx)), cx);
         self.open_menu_if_triggered(text, cx);
+        self.open_mention_if_triggered(text, cx);
     }
 }

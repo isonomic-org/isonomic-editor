@@ -155,3 +155,17 @@ fn a_block_view_reaches_the_host_and_host_faults_are_reported(cx: &mut TestAppCo
         heard.borrow().iter().filter(|c| matches!(c, isonomic_editor::Change::Faulted(_))).count();
     assert_eq!(reported, 1, "sent once per kind of fault");
 }
+
+#[test]
+fn mention_kinds_are_named_as_block_types_are() {
+    use isonomic_editor::extend::ExtendError;
+    let host = || AppHost { opened: Rc::default() };
+    let good = Extensions::new().host(host()).mention_kind("acme.ticket", "Tickets").build();
+    assert!(good.is_ok());
+    for bad in ["ticket", "Acme.Ticket", "isonomic.page"] {
+        let built = Extensions::new().host(host()).mention_kind(bad, "Bad").build();
+        assert!(matches!(built, Err(ExtendError::MentionKind(name)) if name == bad), "{bad}");
+    }
+    let twice = Extensions::new().mention_kind("acme.ticket", "A").mention_kind("acme.ticket", "B");
+    assert!(matches!(twice.build(), Err(ExtendError::MentionKind(_))));
+}

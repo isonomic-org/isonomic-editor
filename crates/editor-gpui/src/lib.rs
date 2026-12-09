@@ -22,6 +22,7 @@ mod block_menu;
 mod block_menu_view;
 mod block_tunes;
 mod blocks;
+mod bookmarks;
 mod clipboard;
 mod code;
 mod colors;
@@ -43,6 +44,7 @@ mod lines;
 mod link;
 mod media;
 mod media_rows;
+mod mentions;
 mod menu;
 mod motion;
 mod moves;
@@ -75,8 +77,11 @@ pub use keys::SubmitPolicy;
 pub use link::openable;
 pub use media::{MOST_UPLOADS, UploadStatus};
 pub use media_rows::{CHOOSE_FILE, CHOOSE_IMAGE, REMOVE, RETRY};
+pub use mentions::{
+    MOST_DETAIL_BYTES, MOST_HITS, MOST_ICON_BYTES, MentionMenu, STANDARD_MENTION_KINDS,
+};
 pub use menu::InsertMenu;
-pub use nodes::{PLACEHOLDER, hint_for};
+pub use nodes::{PLACEHOLDER, atom_label, hint_for};
 pub use preset::{COMPACT_KINDS, Preset};
 pub use projection::ProjectionCounts;
 pub use state::{EditorEvent, EditorState};

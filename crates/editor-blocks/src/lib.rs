@@ -173,7 +173,7 @@ fn tier_two() -> Vec<Standard> {
         NoChildren,
         vec![entry("Table of contents", &["toc", "contents", "outline"], kinds::TABLE_OF_CONTENTS)],
     );
-    vec![callout, toggles, contents, media(kinds::IMAGE), media(kinds::FILE)]
+    vec![callout, toggles, contents, media(kinds::IMAGE), media(kinds::FILE), bookmark()]
 }
 
 /// The properties of an image or file block (B29). A block without a
@@ -191,6 +191,44 @@ pub mod media {
     pub const HEIGHT: &str = "height";
     /// The longest reference a host may issue (B27).
     pub const MOST_REFERENCE_BYTES: usize = 2048;
+}
+
+/// The properties of a bookmark block (B29): the address, and what the
+/// host's preview of it said, settled once when the block was made.
+pub mod bookmark {
+    pub const URL: &str = "url";
+    pub const TITLE: &str = "title";
+    pub const DESCRIPTION: &str = "description";
+    pub const SITE: &str = "site";
+    /// A reference to an image, as an image block holds one.
+    pub const IMAGE: &str = "image";
+    /// The address the preview is for. A preview whose address is no
+    /// longer the block's is not shown, and the new one is asked for.
+    pub const PREVIEWED: &str = "previewed";
+    /// The longest title, description and site name kept (B27).
+    pub const MOST_TITLE_BYTES: usize = 512;
+    pub const MOST_DESCRIPTION_BYTES: usize = 2048;
+}
+
+/// A bookmark block: no text, no children, an address and its preview.
+fn bookmark() -> Standard {
+    use editor_model::PropRule;
+    let text = |name, most| {
+        PropDef::new(name, PropType::Text, PropValue::Text(String::new()))
+            .rule(PropRule::MaxBytes(most))
+    };
+    let props = vec![
+        text(bookmark::URL, 2048),
+        text(bookmark::TITLE, bookmark::MOST_TITLE_BYTES),
+        text(bookmark::DESCRIPTION, bookmark::MOST_DESCRIPTION_BYTES),
+        text(bookmark::SITE, bookmark::MOST_TITLE_BYTES),
+        text(bookmark::IMAGE, media::MOST_REFERENCE_BYTES),
+        text(bookmark::PREVIEWED, 2048),
+    ];
+    let entry = entry("Bookmark", &["bookmark", "link", "preview", "embed"], kinds::BOOKMARK);
+    let mut spec = spec(kinds::BOOKMARK, ContentKind::None, ChildPolicy::None, vec![entry]);
+    spec.props = props;
+    spec
 }
 
 /// An image or file block: no text, no children, the facts of B29.

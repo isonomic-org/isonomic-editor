@@ -129,6 +129,7 @@ pub struct ExtensionsBuilder {
     clock: Option<Rc<dyn Clock>>,
     keep_slow: bool,
     host: Option<Hosted>,
+    mention_kinds: Vec<(String, String)>,
 }
 
 impl Extensions {
@@ -226,6 +227,14 @@ impl ExtensionsBuilder {
         self
     }
 
+    /// A mention kind of the app's (B29), named `namespace.name` as a
+    /// block type is, shown in the mention menu under `title`. The
+    /// host is asked for it besides `user`, `page` and `date`.
+    pub fn mention_kind(mut self, name: &str, title: &str) -> Self {
+        self.mention_kinds.push((name.to_owned(), title.to_owned()));
+        self
+    }
+
     /// The set, or the first fault in it: a type not named
     /// `namespace.name`, one registered twice, a schema the registry
     /// refuses, a menu entry that inserts another type, or a command
@@ -236,7 +245,15 @@ impl ExtensionsBuilder {
         let keys = AppKeys::new(self.keys).map_err(ExtendError::Key)?;
         let clock = self.clock.unwrap_or_else(|| Rc::new(SystemClock::default()));
         let views = BlockViews::new(self.views, clock, self.keep_slow);
-        Ok(Extensions { specs, views, commands, keys, host: self.host })
+        let mut seen = std::collections::HashSet::new();
+        for (name, _) in &self.mention_kinds {
+            if !editor_model::names::is_app_name(name) || !seen.insert(name.as_str()) {
+                return Err(ExtendError::MentionKind(name.clone()));
+            }
+        }
+        let kinds = self.mention_kinds;
+        let host = self.host.map(|host| host.with_mention_kinds(kinds));
+        Ok(Extensions { specs, views, commands, keys, host })
     }
 }
 
@@ -250,6 +267,8 @@ pub enum ExtendError {
     Command(CommandError),
     /// A key was refused.
     Key(KeyError),
+    /// A mention kind is not named `namespace.name`, or is given twice.
+    MentionKind(String),
 }
 
 impl fmt::Display for ExtendError {
@@ -258,6 +277,9 @@ impl fmt::Display for ExtendError {
             Self::Block(error) => error.fmt(f),
             Self::Command(error) => error.fmt(f),
             Self::Key(error) => error.fmt(f),
+            Self::MentionKind(name) => {
+                write!(f, "{name:?} is not a mention kind name, or is given twice")
+            }
         }
     }
 }

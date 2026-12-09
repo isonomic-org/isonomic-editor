@@ -16,8 +16,10 @@
 //! the chosen file goes to [`Host::store`], and the reference and facts
 //! it gives back are settled into the block with no undo step of their
 //! own. Image blocks are drawn from [`Host::image`]; a click on a file
-//! block calls [`Host::open_file`]. Mentions and link previews are not
-//! asked for yet. A host call, or its future, that panics counts as a
+//! block calls [`Host::open_file`]. Typing `@` opens the mention menu
+//! from [`Host::search_mentions`], for the standard kinds and those of
+//! `ExtensionsBuilder::mention_kind`; a bookmark block's preview comes
+//! from [`Host::preview_link`], asked once. A host call, or its future, that panics counts as a
 //! denial and is reported by `Editor::faults` as `FaultKind::Host`.
 //!
 //! ```
