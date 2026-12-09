@@ -10,7 +10,7 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 |---|---|---|---|
 | UI-01 | A remote insert before the caret leaves the caret at its old offset | high | fixed |
 | UI-02 | The format toolbar covers the search field | medium | fixed |
-| UI-03 | A remote split before the caret sends the caret to the start of the block | medium | open |
+| UI-03 | A remote split before the caret sends the caret to the start of the block | medium | fixed |
 | UI-04 | Blocks pasted at the start of a block land after it | medium | fixed |
 | UI-05 | A composition while a remote change arrives writes over the wrong text | high | fixed |
 
@@ -37,6 +37,7 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 
 ## UI-03: A remote split before the caret sends the caret to the start of the block
 
+- **Status:** fixed. An anchor keeps its block's text and the block after it as they were when it was taken; when the text it was in has since been split off into new blocks that follow its block, `Store::resolve` finds it there. `EditorState::merge` goes through anchors, so the caret and both ends of a selection follow their text into the new block. The scenario is no longer ignored.
 - **Severity:** medium. **Platform:** Linux aarch64, headless window and an ordinary window; every platform.
 - **Scenario:** `a_remote_split_before_the_caret`. **Clip:** `UI-03-a_remote_split_before_the_caret.mp4`.
 - **Repro:** two editors on replicas of `alpha beta`. In the first, click at the end. In the second, click after `alpha` and press Enter. Exchange changes. In the first, type `!`.

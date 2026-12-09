@@ -117,7 +117,6 @@ scenarios! {
     undo_after_a_remote_edit_in_the_same_block,
     a_composition_while_a_remote_edit_arrives,
     a_dragged_block_reaches_the_other_editor,
-    #[ignore = "UI-03"]
     a_remote_split_before_the_caret,
     // Combined interactions.
     typing_replaces_a_dragged_selection,
