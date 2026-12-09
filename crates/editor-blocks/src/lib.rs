@@ -7,9 +7,22 @@
 //! in the insert menu. How a block is drawn is the view crate's
 //! concern and is not described here.
 
+mod manifest;
 mod specs;
 
+pub use manifest::{
+    API_LEVEL, DeclaredSpec, MANIFEST_FORMAT, MOST_MANIFEST_BYTES, ManifestError, read_manifest,
+};
 pub use specs::Specs;
+
+/// The most types in a `ChildPolicy::Only` list (B27).
+pub const MOST_ONLY_CHILDREN: usize = 64;
+/// The most insert menu rows a type has (B27).
+pub const MOST_MENU_ROWS: usize = 16;
+/// The longest a menu title or keyword is, in bytes (B27).
+pub const MOST_TITLE_BYTES: usize = 128;
+/// The most keywords a menu row has.
+pub const MOST_KEYWORDS: usize = 16;
 
 use editor_model::{
     BlockSchema, ChildPolicy, ContentKind, Normalizer, PropDef, PropType, PropValue, Props,

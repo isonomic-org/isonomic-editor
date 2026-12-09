@@ -26,6 +26,12 @@ pub use html::to_html;
 pub use json::{FORMAT, block_to_json, from_json, to_json, to_json_head, to_json_string};
 pub use markdown::to_markdown;
 pub use markdown_in::{from_markdown, from_markdown_with_limits};
+/// The deepest nesting of arrays and objects in JSON `text`, strings
+/// skipped; malformed input gives some number.
+pub fn json_nesting(text: &str) -> usize {
+    json::nesting(text)
+}
+
 pub use plain::{from_plain_text, from_plain_text_with_limits, to_plain_text};
 pub use value::{MOST_TEXT_VALUE_LEVELS, value_from_json, value_to_json};
 
