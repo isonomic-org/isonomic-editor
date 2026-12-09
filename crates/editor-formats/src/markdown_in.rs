@@ -42,26 +42,26 @@ impl<'s> Closers<'s> {
         Self { text, memo: Vec::new() }
     }
 
-    /// The first unescaped `close` at or after `from`.
-    fn close(&mut self, close: &'static str, from: usize) -> Option<usize> {
-        self.find(close, true, from)
+    /// The first unescaped `close` after the byte at `after`.
+    fn close(&mut self, close: &'static str, after: usize) -> Option<usize> {
+        self.find(close, true, after)
     }
 
-    /// The first `close` at or after `from`, escaped or not.
-    fn plain(&mut self, close: &'static str, from: usize) -> Option<usize> {
-        self.find(close, false, from)
+    /// The first `close` after the byte at `after`, escaped or not.
+    fn plain(&mut self, close: &'static str, after: usize) -> Option<usize> {
+        self.find(close, false, after)
     }
 
-    fn find(&mut self, close: &'static str, escapes: bool, from: usize) -> Option<usize> {
+    fn find(&mut self, close: &'static str, escapes: bool, after: usize) -> Option<usize> {
         let slot = self.memo.iter().position(|(kind, esc, ..)| *kind == close && *esc == escapes);
         if let Some(slot) = slot {
             let (_, _, start, found) = self.memo[slot];
-            if from >= start && found.is_none_or(|at| at >= from) {
+            if after >= start && found.is_none_or(|at| at > after) {
                 return found;
             }
         }
-        let found = self.scan(close, escapes, from);
-        let entry = (close, escapes, from, found);
+        let found = self.scan(close, escapes, after);
+        let entry = (close, escapes, after, found);
         match slot {
             Some(slot) => self.memo[slot] = entry,
             None => self.memo.push(entry),
@@ -69,11 +69,17 @@ impl<'s> Closers<'s> {
         found
     }
 
-    fn scan(&self, close: &str, escapes: bool, mut from: usize) -> Option<usize> {
+    /// `after` is on a character boundary.
+    fn scan(&self, close: &str, escapes: bool, after: usize) -> Option<usize> {
         let text = self.text;
+        let mut from = after;
         while let Some(found) = text.get(from..)?.find(close) {
             let at = from + found;
             note_scanned(found + close.len());
+            if at == after {
+                from = at + 1;
+                continue;
+            }
             if !escapes {
                 return Some(at);
             }
@@ -123,7 +129,7 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
             continue;
         }
         if ch == '`'
-            && let Some(end) = closers.plain("`", at + 1)
+            && let Some(end) = closers.plain("`", at)
         {
             flush(&mut plain, out);
             let code = &source[at + 1..end];
@@ -132,8 +138,8 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
             continue;
         }
         if ch == '['
-            && let Some(mid) = closers.close("](", at + 1)
-            && let Some(end) = closers.plain(")", mid + 2)
+            && let Some(mid) = closers.close("](", at)
+            && let Some(end) = closers.plain(")", mid + 1)
         {
             flush(&mut plain, out);
             let url = source[mid + 2..end].replace("%29", ")");
@@ -142,7 +148,7 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
             continue;
         }
         if rest.starts_with("==")
-            && let Some(end) = closers.close("==", at + 3)
+            && let Some(end) = closers.close("==", at + 2)
         {
             flush(&mut plain, out);
             let mark = Mark::Highlight(DEFAULT_HIGHLIGHT.into());
@@ -154,7 +160,7 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
             let inner = at + open.len();
             if rest.starts_with(open)
                 && !source[inner..].starts_with(char::is_whitespace)
-                && let Some(end) = closers.close(close, inner + 1)
+                && let Some(end) = closers.close(close, inner)
                 && let Some(mark) = mark
             {
                 flush(&mut plain, out);
@@ -378,6 +384,10 @@ mod tests {
         let italic = read("*a\\*b*");
         assert_eq!(italic.text(), "a*b");
         assert!(italic.runs()[0].marks.italic);
+        // A closer right after a character of several bytes.
+        let text = read("a**\u{1f469}**==\u{e9}==");
+        assert_eq!(text.text(), "a\u{1f469}\u{e9}");
+        assert!(text.runs()[1].marks.bold && text.runs()[2].marks.highlight.is_some());
         // Two openers of one kind with one closer: the first one pairs.
         let text = read("<u>a <u>b</u>");
         assert_eq!(text.text(), "a <u>b");
