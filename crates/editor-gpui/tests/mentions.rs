@@ -176,12 +176,15 @@ fn replaced_searches_are_dropped_and_a_choice_is_saved(cx: &mut TestAppContext) 
 }
 
 #[ui::test]
-fn the_menu_holds_its_limits_and_needs_a_host(cx: &mut TestAppContext) {
+fn the_menu_holds_its_limits_and_offers_only_dates_without_a_host(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, "x\n");
     keys(cx, "document-end");
     type_text(cx, " @");
-    assert!(state(&view, cx, |s| s.mention_menu().is_none()), "no host, no menu");
-    keys(cx, "backspace");
+    let kinds = state(&view, cx, |s| {
+        s.mention_menu().unwrap().hits.iter().map(|hit| hit.kind.clone()).collect::<Vec<_>>()
+    });
+    assert_eq!(kinds, ["date", "date", "date"], "no host: only dates");
+    keys(cx, "escape backspace");
 
     let fake = hosted(&view, plain(), cx);
     type_text(cx, "@");
@@ -287,8 +290,8 @@ fn a_closed_menu_drops_its_searches_and_hits_keep_to_their_kind(cx: &mut TestApp
     assert!(state(&view, cx, |s| !s.mention_shown()));
     give(&searches[3].1, hits, cx);
     let shown = state(&view, cx, |s| {
-        let hits = &s.mention_menu().unwrap().hits;
-        hits.iter().map(|hit| (hit.kind.clone(), hit.label.clone())).collect::<Vec<_>>()
+        let hits = s.mention_menu().unwrap().hits.iter().filter(|hit| hit.kind != "date");
+        hits.map(|hit| (hit.kind.clone(), hit.label.clone())).collect::<Vec<_>>()
     });
     assert_eq!(
         shown,

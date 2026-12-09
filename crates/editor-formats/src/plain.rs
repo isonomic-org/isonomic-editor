@@ -38,7 +38,7 @@ pub fn to_plain_text_with(doc: &Document, forms: &crate::FormSet) -> String {
             continue;
         }
         out.push_str(&indent);
-        out.extend(block.content.text().chars().filter(|ch| *ch != ATOM_CHAR));
+        crate::dates::plain_inline(&block.content.to_inline(), &mut out, |ch| ch);
         out.push('\n');
     }
     out
@@ -57,9 +57,9 @@ fn table_text(table: &Table, indent: &str, out: &mut String) {
             if index > 0 {
                 out.push('\t');
             }
-            let text = table.cell(CellKey::new(*row, column.id)).map_or("", InlineText::text);
-            for ch in text.chars().filter(|ch| *ch != ATOM_CHAR) {
-                out.push(if matches!(ch, '\t' | '\n') { ' ' } else { ch });
+            if let Some(text) = table.cell(CellKey::new(*row, column.id)) {
+                let flat = |ch| if matches!(ch, '\t' | '\n') { ' ' } else { ch };
+                crate::dates::plain_inline(text, out, flat);
             }
         }
         out.push('\n');

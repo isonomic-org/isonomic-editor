@@ -1,10 +1,11 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The mention menu (B29). Typing `@` in an editor with a host opens
-//! it; each change of the query asks the host once per mention kind,
-//! and drops the searches before it. Choosing a hit puts an inline
-//! atom with its kind, ID and label in place of the query.
+//! The mention menu (B29). Typing `@` opens it; each change of the
+//! query asks the host, when there is one, once per mention kind, and
+//! drops the searches before it. The menu offers dates itself, with or
+//! without a host. Choosing a hit puts an inline atom with its kind, ID
+//! and label in place of the query.
 
 use editor_commands as cmd;
 use editor_model::Position;
@@ -72,10 +73,10 @@ impl EditorState {
     }
 
     /// After text is typed: opens the menu when it was `@` in a place
-    /// that takes it, in an editor with a host.
+    /// that takes it.
     pub(crate) fn open_mention_if_triggered(&mut self, typed: &str, cx: &mut Context<Self>) {
         let typed_trigger = typed.ends_with(cmd::MENTION_TRIGGER);
-        if !self.has_host || self.mention.is_some() || self.menu.is_some() || !typed_trigger {
+        if self.mention.is_some() || self.menu.is_some() || !typed_trigger {
             return;
         }
         if let Some(from) = cmd::mention_trigger(&self.snapshot(), &self.selection) {
@@ -171,9 +172,16 @@ impl EditorView {
     }
 
     /// Asks the host for `query` in every kind; the searches before it
-    /// are dropped, and with them their futures.
+    /// are dropped, and with them their futures. The menu's own dates
+    /// come first among the dates; with no host they are all it offers.
     pub(crate) fn search_mentions(&mut self, query: &str, asked: u64, cx: &mut Context<Self>) {
-        let Some(host) = self.custom.host.clone() else { return };
+        let today = self.custom.views.calendar.today();
+        let mut own = Some(crate::mention_dates::date_hits(query, today));
+        let Some(host) = self.custom.host.clone() else {
+            let hits = own.unwrap_or_default();
+            self.state.update(cx, |state, cx| state.set_mention_hits(asked, hits, cx));
+            return;
+        };
         let mut searches: Vec<_> = self
             .mention_kinds()
             .into_iter()
@@ -201,10 +209,15 @@ impl EditorView {
             let hits: Vec<MentionHit> = searches
                 .into_iter()
                 .flat_map(|(kind, _, found)| {
-                    found.into_iter().map(move |mut hit| {
+                    let first = match kind == editor_model::DATE_KIND {
+                        true => own.take().unwrap_or_default(),
+                        false => Vec::new(),
+                    };
+                    let found = found.into_iter().map(move |mut hit| {
                         hit.kind = kind.clone();
                         hit
-                    })
+                    });
+                    first.into_iter().chain(found).collect::<Vec<_>>()
                 })
                 .collect();
             let _ = this.update(cx, |this, cx| {

@@ -26,6 +26,7 @@ pub use editor_commands::{
     BlockCommand, CommandCx, CommandError, Commands, Edit, InputRule, MOST_PREFIX_BYTES, MOST_RULES,
 };
 
+pub use crate::calendar::{Calendar, FixedCalendar, SystemCalendar};
 use crate::guard::Guard;
 pub use crate::guard::{
     Clock, Fault, FaultKind, ManualClock, RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND,
@@ -372,6 +373,8 @@ pub struct BlockViews {
     views: Rc<HashMap<BlockKind, Rc<dyn BlockView>>>,
     pub(crate) clock: Rc<dyn Clock>,
     pub(crate) keep_slow: bool,
+    /// Where today's date is read, for the dates the mention menu offers.
+    pub(crate) calendar: Rc<dyn crate::calendar::Calendar>,
 }
 
 impl Default for BlockViews {
@@ -400,7 +403,14 @@ impl BlockViews {
         clock: Rc<dyn Clock>,
         keep_slow: bool,
     ) -> Self {
-        Self { views: Rc::new(views.into_iter().collect()), clock, keep_slow }
+        let calendar = Rc::new(crate::calendar::SystemCalendar);
+        Self { views: Rc::new(views.into_iter().collect()), clock, keep_slow, calendar }
+    }
+
+    /// The same views, reading today's date from `calendar`.
+    pub fn with_calendar(mut self, calendar: Rc<dyn crate::calendar::Calendar>) -> Self {
+        self.calendar = calendar;
+        self
     }
 
     /// The view of type `kind`, if it has one.

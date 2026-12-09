@@ -184,4 +184,10 @@ impl<'a> InlineAtom<'a> {
     pub fn attrs(&self) -> impl Iterator<Item = (&'a str, &'a PropValue)> + use<'a> {
         self.atom.attrs.iter().map(|(name, value)| (name.as_str(), value))
     }
+
+    /// The date it holds, when it is a date: a mention of kind `date`
+    /// whose ID reads as one.
+    pub fn date(&self) -> Option<editor_model::Date> {
+        editor_model::date_of(self.atom)
+    }
 }

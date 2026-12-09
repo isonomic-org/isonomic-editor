@@ -362,6 +362,14 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
                 continue 'scan;
             }
         }
+        if ch == '@'
+            && let Some((date, len)) = crate::dates::date_at(source, at)
+        {
+            flush(&mut plain, out);
+            out.append(&InlineText::atom(editor_model::date_atom(date), marks.clone()));
+            rest = &source[at + len..];
+            continue;
+        }
         plain.push(ch);
         rest = &rest[ch.len_utf8()..];
     }
