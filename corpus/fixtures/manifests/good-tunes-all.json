@@ -1,0 +1,8 @@
+{
+  "manifest": 1,
+  "api_level": 2,
+  "type": "acme.every",
+  "content": "inline",
+  "children": "none",
+  "tunes": "all"
+}

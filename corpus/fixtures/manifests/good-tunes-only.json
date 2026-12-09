@@ -1,0 +1,11 @@
+{
+  "manifest": 1,
+  "api_level": 2,
+  "type": "acme.tinted",
+  "content": "inline",
+  "children": "none",
+  "tunes": [
+    "background",
+    "acme.status"
+  ]
+}

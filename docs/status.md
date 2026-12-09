@@ -14,6 +14,18 @@ Newest first.
 - The standard set has no table type yet (step 6); the tests use a registry of their own. A command that only moves the selection (Tab to a cell that is there) makes an edit with no operations, which `Command::Custom` does not apply; the view runs these as keys.
 - Tests: `editor-commands/tests/tables` (a test per command, key and refusal; undo steps counted in the store per case, typing runs ended by moving to another cell, undo giving back the selection; 24 seeded sequences of 300 random commands in and around tables keeping the model's invariants and giving selections that are there).
 
+## 2026-12-09: declared blocks name the tunes they take
+
+- A manifest's optional `tunes` field gives the declared type's tune policy: `"all"` (the default, as before), `"none"`, or a list of tune names, each a standard tune's or an app's, each once, at most 64 (`MOST_ONLY_TUNES`). A name need not be registered: the set registers its tunes. Refused: any other value, or a list that is not all names (`ManifestError::Field("tunes")`); a name that is not a tune's name, or one listed twice (the new `ManifestError::Tune`, naming it); more than 64 (`ManifestError::Limit`).
+- `API_LEVEL` is 2: `tunes` is the first addition since level 1. The manifest format stays 1. A manifest of level 1 that gives `tunes` is refused, so one of level 1 reads the same on every editor; one without `tunes` reads at either level. A manifest declares no tunes of its own; an app registers them in code.
+- The reader is split into `manifest/mod.rs` and `manifest/menu.rs`, its menu rows and kept strings, to stay under the size limit. The entries up to 1.0.0-rc.8 moved to `status-2026-12-09-rc8.md`.
+- Specification: `docs/spec/manifest.md` gives the field, its faults, its limit and the decision on level and format, in place of the line that tunes were not yet in the format. `docs/extending-more.md` has a compiled example.
+- Tests: `editor-blocks/tests/manifests.rs` (each form, each refusal, the limit itself and one past it, `tunes` at level 1, and a declared type with `["background"]` that takes only that tune through the registry's `takes_tune` and `tunes_of`); ten new fixtures in `corpus/fixtures/manifests`; `level-api.json` now names level 99.
+
+## 2026-12-09: editor-qa takes editor-formats only for its tests
+
+- `editor-qa`'s library (`tests/support`) does not use `editor-formats`; it is now a dev-dependency, used by the integration and scale tests only.
+
 ## 2026-12-09: the table block, step 4: tables in canonical JSON
 
 - `editor-formats` writes a table as B40 gives it: a `table` block with `content: null` and its rows, columns and cells as the reserved property `$table`. Rows and columns are in order; a cell is written under its column's ID inside its row, in the form of inline content, only when its text is not empty; `width` and `align` only when set; keys sorted. Cells of removed rows and columns are not written. An atom attribute in a cell nested deeper than 32 levels is not written, so the property stays inside the 64 levels of a value.

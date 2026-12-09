@@ -13,10 +13,11 @@ use isonomic_editor::extend::{
     ContentKind, DeclaredSpec, Edit, Enter, ExtendError, Extensions, ExtensionsBuilder, Fault,
     FaultKind, Forms, Frame, InputRule, KeyError, MANIFEST_FORMAT, MOST_ARGS_BYTES,
     MOST_ARGS_DEPTH, MOST_COMMANDS, MOST_FORM_BYTES, MOST_KEYS, MOST_KEYWORDS, MOST_MANIFEST_BYTES,
-    MOST_MENU_ITEMS, MOST_MENU_ROWS, MOST_ONLY_CHILDREN, MOST_PREFIX_BYTES, MOST_RULES,
-    MOST_TITLE_BYTES, MOST_TUNES, ManifestError, ManualClock, MenuEntry, MenuItem, Preset, PropDef,
-    PropRule, PropType, PropValue, Props, RENDER_BUDGET, RENDER_STRIKE, RegisterError,
-    STRIKES_TO_SUSPEND, SystemClock, TuneChoice, TuneDef, TunePolicy, read_manifest, sanitize_html,
+    MOST_MENU_ITEMS, MOST_MENU_ROWS, MOST_ONLY_CHILDREN, MOST_ONLY_TUNES, MOST_PREFIX_BYTES,
+    MOST_RULES, MOST_TITLE_BYTES, MOST_TUNES, ManifestError, ManualClock, MenuEntry, MenuItem,
+    Preset, PropDef, PropRule, PropType, PropValue, Props, RENDER_BUDGET, RENDER_STRIKE,
+    RegisterError, STRIKES_TO_SUSPEND, SystemClock, TuneChoice, TuneDef, TunePolicy, read_manifest,
+    sanitize_html,
 };
 use isonomic_editor::host::{
     Host, HostError, HostFuture, Hosted, ImageLoad, Incoming, LinkPreview, MentionHit, Pick,
