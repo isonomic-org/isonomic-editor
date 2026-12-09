@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: release candidate 1.0.0-rc.2
+
+- Version 1.0.0-rc.2, tagged `v1.0.0-rc.2` on its merge commit. Since 1.0.0-rc.1: the five defects of high severity and the three found in the window are fixed, undo, redo and imports follow changes block by block, a block's properties have a byte limit, and `editor-store` pins the replication crate's parts so a host resolves a working set without the editor's lock file. `CHANGELOG.md` lists the changes; `docs/integration.md` and `docs/api.md` now speak of 1.0.0-rc.2.
+
 ## 2026-12-09: undo reads and property limits marked fixed
 
 - The tests for BUG-06 (undo of a structural change re-reads the whole document) and BUG-09 (property values have no size limit) pass since the store-correctness change above, and run with the others. Both entries move to `docs/qa/bugs-fixed.md` and say what changed; the known issues of `docs/integration.md` and the changelog follow.
