@@ -10,6 +10,10 @@ Newest first.
 - Specification: `docs/spec/manifest.md` gives the field, its faults, its limit and the decision on level and format, in place of the line that tunes were not yet in the format. `docs/extending-more.md` has a compiled example.
 - Tests: `editor-blocks/tests/manifests.rs` (each form, each refusal, the limit itself and one past it, `tunes` at level 1, and a declared type with `["background"]` that takes only that tune through the registry's `takes_tune` and `tunes_of`); ten new fixtures in `corpus/fixtures/manifests`; `level-api.json` now names level 99.
 
+## 2026-12-09: editor-qa takes editor-formats only for its tests
+
+- `editor-qa`'s library (`tests/support`) does not use `editor-formats`; it is now a dev-dependency, used by the integration and scale tests only.
+
 ## 2026-12-09: the table block, step 4: tables in canonical JSON
 
 - `editor-formats` writes a table as B40 gives it: a `table` block with `content: null` and its rows, columns and cells as the reserved property `$table`. Rows and columns are in order; a cell is written under its column's ID inside its row, in the form of inline content, only when its text is not empty; `width` and `align` only when set; keys sorted. Cells of removed rows and columns are not written. An atom attribute in a cell nested deeper than 32 levels is not written, so the property stays inside the 64 levels of a value.
