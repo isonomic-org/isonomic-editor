@@ -8,6 +8,7 @@ use editor_model::{
 };
 
 use crate::json::{block_to_json, prop_text};
+use crate::markdown_flank::flank;
 use crate::markdown_lines::is_divider;
 
 /// The line an empty paragraph is written as, which most Markdown
@@ -80,7 +81,7 @@ fn address(url: &str, out: &mut String) {
 
 /// A mark written as a pair of delimiters around its text.
 #[derive(Clone, PartialEq)]
-enum Wrap {
+pub(crate) enum Wrap {
     Link(String),
     Bold,
     Italic,
@@ -135,7 +136,7 @@ impl Wrap {
     }
 }
 
-enum Token {
+pub(crate) enum Token {
     Open(Wrap),
     Close(Wrap),
     Text(String),
@@ -244,91 +245,6 @@ fn underscores(tokens: &[Token]) -> Vec<bool> {
     underscore
 }
 
-impl Wrap {
-    /// Whether the delimiters open or close a mark only next to text
-    /// that is not whitespace (`** b**` is not bold).
-    fn flanked(&self) -> bool {
-        matches!(self, Wrap::Bold | Wrap::Italic | Wrap::Strike | Wrap::Underline)
-    }
-}
-
-/// Moves whitespace that would sit just inside a flanked delimiter to
-/// the outside of it: `a** b**` becomes `a **b**`, `**a **b` becomes
-/// `**a** b`. Whitespace at the start of a text goes before the opening
-/// delimiters right before it, whitespace at its end after the closing
-/// delimiters right after it. That whitespace is then written without
-/// those marks, and a pair left with nothing between it is dropped.
-fn flank(mut tokens: Vec<Token>) -> Vec<Token> {
-    // Each pass moves whitespace out by at least one delimiter, and
-    // marks nest at most a few deep, so this ends after a few passes.
-    // The bound only guards against a mistake here.
-    for _ in 0..16 {
-        let (moved, opened) = move_out(tokens, str::trim_start, true);
-        let moved = tidy(moved);
-        let (moved, closed) = move_out(moved.into_iter().rev().collect(), str::trim_end, false);
-        tokens = tidy(moved.into_iter().rev().collect());
-        if !opened && !closed {
-            break;
-        }
-    }
-    tokens
-}
-
-/// Drops each pair of delimiters with nothing between them and joins
-/// adjacent texts.
-fn tidy(tokens: Vec<Token>) -> Vec<Token> {
-    let mut out: Vec<Token> = Vec::with_capacity(tokens.len());
-    for token in tokens {
-        match (&token, out.last_mut()) {
-            (Token::Close(wrap), Some(Token::Open(open))) if wrap == open => {
-                out.pop();
-            }
-            (Token::Text(text), Some(Token::Text(before)))
-            | (Token::Code(text), Some(Token::Code(before))) => before.push_str(text),
-            _ => out.push(token),
-        }
-    }
-    out
-}
-
-/// One pass of [`flank`] over `tokens`, which are reversed when
-/// `opening` is false so that the delimiters after a text come before
-/// it. `trim` cuts the whitespace on the side facing the delimiters.
-fn move_out(tokens: Vec<Token>, trim: fn(&str) -> &str, opening: bool) -> (Vec<Token>, bool) {
-    let mut out: Vec<Token> = Vec::with_capacity(tokens.len());
-    let mut changed = false;
-    for token in tokens {
-        let Token::Text(text) = token else {
-            out.push(token);
-            continue;
-        };
-        let is_delimiter = |token: &Token| match token {
-            Token::Open(_) => opening,
-            Token::Close(_) => !opening,
-            Token::Text(_) | Token::Code(_) => false,
-        };
-        let count = out.iter().rev().take_while(|token| is_delimiter(token)).count();
-        let flanked = out[out.len() - count..].iter().any(|token| match token {
-            Token::Open(wrap) | Token::Close(wrap) => wrap.flanked(),
-            Token::Text(_) | Token::Code(_) => false,
-        });
-        let kept = trim(&text);
-        if !flanked || kept.len() == text.len() {
-            out.push(Token::Text(text));
-            continue;
-        }
-        changed = true;
-        let delimiters = out.split_off(out.len() - count);
-        let space = if opening { &text[..text.len() - kept.len()] } else { &text[kept.len()..] };
-        out.push(Token::Text(space.to_owned()));
-        out.extend(delimiters);
-        if !kept.is_empty() {
-            out.push(Token::Text(kept.to_owned()));
-        }
-    }
-    (out, changed)
-}
-
 /// Inline Markdown for rich text. A mark stays open across runs that
 /// share it, so each marked stretch is one pair of delimiters and the
 /// pairs nest: `**a *b* c**`, not a pair per run.
@@ -363,7 +279,22 @@ pub(crate) fn inline(text: &InlineText) -> String {
             tokens.push(Token::Open(wanted[index].clone()));
             open.push(wanted[index].clone());
         }
-        tokens.push(run_text(text, span, run));
+        // Code text is a span per line with the line breaks as text
+        // between them, so no line starts with code the reader could
+        // take for a block marker, and a mark moves off a break.
+        match run_text(text, span, run) {
+            Token::Code(code) => {
+                for (index, line) in code.split('\n').enumerate() {
+                    if index > 0 {
+                        tokens.push(Token::Text("\n".into()));
+                    }
+                    if !line.is_empty() {
+                        tokens.push(Token::Code(line.into()));
+                    }
+                }
+            }
+            token => tokens.push(token),
+        }
     }
     tokens.extend(open.drain(..).rev().map(Token::Close));
     let tokens = flank(tokens);
@@ -373,19 +304,7 @@ pub(crate) fn inline(text: &InlineText) -> String {
             Token::Open(wrap) => wrap.open(underscore, &mut out),
             Token::Close(wrap) => wrap.close(underscore, &mut out),
             Token::Text(text) => out.push_str(text),
-            // Each line is a span of its own, with the line break
-            // between them, so no line starts with code text the
-            // reader could take for a block marker.
-            Token::Code(code) => {
-                for (index, line) in code.split('\n').enumerate() {
-                    if index > 0 {
-                        out.push('\n');
-                    }
-                    if !line.is_empty() {
-                        code_span(line, &mut out);
-                    }
-                }
-            }
+            Token::Code(code) => code_span(code, &mut out),
         }
     }
     out

@@ -12,6 +12,7 @@ mod html;
 mod json;
 mod json_inline;
 mod markdown;
+mod markdown_flank;
 mod markdown_in;
 mod markdown_inline;
 mod markdown_lines;
