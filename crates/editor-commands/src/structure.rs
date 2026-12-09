@@ -208,6 +208,9 @@ pub fn move_down(doc: &Document, selection: &Selection) -> Option<Transaction> {
 /// Changes the type of the selected blocks, replacing their
 /// properties with `props`. A block of a type the document does not
 /// know is left as it is: what its properties mean is not known.
+/// `None`, and nothing changes, when `props` do not fit what `kind`
+/// declares: the whole selection is refused, not only the blocks of
+/// another type.
 pub fn convert_block(
     doc: &Document,
     selection: &Selection,

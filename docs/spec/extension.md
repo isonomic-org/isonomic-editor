@@ -143,7 +143,7 @@ button("Close").on_click(move |_, _, cx| {
 | Insert menu, `/` | Rows for its types, searched and ranked with the standard ones | `BlockSpec::menu`. A row inserts its type with the row's properties. Not offered in a compact editor |
 | Typed prefix | A prefix that turns a paragraph into its type | `BlockSpec::rules`: `InputRule { prefix, props }`; its own undo step |
 | Block menu | Rows between the turn-into rows and the standard ones | `BlockView::menu`: `MenuItem { title, command, args, enabled, checked }`. A row runs a registered command with the block as its target |
-| Turn into | Its text types, in both directions | Offered when the type has text and the block being turned has text. Text and children carry over; properties are the target's `convert_from`, or its defaults |
+| Turn into | Its text types, in both directions | Offered when the type has text and the block being turned has text. Text and children carry over; properties are the target's `convert_from`, or its defaults. Properties that do not fit the target's declarations refuse the whole turn: no block of the selection changes |
 | Keys | A key for a command, in the whole editor or in blocks of one type | `Extensions::key`. A standard binding cannot be taken over |
 | Empty block | Placeholder text while the caret is in it | `BlockView::hint` |
 | Assistive technology | The row's name | `BlockView::label`; by default the type's first menu title |
