@@ -74,3 +74,8 @@ pub fn init(cx: &mut ui::App) {
 #[cfg(doctest)]
 #[doc = include_str!("../../../docs/api.md")]
 pub struct Guide;
+
+/// The guide to adding block types, its examples compiled as tests.
+#[cfg(all(doctest, feature = "extend-preview"))]
+#[doc = include_str!("../../../docs/extending.md")]
+pub struct ExtendingGuide;

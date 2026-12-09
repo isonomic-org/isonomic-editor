@@ -13,6 +13,7 @@ mod block_ref;
 mod bounds;
 mod checked;
 mod doc;
+mod duplicate;
 mod error;
 mod ids;
 mod inline;
@@ -33,6 +34,7 @@ pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
 pub use block_ref::BlockRef;
 pub use checked::VERSION_KEY;
 pub use doc::Document;
+pub use duplicate::{Duplicate, DuplicateFn};
 pub use error::ModelError;
 pub use ids::{BlockId, ColumnId, IdSource, RowId, SeqIds};
 pub use inline::{
