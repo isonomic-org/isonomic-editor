@@ -209,4 +209,11 @@ impl Store {
     pub fn cell_passes(&self) -> usize {
         self.census.passes
     }
+
+    /// The filled cells counted per table, and for the document.
+    #[doc(hidden)]
+    pub fn cell_counts(&self) -> (std::collections::BTreeMap<BlockId, usize>, usize) {
+        let tables = self.census.tables.iter().map(|(id, census)| (*id, census.counted));
+        (tables.filter(|(_, counted)| *counted > 0).collect(), self.census.total)
+    }
 }
