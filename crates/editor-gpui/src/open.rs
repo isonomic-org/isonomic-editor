@@ -113,7 +113,8 @@ impl EditorView {
             (old.selection().clone(), old.has_host)
         };
         // Uploads were for the blocks of the old document.
-        self.custom.media.borrow_mut().clear();
+        let dropped = self.custom.media.borrow_mut().clear();
+        drop(dropped);
         state.update(cx, |state, cx| {
             state.has_host = has_host;
             let doc = state.snapshot();

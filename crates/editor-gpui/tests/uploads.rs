@@ -34,6 +34,7 @@ struct Slot {
     waker: Option<Waker>,
     dropped: bool,
     panics: bool,
+    panics_on_drop: bool,
 }
 
 struct Answer(Rc<RefCell<Slot>>);
@@ -59,8 +60,39 @@ impl Future for Answer {
 
 impl Drop for Answer {
     fn drop(&mut self) {
-        if let Ok(mut slot) = self.0.try_borrow_mut() {
-            slot.dropped = true;
+        let panics = match self.0.try_borrow_mut() {
+            Ok(mut slot) => {
+                slot.dropped = true;
+                slot.panics_on_drop
+            }
+            Err(_) => false,
+        };
+        if panics {
+            panic!("the host's future fails when dropped");
+        }
+    }
+}
+
+/// A choice the test gives when it likes.
+#[derive(Default)]
+struct Held {
+    files: Option<Vec<Incoming>>,
+    waker: Option<Waker>,
+}
+
+struct HeldPick(Rc<RefCell<Held>>);
+
+impl Future for HeldPick {
+    type Output = Vec<Incoming>;
+
+    fn poll(self: Pin<&mut Self>, task: &mut Context<'_>) -> Poll<Vec<Incoming>> {
+        let mut held = self.0.borrow_mut();
+        match held.files.take() {
+            Some(files) => Poll::Ready(files),
+            None => {
+                held.waker = Some(task.waker().clone());
+                Poll::Pending
+            }
         }
     }
 }
@@ -77,6 +109,8 @@ struct Fake {
     stores: RefCell<Vec<StoreCall>>,
     images: RefCell<Vec<String>>,
     store_panics: std::cell::Cell<bool>,
+    /// When set, picks wait for the test.
+    held: RefCell<Option<Rc<RefCell<Held>>>>,
 }
 
 #[derive(Clone)]
@@ -85,6 +119,9 @@ struct Shared(Rc<Fake>);
 impl Host for Shared {
     fn pick(&self, what: Pick, _: &mut App) -> HostFuture<Vec<Incoming>> {
         self.0.picks.borrow_mut().push(what);
+        if let Some(held) = self.0.held.borrow().clone() {
+            return Box::pin(HeldPick(held));
+        }
         let files = self.0.chosen.borrow_mut().pop_front().unwrap_or_default();
         Box::pin(std::future::ready(files))
     }
@@ -220,6 +257,12 @@ fn an_image_chosen_from_the_menu_is_kept_by_the_host_and_settled(cx: &mut TestAp
     // The image is asked for once, however often it is drawn.
     settle(cx);
     assert_eq!(*fake.images.borrow(), ["ref-1"]);
+    // Another host is asked again; the first one's answers are forgotten.
+    let other = hosted(&view, cx);
+    settle(cx);
+    assert_eq!(*other.images.borrow(), ["ref-1"]);
+    let first = Hosted::new(Shared(fake.clone()));
+    view.update(cx, |view, cx| view.set_host(Some(first), cx));
 
     // The settled facts are no undo step: one undo takes back the
     // image the menu made.
@@ -228,6 +271,69 @@ fn an_image_chosen_from_the_menu_is_kept_by_the_host_and_settled(cx: &mut TestAp
         view.state().read(cx).snapshot().get(id).map(|block| block.kind.as_str().to_owned())
     });
     assert_ne!(kind.as_deref(), Some(kinds::IMAGE));
+    // Redo brings back the image with the file settled into it.
+    keys(cx, "secondary-shift-z");
+    assert_eq!(prop(&view, id, media::REFERENCE, cx), PropValue::Text("ref-1".into()));
+    assert_eq!(fake.stores.borrow().len(), 1);
+}
+
+#[ui::test]
+fn an_upload_undone_in_mid_flight_comes_back_empty(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "alpha\n");
+    let fake = hosted(&view, cx);
+    fake.chosen.borrow_mut().push_back(vec![file("cat.png")]);
+    let id = insert(&view, "Image", cx);
+    let slot = fake.stores.borrow()[0].2.clone();
+    // Undo turns the block back into the paragraph it was: the upload
+    // is dropped, and a late answer settles nothing into the paragraph.
+    keys(cx, "secondary-z");
+    assert!(slot.borrow().dropped);
+    assert_eq!(status(&view, id, cx), None);
+    answer(&fake, 0, Ok(stored("late")), cx);
+    assert_eq!(prop(&view, id, media::REFERENCE, cx), PropValue::Null);
+    keys(cx, "secondary-shift-z");
+    assert_eq!(prop(&view, id, media::REFERENCE, cx), PropValue::Null, "empty, to choose again");
+    assert_eq!(status(&view, id, cx), None);
+}
+
+#[ui::test]
+fn a_choice_waits_and_a_second_one_for_the_block_is_ignored(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "alpha\n");
+    let fake = hosted(&view, cx);
+    let held = Rc::new(RefCell::new(Held::default()));
+    *fake.held.borrow_mut() = Some(held.clone());
+    let id = insert(&view, "Image", cx);
+    assert_eq!(fake.picks.borrow().len(), 1);
+    assert!(!view.update(cx, |view, cx| view.choose_for(id, Pick::Image, cx)), "one at a time");
+    assert_eq!(fake.picks.borrow().len(), 1);
+    let waker = {
+        let mut held = held.borrow_mut();
+        held.files = Some(vec![file("cat.png")]);
+        held.waker.take()
+    };
+    waker.unwrap().wake();
+    settle(cx);
+    assert_eq!(fake.stores.borrow().len(), 1);
+    assert!(!view.update(cx, |view, cx| view.choose_for(id, Pick::Image, cx)), "it is uploading");
+}
+
+#[ui::test]
+fn a_future_that_panics_when_dropped_is_caught(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "alpha\n");
+    let fake = hosted(&view, cx);
+    fake.chosen.borrow_mut().push_back(vec![file("cat.png")]);
+    let id = insert(&view, "Image", cx);
+    fake.stores.borrow()[0].2.borrow_mut().panics_on_drop = true;
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| {
+            state.apply_edit(Some(id), |_| Some(editor_commands::Edit::new().remove_block(id)), cx)
+        })
+    });
+    settle(cx);
+    assert!(!blocks(&view, cx).contains(&id));
+    let faults = view.read_with(cx, |view, _| view.faults());
+    assert_eq!((faults.len(), faults[0].fault), (1, FaultKind::Host));
+    type_text(cx, "!");
 }
 
 #[ui::test]
@@ -287,24 +393,40 @@ fn a_block_removed_in_mid_upload_drops_the_hosts_work(cx: &mut TestAppContext) {
 fn several_chosen_files_fill_new_blocks_and_uploads_wait_their_turn(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, "alpha\n");
     let fake = hosted(&view, cx);
-    let many: Vec<Incoming> = (0..MOST_UPLOADS + 1).map(|n| file(&format!("{n}.png"))).collect();
+    let many: Vec<Incoming> = (0..MOST_UPLOADS + 4).map(|n| file(&format!("{n}.png"))).collect();
     fake.chosen.borrow_mut().push_back(many);
     let first = insert(&view, "File", cx);
     assert_eq!(*fake.picks.borrow(), [Pick::File]);
     let all = blocks(&view, cx);
     let files: Vec<BlockId> =
-        all.iter().copied().skip_while(|id| *id != first).take(MOST_UPLOADS + 1).collect();
-    assert_eq!(files.len(), MOST_UPLOADS + 1);
+        all.iter().copied().skip_while(|id| *id != first).take(MOST_UPLOADS + 4).collect();
+    assert_eq!(files.len(), MOST_UPLOADS + 4);
     let last = *files.last().unwrap();
     assert_eq!(fake.stores.borrow().len(), MOST_UPLOADS);
     assert_eq!(status(&view, last, cx), Some(UploadStatus::Waiting));
     answer(&fake, 0, Ok(Stored::new("f-0", "0.png", "image/png")), cx);
     assert_eq!(prop(&view, first, media::REFERENCE, cx), PropValue::Text("f-0".into()));
-    assert_eq!(fake.stores.borrow().len(), MOST_UPLOADS + 1, "the waiting one starts");
+    assert_eq!(fake.stores.borrow().len(), MOST_UPLOADS + 1, "a waiting one starts");
+    // Removing three running ones at once starts the three still waiting.
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |state, cx| {
+            let edit = files[1..4]
+                .iter()
+                .fold(editor_commands::Edit::new(), |edit, id| edit.remove_block(*id));
+            state.apply_edit(None, |_| Some(edit), cx)
+        })
+    });
+    settle(cx);
+    assert_eq!(fake.stores.borrow().len(), MOST_UPLOADS + 4);
+    let running = files[4..]
+        .iter()
+        .filter(|id| matches!(status(&view, **id, cx), Some(UploadStatus::Running(_))))
+        .count();
+    assert_eq!(running, MOST_UPLOADS);
     assert_eq!(status(&view, last, cx), Some(UploadStatus::Running(0.0)));
     let kinds_made = view.read_with(cx, |view, cx| {
         let doc = view.state().read(cx).snapshot();
-        files.iter().all(|id| doc.get(*id).unwrap().kind.is(kinds::FILE))
+        files.iter().filter_map(|id| doc.get(*id)).all(|block| block.kind.is(kinds::FILE))
     });
     assert!(kinds_made);
 }

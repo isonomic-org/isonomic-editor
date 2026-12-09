@@ -114,7 +114,7 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 2. It inserts the image or file block at once, without a reference, as one undo step. The preview and the progress bar are view state on this replica; other replicas see an empty image block until step 4.
 3. It calls `store`. The host reports progress through `Progress::set(0.0..=1.0)`.
 4. On `Ok(Stored { reference, name, mime, bytes, width, height })` the editor settles the reference and the facts into the block's properties (B26): no undo step of its own.
-5. On an error the block stays, empty, and its row offers Retry and Remove. An app closed in mid-upload leaves an empty block that offers to choose again. Redo of an upload that was undone gives the same: an empty block that offers to choose again.
+5. On an error the block stays, empty, and its row offers Retry and Remove. An app closed in mid-upload leaves an empty block that offers to choose again. Redo after the facts were settled brings the block back with its file. An upload undone while it runs is dropped with its future, and redo brings back an empty block that offers to choose again. When the menu made the block from an empty paragraph, undo makes it that paragraph again; facts already settled stay on it as properties it does not declare, and come back with redo.
 
 **Images out.** For each image block in view the editor asks `image(reference)`: `Ready(source)`, `Pending(future)` or `Denied` (a placeholder). It keeps the answer per reference while the editor lives. `open_file` is called for a click on a file block.
 

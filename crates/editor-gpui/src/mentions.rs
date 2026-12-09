@@ -177,7 +177,9 @@ impl EditorView {
                 this.state.update(cx, |state, cx| state.set_mention_hits(asked, hits, cx))
             });
         });
-        self.custom.media.borrow_mut().search = Some(task);
+        // The search before it is let go outside the borrow.
+        let replaced = self.custom.media.borrow_mut().search.replace(task);
+        drop(replaced);
     }
 
     /// The mention drawn at `at`, as its kind and ID.

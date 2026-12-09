@@ -17,9 +17,18 @@ Newest first.
 - Choosing one makes the empty block as one undo step (`EditorEvent::Choose`), then the view calls `Host::pick`. The first file chosen goes into the block, the others into new blocks after it (one more step). Each goes to `Host::store`; its `Progress` wakes the view to draw it. The `Stored` reference and facts are settled into the block with `EditorState::settle_edit`, no undo step of their own. On failure, or a reference that is empty or too long, the row offers Retry and Remove. At most 16 uploads run per editor (`MOST_UPLOADS`); the others wait. An upload into a block that leaves the document is dropped with its future, and a late result is dropped. `EditorView::upload`, `retry_upload`, `choose_for`, `upload_status` (`UploadStatus`).
 - An image block with a reference is drawn from `Host::image`, asked once per reference; a pending answer is awaited. A file block shows its name and size; a click calls `Host::open_file`. With no host, both show a placeholder.
 - The host's calls that act at once take the app context (`store`, `pick`, `open_file`, `open_link`, `open_mention`). `Hosted` polls the host's futures behind a guard as well. A panic counts as a denial and is recorded as `FaultKind::Host` (empty type name), listed by `Editor::faults` and sent once as `Change::Faulted`. `BlockCx::host` gives a view the editor's host. `EditorView::set_host` takes the context.
-- Built on `EditorState::settle_edit` from the grouped and settled edits, merged into this branch ahead of it.
+- Guards: a host's future is caught when polled and when dropped (a block removed mid-upload, a view let go). A pending choice is kept by the view, one per block, and dropped with the block; a second one for the same block is ignored. Uploads into a block that is gone or no longer an image or file are dropped, and as many waiting uploads start as there is room for. Setting another host forgets the images the first one gave.
+- Built on `EditorState::settle_edit` from the grouped and settled edits.
 - Not yet: paste and drop of images and files, a preview while an image uploads, the export's reference function.
 - Tests: `editor-gpui/tests/uploads.rs` (a fake host: success with progress and one undo step; failure, retry, a reference past its limit; a block removed in mid-upload drops the future and a late answer; many files and the limit of running uploads; a host and a future that panic; no host offers nothing), `isonomic-editor/tests/host.rs` (`BlockCx::host`, host faults through `Editor::faults` and `Change::Faulted`).
+
+## 2026-12-09: extension API, step 7, last part: grouped and settled edits
+
+- `BlockHandle::edit_grouped(cx, key, make)` and `EditorState::apply_grouped`: an edit that follows one with the same key on the same block, with no other local change between (the state counts local changes; merges from other replicas are not counted), joins its undo step through the store's `join_next`. A slider dragged or a field written through on each keystroke is one undo step.
+- `BlockHandle::settle(cx, make)` and `EditorState::settle_edit`: applied with `Store::apply_unrecorded`, so it is no undo step; undo passes over it, and undoing the step that made the block removes the block with what was settled into it. The selection stays, and it does not break a run of grouped edits. Both take a `CommandCx` with the block as target and run behind a guard.
+- Only an edit that wrote something starts or goes on with a run, so a first event at the value already there joins nothing. A settled edit reaches only its block and what is under it; one that touches any other block is refused whole. Like any change, it clears redo (B26 says so).
+- Step 7 of the build plan is done.
+- Tests: `editor-gpui/tests/handle_edits.rs` (a run undone at once, kept across a settled edit, broken by another key and by another change; a first edit that changes nothing; a settled value that undo passes over and that goes with its block; a settled edit outside its block, and one that panics, refused).
 
 ## 2026-12-09: selection-wide marks and tunes skip a block from a newer version
 
@@ -50,14 +59,6 @@ Newest first.
 ## 2026-12-09: a block handle outlives its editor safely
 
 - Test only: a `BlockHandle` used after its editor is dropped returns `false` from `set_prop`, `clear_prop` and `select` and does not panic (`editor-gpui/tests/block_views.rs`, `a_handle_whose_editor_is_gone_changes_nothing`).
-
-## 2026-12-09: extension API, step 7, last part: grouped and settled edits
-
-- `BlockHandle::edit_grouped(cx, key, make)` and `EditorState::apply_grouped`: an edit that follows one with the same key on the same block, with no other local change between (the state counts local changes; merges from other replicas are not counted), joins its undo step through the store's `join_next`. A slider dragged or a field written through on each keystroke is one undo step.
-- `BlockHandle::settle(cx, make)` and `EditorState::settle_edit`: applied with `Store::apply_unrecorded`, so it is no undo step; undo passes over it, and undoing the step that made the block removes the block with what was settled into it. The selection stays, and it does not break a run of grouped edits. Both take a `CommandCx` with the block as target and run behind a guard.
-- Only an edit that wrote something starts or goes on with a run, so a first event at the value already there joins nothing. A settled edit reaches only its block and what is under it; one that touches any other block is refused whole. Like any change, it clears redo (B26 says so).
-- Step 7 of the build plan is done.
-- Tests: `editor-gpui/tests/handle_edits.rs` (a run undone at once, kept across a settled edit, broken by another key and by another change; a first edit that changes nothing; a settled value that undo passes over and that goes with its block; a settled edit outside its block, and one that panics, refused).
 
 ## 2026-12-09: extension API, step 7, third part: keys and input rules
 

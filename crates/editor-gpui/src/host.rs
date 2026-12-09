@@ -9,7 +9,7 @@
 
 use std::cell::RefCell;
 use std::fmt;
-use std::future::{Future, poll_fn};
+use std::future::Future;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::Pin;
 use std::rc::{Rc, Weak};
@@ -120,6 +120,53 @@ struct Editor {
     cx: AsyncApp,
 }
 
+/// A host's future behind the guard: polling it and dropping it are
+/// both caught, and a panic in either is recorded as a fault.
+struct Guarded<T> {
+    future: Option<HostFuture<T>>,
+    fallback: fn() -> T,
+    host: Hosted,
+}
+
+impl<T> Guarded<T> {
+    /// Lets the future go, catching a panic in its drop.
+    fn let_go(&mut self) -> bool {
+        let dropped = self.future.take();
+        catch_unwind(AssertUnwindSafe(move || drop(dropped))).is_ok()
+    }
+}
+
+impl<T> Future for Guarded<T> {
+    type Output = T;
+
+    fn poll(mut self: Pin<&mut Self>, task: &mut std::task::Context<'_>) -> Poll<T> {
+        let Some(running) = self.future.as_mut() else { return Poll::Ready((self.fallback)()) };
+        match catch_unwind(AssertUnwindSafe(|| running.as_mut().poll(task))) {
+            Ok(Poll::Ready(value)) => {
+                // Done: dropped here, where a panic is still caught.
+                if !self.let_go() {
+                    self.host.fault();
+                }
+                Poll::Ready(value)
+            }
+            Ok(Poll::Pending) => Poll::Pending,
+            Err(_) => {
+                self.let_go();
+                self.host.fault();
+                Poll::Ready((self.fallback)())
+            }
+        }
+    }
+}
+
+impl<T> Drop for Guarded<T> {
+    fn drop(&mut self) {
+        if self.future.is_some() && !self.let_go() {
+            self.host.fault();
+        }
+    }
+}
+
 impl fmt::Debug for Hosted {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Hosted")
@@ -192,23 +239,10 @@ impl Hosted {
             .detach();
     }
 
-    /// `future`, giving `fallback` when it panics when polled.
+    /// `future`, giving `fallback` when it panics when polled. A panic
+    /// while it is dropped, as when its block is removed, is caught too.
     fn guard<T: 'static>(&self, future: HostFuture<T>, fallback: fn() -> T) -> HostFuture<T> {
-        let this = self.clone();
-        let mut future = Some(future);
-        Box::pin(poll_fn(move |task| {
-            let Some(running) = future.as_mut() else { return Poll::Ready(fallback()) };
-            match catch_unwind(AssertUnwindSafe(|| running.as_mut().poll(task))) {
-                Ok(polled) => polled,
-                Err(_) => {
-                    // Dropping it may panic too; that is caught as well.
-                    let dropped = future.take();
-                    let _ = catch_unwind(AssertUnwindSafe(move || drop(dropped)));
-                    this.fault();
-                    Poll::Ready(fallback())
-                }
-            }
-        }))
+        Box::pin(Guarded { future: Some(future), fallback, host: self.clone() })
     }
 
     /// [`Host::open_link`]; `false` when it panics.
@@ -304,6 +338,15 @@ impl EditorView {
     /// a host.
     pub fn set_host(&mut self, host: Option<Hosted>, cx: &mut ui::Context<Self>) {
         let view = cx.weak_entity();
+        let same = match (&self.custom.host, &host) {
+            (Some(old), Some(new)) => old.same(new),
+            _ => false,
+        };
+        if !same {
+            // Images were the old host's answers.
+            let forgotten = self.custom.media.borrow_mut().forget_images();
+            drop(forgotten);
+        }
         self.custom.host = host.map(|host| host.attach(&self.custom.guard, view, cx));
         let takes = self.custom.host.is_some();
         self.state.update(cx, |state, _| state.has_host = takes);
