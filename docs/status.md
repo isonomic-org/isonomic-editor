@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: tests for the Markdown reader
+
+- `crates/editor-blocks/tests/markdown_reader.rs` covers the Markdown reader: unclosed, nested, indented and tagged code fences, fences ending paragraphs, quotes and lists, list depth and ragged indents, lines that only look like list items, unpaired delimiters and escapes, marks on non-ASCII text, link addresses, quotes, heading levels, line endings, the text and block limits, and seeded generated input that always reads back.
+
 ## 2026-12-09: tests for the canonical JSON reader on hostile input
 
 - `crates/editor-formats/tests/json.rs` and `crates/editor-formats/tests/json_inline.rs` cover the canonical JSON reader on malformed, repeated and over-limit input: what is not a document is refused, repeated keys take the last value, repeated IDs and blocks past a limit are left out with what is under them, malformed marks and atoms degrade, and what is read always writes and reads back the same.
