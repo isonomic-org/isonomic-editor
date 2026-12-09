@@ -15,6 +15,7 @@ Continues [part 1](extension.md) (B23 to B26).
 | Types in a `ChildPolicy::Only` list | 64 |
 | Tunes, commands and keys an app registers | 1,024 each |
 | Insert menu rows and input rules per type | 16 each |
+| A manifest's text; keywords of a menu row | 64 KiB; 16, of 128 bytes each |
 | Prefix of an input rule | 16 bytes |
 | Name of a type, tune, command or mention kind | 64 bytes |
 | Menu title | 128 bytes |
@@ -78,7 +79,7 @@ Each fault is recorded once per type and kind of fault. `Editor::faults(cx)` lis
 - How they stay stable: traits gain only methods with defaults; structs and enums are `#[non_exhaustive]` and built through constructors and setters; `BlockCx`, `CommandCx` and `BlockRef` are opaque and read through methods.
 - Elements a view returns are the UI framework's, reached through `isonomic_editor::ui`. That re-export follows the component library pin; a pin that changes how elements are written, or changes `AnyElement`, `Window` or `App`, is a minor version and is announced in the changelog.
 - Data: canonical JSON stays `isonomic.doc/1`. Saved bytes and updates written by any 1.x are read by every later 1.x. Bytes written by a later 1.x with custom blocks are read by an earlier one, which keeps the blocks as unknown types. (Version 1.0 draws an unknown type as editable text; typing there changes its text and nothing else.)
-- `extend::API_LEVEL` is a number that goes up with each addition a declared block (B30) can use. A manifest names the level it needs; one that needs more than the editor has is refused at registration.
+- `extend::API_LEVEL` is a number that goes up with each addition a declared block (B30) can use. A manifest names the level it needs; one that needs more than the editor has is refused when it is read.
 
 ## B29. Host
 

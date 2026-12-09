@@ -1,0 +1,30 @@
+{
+ "manifest": 1,
+ "api_level": 1,
+ "type": "acme.poll",
+ "content": "plain",
+ "children": "any",
+ "enter": "line_break",
+ "props": [
+  {
+   "name": "lang",
+   "type": "text",
+   "default": "",
+   "rule": {
+    "one_of": [
+     "",
+     "rust",
+     "toml"
+    ]
+   }
+  }
+ ],
+ "menu": [
+  {
+   "title": "Snippet",
+   "props": {
+    "lang": "rust"
+   }
+  }
+ ]
+}

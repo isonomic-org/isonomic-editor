@@ -16,7 +16,7 @@ Continues [part 2](extension-host.md) (B27 to B29).
 
 The headless crates stay headless: a spec, a command or a form may be used by a server or an agent with no view linked. The headless half of a set can be built alone (`editor_blocks::Specs`), and gives the registry, the forms and the commands.
 
-**Declared blocks.** A block from a third party is a manifest (B6): its schema, menu rows and Markdown choice as data, at an `API_LEVEL`. `editor-blocks` reads the text of a manifest into a `BlockSpec`; it is given the text and opens no file. Its view is not code in this repository: the adapter that joins the editor and the views engine implements `BlockView` over the block's properties and is registered where both are linked (B18). The SDK's `editor` module re-exports `isonomic-editor`; filling it is a request to that repository.
+**Declared blocks.** A block from a third party is a manifest (B6): its schema, menu rows and Markdown choice as data, at an `API_LEVEL`. `editor-blocks` reads the text of a manifest into a `BlockSpec`; it is given the text and opens no file. The format is in [`manifest.md`](manifest.md). Its view is not code in this repository: the adapter that joins the editor and the views engine implements `BlockView` over the block's properties and is registered where both are linked (B18). The SDK's `editor` module re-exports `isonomic-editor`; filling it is a request to that repository.
 
 ## B31. Build plan
 
