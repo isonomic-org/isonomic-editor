@@ -17,8 +17,19 @@ use editor_model::*;
 use editor_store::Store;
 use replay::{open, outline, replay, sections};
 
+/// The standard set with a `table` type of its own, which the standard
+/// set takes in a later step.
+fn registry() -> Arc<Registry> {
+    let mut registry = standard_registry();
+    let table = BlockSchema::new("table", ContentKind::Table, ChildPolicy::None)
+        .prop(PropDef::new("header_row", PropType::Bool, PropValue::Bool(true)))
+        .prop(PropDef::new("header_column", PropType::Bool, PropValue::Bool(false)));
+    registry.register(table).expect("the table type registers");
+    Arc::new(registry)
+}
+
 fn read(ext: &str, source: &str) -> Document {
-    let registry = Arc::new(standard_registry());
+    let registry = registry();
     match ext {
         "json" => from_json(source, registry, Limits::default()).expect("the case is a document"),
         _ => from_markdown(source, registry, &mut SeqIds::new(1)),

@@ -1,0 +1,38 @@
+{
+  "format": "isonomic.doc/1",
+  "blocks": [
+    {
+      "id": "00000000000000900000000000000060",
+      "type": "paragraph",
+      "props": {},
+      "tunes": {},
+      "content": {
+        "text": "Before"
+      },
+      "children": []
+    },
+    {
+      "id": "00000000000000900000000000000061",
+      "type": "table",
+      "props": {
+        "$table": {
+          "columns": [],
+          "rows": []
+        }
+      },
+      "tunes": {},
+      "content": null,
+      "children": []
+    },
+    {
+      "id": "00000000000000900000000000000062",
+      "type": "paragraph",
+      "props": {},
+      "tunes": {},
+      "content": {
+        "text": "After"
+      },
+      "children": []
+    }
+  ]
+}

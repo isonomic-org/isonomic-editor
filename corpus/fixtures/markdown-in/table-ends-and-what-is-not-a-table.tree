@@ -1,0 +1,33 @@
+paragraph
+  | "A paragraph line"
+table
+  columns - -
+  row 0
+    0 | "a"
+    1 | "b"
+  row 1
+    0 | "1"
+    1 | "2"
+paragraph
+  | "no pipe ends it"
+paragraph
+  | "| a | b | | - |"
+paragraph
+  | "| a | b | not a delimiter"
+paragraph
+  | "a | b c | d"
+paragraph
+  | "| x |"
+divider
+bulleted_list
+  | "a | b"
+paragraph
+  | "| - | - |"
+table
+  columns -
+  row 0
+    0 | "a"
+  row 1
+    0 | "1"
+paragraph
+  | "after a blank line"

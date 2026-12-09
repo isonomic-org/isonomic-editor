@@ -35,7 +35,7 @@ fn escape_text(text: &str, out: &mut String) {
 /// scheme is matched in any case, as browsers match it.
 use crate::sanitize::safe_link;
 
-fn inline(text: &InlineText, out: &mut String) {
+pub(crate) fn inline(text: &InlineText, out: &mut String) {
     for (span, run) in text.spans() {
         let marks = &run.marks;
         let link = marks.link.as_deref().filter(|url| safe_link(url));
@@ -108,6 +108,11 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], forms: &FormSet, out: &
                 continue;
             }
             kinds::CODE => "pre",
+            _ if let Content::Table(table) = &block.content => {
+                crate::html_table::table_html(block, table, out);
+                blocks(doc, &block.children, forms, out);
+                continue;
+            }
             _ if block.kind.as_str().contains('.') => {
                 custom(doc, block, forms, out);
                 continue;

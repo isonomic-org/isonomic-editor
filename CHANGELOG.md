@@ -6,6 +6,8 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
+- Markdown reads and writes tables as pipe tables, when the document's registry has a table type: in the lossless mode a table that would not read back the same is written as a tagged fence holding its canonical JSON, and in the readable mode every table is a pipe table. A pipe table past the table limits is read as code blocks of its lines. HTML export writes tables (`table`, `colgroup`, `thead`, `tbody`, with widths and alignment), and the HTML allow-list keeps exactly that markup. Plain text writes a table a row per line, cells joined by tabs. A fenced block indented under a list item is now read as its child. No standard block type holds a table yet.
+
 - Canonical JSON writes and reads tables: a `table` block carries its rows, columns and cells in the reserved property `$table`, with `content: null`. Reading takes damaged values without error, passing over what it cannot read, and leaves out rows, columns and cells past the table limits. A reader without a table type keeps the block, `$table` included, and writes it back unchanged. No standard block type holds a table yet.
 
 ## 1.0.0-rc.8, 2026-12-09

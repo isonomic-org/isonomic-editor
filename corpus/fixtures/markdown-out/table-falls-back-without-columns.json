@@ -1,0 +1,23 @@
+{
+  "format": "isonomic.doc/1",
+  "blocks": [
+    {
+      "id": "0000000000000090000000000000001e",
+      "type": "table",
+      "props": {
+        "$table": {
+          "columns": [],
+          "rows": [
+            {
+              "id": "0000000000000090000000000000001d",
+              "cells": {}
+            }
+          ]
+        }
+      },
+      "tunes": {},
+      "content": null,
+      "children": []
+    }
+  ]
+}

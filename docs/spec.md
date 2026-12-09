@@ -13,5 +13,6 @@ This is the specification the code is built against. When code and specification
 | [Extension API, part 3](spec/extension-plan.md) | B30. Crates, B31. Build plan |
 | [Tables, part 1](spec/tables.md) | B32. The table in the model, B33. The replicated form, B34. Operations, B35. Limits |
 | [Tables, part 2](spec/tables-view.md) | B36. Normalization and read rules, B37. Selection, keys and undo, B38. The view, B39. Grips, menus and commands |
-| [Tables, part 3](spec/tables-formats.md) | B40. Formats, B41. Copy and paste, B42. Compatibility, B43. Crates, B44. Build plan |
+| [Tables, part 3](spec/tables-formats.md) | B40. Formats (canonical JSON), B41. Copy and paste, B42. Compatibility, B43. Crates, B44. Build plan |
+| [Tables, part 4](spec/tables-text.md) | B40. Formats, continued: Markdown, HTML export and plain text |
 | [Milestones and risks](spec/plan.md) | B21. Milestones, B22. Risks |

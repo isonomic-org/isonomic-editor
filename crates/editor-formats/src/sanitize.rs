@@ -3,9 +3,11 @@
 
 //! The allow-list markup from elsewhere passes before the editor writes
 //! it as HTML: a fixed set of tags with no attributes, links of the
-//! allowed schemes, text escaped. Anything else is left out: other
-//! tags, every other attribute (so no event handler or style), comments
-//! and declarations, and what scripts and styles hold.
+//! allowed schemes, and on table cells and columns only the `scope`
+//! and styles the table writer itself makes; text escaped. Anything
+//! else is left out: other tags, every other attribute (so no event
+//! handler and no other style), comments and declarations, and what
+//! scripts and styles hold.
 
 /// Tags kept, with no attributes.
 const KEPT: &[&str] = &[
@@ -34,6 +36,8 @@ const KEPT: &[&str] = &[
     "h5",
     "h6",
     "table",
+    "colgroup",
+    "col",
     "thead",
     "tbody",
     "tr",
@@ -225,7 +229,7 @@ pub fn sanitize_html(markup: &str) -> String {
             continue;
         }
         if VOID.contains(&name.as_str()) {
-            out.push_str(&format!("<{name}>"));
+            out.push_str(&format!("<{name}{}>", table_attributes(&name, inside)));
             continue;
         }
         if name == "a" {
@@ -241,7 +245,7 @@ pub fn sanitize_html(markup: &str) -> String {
             }
             out.push('>');
         } else {
-            out.push_str(&format!("<{name}>"));
+            out.push_str(&format!("<{name}{}>", table_attributes(&name, inside)));
         }
         *counts.entry(name.clone()).or_insert(0) += 1;
         open.push(name);
@@ -253,7 +257,39 @@ pub fn sanitize_html(markup: &str) -> String {
 }
 
 /// Kept tags that have no content and are never closed.
-const VOID: &[&str] = &["br", "hr"];
+const VOID: &[&str] = &["br", "hr", "col"];
+
+/// The attributes a table cell or column keeps: `scope` on a header
+/// cell, `text-align` on a cell and `width` on a column, each only as
+/// the table writer formats it.
+fn table_attributes(name: &str, inside: &str) -> String {
+    let mut out = String::new();
+    let style = attribute(inside, "style").unwrap_or("");
+    if name == "th"
+        && let Some(scope) =
+            attribute(inside, "scope").filter(|scope| ["col", "row"].contains(scope))
+    {
+        out.push_str(&format!(" scope=\"{scope}\""));
+    }
+    let kept = match name {
+        "th" | "td" => {
+            let align = style.strip_prefix("text-align: ");
+            align.filter(|align| ["left", "center", "right"].contains(align)).is_some()
+        }
+        "col" => {
+            style.strip_prefix("width: ").and_then(|w| w.strip_suffix("rem")).is_some_and(|width| {
+                width.len() <= 24
+                    && width.bytes().all(|b| b.is_ascii_digit() || b == b'.')
+                    && width.parse::<f64>().is_ok_and(editor_model::width_fits)
+            })
+        }
+        _ => false,
+    };
+    if kept {
+        out.push_str(&format!(" style=\"{style}\""));
+    }
+    out
+}
 
 /// Text between tags, written escaped. An entity it holds, such as
 /// `&amp;`, is kept as it is.
