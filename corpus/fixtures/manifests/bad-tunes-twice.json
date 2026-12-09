@@ -1,0 +1,11 @@
+{
+  "manifest": 1,
+  "api_level": 2,
+  "type": "acme.odd",
+  "content": "inline",
+  "children": "none",
+  "tunes": [
+    "acme.status",
+    "acme.status"
+  ]
+}

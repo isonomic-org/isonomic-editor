@@ -12,7 +12,7 @@
 //! ```json
 //! {
 //!   "manifest": 1,
-//!   "api_level": 1,
+//!   "api_level": 2,
 //!   "type": "acme.poll",
 //!   "version": 1,
 //!   "content": "inline",
@@ -22,7 +22,8 @@
 //!     { "name": "question", "type": "text", "default": "", "rule": { "max_bytes": 200 } }
 //!   ],
 //!   "menu": [ { "title": "Poll", "keywords": ["vote"], "props": {} } ],
-//!   "markdown": "fence"
+//!   "markdown": "fence",
+//!   "tunes": ["background"]
 //! }
 //! ```
 //!
@@ -32,26 +33,34 @@
 //! `{ "max_bytes": n }`, `{ "one_of": [...] }` or
 //! `{ "items": { "type": t, "max": n } }`; `markdown` is `fence`, the
 //! lossless form, or `text`, which writes the block's text in readable
-//! Markdown. `version`, `enter`, `props`, `menu` and `markdown` may be
-//! left out. Unknown fields are refused at every level, so a manifest
+//! Markdown; `tunes` is `all`, `none` or a list of tune names, and
+//! needs API level 2. `version`, `enter`, `props`, `menu`, `markdown`
+//! and `tunes` may be left out. Unknown fields are refused at every level, so a manifest
 //! for a later reader is not read wrongly; a key given twice counts
 //! with its last value, as JSON readers commonly take it.
 
-use std::collections::HashSet;
 use std::fmt;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::Arc;
 
 use editor_model::{
     BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, Enter, PropDef, PropRule, PropType,
-    PropValue, Props, RegisterError, Registry,
+    PropValue, RegisterError, Registry, TunePolicy,
 };
 use serde_json::Value;
 
 use crate::{BlockSpec, MenuEntry};
 
+mod menu;
+
+use menu::{keep, menu_row};
+
 /// The level of what a declared block can use. It goes up with each
-/// addition; a manifest that needs more is refused.
-pub const API_LEVEL: u32 = 1;
+/// addition; a manifest that needs more is refused. Level 2 adds
+/// `tunes`.
+pub const API_LEVEL: u32 = 2;
+
+/// The level a manifest names to use `tunes`.
+const TUNES_LEVEL: u64 = 2;
 
 /// The manifest format this reader reads.
 pub const MANIFEST_FORMAT: u64 = 1;
@@ -79,6 +88,9 @@ pub enum ManifestError {
     Level { needs: u64, has: u64 },
     /// The type the manifest declares is refused (B23).
     Register(RegisterError),
+    /// A name in the list of `tunes` is not a tune's name, or is
+    /// listed twice.
+    Tune(String),
 }
 
 impl fmt::Display for ManifestError {
@@ -94,6 +106,7 @@ impl fmt::Display for ManifestError {
                 write!(f, "needs API level {needs}, this editor has {has}")
             }
             Self::Register(error) => error.fmt(f),
+            Self::Tune(name) => write!(f, "the tune {name:?} is misnamed or listed twice"),
         }
     }
 }
@@ -171,7 +184,7 @@ pub fn read_manifest(text: &str) -> Result<DeclaredSpec, ManifestError> {
     if level > u64::from(API_LEVEL) {
         return Err(ManifestError::Level { needs: level, has: u64::from(API_LEVEL) });
     }
-    const KNOWN: [&str; 10] = [
+    const KNOWN: [&str; 11] = [
         "manifest",
         "api_level",
         "type",
@@ -182,6 +195,7 @@ pub fn read_manifest(text: &str) -> Result<DeclaredSpec, ManifestError> {
         "props",
         "menu",
         "markdown",
+        "tunes",
     ];
     if let Some(unknown) = object.keys().find(|key| !KNOWN.contains(&key.as_str())) {
         return Err(field(unknown));
@@ -226,6 +240,12 @@ pub fn read_manifest(text: &str) -> Result<DeclaredSpec, ManifestError> {
             _ => return Err(field("enter")),
         };
     }
+    if let Some(tunes) = object.get("tunes") {
+        if level < TUNES_LEVEL {
+            return Err(field("tunes"));
+        }
+        schema.tunes = tune_policy(tunes)?;
+    }
     let props = match object.get("props") {
         None => &[][..],
         Some(props) => props.as_array().ok_or_else(|| field("props"))?.as_slice(),
@@ -260,7 +280,33 @@ pub fn read_manifest(text: &str) -> Result<DeclaredSpec, ManifestError> {
     Ok(DeclaredSpec { schema, menu, name, readable_text })
 }
 
-fn strings(values: &[Value]) -> Option<Vec<String>> {
+/// The tunes a type takes: `"all"`, `"none"`, or a list of tune names,
+/// each a standard or an app's name, each once, at most
+/// [`crate::MOST_ONLY_TUNES`]. A name nobody registers is allowed: it
+/// is the set's to register, and taking it changes nothing until then.
+fn tune_policy(tunes: &Value) -> Result<TunePolicy, ManifestError> {
+    let field = || ManifestError::Field("tunes".into());
+    let names = match tunes {
+        Value::String(all) if all == "all" => return Ok(TunePolicy::All),
+        Value::String(none) if none == "none" => return Ok(TunePolicy::None),
+        Value::Array(names) => names,
+        _ => return Err(field()),
+    };
+    if names.len() > crate::MOST_ONLY_TUNES {
+        return Err(ManifestError::Limit("tunes".into()));
+    }
+    let names = strings(names).ok_or_else(field)?;
+    for (at, name) in names.iter().enumerate() {
+        let named =
+            editor_model::names::is_standard_name(name) || editor_model::names::is_app_name(name);
+        if !named || names[..at].contains(name) {
+            return Err(ManifestError::Tune(name.clone()));
+        }
+    }
+    Ok(TunePolicy::Only(names))
+}
+
+pub(super) fn strings(values: &[Value]) -> Option<Vec<String>> {
     values.iter().map(|value| value.as_str().map(str::to_owned)).collect()
 }
 
@@ -278,7 +324,7 @@ fn prop_type(value: Option<&Value>) -> Option<PropType> {
 }
 
 /// The first key of `object` that is not one of `known`.
-fn unknown<'a>(object: &'a Value, known: &[&str]) -> Option<&'a str> {
+pub(super) fn unknown<'a>(object: &'a Value, known: &[&str]) -> Option<&'a str> {
     let object = object.as_object()?;
     object.keys().map(String::as_str).find(|key| !known.contains(key))
 }
@@ -304,7 +350,7 @@ fn prop_def(prop: &Value) -> Result<PropDef, ManifestError> {
 /// `value` as `def` declares it: JSON writes a whole number the same
 /// with or without a decimal point, so for a `float`, or a list of
 /// them, a whole number is the float of that value.
-fn as_declared(def: &PropDef, value: PropValue) -> PropValue {
+pub(super) fn as_declared(def: &PropDef, value: PropValue) -> PropValue {
     let float = |value: PropValue| match value {
         PropValue::Int(n) => PropValue::Float(n as f64),
         other => other,
@@ -339,87 +385,4 @@ fn prop_rule(rule: &Value) -> Option<PropRule> {
         }
         _ => return None,
     })
-}
-
-/// Keeps `text` for the life of the program, once: a string kept
-/// before is handed out again, so reading the same manifest again keeps
-/// nothing new.
-fn keep(text: &str) -> &'static str {
-    static KEPT: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
-    let mut kept = KEPT.get_or_init(Mutex::default).lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(known) = kept.get(text) {
-        return known;
-    }
-    let new: &'static str = Box::leak(text.to_owned().into_boxed_str());
-    kept.insert(new);
-    new
-}
-
-/// Keeps a list of kept strings for the life of the program, once.
-fn keep_list(words: &[&'static str]) -> &'static [&'static str] {
-    static KEPT: OnceLock<Mutex<HashSet<&'static [&'static str]>>> = OnceLock::new();
-    let mut kept = KEPT.get_or_init(Mutex::default).lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(known) = kept.get(words) {
-        return known;
-    }
-    let new: &'static [&'static str] = Box::leak(words.to_vec().into_boxed_slice());
-    kept.insert(new);
-    new
-}
-
-/// A menu row as read, before its strings are kept.
-struct MenuRow {
-    title: String,
-    keywords: Vec<String>,
-    props: Props,
-}
-
-impl MenuRow {
-    fn entry(self, kind: &'static str) -> MenuEntry {
-        let keywords: Vec<&'static str> = self.keywords.iter().map(|word| keep(word)).collect();
-        let keywords = keep_list(&keywords);
-        MenuEntry { title: keep(&self.title), keywords, kind, props: self.props }
-    }
-}
-
-fn menu_row(row: &Value, schema: &BlockSchema) -> Result<MenuRow, ManifestError> {
-    let field = |name: &str| ManifestError::Field(format!("menu.{name}"));
-    if let Some(key) = unknown(row, &["title", "keywords", "props"]) {
-        return Err(field(key));
-    }
-    let title = row.get("title").and_then(Value::as_str).ok_or_else(|| field("title"))?;
-    if title.is_empty() || title.len() > crate::MOST_TITLE_BYTES {
-        return Err(ManifestError::Limit("menu title".into()));
-    }
-    let keywords = match row.get("keywords") {
-        None => Vec::new(),
-        Some(Value::Array(words)) => strings(words).ok_or_else(|| field("keywords"))?,
-        Some(_) => return Err(field("keywords")),
-    };
-    if keywords.len() > crate::MOST_KEYWORDS
-        || keywords.iter().any(|w| w.len() > crate::MOST_TITLE_BYTES)
-    {
-        return Err(ManifestError::Limit("menu keywords".into()));
-    }
-    let props: Props = match row.get("props") {
-        None => Props::new(),
-        Some(props) => serde_json::from_value(props.clone()).map_err(|_| field("props"))?,
-    };
-    // An insert row sets only declared properties, to values that fit.
-    let fits = |(key, value): (&String, &PropValue)| {
-        schema.props.iter().any(|def| def.name == *key && def.fits(value))
-    };
-    let declared = |(key, value): (String, PropValue)| {
-        let def = schema.props.iter().find(|def| def.name == key);
-        let value = match def {
-            Some(def) => as_declared(def, value),
-            None => value,
-        };
-        (key, value)
-    };
-    let props: Props = props.into_iter().map(declared).collect();
-    if !props.iter().all(fits) {
-        return Err(field("props"));
-    }
-    Ok(MenuRow { title: title.to_owned(), keywords, props })
 }
