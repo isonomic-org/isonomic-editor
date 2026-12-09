@@ -66,7 +66,7 @@ Documents, pastes and updates may come from other people, so the editor holds th
 | Nesting depth | 32 |
 | Text per block | 1 MiB |
 | Mark runs per block | 10,000 |
-| Properties per block | 256 keys |
+| Properties per block | 256 properties and as many tunes; together no more bytes than a block's text (1 MiB) |
 | Paste | 16 MiB |
 
 A document past 50,000 blocks opens with the blocks past the limit left out of the view; they stay in the replicated document and are not lost. Documents of that size are better split into pages.
