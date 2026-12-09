@@ -1,0 +1,9 @@
+paragraph
+  | "مرحبا" bold
+  | " "
+  | "שלום" italic
+  | " "
+  | "日本語" code
+  | " "
+  | "Ελληνικά" strike
+  | " e\u{301} cafe\u{301}"

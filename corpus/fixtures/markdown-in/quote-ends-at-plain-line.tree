@@ -1,0 +1,4 @@
+quote
+  | "quoted"
+paragraph
+  | "not quoted"

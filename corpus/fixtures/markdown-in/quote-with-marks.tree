@@ -1,0 +1,5 @@
+quote
+  | "a "
+  | "bold" bold
+  | " quote\nand a "
+  | "link" link="https://example.com"

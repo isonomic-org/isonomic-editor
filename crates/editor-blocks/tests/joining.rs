@@ -29,8 +29,18 @@ fn boundaries(text: &str) -> impl Iterator<Item = usize> + '_ {
     (0..=text.len()).filter(|at| is_grapheme_boundary(text, *at))
 }
 
+/// The caret can be anchored, at the start of its grapheme when typed
+/// text left it inside one (an anchor is only taken on a boundary).
 fn caret_is_usable(s: &Session) -> bool {
-    s.selection.head().is_some_and(|head| s.store.anchor(head).is_some())
+    s.selection.head().is_some_and(|mut head| {
+        let doc = s.doc();
+        let Some(block) = doc.get(head.block) else { return false };
+        let text = block.content.text();
+        if !is_grapheme_boundary(text, head.offset) {
+            head.offset = prev_grapheme(text, head.offset);
+        }
+        s.store.anchor(head).is_some()
+    })
 }
 
 #[test]

@@ -1,0 +1,38 @@
+{
+ "format": "isonomic.doc/1",
+ "blocks": [
+  {
+   "id": "00000000000000000000000000000003",
+   "type": "bulleted_list",
+   "props": {},
+   "tunes": {},
+   "content": {
+    "text": "parent"
+   },
+   "children": [
+    {
+     "id": "00000000000000000000000000000001",
+     "type": "todo",
+     "props": {
+      "checked": true
+     },
+     "tunes": {},
+     "content": {
+      "text": "child"
+     },
+     "children": []
+    },
+    {
+     "id": "00000000000000000000000000000002",
+     "type": "numbered_list",
+     "props": {},
+     "tunes": {},
+     "content": {
+      "text": "n"
+     },
+     "children": []
+    }
+   ]
+  }
+ ]
+}

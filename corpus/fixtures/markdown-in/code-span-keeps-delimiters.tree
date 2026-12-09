@@ -1,0 +1,4 @@
+paragraph
+  | "**not bold** [not](a link)" code
+  | " and "
+  | "\\*" code

@@ -1,0 +1,10 @@
+bulleted_list
+  | "one"
+  bulleted_list
+    | "two"
+    bulleted_list
+      | "three"
+bulleted_list
+  | "four"
+bulleted_list
+  | "star item"

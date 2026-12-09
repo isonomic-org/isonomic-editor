@@ -155,6 +155,20 @@ impl Store {
         false
     }
 
+    /// After a local transaction that removed or moved blocks while
+    /// some were left out for a limit: room may have opened for them,
+    /// so the document is read again and what came in is reported with
+    /// what the transaction changed. The snapshot is then what a fresh
+    /// read of the same bytes gives.
+    pub(super) fn make_room(&mut self, changes: Changes) -> Changes {
+        if self.exact || (changes.removed.is_empty() && changes.moved.is_empty()) {
+            return changes;
+        }
+        let mut tally = Tally::from(changes);
+        tally.merge(self.rebuild());
+        tally.into_changes()
+    }
+
     /// Re-reads the replicated document and reports what differs from
     /// the previous snapshot.
     pub(super) fn rebuild(&mut self) -> Changes {
