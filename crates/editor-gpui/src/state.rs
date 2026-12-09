@@ -65,6 +65,10 @@ pub struct EditorState {
     pub(crate) specs: Specs,
     /// An app's commands, run by name.
     pub(crate) commands: editor_commands::Commands,
+    /// Local changes so far, and the last grouped edit's block and key
+    /// with the count after it (see `apply_grouped`).
+    pub(crate) local_changes: u64,
+    pub(crate) group: Option<(BlockId, String, u64)>,
     /// Whether the view is as tall as its text; see [`EditorState::grows`].
     pub(crate) grows: bool,
     /// The code block whose list of languages is open.
@@ -132,6 +136,8 @@ impl EditorState {
             store,
             specs,
             commands: editor_commands::Commands::default(),
+            local_changes: 0,
+            group: None,
             selection: Selection::Blocks(Vec::new()),
             pending: None,
             composing: None,
@@ -210,6 +216,7 @@ impl EditorState {
                 !blocks.is_empty() && blocks.iter().all(|id| doc.contains(*id))
             }
             Selection::Cells { table, .. } => doc.contains(*table),
+            _ => false,
         };
         if !ok {
             let first = doc.flat().into_iter().find(|id| doc.edits_text(*id));
@@ -220,6 +227,7 @@ impl EditorState {
     }
 
     fn edited(&mut self, cx: &mut Context<Self>) {
+        self.local_changes += 1;
         self.edited_as(EditorEvent::Edited, cx);
     }
 
@@ -233,7 +241,7 @@ impl EditorState {
 
     /// Notes a change that added, removed or moved blocks, after which
     /// the view lists its rows again.
-    fn reshaped(&mut self, changes: &editor_model::Changes) {
+    pub(crate) fn reshaped(&mut self, changes: &editor_model::Changes) {
         if !(changes.added.is_empty() && changes.removed.is_empty() && changes.moved.is_empty()) {
             self.shape_at = self.store.snapshot().revision();
         }

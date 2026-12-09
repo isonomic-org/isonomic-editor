@@ -7,12 +7,13 @@
 
 use editor_blocks::{ALIGN_TUNE, ALIGNMENTS, BACKGROUND_TUNE, BACKGROUNDS};
 use editor_model::{Block, PropValue};
+use std::cell::Cell;
 use ui::base::PressableExt as _;
 use ui::component::{ActiveTheme as _, PressTintExt as _};
 use ui::prelude::FluentBuilder as _;
 use ui::{
     AnyElement, Context, Div, InteractiveElement as _, IntoElement as _, MouseButton,
-    ParentElement as _, Styled as _, div,
+    ParentElement as _, ScrollHandle, Styled as _, div,
 };
 
 use crate::block_menu::BlockAction;
@@ -28,6 +29,34 @@ const ALIGN_LABELS: [&str; 4] = ["Start", "Center", "End", "Justify"];
 /// The names the block menu gives the backgrounds, in the order of
 /// [`editor_blocks::BACKGROUNDS`].
 const BACKGROUND_TITLES: [&str; 6] = ["Red", "Yellow", "Green", "Blue", "Magenta", "Cyan"];
+
+/// How far the open block menu has scrolled, and the row last
+/// scrolled into view, so each key that moves to another row shows it.
+#[derive(Default)]
+pub(crate) struct MenuScroll {
+    pub(crate) handle: ScrollHandle,
+    pub(crate) shown: Cell<Option<usize>>,
+}
+
+/// How a tune row is marked in its strip.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Mark {
+    None,
+    /// What the block has now.
+    Current,
+    /// The row a key moved to, which Enter does.
+    Chosen,
+}
+
+impl Mark {
+    pub(crate) fn of(chosen: bool, current: bool) -> Self {
+        match (chosen, current) {
+            (true, _) => Mark::Chosen,
+            (false, true) => Mark::Current,
+            (false, false) => Mark::None,
+        }
+    }
+}
 
 /// Whether `block`'s text is aligned: text with marks is; code keeps
 /// its own layout.
@@ -81,16 +110,22 @@ pub(crate) fn is_current(block: Option<&Block>, action: BlockAction) -> bool {
 }
 
 /// One tune row in its strip: an alignment's label, or a background,
-/// "None" or a letter on that color. Ringed when it is the block's or a
-/// key moved to it. `None` for a row that is not a tune.
+/// "None" or a letter on that color. Ringed in the muted color when it
+/// is the block's, and in the ring color when a key moved to it. `None`
+/// for a row that is not a tune.
 pub(crate) fn tune_chip(
     index: usize,
     action: BlockAction,
-    ringed: bool,
+    mark: Mark,
     cx: &mut Context<EditorView>,
 ) -> Option<AnyElement> {
     let theme = cx.theme();
-    let (radius, ring, popover) = (theme.radius, theme.ring, theme.popover);
+    let radius = theme.radius;
+    let edge = match mark {
+        Mark::None => theme.popover,
+        Mark::Current => theme.muted_foreground,
+        Mark::Chosen => theme.ring,
+    };
     let (label, fill) = match action {
         BlockAction::Align(at) => (*ALIGN_LABELS.get(at)?, None),
         BlockAction::Background(color) => {
@@ -103,11 +138,12 @@ pub(crate) fn tune_chip(
     };
     let chip = div()
         .id(("block-menu-row", index))
+        .debug_selector(move || format!("block-menu-row-{index}"))
         .px_2()
         .py_1()
         .rounded(radius)
         .border_1()
-        .border_color(if ringed { ring } else { popover })
+        .border_color(edge)
         .when_some(fill, |this, fill| this.bg(fill))
         .pressable(true)
         .press_tint(cx)

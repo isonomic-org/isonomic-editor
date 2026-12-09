@@ -321,7 +321,7 @@ fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out:
     let text = match &block.content {
         Content::Inline(text) => inline(text),
         Content::Plain(text) => text.clone(),
-        Content::None => String::new(),
+        _ => String::new(),
     };
     let int = |key: &str| block.props.get(key).and_then(PropValue::as_int);
     let flag = |key: &str| block.props.get(key).and_then(PropValue::as_bool).unwrap_or(false);
