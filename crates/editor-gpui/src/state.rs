@@ -63,6 +63,8 @@ pub struct EditorState {
     pub(crate) preset: Preset,
     /// The block types the menus offer and the registry came from.
     pub(crate) specs: Specs,
+    /// An app's commands, run by name.
+    pub(crate) commands: editor_commands::Commands,
     /// Whether the view is as tall as its text; see [`EditorState::grows`].
     pub(crate) grows: bool,
     /// The code block whose list of languages is open.
@@ -129,6 +131,7 @@ impl EditorState {
         let mut state = Self {
             store,
             specs,
+            commands: editor_commands::Commands::default(),
             selection: Selection::Blocks(Vec::new()),
             pending: None,
             composing: None,

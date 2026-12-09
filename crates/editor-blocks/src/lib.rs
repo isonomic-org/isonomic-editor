@@ -39,6 +39,13 @@ pub trait BlockSpec: Send + Sync + 'static {
         None
     }
 
+    /// Typed prefixes that turn a paragraph into this type (B24), at
+    /// most [`editor_commands::MOST_RULES`]. Each must name this type
+    /// and take a prefix no standard rule and no other rule has.
+    fn rules(&self) -> Vec<editor_commands::InputRule> {
+        Vec::new()
+    }
+
     /// The properties of a block written under version `from` of this
     /// type, as the current version reads them (B28). Pure,
     /// deterministic and total; it leaves keys of a later version as

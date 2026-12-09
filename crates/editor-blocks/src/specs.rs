@@ -19,6 +19,8 @@ pub struct Specs {
     registry: Arc<Registry>,
     /// The app types' readable forms.
     forms: editor_formats::FormSet,
+    /// The app types' input rules, checked.
+    rules: Arc<Vec<editor_commands::InputRule>>,
 }
 
 impl std::fmt::Debug for Specs {
@@ -33,18 +35,20 @@ impl Specs {
     pub fn standard() -> Self {
         let specs = standard();
         let registry = Arc::new(crate::registry_of(&specs));
-        Self { specs: Arc::new(specs), registry, forms: Default::default() }
+        Self { specs: Arc::new(specs), registry, forms: Default::default(), rules: Arc::default() }
     }
 
     /// The standard set and `app`'s specs, or the first fault: an app
     /// type whose name is not an app's name (`namespace.name`, B23), a
     /// type registered twice, a fault in a schema
-    /// ([`Registry::register`]), or a menu entry of an app spec that
-    /// inserts another type. A menu entry's property that does not fit
+    /// ([`Registry::register`]), a menu entry of an app spec that
+    /// inserts another type, or an input rule refused
+    /// ([`RegisterError::Rule`]). A menu entry's property that does not fit
     /// its definition is kept and reads as the default.
     pub fn with(app: Vec<Box<dyn BlockSpec>>) -> Result<Self, RegisterError> {
         let mut specs = standard();
         let mut registry = crate::try_registry_of(&specs)?;
+        let mut rules: Vec<editor_commands::InputRule> = Vec::new();
         for spec in &app {
             let schema = spec.schema();
             let kind = schema.kind.as_str().to_owned();
@@ -53,6 +57,17 @@ impl Specs {
             }
             if spec.menu().iter().any(|entry| entry.kind != kind) {
                 return Err(RegisterError::Menu(kind));
+            }
+            let own = spec.rules();
+            if own.len() > editor_commands::MOST_RULES {
+                return Err(RegisterError::Rule(kind));
+            }
+            for rule in own {
+                let taken = rules.iter().any(|other| rule.overlaps(&other.prefix));
+                if rule.kind.as_str() != kind || !rule.prefix_fits() || taken {
+                    return Err(RegisterError::Rule(kind));
+                }
+                rules.push(rule);
             }
             registry.register(schema)?;
         }
@@ -70,7 +85,7 @@ impl Specs {
             }
         }
         let forms = app_forms(&specs[first_app..]);
-        Ok(Self { specs, registry: Arc::new(registry), forms })
+        Ok(Self { specs, registry: Arc::new(registry), forms, rules: Arc::new(rules) })
     }
 
     /// Whether `other` is this very set, made once and cloned.
@@ -86,6 +101,11 @@ impl Specs {
     /// The app types' readable forms, for the writers that take them.
     pub fn forms(&self) -> &editor_formats::FormSet {
         &self.forms
+    }
+
+    /// The app types' input rules, tried after the standard ones.
+    pub fn rules(&self) -> &[editor_commands::InputRule] {
+        &self.rules
     }
 
     /// Every spec, the standard set first.
