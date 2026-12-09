@@ -1,0 +1,60 @@
+{
+ "manifest": 1,
+ "api_level": 1,
+ "type": "acme.poll",
+ "content": "inline",
+ "children": "any",
+ "menu": [
+  {
+   "title": "Poll 0"
+  },
+  {
+   "title": "Poll 1"
+  },
+  {
+   "title": "Poll 2"
+  },
+  {
+   "title": "Poll 3"
+  },
+  {
+   "title": "Poll 4"
+  },
+  {
+   "title": "Poll 5"
+  },
+  {
+   "title": "Poll 6"
+  },
+  {
+   "title": "Poll 7"
+  },
+  {
+   "title": "Poll 8"
+  },
+  {
+   "title": "Poll 9"
+  },
+  {
+   "title": "Poll 10"
+  },
+  {
+   "title": "Poll 11"
+  },
+  {
+   "title": "Poll 12"
+  },
+  {
+   "title": "Poll 13"
+  },
+  {
+   "title": "Poll 14"
+  },
+  {
+   "title": "Poll 15"
+  },
+  {
+   "title": "Poll 16"
+  }
+ ]
+}

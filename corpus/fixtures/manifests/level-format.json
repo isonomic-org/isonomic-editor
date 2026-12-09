@@ -1,0 +1,8 @@
+{
+ "manifest": 2,
+ "api_level": 1,
+ "type": "acme.poll",
+ "content": "inline",
+ "children": "any",
+ "later": true
+}

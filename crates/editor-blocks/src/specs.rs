@@ -17,6 +17,8 @@ use crate::{BlockSpec, MenuEntry, search_menu, standard};
 pub struct Specs {
     specs: Arc<Vec<Box<dyn BlockSpec>>>,
     registry: Arc<Registry>,
+    /// The app types' readable forms.
+    forms: editor_formats::FormSet,
     /// The app types' input rules, checked.
     rules: Arc<Vec<editor_commands::InputRule>>,
 }
@@ -33,7 +35,7 @@ impl Specs {
     pub fn standard() -> Self {
         let specs = standard();
         let registry = Arc::new(crate::registry_of(&specs));
-        Self { specs: Arc::new(specs), registry, rules: Arc::default() }
+        Self { specs: Arc::new(specs), registry, forms: Default::default(), rules: Arc::default() }
     }
 
     /// The standard set and `app`'s specs, or the first fault: an app
@@ -85,7 +87,8 @@ impl Specs {
                 registry.set_migrate(&schema.kind, migrate);
             }
         }
-        Ok(Self { specs, registry: Arc::new(registry), rules: Arc::new(rules) })
+        let forms = app_forms(&specs[first_app..]);
+        Ok(Self { specs, registry: Arc::new(registry), forms, rules: Arc::new(rules) })
     }
 
     /// Whether `other` is this very set, made once and cloned.
@@ -96,6 +99,11 @@ impl Specs {
     /// The registry a document of these types is made with.
     pub fn registry(&self) -> Arc<Registry> {
         self.registry.clone()
+    }
+
+    /// The app types' readable forms, for the writers that take them.
+    pub fn forms(&self) -> &editor_formats::FormSet {
+        &self.forms
     }
 
     /// The app types' input rules, tried after the standard ones.
@@ -118,4 +126,10 @@ impl Default for Specs {
     fn default() -> Self {
         Self::standard()
     }
+}
+
+/// The forms the app's specs give, by type.
+fn app_forms(app: &[Box<dyn BlockSpec>]) -> editor_formats::FormSet {
+    let given = app.iter().filter_map(|spec| Some((spec.schema().kind, spec.forms()?)));
+    editor_formats::FormSet::new(given.collect())
 }

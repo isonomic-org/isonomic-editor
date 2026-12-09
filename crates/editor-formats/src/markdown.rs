@@ -316,7 +316,17 @@ fn fence_for(body: &str) -> String {
     "`".repeat(longest.max(2) + 1)
 }
 
-fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out: &mut String) {
+/// What a writer is given besides the document: the forms of an app's
+/// types, in readable Markdown only.
+type Readable<'a> = Option<&'a crate::FormSet>;
+
+fn write_block(
+    doc: &Document,
+    block: &Block,
+    number: usize,
+    (indent, forms): (usize, Readable<'_>),
+    out: &mut String,
+) {
     let pad = " ".repeat(indent);
     let text = match &block.content {
         Content::Inline(text) => inline(text),
@@ -378,6 +388,16 @@ fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out:
             }
             out.push_str(&format!("{pad}{fence}\n\n"));
         }
+        _ if let Some(form) =
+            forms.and_then(|forms| forms.give(doc, block.id, crate::forms::Form::Markdown)) =>
+        {
+            // The type's own form, for people, indented to the block's
+            // depth; its children after it.
+            for line in form.trim_end().lines() {
+                out.push_str(&format!("{pad}{line}\n"));
+            }
+            out.push('\n');
+        }
         other => {
             // No Markdown form: the whole block, children included,
             // travels as canonical JSON in a tagged fence.
@@ -387,14 +407,19 @@ fn write_block(doc: &Document, block: &Block, number: usize, indent: usize, out:
             return;
         }
     }
-    write_blocks(doc, &block.children, indent + 2, out);
+    write_blocks(doc, &block.children, (indent + 2, forms), out);
 }
 
 fn is_list(block: &Block) -> bool {
     [kinds::BULLETED, kinds::NUMBERED, kinds::TODO].iter().any(|kind| block.kind.is(kind))
 }
 
-fn write_blocks(doc: &Document, ids: &[BlockId], indent: usize, out: &mut String) {
+fn write_blocks(
+    doc: &Document,
+    ids: &[BlockId],
+    (indent, forms): (usize, Readable<'_>),
+    out: &mut String,
+) {
     let mut number = 0;
     let mut in_list = false;
     let mut previous: Option<&Block> = None;
@@ -408,7 +433,7 @@ fn write_blocks(doc: &Document, ids: &[BlockId], indent: usize, out: &mut String
         }
         in_list = is_list(block);
         previous = Some(block);
-        write_block(doc, block, number, indent, out);
+        write_block(doc, block, number, (indent, forms), out);
     }
     if in_list && indent == 0 {
         out.push('\n');
@@ -438,8 +463,20 @@ fn written_root(doc: &Document) -> &[BlockId] {
 /// Markdown for the document. Blocks with no Markdown form are
 /// written as tagged fenced blocks so they survive a round trip.
 pub fn to_markdown(doc: &Document) -> String {
+    to_markdown_with(doc, crate::MarkdownMode::Lossless, &crate::FormSet::default())
+}
+
+/// Markdown for the document in `mode`: [`crate::MarkdownMode::Readable`]
+/// writes an app's block through its type's form in `forms` where it
+/// has one, which does not read back as the block.
+pub fn to_markdown_with(
+    doc: &Document,
+    mode: crate::MarkdownMode,
+    forms: &crate::FormSet,
+) -> String {
+    let forms = (mode == crate::MarkdownMode::Readable).then_some(forms);
     let mut out = String::new();
-    write_blocks(doc, written_root(doc), 0, &mut out);
+    write_blocks(doc, written_root(doc), (0, forms), &mut out);
     let trimmed = out.trim_ascii_end().len();
     out.truncate(trimmed);
     out.push('\n');
