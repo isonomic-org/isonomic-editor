@@ -109,6 +109,24 @@ impl TableDraft {
     }
 }
 
+thread_local! {
+    static STEPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts `n` rows, columns or cells walked by work whose cost grows
+/// with a table.
+pub(crate) fn walked(n: usize) {
+    STEPS.with(|steps| steps.set(steps.get().saturating_add(n as u64)));
+}
+
+/// How many rows, columns and cells table code has walked on this
+/// thread so far: for tests that check what an edit costs does not
+/// grow with the table it is made in.
+#[doc(hidden)]
+pub fn table_steps() -> u64 {
+    STEPS.with(std::cell::Cell::get)
+}
+
 /// How many pieces a table's cells and its row revisions are split
 /// into. A snapshot shares every piece with the one it was cloned from
 /// and an edit copies only the piece it touches.
@@ -296,6 +314,7 @@ impl Table {
     /// The filled cells, in table order: row by row, then column by
     /// column.
     pub fn filled_cells(&self) -> Vec<(CellKey, &InlineText)> {
+        walked(self.rows.len() + self.columns.len() + self.cells.len());
         let rows: HashMap<RowId, usize> =
             self.rows.iter().enumerate().map(|(at, row)| (*row, at)).collect();
         let columns: HashMap<ColumnId, usize> =
@@ -322,6 +341,10 @@ impl PartialEq for Table {
     /// Two tables are equal when they show the same: their revisions
     /// do not count.
     fn eq(&self, other: &Self) -> bool {
+        if std::ptr::eq(self, other) {
+            return true;
+        }
+        walked(self.rows.len() + self.columns.len() + self.cells.len());
         self.rows == other.rows
             && self.columns == other.columns
             && self.held == other.held

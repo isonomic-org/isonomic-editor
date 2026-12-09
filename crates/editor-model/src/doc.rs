@@ -11,6 +11,9 @@ use crate::{
 
 mod stores;
 mod tables;
+mod tables_read;
+
+pub use tables_read::{CellRead, TABLE_KEY, TableRead};
 
 #[derive(Clone)]
 struct Inner {
@@ -250,7 +253,8 @@ impl Document {
         match op {
             Op::InsertBlock { parent, index, block } => {
                 let (text, table) = (block.text.clone(), block.table.as_ref());
-                let content = shape(&inner.registry, &block.kind, text, table, inner.revision);
+                let content =
+                    shape(&inner.registry, &block.kind, &block.props, text, table, inner.revision);
                 let new = Block {
                     id: block.id,
                     kind: block.kind.clone(),
@@ -297,7 +301,7 @@ impl Document {
                 let same = registry.content(kind) == ContentKind::Table
                     && matches!(block.content, Content::Table(_));
                 if !same {
-                    block.content = shape(&registry, kind, text, None, revision);
+                    block.content = shape(&registry, kind, &block.props, text, None, revision);
                 }
                 block.kind = kind.clone();
                 inner.touch(*id);
@@ -512,14 +516,19 @@ fn strip(inline: &InlineText) -> String {
 
 /// The content a block of `kind` holds, given its text and, for a
 /// table, its draft; a table without one is an empty table.
+/// A table block that holds the reserved property [`TABLE_KEY`] in the
+/// replica reads as an unknown block (B36, rule 6): no table and no
+/// text, kept whole.
 fn shape(
     registry: &Registry,
     kind: &BlockKind,
+    props: &crate::Props,
     text: InlineText,
     table: Option<&TableDraft>,
     revision: u64,
 ) -> Content {
     match registry.content(kind) {
+        ContentKind::Table if props.contains_key(TABLE_KEY) => Content::None,
         ContentKind::Inline => Content::Inline(text),
         ContentKind::Plain => Content::Plain(strip(&text)),
         ContentKind::None => Content::None,

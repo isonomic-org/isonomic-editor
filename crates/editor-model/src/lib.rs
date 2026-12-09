@@ -34,7 +34,7 @@ mod value;
 pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
 pub use block_ref::BlockRef;
 pub use checked::VERSION_KEY;
-pub use doc::Document;
+pub use doc::{CellRead, Document, TABLE_KEY, TableRead};
 pub use duplicate::{Duplicate, DuplicateFn};
 pub use error::ModelError;
 pub use ids::{BlockId, ColumnId, IdSource, RowId, SeqIds};
@@ -52,7 +52,8 @@ pub use schema::{
     RegisterError, Registry, has_type,
 };
 pub use table::{
-    Align, COLUMN_WIDTHS, CellKey, Column, ColumnSetting, Table, TableDraft, width_fits,
+    Align, COLUMN_WIDTHS, CellKey, Column, ColumnSetting, Table, TableDraft, table_steps,
+    width_fits,
 };
 pub use tunes::{MOST_TUNES, TuneChoice, TuneDef, TunePolicy};
 pub use value::{PropValue, Props, props_size};

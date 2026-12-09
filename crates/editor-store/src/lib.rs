@@ -22,6 +22,7 @@ mod convert;
 mod error;
 mod read;
 mod store;
+mod tables;
 mod write;
 
 pub use anchor::Anchor;

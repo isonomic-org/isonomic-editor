@@ -5,14 +5,16 @@
 
 use std::ops::Range;
 
-use editor_model::{Changes, Document, is_grapheme_boundary, next_grapheme, prev_grapheme};
+use editor_model::{
+    BlockId, CellKey, Changes, Document, is_grapheme_boundary, next_grapheme, prev_grapheme,
+};
 
 use super::Store;
 
 impl Store {
     /// Fills in `changes.text` from the document as it was before the
     /// change, `old`, and as it is now.
-    pub(super) fn with_text(&self, old: &Document, mut changes: Changes) -> Changes {
+    pub(super) fn with_text(&mut self, old: &Document, mut changes: Changes) -> Changes {
         changes.text = changes
             .changed
             .iter()
@@ -22,7 +24,44 @@ impl Store {
                 text_span(before, after).map(|span| (*id, span))
             })
             .collect();
+        changes.cells = self.cell_spans(old, &changes);
         changes
+    }
+
+    /// One span per changed cell of the tables `changes` names, for the
+    /// cells the change wrote or read again.
+    fn cell_spans(
+        &mut self,
+        old: &Document,
+        changes: &Changes,
+    ) -> Vec<(BlockId, CellKey, Range<usize>)> {
+        let touched = std::mem::take(&mut self.touched);
+        let all = std::mem::take(&mut self.all_cells);
+        let table =
+            |doc: &Document, id: BlockId| doc.get(id).and_then(|b| b.content.table().cloned());
+        let mut keys: Vec<(BlockId, CellKey)> = touched;
+        if all {
+            for id in &changes.changed {
+                for doc in [old, &self.snapshot] {
+                    if let Some(t) = table(doc, *id) {
+                        keys.extend(t.filled_cells().into_iter().map(|(key, _)| (*id, key)));
+                    }
+                }
+            }
+        }
+        let mut seen = std::collections::HashSet::new();
+        keys.into_iter()
+            .filter(|key| seen.insert(*key) && changes.changed.contains(&key.0))
+            .filter_map(|(id, key)| {
+                let text = |doc: &Document| {
+                    doc.get(id)
+                        .and_then(|b| b.content.table())
+                        .and_then(|t| t.cell(key))
+                        .map_or_else(String::new, |t| t.text().to_owned())
+                };
+                text_span(&text(old), &text(&self.snapshot)).map(|span| (id, key, span))
+            })
+            .collect()
     }
 }
 

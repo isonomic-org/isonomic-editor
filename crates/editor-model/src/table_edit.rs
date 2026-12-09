@@ -41,6 +41,7 @@ impl Table {
     pub(crate) fn remove_row(&mut self, row: RowId) {
         let Some(at) = self.row_index(row) else { return };
         Arc::make_mut(&mut self.rows).remove(at);
+        crate::table::walked(self.rows.len() + self.columns.len());
         self.row_revs.remove(&row);
         for column in self.columns.iter() {
             self.cells.remove(&CellKey::new(row, column.id));
@@ -68,6 +69,7 @@ impl Table {
     pub(crate) fn remove_column(&mut self, id: ColumnId) {
         let Some(at) = self.column_index(id) else { return };
         Arc::make_mut(&mut self.columns).remove(at);
+        crate::table::walked(self.rows.len() + self.columns.len());
         let rows = Arc::clone(&self.rows);
         for row in rows.iter() {
             self.cells.remove(&CellKey::new(*row, id));

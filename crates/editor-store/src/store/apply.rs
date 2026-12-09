@@ -8,12 +8,16 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use editor_model::{ATOM_CHAR, BlockId, Changes, Content, Document, InlineText, Op};
+use editor_model::{
+    ATOM_CHAR, BlockId, CellKey, Changes, ColumnId, Content, Document, InlineText, Op, RowId,
+    TableRead,
+};
 
 use super::tally::Tally;
 use super::{NORMALIZE_PASSES, Store};
 use crate::error::{StoreError, replication};
 use crate::read;
+use crate::tables;
 use crate::write;
 use loro::{TreeID, TreeParentId};
 
@@ -56,6 +60,8 @@ struct Step {
     /// The text a new block starts with, or keeps after its type
     /// changed.
     kept: Option<InlineText>,
+    /// The block is a table, whose objects an insertion makes.
+    table: bool,
 }
 
 /// A transaction and its repairs, accepted by the model and not yet
@@ -71,18 +77,23 @@ impl Staged {
         self.steps.is_empty()
     }
 
+    /// The operations staged, in order.
+    pub fn ops(&self) -> impl Iterator<Item = &Op> {
+        self.steps.iter().map(|step| &step.op)
+    }
+
     pub fn into_changes(self) -> Changes {
         self.changes.into_changes()
     }
 
     fn push(&mut self, op: &Op) -> Result<(), StoreError> {
-        refuse_tables(op)?;
         let doomed = match op {
             Op::RemoveBlock { id } if self.draft.contains(*id) => self.draft.subtree(*id),
             _ => Vec::new(),
         };
         self.draft.apply(op)?;
         let content = self.draft.get(op.target()).map(|block| &block.content);
+        let table = matches!(content, Some(Content::Table(_)));
         let (op, kept) = match (op, content) {
             (Op::InsertBlock { .. } | Op::SetKind { .. }, Some(content)) => {
                 (op.clone(), Some(content.to_inline()))
@@ -96,21 +107,9 @@ impl Staged {
             _ => (op.clone(), None),
         };
         self.changes.record(&op);
-        self.steps.push(Step { op, doomed, kept });
+        self.steps.push(Step { op, doomed, kept, table });
         Ok(())
     }
-}
-
-/// The replica does not hold a table's rows, columns and cells yet, so
-/// an edit of them, or a table inserted with any, is refused here,
-/// before the model sees it. A block of type `table` without them is
-/// kept, and reads as an empty table.
-fn refuse_tables(op: &Op) -> Result<(), StoreError> {
-    let with_table = matches!(op, Op::InsertBlock { block, .. } if block.table.is_some());
-    if op.is_table_edit() || with_table {
-        return Err(StoreError::Replication("a table's rows and cells are not kept yet".into()));
-    }
-    Ok(())
 }
 
 impl Store {
@@ -204,7 +203,9 @@ impl Store {
         // order the blocks were first edited.
         let mut texts: Vec<BlockId> = Vec::new();
         let mut spans: HashMap<BlockId, Range<usize>> = HashMap::new();
-        for Step { op, doomed, kept } in steps {
+        let mut cells: Vec<(BlockId, CellKey)> = Vec::new();
+        let mut inserted: Vec<(BlockId, Option<RowId>, Option<ColumnId>)> = Vec::new();
+        for Step { op, doomed, kept, table } in steps {
             // The write drops the removed block's own objects.
             for gone in &doomed {
                 if let Some(block) = self.handles.get(gone) {
@@ -223,7 +224,8 @@ impl Store {
                 // calls for a full read again.
                 self.shut.clear();
             }
-            write::apply(&self.tree, &mut self.handles, placed.as_ref().unwrap_or(&op), kept)
+            let op_here = placed.as_ref().unwrap_or(&op);
+            write::apply(&self.tree, &mut self.handles, op_here, kept, table)
                 .map_err(replication)?;
             for gone in doomed {
                 self.handles.remove(&gone);
@@ -233,6 +235,15 @@ impl Store {
                 Op::InsertBlock { .. } => {
                     if let Some(block) = self.handles.get(&id) {
                         self.by_node.insert(block.node, id);
+                    }
+                }
+                // A row or column that comes into a table may have
+                // cells in the replica already, under its ID.
+                Op::InsertRow { row, .. } => inserted.push((id, Some(row), None)),
+                Op::InsertColumn { column, .. } => inserted.push((id, None, Some(column.id))),
+                _ if op.cell().is_some() => {
+                    if let Some(cell) = op.cell() {
+                        cells.push((id, cell));
                     }
                 }
                 Op::ReplaceText { .. } | Op::AddMark { .. } | Op::RemoveMark { .. } => {
@@ -248,6 +259,38 @@ impl Store {
             }
         }
         self.snapshot = draft;
+        for (id, row, column) in inserted {
+            let Some(table) = self.snapshot.get(id).and_then(|block| block.content.table()) else {
+                continue;
+            };
+            let keys: Vec<CellKey> = match (row, column) {
+                (Some(row), _) if table.has_row(row) => {
+                    table.columns().iter().map(|column| CellKey::new(row, column.id)).collect()
+                }
+                (_, Some(column)) if table.column(column).is_some() => {
+                    table.rows().iter().map(|row| CellKey::new(*row, column)).collect()
+                }
+                _ => continue,
+            };
+            cells.extend(keys.into_iter().map(|key| (id, key)));
+        }
+        let mut seen = std::collections::HashSet::new();
+        cells.retain(|cell| seen.insert(*cell));
+        // The cells' marks are the replica's, as a block's text's are.
+        let mut tables_read: Vec<BlockId> = cells.iter().map(|(id, _)| *id).collect();
+        tables_read.dedup();
+        for id in tables_read {
+            let Some(handles) = self.handles.get(&id) else { continue };
+            let keys = cells.iter().filter(|(at, _)| *at == id).map(|(_, key)| *key);
+            let read = TableRead {
+                cells: tables::read::cells(&handles.meta, keys),
+                ..TableRead::default()
+            };
+            if self.snapshot.get(id).is_some_and(|block| block.content.table().is_some()) {
+                self.snapshot.refresh_table(id, read)?;
+            }
+        }
+        self.touched.extend(cells);
         // The replicated text decides which marks an edit ends up
         // with; where it differs from the model's answer, it wins. Only
         // the stretch the edits wrote can differ, so only that is read.
