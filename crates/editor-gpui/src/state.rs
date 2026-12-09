@@ -59,6 +59,8 @@ pub struct EditorState {
     /// it still gives the selection.
     pub(crate) block_range: Option<editor_commands::BlockRange>,
     pub(crate) preset: Preset,
+    /// Whether the view is as tall as its text; see [`EditorState::grows`].
+    pub(crate) grows: bool,
     /// The code block whose list of languages is open.
     pub(crate) language_picker: Option<BlockId>,
     /// Blocks picked up by a handle, while its button is held.
@@ -111,6 +113,7 @@ impl EditorState {
             submit: SubmitPolicy::Newline,
             block_range: None,
             preset: Preset::Document,
+            grows: false,
             language_picker: None,
             block_drag: None,
             shape_at: 0,

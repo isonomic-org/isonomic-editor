@@ -234,7 +234,10 @@ impl EditorView {
     pub(crate) fn drag_past_edge(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(at) = self.drag_past else { return };
         let blocks = self.state.read(cx).block_drag().is_some_and(|drag| drag.moving);
-        if !blocks && !self.dragging {
+        // Nothing to drag or nothing to scroll: a compact editor as tall
+        // as its text has no rows past its edges.
+        let nothing_hidden = self.list.max_offset_for_scrollbar().y <= ui::px(0.);
+        if (!blocks && !self.dragging) || nothing_hidden {
             self.drag_past = None;
             return;
         }

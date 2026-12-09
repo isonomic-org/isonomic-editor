@@ -190,6 +190,12 @@ impl EditorView {
         self.frame.borrow().drop_line
     }
 
+    /// Where the rows were laid out in the last frame: the whole editor
+    /// for most presets, as tall as its text for Compact.
+    pub fn rows_bounds(&self) -> Bounds<Pixels> {
+        self.list.viewport_bounds()
+    }
+
     /// Where a block's row, its handle's space included, was drawn in
     /// the last frame.
     pub fn row_bounds(&self, id: BlockId) -> Option<Bounds<Pixels>> {

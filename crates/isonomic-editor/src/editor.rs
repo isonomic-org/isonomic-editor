@@ -292,3 +292,27 @@ impl Editor {
 fn open_error(error: impl ToString) -> Error {
     Error::Open(error.to_string())
 }
+
+#[cfg(test)]
+mod grows {
+    use super::*;
+
+    fn grows(editor: &Editor, cx: &App) -> bool {
+        editor.inner.read(cx).state.read(cx).grows()
+    }
+
+    #[ui::test]
+    fn a_compact_editor_grows_read_only_or_not(cx: &mut ui::TestAppContext) {
+        cx.update(crate::init);
+        let options = Options::new(1).mode(Mode::Compact).read_only(true);
+        let editor = cx.update(|cx| Editor::from_markdown("hi\n", options, cx));
+        assert!(cx.read(|cx| grows(&editor, cx)), "read-only compact grows");
+        cx.update(|cx| editor.set_read_only(false, cx));
+        assert!(cx.read(|cx| grows(&editor, cx)));
+        cx.update(|cx| editor.set_read_only(true, cx));
+        assert!(cx.read(|cx| grows(&editor, cx)));
+        let document =
+            cx.update(|cx| Editor::from_markdown("hi\n", Options::new(2).read_only(true), cx));
+        assert!(!cx.read(|cx| grows(&document, cx)), "a document fills its parent");
+    }
+}
