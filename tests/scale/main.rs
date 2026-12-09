@@ -171,3 +171,32 @@ fn markdown_with_delimiters_that_have_no_partner() {
         assert!(text == source.trim(), "{unit:?}: the text is kept as it is");
     }
 }
+
+#[test]
+#[ignore = "large: 1.7 MB of canonical JSON; run with --test scale -- --ignored"]
+fn canonical_json_with_many_marks_or_atoms_on_one_block() {
+    // One entry per mark or atom; reading builds the runs in one sweep,
+    // so this reads in about linear time. Past the limit on runs the
+    // block is left out.
+    let read = |content: String| {
+        let input = format!(
+            r#"{{"format":"isonomic.doc/1","blocks":[{{"id":"1","type":"paragraph","content":{content}}}]}}"#
+        );
+        let limits = editor_model::Limits::default();
+        assert!(input.len() < limits.paste_bytes);
+        editor_formats::from_json(&input, editor_qa::registry(), limits).unwrap()
+    };
+    for n in [4_000, 40_000] {
+        let marks: Vec<String> = (0..n)
+            .map(|i| format!(r#"{{"start":{},"end":{},"type":"bold"}}"#, 2 * i, 2 * i + 1))
+            .collect();
+        let text = "a".repeat(2 * n);
+        let doc = read(format!(r#"{{"text":"{text}","marks":[{}]}}"#, marks.join(",")));
+        assert_eq!(doc.len(), usize::from(n < 5_000), "{n} marks");
+        let atoms: Vec<String> =
+            (0..n).map(|i| format!(r#"{{"at":{},"kind":"m"}}"#, 3 * i)).collect();
+        let text = "\u{FFFC}".repeat(n);
+        let doc = read(format!(r#"{{"text":"{text}","atoms":[{}]}}"#, atoms.join(",")));
+        assert_eq!(doc.len(), usize::from(n < 5_000), "{n} atoms");
+    }
+}
