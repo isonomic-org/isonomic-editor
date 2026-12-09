@@ -7,6 +7,13 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Fixed
 
 - A local edit that removes or moves blocks brings in at once a block left out for the limit on blocks or depth that now fits, as a fresh load of the same bytes would (#127).
+
+## 1.0.0-rc.3, 2026-12-09
+
+Third release candidate: the defects of medium severity in sync, paste and import that reach the embedding surface are fixed, and the Markdown reader and writer keep what they write.
+
+### Fixed
+
 - Reading Markdown with a tagged fenced block whose ID the ID source produces later no longer drops a later block (#67).
 - A tagged fenced block in Markdown whose body is not a readable block is kept as a code block instead of being dropped (#70).
 - The Markdown reader keeps the first characters of code lines indented less than their fence (#68).
