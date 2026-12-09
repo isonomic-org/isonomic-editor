@@ -9,5 +9,6 @@ This is the specification the code is built against. When code and specification
 | [Rendering, input and chrome](spec/view.md) | B9. Rendering, B10. Input, B11. Chrome, B15. Accessibility and languages, B16. Performance budgets |
 | [Formats, host, agents, testing and integration](spec/integration.md) | B12. Formats, B13. Host, B14. Agents, B17. Testing, B18. Integration, B19. Limits, B20. Change feed, comments, synced blocks |
 | [Extension API, part 1](spec/extension.md) | B23. Block types and registration, B24. Block views, B25. Formats and paste, B26. Commands |
-| [Extension API, part 2](spec/extension-host.md) | B27. Limits and faults, B28. Versions, B29. Host, B30. Crates, B31. Build plan |
+| [Extension API, part 2](spec/extension-host.md) | B27. Limits and faults, B28. Versions, B29. Host |
+| [Extension API, part 3](spec/extension-plan.md) | B30. Crates, B31. Build plan |
 | [Milestones and risks](spec/plan.md) | B21. Milestones, B22. Risks |

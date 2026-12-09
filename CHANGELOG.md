@@ -4,6 +4,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Changed
+
+- Marks and tunes set over a selection that holds a block from a newer version of its type skip that block and change the rest, instead of refusing the whole selection (`Document::is_newer`). Turning such a selection into another type is still refused whole.
+
 ### Added
 
 - Mentions and bookmarks, behind `extend-preview` through an app's host: typing `@` opens a menu of what `Host::search_mentions` finds for each kind (`user`, `page`, `date` and the app's, from `ExtensionsBuilder::mention_kind`), a newer query dropping the searches before it; a choice is saved as an inline atom with its label, drawn and exported as `@label` with or without a host, and a click on it calls `Host::open_mention`. The new `bookmark` block takes an address and keeps the preview `Host::preview_link` gives, asked for once. Step 12 of the extension API.
@@ -40,6 +44,7 @@ Sixth release candidate: a block of a type the app does not register is drawn as
 
 ### Fixed
 
+- Up and Down in the block menu scroll the row they move to into view when the menu is too short to show all its rows, so Enter never acts on a row that does not show; the tune they move to is ringed differently from what the block has now (#197).
 - The Markdown reader takes a tab before a list marker as indent to the next multiple of four columns, so list items indented with tabs nest as items indented with spaces do, instead of reading as a paragraph (#184).
 - Blocks carried in a Markdown fence read back as blocks also when they nest deeply and hold values as deep as the limit allows: the fence is read under the same limits on nesting as the canonical JSON reader, instead of a fixed one that turned such a fence into a code block (#183).
 - Code spans bind before bold, italic, strikethrough, underline and highlight in Markdown: a delimiter inside code that sits in such a mark is code and no longer closes the mark early, and asterisks in code no longer count when a run of three closes bold and italic together (#185). A link address that holds a backtick is written in angle brackets with the backtick escaped, so it starts no code span.

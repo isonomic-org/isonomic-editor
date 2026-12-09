@@ -17,7 +17,7 @@ use ui::{
     Styled as _, Window, div,
 };
 
-use crate::block_menu::{GUTTER_REMS, handle, row_with_handle};
+use crate::block_handle::{GUTTER_REMS, handle, row_with_handle};
 use crate::code::code_block;
 use crate::colors::Highlights;
 use crate::contents::{callout, table_of_contents};
