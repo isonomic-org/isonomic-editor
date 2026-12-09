@@ -68,7 +68,9 @@ fn draft(rng: &mut Rng) -> TableDraft {
     }
     let columns = columns.iter().map(|id| {
         let width = if bad { width(rng) } else { Some(4.0) };
-        Column { width, ..Column::new(*id) }
+        let mut column = Column::new(*id);
+        column.width = width;
+        column
     });
     let mut draft = TableDraft::new(rows, columns.collect());
     let mut cells = HashSet::new();
@@ -135,7 +137,8 @@ fn random_op(doc: &Document, rng: &mut Rng, next: &mut u128) -> Op {
         5 => Op::MoveRow { table, row: row(rng), index: index(rng, rows) },
         6 => {
             let id = ColumnId(rng.below(7) as u128);
-            let column = Column { width: width(rng), align: Some(Align::Center), id };
+            let mut column = Column::new(id);
+            (column.width, column.align) = (width(rng), Some(Align::Center));
             Op::InsertColumn { table, index: index(rng, columns), column }
         }
         7 => Op::RemoveColumn { table, column: column(rng) },

@@ -356,6 +356,10 @@ impl Document {
                     if self.registry().content(&block.kind) != ContentKind::Table {
                         return Err(ModelError::NotTable(block.id));
                     }
+                    // A table has no text of its own to take.
+                    if !block.text.is_empty() {
+                        return Err(ModelError::NoText);
+                    }
                     table.check()?;
                 }
                 if let Some(parent) = parent {

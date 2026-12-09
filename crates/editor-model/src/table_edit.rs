@@ -110,7 +110,7 @@ impl Table {
         if text.is_empty() {
             self.cells.remove(&key);
         } else if let Some(cell) = self.cells.get_mut(&key) {
-            *Arc::make_mut(cell) = Cell { text, rev };
+            *cell = Arc::new(Cell { text, rev });
         } else {
             self.cells.insert(key, Arc::new(Cell { text, rev }));
         }

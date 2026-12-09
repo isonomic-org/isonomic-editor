@@ -43,6 +43,7 @@ pub const COLUMN_WIDTHS: std::ops::RangeInclusive<f64> = 2.0..=60.0;
 /// size, from 2 to 60; absent means the view decides. `align` absent
 /// follows the text direction.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct Column {
     pub id: ColumnId,
     pub width: Option<f64>,
@@ -77,6 +78,7 @@ pub fn width_fits(width: f64) -> bool {
 
 /// One setting of a column, set by `Op::SetColumn`; `None` clears it.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ColumnSetting {
     Width(Option<f64>),
     Align(Option<Align>),
