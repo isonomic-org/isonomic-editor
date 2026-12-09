@@ -67,3 +67,14 @@ fn a_manifest_over_the_size_limit_or_of_odd_text_is_refused() {
         assert!(read_manifest(odd).is_err(), "{odd:?}");
     }
 }
+
+#[test]
+fn reading_a_manifest_again_keeps_nothing_new() {
+    let text = r#"{"manifest":1,"api_level":1,"type":"acme.again","content":"none","children":"none",
+        "menu":[{"title":"Again","keywords":["once"]}]}"#;
+    let (a, b) = (read_manifest(text).unwrap(), read_manifest(text).unwrap());
+    assert!(std::ptr::eq(a.name(), b.name()), "the same name, kept once");
+    let (first, second) = (&a.menu()[0], &b.menu()[0]);
+    assert!(std::ptr::eq(first.title, second.title));
+    assert!(std::ptr::eq(first.keywords, second.keywords));
+}

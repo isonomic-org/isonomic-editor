@@ -33,11 +33,13 @@
 //! `{ "items": { "type": t, "max": n } }`; `markdown` is `fence`, the
 //! lossless form, or `text`, which writes the block's text in readable
 //! Markdown. `version`, `enter`, `props`, `menu` and `markdown` may be
-//! left out. Unknown fields are refused, so a manifest for a later
-//! reader is not read wrongly.
+//! left out. Unknown fields are refused at every level, so a manifest
+//! for a later reader is not read wrongly; a key given twice counts
+//! with its last value, as JSON readers commonly take it.
 
+use std::collections::HashSet;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use editor_model::{
     BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, Enter, PropDef, PropRule, PropType,
@@ -71,7 +73,9 @@ pub enum ManifestError {
     Field(String),
     /// Past a limit: the text's size, or one of B27.
     Limit(String),
-    /// A format or an API level higher than this editor reads.
+    /// A manifest format this reader does not read.
+    Format { needs: u64, has: u64 },
+    /// An API level higher than this editor's.
     Level { needs: u64, has: u64 },
     /// The type the manifest declares is refused (B23).
     Register(RegisterError),
@@ -83,7 +87,12 @@ impl fmt::Display for ManifestError {
             Self::Syntax(why) => write!(f, "not a manifest: {why}"),
             Self::Field(field) => write!(f, "the field {field:?} is missing or wrong"),
             Self::Limit(what) => write!(f, "past a limit: {what}"),
-            Self::Level { needs, has } => write!(f, "needs level {needs}, this editor has {has}"),
+            Self::Format { needs, has } => {
+                write!(f, "needs manifest format {needs}, this reader reads {has}")
+            }
+            Self::Level { needs, has } => {
+                write!(f, "needs API level {needs}, this editor has {has}")
+            }
             Self::Register(error) => error.fmt(f),
         }
     }
@@ -148,11 +157,17 @@ pub fn read_manifest(text: &str) -> Result<DeclaredSpec, ManifestError> {
     let object = value.as_object().ok_or_else(|| ManifestError::Syntax("not an object".into()))?;
     let field = |name: &str| ManifestError::Field(name.to_owned());
     let format = object.get("manifest").and_then(Value::as_u64).ok_or_else(|| field("manifest"))?;
+    if format == 0 {
+        return Err(field("manifest"));
+    }
     if format > MANIFEST_FORMAT {
-        return Err(ManifestError::Level { needs: format, has: MANIFEST_FORMAT });
+        return Err(ManifestError::Format { needs: format, has: MANIFEST_FORMAT });
     }
     let level =
         object.get("api_level").and_then(Value::as_u64).ok_or_else(|| field("api_level"))?;
+    if level == 0 {
+        return Err(field("api_level"));
+    }
     if level > u64::from(API_LEVEL) {
         return Err(ManifestError::Level { needs: level, has: u64::from(API_LEVEL) });
     }
@@ -186,6 +201,14 @@ pub fn read_manifest(text: &str) -> Result<DeclaredSpec, ManifestError> {
                 return Err(ManifestError::Limit("children".into()));
             }
             let kinds = strings(kinds).ok_or_else(|| field("children"))?;
+            let named = |kind: &String| {
+                editor_model::names::is_standard_name(kind)
+                    || editor_model::names::is_app_name(kind)
+            };
+            let repeated = kinds.iter().enumerate().any(|(at, kind)| kinds[..at].contains(kind));
+            if !kinds.iter().all(named) || repeated {
+                return Err(field("children"));
+            }
             ChildPolicy::Only(kinds.iter().map(|kind| BlockKind::new(kind)).collect())
         }
         _ => return Err(field("children")),
@@ -222,13 +245,13 @@ pub fn read_manifest(text: &str) -> Result<DeclaredSpec, ManifestError> {
             if rows.len() > crate::MOST_MENU_ROWS {
                 return Err(ManifestError::Limit("menu".into()));
             }
-            rows.iter().map(menu_row).collect::<Result<_, _>>()?
+            rows.iter().map(|row| menu_row(row, &schema)).collect::<Result<_, _>>()?
         }
         Some(_) => return Err(field("menu")),
     };
     let readable_text = match object.get("markdown").map(Value::as_str) {
         None | Some(Some("fence")) => false,
-        Some(Some("text")) => true,
+        Some(Some("text")) if content != ContentKind::None => true,
         _ => return Err(field("markdown")),
     };
     // Only a manifest that reads whole keeps its strings.
@@ -254,8 +277,17 @@ fn prop_type(value: Option<&Value>) -> Option<PropType> {
     })
 }
 
+/// The first key of `object` that is not one of `known`.
+fn unknown<'a>(object: &'a Value, known: &[&str]) -> Option<&'a str> {
+    let object = object.as_object()?;
+    object.keys().map(String::as_str).find(|key| !known.contains(key))
+}
+
 fn prop_def(prop: &Value) -> Result<PropDef, ManifestError> {
     let field = |name: &str| ManifestError::Field(format!("props.{name}"));
+    if let Some(key) = unknown(prop, &["name", "type", "default", "rule"]) {
+        return Err(field(key));
+    }
     let name = prop.get("name").and_then(Value::as_str).ok_or_else(|| field("name"))?;
     let ty = prop_type(prop.get("type")).ok_or_else(|| field("type"))?;
     let default = prop.get("default").ok_or_else(|| field("default"))?;
@@ -280,6 +312,9 @@ fn prop_rule(rule: &Value) -> Option<PropRule> {
         "max_bytes" => PropRule::MaxBytes(usize::try_from(value.as_u64()?).ok()?),
         "one_of" => PropRule::OneOf(strings(value.as_array()?)?),
         "items" => {
+            if unknown(value, &["type", "max"]).is_some() {
+                return None;
+            }
             let ty = prop_type(value.get("type"))?;
             let max = usize::try_from(value.get("max")?.as_u64()?).ok()?;
             PropRule::Items { ty, max }
@@ -288,9 +323,30 @@ fn prop_rule(rule: &Value) -> Option<PropRule> {
     })
 }
 
-/// Keeps `text` for the life of the program.
+/// Keeps `text` for the life of the program, once: a string kept
+/// before is handed out again, so reading the same manifest again keeps
+/// nothing new.
 fn keep(text: &str) -> &'static str {
-    Box::leak(text.to_owned().into_boxed_str())
+    static KEPT: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
+    let mut kept = KEPT.get_or_init(Mutex::default).lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(known) = kept.get(text) {
+        return known;
+    }
+    let new: &'static str = Box::leak(text.to_owned().into_boxed_str());
+    kept.insert(new);
+    new
+}
+
+/// Keeps a list of kept strings for the life of the program, once.
+fn keep_list(words: &[&'static str]) -> &'static [&'static str] {
+    static KEPT: OnceLock<Mutex<HashSet<&'static [&'static str]>>> = OnceLock::new();
+    let mut kept = KEPT.get_or_init(Mutex::default).lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(known) = kept.get(words) {
+        return known;
+    }
+    let new: &'static [&'static str] = Box::leak(words.to_vec().into_boxed_slice());
+    kept.insert(new);
+    new
 }
 
 /// A menu row as read, before its strings are kept.
@@ -303,13 +359,16 @@ struct MenuRow {
 impl MenuRow {
     fn entry(self, kind: &'static str) -> MenuEntry {
         let keywords: Vec<&'static str> = self.keywords.iter().map(|word| keep(word)).collect();
-        let keywords = Box::leak(keywords.into_boxed_slice());
+        let keywords = keep_list(&keywords);
         MenuEntry { title: keep(&self.title), keywords, kind, props: self.props }
     }
 }
 
-fn menu_row(row: &Value) -> Result<MenuRow, ManifestError> {
+fn menu_row(row: &Value, schema: &BlockSchema) -> Result<MenuRow, ManifestError> {
     let field = |name: &str| ManifestError::Field(format!("menu.{name}"));
+    if let Some(key) = unknown(row, &["title", "keywords", "props"]) {
+        return Err(field(key));
+    }
     let title = row.get("title").and_then(Value::as_str).ok_or_else(|| field("title"))?;
     if title.is_empty() || title.len() > crate::MOST_TITLE_BYTES {
         return Err(ManifestError::Limit("menu title".into()));
@@ -328,5 +387,12 @@ fn menu_row(row: &Value) -> Result<MenuRow, ManifestError> {
         None => Props::new(),
         Some(props) => serde_json::from_value(props.clone()).map_err(|_| field("props"))?,
     };
+    // An insert row sets only declared properties, to values that fit.
+    let fits = |(key, value): (&String, &PropValue)| {
+        schema.props.iter().any(|def| def.name == *key && def.fits(value))
+    };
+    if !props.iter().all(fits) {
+        return Err(field("props"));
+    }
     Ok(MenuRow { title: title.to_owned(), keywords, props })
 }

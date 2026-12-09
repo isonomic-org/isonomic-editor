@@ -6,9 +6,10 @@ Newest first.
 
 - `editor_blocks::read_manifest(text)`: a declared block (B30) from its manifest, a JSON object of format `MANIFEST_FORMAT` (1) at an `API_LEVEL` (1): `type`, `version`, `content` (`inline`, `plain`, `none`), `children` (`any`, `none` or a list of types), `enter`, `props` (name, type, default, and a rule: `range`, `max_bytes`, `one_of`, `items`), `menu` (title, keywords, properties) and `markdown` (`fence`, the lossless default, or `text`, the block's text in readable Markdown). The result, `DeclaredSpec`, is a `BlockSpec` checked as registration checks it, so one that reads registers.
 - It is given the text and opens nothing. Refused, with the fault named (`ManifestError`): text over 64 KiB (`MOST_MANIFEST_BYTES`) or nested past 16 levels, not one JSON object, a field missing or wrong or unknown, a format or level above this reader's, a type that is not an app's name or that registration refuses, and B27's counts (children types, menu rows, titles, properties). The strings a spec hands out for the life of the program are kept only for a manifest that reads whole.
+- Unknown fields are refused at every level (properties, rules, menu rows too); a menu row's properties must be declared and fit; names in a list of children must be type names, each once; `text` Markdown needs a type with text; format and level `0` are refused, and a later format (`ManifestError::Format`) is told from a later API level (`Level`). The strings a spec keeps for the life of the program are kept once each, so reading a manifest again keeps nothing new. The format is written in `docs/spec/manifest.md`.
 - Not yet: `tunes` in a manifest (it comes with the tune registry).
 - `isonomic-editor`, behind `extend-preview`: `read_manifest`, `DeclaredSpec`, `ManifestError`, `API_LEVEL`, `MOST_MANIFEST_BYTES`.
-- Tests: `editor-blocks/tests/manifests.rs` over 18 fixtures in `corpus/fixtures/manifests` (good manifests, damaged ones, one over each limit, ones at a higher level), and odd short texts.
+- Tests: `editor-blocks/tests/manifests.rs` over 34 fixtures in `corpus/fixtures/manifests` (good manifests, damaged ones, one over each limit, ones at a higher level), and odd short texts.
 
 ## 2026-12-09: extension API, step 8, first part: readable forms
 
