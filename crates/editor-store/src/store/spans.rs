@@ -93,9 +93,9 @@ mod tests {
         for at in [0, 1, 63, 64, 65, 500, base.len() - 1, base.len()] {
             let at = (0..=at).rev().find(|i| base.is_char_boundary(*i)).unwrap_or(0);
             let mut new = base.clone();
-            new.insert_str(at, "x");
+            new.insert(at, 'x');
             let span = text_span(&base, &new).unwrap();
-            assert!(span.start <= at && at + 1 <= span.end, "{at}: {span:?}");
+            assert!(span.start <= at && at < span.end, "{at}: {span:?}");
             assert_eq!(&new[..span.start], &base[..span.start]);
             assert_eq!(&new[span.end..], &base[base.len() - (new.len() - span.end)..]);
         }
