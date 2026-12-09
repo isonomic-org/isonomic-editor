@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: tests for find and replace at their edges
+
+- `crates/editor-blocks/tests/find_replace.rs` covers find and replace at their edges: matches at block edges that never overlap, case ignored in every script, document order through nesting and every kind of text, marks across and inside a match, multi-byte replacements, the caret after replace-all, ranges inside a character or from an older document, a replacement over the text limit, convergence on two replicas, and replace-all as one undo step.
+- A known defect is a test marked ignored: a word-final sigma is not found when the case differs (#53).
+
 ## 2026-12-09: tests for damaged, stale and out-of-order remote bytes
 
 - `crates/editor-store/tests/remote_bytes.rs` covers bytes from other replicas: every truncation and flipped byte of a snapshot or an update is refused or read as a valid document and leaves the receiver as it was, bad and stale version markers, an update that arrives before the one it builds on, the same bytes twice, IDs kept clear of the ones in opened bytes, structure past a limit left out, and repairs after an import kept out of the undo history.
