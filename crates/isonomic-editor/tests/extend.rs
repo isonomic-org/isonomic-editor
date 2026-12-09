@@ -1,9 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! An app's own block types through `Options::extensions`, behind the
-//! `extend-preview` feature.
-#![cfg(feature = "extend-preview")]
+//! An app's own block types through `Options::extensions`.
 
 extern crate ui as gpui;
 
@@ -23,12 +21,7 @@ impl BlockSpec for Poll {
     }
 
     fn menu(&self) -> Vec<MenuEntry> {
-        vec![MenuEntry {
-            title: "Poll",
-            keywords: &["vote"],
-            kind: "acme.poll",
-            props: Props::new(),
-        }]
+        vec![MenuEntry::new("Poll", &["vote"], "acme.poll")]
     }
 }
 

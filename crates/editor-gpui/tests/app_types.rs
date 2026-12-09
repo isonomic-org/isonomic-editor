@@ -26,12 +26,7 @@ impl BlockSpec for Note {
     }
 
     fn menu(&self) -> Vec<MenuEntry> {
-        vec![MenuEntry {
-            title: "Sticky note",
-            keywords: &["memo"],
-            kind: "acme.note",
-            props: Props::new(),
-        }]
+        vec![MenuEntry::new("Sticky note", &["memo"], "acme.note")]
     }
 }
 

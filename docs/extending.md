@@ -36,7 +36,7 @@ impl BlockSpec for Poll {
     }
 
     fn menu(&self) -> Vec<MenuEntry> {
-        vec![MenuEntry { title: "Poll", keywords: &["vote", "survey"], kind: "acme.poll", props: Props::new() }]
+        vec![MenuEntry::new("Poll", &["vote", "survey"], "acme.poll")]
     }
 }
 

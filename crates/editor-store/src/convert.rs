@@ -23,6 +23,8 @@ pub fn to_value(value: &PropValue) -> LoroValue {
                 map.iter().map(|(key, value)| (key.clone(), to_value(value))).collect();
             LoroValue::from(map)
         }
+        // A kind of value this version does not know is kept as none.
+        _ => LoroValue::Null,
     }
 }
 

@@ -1,11 +1,10 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! An app's commands, run by name with `Command::Custom`, behind the
-//! `extend-preview` feature: one undo step each, nothing changed when
+//! An app's commands, run by name with `Command::Custom`: one undo
+//! step each, nothing changed when
 //! one panics, makes no edit, is not registered or is given arguments
 //! past the limits.
-#![cfg(feature = "extend-preview")]
 
 extern crate ui as gpui;
 

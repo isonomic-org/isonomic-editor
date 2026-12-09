@@ -8,7 +8,7 @@
 
 use isonomic_editor::extend::{
     BlockCx, BlockSchema, BlockSpec, BlockView, ChildPolicy, ContentKind, ExtendError, Extensions,
-    MenuEntry, PropDef, PropRule, PropType, PropValue, Props,
+    MenuEntry, PropDef, PropRule, PropType, PropValue,
 };
 use isonomic_editor::ui::component::Disableable as _;
 use isonomic_editor::ui::component::button::{Button, ButtonVariants as _};
@@ -39,7 +39,7 @@ impl BlockSpec for Rating {
     }
 
     fn menu(&self) -> Vec<MenuEntry> {
-        vec![MenuEntry { title: "Rating", keywords: &["stars"], kind: RATING, props: Props::new() }]
+        vec![MenuEntry::new("Rating", &["stars"], RATING)]
     }
 }
 

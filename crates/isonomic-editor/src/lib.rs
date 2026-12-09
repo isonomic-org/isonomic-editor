@@ -35,9 +35,7 @@ mod change;
 mod command;
 mod editor;
 mod error;
-#[cfg(feature = "extend-preview")]
 pub mod extend;
-#[cfg(feature = "extend-preview")]
 pub mod host;
 mod inner;
 pub mod theme;
@@ -76,6 +74,6 @@ pub fn init(cx: &mut ui::App) {
 pub struct Guide;
 
 /// The guide to adding block types, its examples compiled as tests.
-#[cfg(all(doctest, feature = "extend-preview"))]
+#[cfg(doctest)]
 #[doc = include_str!("../../../docs/extending.md")]
 pub struct ExtendingGuide;
