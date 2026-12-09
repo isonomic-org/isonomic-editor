@@ -28,7 +28,10 @@ use crate::view::EditorView;
 /// The narrowest the menu is drawn, in rems.
 const MENU_REMS: f32 = 14.;
 /// How much of the window's height the menu leaves free, in rems.
-const MENU_MARGIN_REMS: f32 = 2.;
+const MENU_MARGIN_REMS: f32 = 1.;
+/// The least height the menu is held to, in rems, however near the
+/// window's bottom it opens.
+const MENU_LEAST_REMS: f32 = 12.;
 /// The width of the space left of every row where its handle shows.
 pub(crate) const GUTTER_REMS: f32 = 1.5;
 /// The group every row belongs to, so its handle shows on hover.
@@ -361,7 +364,11 @@ impl EditorView {
         let drawn = self.block_menu_drawn.clone();
         let state = self.state.read(cx);
         let menu = state.block_menu()?.clone();
-        let most = window.viewport_size().height - window.rem_size() * MENU_MARGIN_REMS;
+        // The space below where it opens, but never less than a few
+        // rows, which the window then moves up to fit.
+        let rem = window.rem_size();
+        let below = window.viewport_size().height - menu.at.y - rem * MENU_MARGIN_REMS;
+        let most = below.max(rem * MENU_LEAST_REMS);
         let rows = state.block_menu_rows();
         let turns = rows.iter().filter(|(_, a)| matches!(a, BlockAction::TurnInto(_))).count();
         let (muted, active) = (cx.theme().muted_foreground, cx.theme().list_active);

@@ -5,6 +5,7 @@ Newest first.
 ## 2026-12-09: block backgrounds from the block menu
 
 - The block menu has a row of background swatches, between its types and its block actions: "None" and six theme colors. Pressing one, or reaching it with Up and Down and pressing Enter, sets the block's `background` tune (`editor_blocks::BACKGROUND_TUNE`, names in `BACKGROUNDS`) through the new `editor_commands::set_tune`, one undo step; the row is drawn on the light theme color of that name. A name the view does not know draws no background.
+- The block menu is held to the space below where it opens (at least twelve rems) and its rows scroll past that, so its last rows never fall outside the window; the end-to-end scenario `copy_link_and_follow_it` checks that it fits and reaches Copy link with Up and Enter.
 - Text alignment, the other tune the specification names first, needs the component library's text element to align lines; it is asked for there.
 - Tests: `editor-blocks/tests/tunes.rs` (the command on block selections and a caret, JSON round trip) and two view tests in `editor-gpui/tests/block_menu.rs` (menu, undo and redo, keys and Enter).
 
