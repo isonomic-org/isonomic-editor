@@ -2,7 +2,9 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
-## Unreleased
+## 1.0.0-rc.3, 2026-12-09
+
+Third release candidate: the remaining defects of medium severity in the store, paste and import are fixed, and the Markdown reader and writer keep what they write.
 
 ### Fixed
 
