@@ -1,0 +1,334 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The content of a table block (B32): an ordered list of rows, an
+//! ordered list of columns with their settings, and the text of the
+//! cells, keyed by row and column. Rows and columns are not blocks and
+//! a cell holds one inline text, never blocks.
+
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+use std::hash::Hash;
+use std::sync::Arc;
+
+use crate::{ColumnId, InlineText, RowId};
+
+/// A cell's place: its row and its column.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct CellKey {
+    pub row: RowId,
+    pub column: ColumnId,
+}
+
+impl CellKey {
+    pub fn new(row: RowId, column: ColumnId) -> Self {
+        Self { row, column }
+    }
+}
+
+/// How a column's cells are aligned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Align {
+    Left,
+    Center,
+    Right,
+}
+
+/// The narrowest and widest a column may be set, in multiples of the
+/// root text size.
+pub const COLUMN_WIDTHS: std::ops::RangeInclusive<f64> = 2.0..=60.0;
+
+/// A column and its settings. `width` is in multiples of the root text
+/// size, from 2 to 60; absent means the view decides. `align` absent
+/// follows the text direction.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Column {
+    pub id: ColumnId,
+    pub width: Option<f64>,
+    pub align: Option<Align>,
+}
+
+impl Column {
+    pub fn new(id: ColumnId) -> Self {
+        Self { id, width: None, align: None }
+    }
+
+    pub fn width(mut self, width: f64) -> Self {
+        self.width = Some(width);
+        self
+    }
+
+    pub fn align(mut self, align: Align) -> Self {
+        self.align = Some(align);
+        self
+    }
+
+    /// Whether every setting is in range.
+    pub fn fits(&self) -> bool {
+        self.width.is_none_or(width_fits)
+    }
+}
+
+/// Whether `width` is a column width that may be set.
+pub fn width_fits(width: f64) -> bool {
+    COLUMN_WIDTHS.contains(&width)
+}
+
+/// One setting of a column, set by `Op::SetColumn`; `None` clears it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ColumnSetting {
+    Width(Option<f64>),
+    Align(Option<Align>),
+}
+
+/// The table a block is inserted with.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TableDraft {
+    pub rows: Vec<RowId>,
+    pub columns: Vec<Column>,
+    pub cells: Vec<(CellKey, InlineText)>,
+}
+
+impl TableDraft {
+    pub fn new(rows: Vec<RowId>, columns: Vec<Column>) -> Self {
+        Self { rows, columns, cells: Vec::new() }
+    }
+
+    pub fn cell(mut self, key: CellKey, text: InlineText) -> Self {
+        self.cells.push((key, text));
+        self
+    }
+
+    /// The cells whose text is not empty.
+    pub fn filled(&self) -> usize {
+        self.cells.iter().filter(|(_, text)| !text.is_empty()).count()
+    }
+}
+
+/// How many pieces a table's cells and its row revisions are split
+/// into. A snapshot shares every piece with the one it was cloned from
+/// and an edit copies only the piece it touches.
+const SHARDS: usize = 256;
+
+/// What spreads a key over the pieces.
+pub(crate) trait Spread {
+    fn spread(&self) -> u64;
+}
+
+impl Spread for RowId {
+    fn spread(&self) -> u64 {
+        (self.0 ^ (self.0 >> 64)) as u64
+    }
+}
+
+impl Spread for CellKey {
+    fn spread(&self) -> u64 {
+        self.row.spread() ^ self.column.0.rotate_left(32) as u64 ^ (self.column.0 >> 64) as u64
+    }
+}
+
+/// A map split into shared pieces, made only when the first entry
+/// comes in.
+#[derive(Clone)]
+pub(crate) struct Shards<K, V> {
+    shards: Vec<Arc<HashMap<K, V>>>,
+    len: usize,
+}
+
+impl<K: Spread + Hash + Eq + Clone, V: Clone> Shards<K, V> {
+    pub fn new() -> Self {
+        Self { shards: Vec::new(), len: 0 }
+    }
+
+    fn at(key: &K) -> usize {
+        (key.spread().wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 56) as usize % SHARDS
+    }
+
+    pub fn get(&self, key: &K) -> Option<&V> {
+        self.shards.get(Self::at(key)).and_then(|shard| shard.get(key))
+    }
+
+    pub fn get_mut(&mut self, key: &K) -> Option<&mut V> {
+        let shard = self.shards.get_mut(Self::at(key))?;
+        if !shard.contains_key(key) {
+            return None;
+        }
+        Arc::make_mut(shard).get_mut(key)
+    }
+
+    pub fn insert(&mut self, key: K, value: V) {
+        if self.shards.is_empty() {
+            self.shards = (0..SHARDS).map(|_| Arc::default()).collect();
+        }
+        if Arc::make_mut(&mut self.shards[Self::at(&key)]).insert(key, value).is_none() {
+            self.len += 1;
+        }
+    }
+
+    pub fn remove(&mut self, key: &K) -> Option<V> {
+        let shard = self.shards.get_mut(Self::at(key))?;
+        if !shard.contains_key(key) {
+            return None;
+        }
+        self.len -= 1;
+        Arc::make_mut(shard).remove(key)
+    }
+
+    pub fn len(&self) -> usize {
+        self.len
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = (&K, &V)> {
+        self.shards.iter().flat_map(|shard| shard.iter())
+    }
+}
+
+/// A filled cell: its text and the revision it last changed at.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Cell {
+    pub text: InlineText,
+    pub rev: u64,
+}
+
+/// A table block's rows, columns and cells. Cloning is cheap: the
+/// lists and the cells sit in shared pieces, so a snapshot after a
+/// keystroke in a cell copies one piece.
+///
+/// Every row and column ID is listed once; every cell held names a
+/// listed row and a listed column and has text. An empty table, with
+/// no rows or no columns, is valid.
+#[derive(Clone)]
+pub struct Table {
+    pub(crate) rows: Arc<Vec<RowId>>,
+    pub(crate) columns: Arc<Vec<Column>>,
+    /// The listed rows and the revision each last changed at.
+    pub(crate) row_revs: Shards<RowId, u64>,
+    pub(crate) cells: Shards<CellKey, Arc<Cell>>,
+    pub(crate) held: Arc<HashSet<CellKey>>,
+}
+
+impl Default for Table {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Table {
+    /// A table with no rows and no columns.
+    pub fn new() -> Self {
+        Self {
+            rows: Arc::default(),
+            columns: Arc::default(),
+            row_revs: Shards::new(),
+            cells: Shards::new(),
+            held: Arc::default(),
+        }
+    }
+
+    /// The rows, in order.
+    pub fn rows(&self) -> &[RowId] {
+        &self.rows
+    }
+
+    /// The columns, in order.
+    pub fn columns(&self) -> &[Column] {
+        &self.columns
+    }
+
+    pub fn has_row(&self, row: RowId) -> bool {
+        self.row_revs.get(&row).is_some()
+    }
+
+    pub fn column(&self, id: ColumnId) -> Option<&Column> {
+        self.columns.iter().find(|column| column.id == id)
+    }
+
+    pub fn row_index(&self, row: RowId) -> Option<usize> {
+        if !self.has_row(row) {
+            return None;
+        }
+        self.rows.iter().position(|at| *at == row)
+    }
+
+    pub fn column_index(&self, id: ColumnId) -> Option<usize> {
+        self.columns.iter().position(|column| column.id == id)
+    }
+
+    /// Whether the key names a listed row and a listed column.
+    pub fn has_cell(&self, key: CellKey) -> bool {
+        self.has_row(key.row) && self.column(key.column).is_some()
+    }
+
+    /// A cell's text; `None` for an empty cell.
+    pub fn cell(&self, key: CellKey) -> Option<&InlineText> {
+        self.cells.get(&key).map(|cell| &cell.text)
+    }
+
+    /// Changes when the cell's text does; 0 for an empty cell.
+    pub fn revision(&self, key: CellKey) -> u64 {
+        self.cells.get(&key).map_or(0, |cell| cell.rev)
+    }
+
+    /// Changes when any of the row's cells does; 0 for a row that is
+    /// not listed.
+    pub fn row_revision(&self, row: RowId) -> u64 {
+        self.row_revs.get(&row).copied().unwrap_or(0)
+    }
+
+    /// How many cells have text.
+    pub fn filled(&self) -> usize {
+        self.cells.len()
+    }
+
+    /// Whether the cell's text is held back, past a cell limit (B35):
+    /// it reads as empty and takes no edit.
+    pub fn held_back(&self, key: CellKey) -> bool {
+        self.held.contains(&key)
+    }
+
+    /// The filled cells, in table order: row by row, then column by
+    /// column.
+    pub fn filled_cells(&self) -> Vec<(CellKey, &InlineText)> {
+        let rows: HashMap<RowId, usize> =
+            self.rows.iter().enumerate().map(|(at, row)| (*row, at)).collect();
+        let columns: HashMap<ColumnId, usize> =
+            self.columns.iter().enumerate().map(|(at, column)| (column.id, at)).collect();
+        let mut out: Vec<(CellKey, &InlineText)> =
+            self.cells.iter().map(|(key, cell)| (*key, &cell.text)).collect();
+        out.sort_by_key(|(key, _)| (rows.get(&key.row), columns.get(&key.column)));
+        out
+    }
+
+    /// The draft that inserts this table again, with the same IDs.
+    pub fn to_draft(&self) -> TableDraft {
+        let cells = self.filled_cells().into_iter().map(|(key, text)| (key, text.clone()));
+        TableDraft {
+            rows: self.rows.to_vec(),
+            columns: self.columns.to_vec(),
+            cells: cells.collect(),
+        }
+    }
+}
+
+impl PartialEq for Table {
+    /// Two tables are equal when they show the same: their revisions
+    /// do not count.
+    fn eq(&self, other: &Self) -> bool {
+        self.rows == other.rows
+            && self.columns == other.columns
+            && self.held == other.held
+            && self.cells.len() == other.cells.len()
+            && self.cells.iter().all(|(key, cell)| other.cell(*key) == Some(&cell.text))
+    }
+}
+
+impl fmt::Debug for Table {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Table")
+            .field("rows", &self.rows)
+            .field("columns", &self.columns)
+            .field("cells", &self.filled_cells())
+            .finish()
+    }
+}

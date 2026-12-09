@@ -5,8 +5,8 @@ use std::collections::HashSet;
 use std::ops::Range;
 
 use crate::{
-    BlockDraft, BlockId, BlockKind, Document, IdSource, InlineText, Mark, MarkKind, PropValue,
-    Selection,
+    BlockDraft, BlockId, BlockKind, CellKey, Column, ColumnId, ColumnSetting, Document, IdSource,
+    InlineText, Mark, MarkKind, PropValue, RowId, Selection,
 };
 
 /// Produces the repairs a document needs after a change. It must be
@@ -64,6 +64,66 @@ pub enum Op {
         range: Range<usize>,
         kind: MarkKind,
     },
+    /// Inserts a row into a table's list of rows. It has no cells yet.
+    InsertRow {
+        table: BlockId,
+        index: usize,
+        row: RowId,
+    },
+    /// Removes a row and its cells from a table.
+    RemoveRow {
+        table: BlockId,
+        row: RowId,
+    },
+    /// Moves a row. `index` counts the rows after the row has left.
+    MoveRow {
+        table: BlockId,
+        row: RowId,
+        index: usize,
+    },
+    InsertColumn {
+        table: BlockId,
+        index: usize,
+        column: Column,
+    },
+    RemoveColumn {
+        table: BlockId,
+        column: ColumnId,
+    },
+    /// Moves a column. `index` counts the columns after the column has
+    /// left.
+    MoveColumn {
+        table: BlockId,
+        column: ColumnId,
+        index: usize,
+    },
+    /// Sets one setting of a column, or clears it.
+    SetColumn {
+        table: BlockId,
+        column: ColumnId,
+        set: ColumnSetting,
+    },
+    /// Replaces a range of a cell's text. Offsets are UTF-8 bytes on
+    /// grapheme boundaries of the cell's text; an empty cell's text is
+    /// empty.
+    ReplaceCellText {
+        table: BlockId,
+        cell: CellKey,
+        range: Range<usize>,
+        with: InlineText,
+    },
+    AddCellMark {
+        table: BlockId,
+        cell: CellKey,
+        range: Range<usize>,
+        mark: Mark,
+    },
+    RemoveCellMark {
+        table: BlockId,
+        cell: CellKey,
+        range: Range<usize>,
+        kind: MarkKind,
+    },
 }
 
 impl Op {
@@ -79,6 +139,45 @@ impl Op {
             | Self::ReplaceText { id, .. }
             | Self::AddMark { id, .. }
             | Self::RemoveMark { id, .. } => *id,
+            Self::InsertRow { table, .. }
+            | Self::RemoveRow { table, .. }
+            | Self::MoveRow { table, .. }
+            | Self::InsertColumn { table, .. }
+            | Self::RemoveColumn { table, .. }
+            | Self::MoveColumn { table, .. }
+            | Self::SetColumn { table, .. }
+            | Self::ReplaceCellText { table, .. }
+            | Self::AddCellMark { table, .. }
+            | Self::RemoveCellMark { table, .. } => *table,
+        }
+    }
+
+    /// Whether the operation edits a table's rows, columns or cells.
+    pub fn is_table_edit(&self) -> bool {
+        self.cell().is_some() || self.changes_lists() || matches!(self, Self::SetColumn { .. })
+    }
+
+    /// Whether the operation changes a table's list of rows or of
+    /// columns.
+    pub fn changes_lists(&self) -> bool {
+        matches!(
+            self,
+            Self::InsertRow { .. }
+                | Self::RemoveRow { .. }
+                | Self::MoveRow { .. }
+                | Self::InsertColumn { .. }
+                | Self::RemoveColumn { .. }
+                | Self::MoveColumn { .. }
+        )
+    }
+
+    /// The cell whose text the operation edits.
+    pub fn cell(&self) -> Option<CellKey> {
+        match self {
+            Self::ReplaceCellText { cell, .. }
+            | Self::AddCellMark { cell, .. }
+            | Self::RemoveCellMark { cell, .. } => Some(*cell),
+            _ => None,
         }
     }
 }
@@ -124,7 +223,8 @@ pub struct Changes {
     pub added: Vec<BlockId>,
     pub removed: Vec<BlockId>,
     pub moved: Vec<BlockId>,
-    /// Blocks whose type, properties, tunes or text changed.
+    /// Blocks whose type, properties, tunes or text changed, and
+    /// tables whose rows, columns, column settings or cells changed.
     pub changed: Vec<BlockId>,
     /// For each block in `changed` whose text differs, in the order of
     /// `changed`, one span of its
@@ -134,6 +234,12 @@ pub struct Changes {
     /// was only taken out. Added and removed blocks are not listed.
     /// Filled in by the store for transactions, undo, redo and merges.
     pub text: Vec<(BlockId, Range<usize>)>,
+    /// For each changed cell of a table, one span of its new text, as
+    /// `text` has for a block's own text. Filled in by the store.
+    pub cells: Vec<(BlockId, CellKey, Range<usize>)>,
+    /// The tables whose list of rows or of columns changed, in the
+    /// order they first changed.
+    pub rows: Vec<BlockId>,
 }
 
 impl Changes {
@@ -143,6 +249,8 @@ impl Changes {
             && self.moved.is_empty()
             && self.changed.is_empty()
             && self.text.is_empty()
+            && self.cells.is_empty()
+            && self.rows.is_empty()
     }
 
     /// Records one applied operation.
@@ -157,6 +265,9 @@ impl Changes {
         if !list.contains(&id) {
             list.push(id);
         }
+        if op.changes_lists() && !self.rows.contains(&id) {
+            self.rows.push(id);
+        }
     }
 
     /// Records applied operations in order, as [`Changes::record`] does
@@ -164,7 +275,7 @@ impl Changes {
     pub fn record_all<'a>(&mut self, ops: impl IntoIterator<Item = &'a Op>) {
         let mut seen: HashSet<(u8, BlockId)> = HashSet::new();
         for (list, ids) in
-            [&self.added, &self.removed, &self.moved, &self.changed].iter().enumerate()
+            [&self.added, &self.removed, &self.moved, &self.changed, &self.rows].iter().enumerate()
         {
             seen.extend(ids.iter().map(|id| (list as u8, *id)));
         }
@@ -178,6 +289,9 @@ impl Changes {
             };
             if seen.insert((place, id)) {
                 list.push(id);
+            }
+            if op.changes_lists() && seen.insert((4, id)) {
+                self.rows.push(id);
             }
         }
     }

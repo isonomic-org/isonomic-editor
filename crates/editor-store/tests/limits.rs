@@ -11,16 +11,7 @@ use common::*;
 use editor_model::*;
 use editor_store::Store;
 
-const LIMITS: Limits = Limits {
-    blocks: 50_000,
-    depth: 32,
-    text_bytes: 16,
-    runs: 4,
-    props: 2,
-    paste_bytes: 16 << 20,
-    ceiling: 4,
-    value_depth: 64,
-};
+const LIMITS: Limits = Limits { text_bytes: 16, runs: 4, props: 2, ..Limits::DEFAULT };
 
 /// A large replica and a small one, with one block `short`, and the
 /// block taken to 45 bytes by the large one.

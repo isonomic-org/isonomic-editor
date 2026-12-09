@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use editor_model::{ATOM_CHAR, Changes, Content, Document, SeqIds};
+use editor_model::{ATOM_CHAR, BlockId, Changes, Content, Document, SeqIds, Table};
 use editor_store::Store;
 
 /// Everything that is wrong with a document, empty when it is valid:
@@ -70,6 +70,7 @@ pub fn problems(doc: &Document) -> Vec<String> {
             out.push(format!("{id}: plain text holds an atom placeholder"));
         }
     }
+    out.extend(table_problems(doc));
     for id in doc.root() {
         if doc.parent(*id).is_some() {
             out.push(format!("top-level {id} names a parent"));
@@ -89,6 +90,57 @@ pub fn problems(doc: &Document) -> Vec<String> {
         out.push(format!("normalization is not a no-op: {repairs:?}"));
     }
     out
+}
+
+/// Everything that is wrong with the tables of a document, empty when
+/// they are valid: see [`one_table`]; and the document's count of
+/// filled cells is theirs.
+pub fn table_problems(doc: &Document) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cells = 0;
+    for id in doc.flat() {
+        if let Some(table) = doc.get(id).and_then(|block| block.content.table()) {
+            cells += table.filled();
+            one_table(id, table, &mut out);
+        }
+    }
+    if cells != doc.filled_cells() {
+        out.push(format!("{cells} filled cells, the document counts {}", doc.filled_cells()));
+    }
+    out
+}
+
+/// What is wrong with a table: a row or column listed twice, a column
+/// setting out of range, a cell held that names no listed row or
+/// column, an empty cell held, or runs that do not cover a cell's text.
+fn one_table(id: BlockId, table: &Table, out: &mut Vec<String>) {
+    let rows: HashSet<_> = table.rows().iter().collect();
+    if rows.len() != table.rows().len() {
+        out.push(format!("{id}: a row is listed twice"));
+    }
+    let columns: HashSet<_> = table.columns().iter().map(|column| column.id).collect();
+    if columns.len() != table.columns().len() {
+        out.push(format!("{id}: a column is listed twice"));
+    }
+    if table.columns().iter().any(|column| !column.fits()) {
+        out.push(format!("{id}: a column setting is out of range"));
+    }
+    let filled = table.filled_cells();
+    if filled.len() != table.filled() {
+        out.push(format!("{id}: {} cells held, {} counted", filled.len(), table.filled()));
+    }
+    for (key, text) in filled {
+        if !rows.contains(&key.row) || !columns.contains(&key.column) {
+            out.push(format!("{id}: cell {key:?} names no listed row or column"));
+        }
+        if text.is_empty() {
+            out.push(format!("{id}: cell {key:?} is held empty"));
+        }
+        let total: usize = text.runs().iter().map(|run| run.len).sum();
+        if total != text.len() || text.runs().iter().any(|run| run.len == 0) {
+            out.push(format!("{id}: the runs of cell {key:?} do not cover its text"));
+        }
+    }
 }
 
 #[track_caller]

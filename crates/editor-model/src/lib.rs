@@ -25,6 +25,8 @@ mod nodes;
 mod ops;
 mod position;
 mod schema;
+mod table;
+mod table_edit;
 mod value;
 
 pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
@@ -45,5 +47,8 @@ pub use position::{Affinity, Position, Selection};
 pub use schema::{
     BlockSchema, ChildPolicy, ContentKind, Enter, MOST_DECLARED_PROPS, PropDef, PropRule, PropType,
     RegisterError, Registry, has_type,
+};
+pub use table::{
+    Align, COLUMN_WIDTHS, CellKey, Column, ColumnSetting, Table, TableDraft, width_fits,
 };
 pub use value::{PropValue, Props, props_size};

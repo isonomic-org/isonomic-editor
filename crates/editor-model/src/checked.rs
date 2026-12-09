@@ -11,7 +11,7 @@
 //! checked: a value that does not fit is kept and reads as the default.
 //! A block written by a newer version of its type is not edited here.
 
-use crate::{BlockId, Document, ModelError, Op, PropValue, names};
+use crate::{BlockId, Content, ContentKind, Document, ModelError, Op, PropValue, names};
 
 /// The key a block records its type's version in (B28).
 pub const VERSION_KEY: &str = "$version";
@@ -19,6 +19,7 @@ pub const VERSION_KEY: &str = "$version";
 impl Document {
     pub(crate) fn checked(&self, op: &Op) -> Result<(), ModelError> {
         self.not_newer(op)?;
+        self.no_table_kind(op)?;
         let Op::SetProp { id, key, value: Some(value) } = op else { return Ok(()) };
         let Some(block) = self.get(*id) else { return Ok(()) };
         let schema = self.registry().get(&block.kind);
@@ -48,10 +49,25 @@ impl Document {
             | Op::ReplaceText { id, .. }
             | Op::AddMark { id, .. }
             | Op::RemoveMark { id, .. } => *id,
+            op if op.is_table_edit() => op.target(),
             _ => return Ok(()),
         };
         if self.is_newer(id) {
             return Err(ModelError::Newer(id));
+        }
+        Ok(())
+    }
+
+    /// Refuses turning a table into a block of another type, or
+    /// another block into a table (B34). A type change from elsewhere
+    /// is taken as it comes.
+    fn no_table_kind(&self, op: &Op) -> Result<(), ModelError> {
+        let Op::SetKind { id, kind } = op else { return Ok(()) };
+        let Some(block) = self.get(*id) else { return Ok(()) };
+        let from = matches!(block.content, Content::Table(_));
+        let to = self.registry().content(kind) == ContentKind::Table;
+        if (from || to) && block.kind != *kind {
+            return Err(ModelError::TableKind(*id));
         }
         Ok(())
     }

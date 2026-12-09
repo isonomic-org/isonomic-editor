@@ -14,16 +14,7 @@ use editor_store::{Store, StoreError};
 
 /// Content limits of 16 bytes, 4 runs and 2 properties; the ceiling is
 /// four times those: 64 bytes, 16 runs and 8 properties.
-const LIMITS: Limits = Limits {
-    blocks: 50_000,
-    depth: 32,
-    text_bytes: 16,
-    runs: 4,
-    props: 2,
-    paste_bytes: 16 << 20,
-    ceiling: 4,
-    value_depth: 64,
-};
+const LIMITS: Limits = Limits { text_bytes: 16, runs: 4, props: 2, ..Limits::DEFAULT };
 
 /// What a fresh replica with the same limits reads from the bytes.
 fn assert_as_loaded(store: &Store) {
