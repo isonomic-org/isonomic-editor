@@ -12,17 +12,15 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use editor_model::{
-    BlockId, Changes, Document, Intent, Limits, Normalizer, Position, Registry, Selection, SeqIds,
+    BlockId, Changes, Document, Intent, Limits, Normalizer, Registry, Selection, SeqIds,
     Transaction,
 };
-use loro::cursor::Side;
 use loro::{
     ExpandType, ExportMode, LoroDoc, LoroTree, StyleConfig, StyleConfigMap, Subscription, TreeID,
     UndoManager, VersionVector,
 };
 
 use self::refresh::Watch;
-use crate::anchor::Anchor;
 use crate::convert::ATOM_KEY;
 use crate::error::{StoreError, replication};
 use crate::read::{self, Handles};
@@ -57,13 +55,13 @@ pub struct Store {
     exact: bool,
     full_reads: usize,
     generation: u64,
-    doc: LoroDoc,
+    pub(crate) doc: LoroDoc,
     tree: LoroTree,
     undo: UndoManager,
     registry: Arc<Registry>,
     limits: Limits,
-    snapshot: Document,
-    handles: HashMap<BlockId, Handles>,
+    pub(crate) snapshot: Document,
+    pub(crate) handles: HashMap<BlockId, Handles>,
     ids: SeqIds,
     steps: Vec<Step>,
     undone: Vec<Step>,
@@ -367,28 +365,6 @@ impl Store {
     /// whichever blocks it touches itself.
     pub fn repair_error(&self) -> Option<&StoreError> {
         self.unrepaired.as_ref()
-    }
-
-    /// An anchor at a position, or `None` when the block is gone or
-    /// has no text.
-    pub fn anchor(&self, at: Position) -> Option<Anchor> {
-        let block = self.snapshot.get(at.block)?;
-        let text = block.content.text();
-        let chars = text.get(..at.offset)?.chars().count();
-        let cursor = self.handles.get(&at.block)?.text.get_cursor(chars, Side::Middle);
-        Some(Anchor { block: at.block, cursor, affinity: at.affinity })
-    }
-
-    /// Where an anchor points now.
-    pub fn resolve(&self, anchor: &Anchor) -> Option<Position> {
-        let block = self.snapshot.get(anchor.block)?;
-        let text = block.content.text();
-        let chars = match &anchor.cursor {
-            Some(cursor) => self.doc.get_cursor_pos(cursor).ok()?.current.pos,
-            None => 0,
-        };
-        let offset = text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte);
-        Some(Position { block: anchor.block, offset, affinity: anchor.affinity })
     }
 }
 

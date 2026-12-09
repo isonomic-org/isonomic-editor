@@ -11,8 +11,9 @@ use editor_model::{
 use crate::build::{Builder, caret_after_insert, content, delete_range, ordered, targets};
 
 /// Pastes a fragment at the selection. One childless text block goes
-/// in as text; anything else goes in as blocks after the current one,
-/// with fresh IDs.
+/// in as text; anything else goes in as blocks, with fresh IDs: before
+/// the current block when the caret is at the start of its text, and
+/// after it otherwise. An empty paragraph is replaced by them.
 pub fn insert_fragment(
     doc: &Document,
     selection: &Selection,
@@ -36,7 +37,11 @@ pub fn insert_fragment(
         return Some(Transaction { ops: build.ops, selection: Some(caret), intent: Intent::Paste });
     }
     let parent = build.doc.parent(target);
-    let base = build.doc.index_in_parent(target)? + 1;
+    // At the start of a block with text, the blocks go in where the
+    // caret is: before it, so a cut and paste puts back what was cut.
+    let before = start.offset == 0
+        && content(&build.doc, target).is_some_and(|text| text.has_text() && !text.is_empty());
+    let base = build.doc.index_in_parent(target)? + usize::from(!before);
     let (copies, caret) = place_copies(&mut build, fragment, parent, base, ids)?;
     let empty = build.doc.get(target).is_some_and(|block| {
         block.kind.is(kinds::PARAGRAPH) && block.content.is_empty() && block.children.is_empty()

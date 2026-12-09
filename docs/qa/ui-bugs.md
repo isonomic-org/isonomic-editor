@@ -9,9 +9,9 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 | Bug | Title | Severity | Status |
 |---|---|---|---|
 | UI-01 | A remote insert before the caret leaves the caret at its old offset | high | fixed |
-| UI-02 | The format toolbar covers the search field | medium | open |
-| UI-03 | A remote split before the caret sends the caret to the start of the block | medium | open |
-| UI-04 | Blocks pasted at the start of a block land after it | medium | open |
+| UI-02 | The format toolbar covers the search field | medium | fixed |
+| UI-03 | A remote split before the caret sends the caret to the start of the block | medium | fixed |
+| UI-04 | Blocks pasted at the start of a block land after it | medium | fixed |
 | UI-05 | A composition while a remote change arrives writes over the wrong text | high | fixed |
 
 ## UI-01: A remote insert before the caret leaves the caret at its old offset
@@ -27,6 +27,8 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 
 ## UI-02: The format toolbar covers the search field
 
+- **Status:** fixed. The toolbar does not show while the selection is the search's current match, the selection the search made; it shows again for that text once the search closes, and for any other text selected while the search is open. The scenario now also checks that stepping to the next match keeps the search row clear and that Escape brings the toolbar back, and is no longer ignored.
+
 - **Severity:** medium. **Platform:** Linux aarch64, headless window and an ordinary window.
 - **Scenario:** `the_toolbar_leaves_the_search_field_clear`. **Clip:** `UI-02-the_toolbar_leaves_the_search_field_clear.mp4`.
 - **Repro:** a document `cat`, `concat`, `dog`. Press Command-F (Control-F off macOS) and type `cat`.
@@ -35,6 +37,7 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 
 ## UI-03: A remote split before the caret sends the caret to the start of the block
 
+- **Status:** fixed. An anchor keeps its block's text and the block after it as they were when it was taken; when the text it was in has since been split off into new blocks that follow its block, `Store::resolve` finds it there. `EditorState::merge` goes through anchors, so the caret and both ends of a selection follow their text into the new block. The scenario is no longer ignored.
 - **Severity:** medium. **Platform:** Linux aarch64, headless window and an ordinary window; every platform.
 - **Scenario:** `a_remote_split_before_the_caret`. **Clip:** `UI-03-a_remote_split_before_the_caret.mp4`.
 - **Repro:** two editors on replicas of `alpha beta`. In the first, click at the end. In the second, click after `alpha` and press Enter. Exchange changes. In the first, type `!`.
@@ -42,6 +45,8 @@ The clips play the scenario in an ordinary window, an input every 300 to 500 ms,
 - **Actual:** the caret's offset no longer fits the shortened first block, and the `!` goes at its start: `!alpha` / ` beta`. Not covered by the `merge` fix that closed UI-01: that fix moves the caret for text put in before it, but a split changes the block the caret's text is in, and the offset is then read against the shortened first block.
 
 ## UI-04: Blocks pasted at the start of a block land after it
+
+- **Status:** fixed. `editor_commands::insert_fragment` puts blocks pasted with the caret at the start of a block's text before that block; the scenario is no longer ignored.
 
 - **Severity:** medium. **Platform:** Linux aarch64, headless window and an ordinary window.
 - **Scenario:** `cut_and_paste_whole_blocks`. **Clip:** `UI-04-cut_and_paste_whole_blocks.mp4`.

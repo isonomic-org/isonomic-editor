@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2026-12-08: store correctness
+## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.
 - A transaction the store refuses (over a limit, or failing to apply) leaves nothing in the replica's history: it is staged and only committed once it is accepted, so undo, export and sync never see it.
@@ -17,6 +17,26 @@ Newest first.
 - The move-up and move-down keys move every selected block, keeping their order, as one undo step. A block at the edge stays, and so does one held back by a selected neighbour that stayed. They used to move only the first.
 - The benchmark (`cargo run --release -p editor-blocks --example bench -- 10000`) times undo and redo of a move, importing a remote split, deleting every block and its undo, and prints how many whole-document reads those steps needed (none). At 10,000 blocks on the Linux machine: undo a move 0.8 ms, import a remote split 32 ms, delete every block 157 ms, undo it 534 ms.
 - New tests: `editor-store/tests/refresh.rs` (block-by-block undo, redo and import, refused transactions, the order of reports, refused repairs), a case in `editor-blocks/tests/normalization.rs` (a refused repair made by a later import that touches other blocks), `editor-store/tests/malformed.rs` (remote changes to a block's ID and text object, edits around a node the snapshot left out), `editor-store/tests/limits.rs` (a block taken past a limit by another replica: edits at several offsets, undo, redo, sync, marks, properties, loading), `editor-store/tests/ceiling.rs` (a block past the ceiling from another replica or from loaded bytes, `Store::open` included: left out with its children, typing in it and around it, undo and redo, marks and properties, coming back), a case in `editor-blocks/tests/block_selection.rs`, and `editor-gpui/tests/compose_rules.rs` (input rules and the insert menu wait for composed text, and the move keys).
+
+## 2026-12-09: the caret follows its text through a remote split
+
+- When another replica splits the block the caret is in before the caret, the caret now follows its text into the new block instead of staying behind in the first half (UI-03, #96). The same holds for both ends of a text selection, for a composition's start and for every other anchor, also through several splits and with text put in before the split point. An anchor keeps its block's text and the block after it as they were when it was taken; `Store::resolve` looks for that text in the new blocks that now follow, up to the block that followed (so a block that was there before is never taken for split-off text), and leaves the anchor where its cursor is when the text was edited as well.
+- `Store::anchor` and `Store::resolve` moved from `store.rs` to `anchor.rs`. The earlier 8 December entries move to `status-2026-12-08.md`, as this file reached its size limit. New tests in `editor-store/tests/anchors.rs`; the end-to-end scenario `a_remote_split_before_the_caret` is no longer ignored.
+
+## 2026-12-09: blocks pasted at the start of a block go before it (UI-04, #97)
+
+- `editor_commands::insert_fragment` puts pasted blocks before the block the caret is in when the caret is at the start of its text, and after it when the caret is further on, as before. An empty paragraph is still replaced by them. So cutting blocks and pasting them at the start of the block that follows puts back what was cut. The caret ends at the end of the last pasted block with text.
+- New tests: `editor-blocks/tests/paste_place.rs` (a cut and paste back, the start, the middle and the end of a block, an empty paragraph, a selection from the start of a block). The end-to-end scenario `cut_and_paste_whole_blocks` is no longer ignored. The specification now says where pasted blocks go (`docs/spec/view.md`, Clipboard).
+
+## 2026-12-09: hosts that link the component library by path
+
+- `editor-store` pins the parts of the replication crate (`loro-common`, `loro-delta`, `loro-internal`, `loro-kv-store`) at the versions the editor is tested with. The crate names them with open ranges, and a host resolving afresh got newer parts that do not build with it; such a host now resolves a working set with no lock pins of its own.
+- `docs/integration.md` setup gains a step for an app that takes the component library from a local copy: the patch that makes the editor use the same copy, and the oldest commit of it the editor builds with.
+
+## 2026-12-08: the format toolbar leaves the search bar clear
+
+- While the search is open and the selection is its current match, the format toolbar does not show, so it no longer opens over the search field and the match count while typing a query or stepping through matches (UI-02, #95). Escape closes the search with the match still selected, and the toolbar then shows for it; text selected some other way while the search is open still gets the toolbar. New: `EditorState::selection_is_found`. The scenario `the_toolbar_leaves_the_search_field_clear` is no longer ignored, and now also steps to the next match and closes the search.
+
 ## 2026-12-08: large edits in about linear time
 
 - Replace-all, many mark operations in one transaction, and commands on a large block selection no longer take time growing with the square of their size (BUG-01, BUG-02 in `docs/qa/bugs.md`, now marked fixed, and the speed line of the known issues in `docs/integration.md`).
@@ -38,36 +58,5 @@ Newest first.
 
 - Each known issue of 1.0.0-rc.1 now has a public issue, and the known-issues table in `docs/integration.md` names it, so an app can follow a fix: #84 to #98, with #50 for remote edits past the text limit. The release is tagged `v1.0.0-rc.1` on its merge commit.
 - `CHANGELOG.md` says the undo issue as `docs/integration.md` does: a transaction that changes nothing makes the next undo take back one step too many.
-
-## 2026-12-08: an end-to-end UI suite
-
-- New, behind `editor-gpui`'s `e2e` feature, so nothing the editor does changes: a scenario is a document, one editor or two replicas side by side, and the steps a person takes, each sent as a window event (keys through the bindings and the input handler, the pointer through hit testing, input-method marked text and commits through the view's input handler), with checks on the document, the selection, the chrome and the clipboard. `TestWindow` plays one headless with the real text system and saves screenshots where a renderer starts (`EDITOR_E2E_SHOTS`); `examples/e2e_window.rs` plays it in an ordinary window, a frame after every input, for watching or recording.
-- 92 scenarios in `editor-gpui/src/e2e/catalogue/`, by the sections of `docs/FEATURES.md`: every built feature with something to do in the window is played, and the rest are listed with the reason; a test fails if a feature is neither. Two-editor scenarios type, split, compose, drag and undo on one replica while the other changes.
-- `qa/e2e/run.sh` runs the suite on one machine (Linux, macOS, Windows under bash) into `runs/editor/<os>-<arch>/`: a status table, one log per step, the screenshots, and with `EDITOR_E2E_WINDOW=1` every scenario again in an ordinary window. `.github/workflows/editor-e2e.yml` runs it on the three systems by hand.
-- Run on Linux aarch64: 89 scenarios pass headless (92 scenarios, three ignored); three show bugs, logged in `docs/qa/ui-bugs.md` and ignored by number (a remote insert before the caret, UI-01, and a composition during a remote change, UI-05, were fixed by `EditorState::merge`, which the suite's exchange now uses): a remote split before the caret sends the caret to the start of the block (UI-03), the format toolbar covers the search field (UI-02), and blocks pasted at the start of a block land after it (UI-04). Seven manual-judgment items are listed there too.
-
-**Not run yet:** on macOS and on Windows. **Not covered:** a real input method and the platforms' own key events; the suite sends the events a platform would.
-
-## 2026-12-08: release candidate 1.0.0-rc.1
-
-- New `docs/integration.md`: how an app takes the editor in, from the dependency line to sync, commands, events and theming, with the limits in force (the defaults; this crate does not let an app change them yet) and the known issues of this release, each said in terms of what an app or a person sees. `CHANGELOG.md`, the README and the guide point to it.
-- Checked for the release: `cargo test -p embed` builds the demo and drives it in a headless window; the demo binary also runs on Linux in a virtual display, where typing on the left shows on the right.
-- Checked against the end-to-end scenarios of the bugs logged in `docs/qa/bugs.md` and `docs/qa/ui-bugs.md` (issues #95, #96, #97): through `Editor::apply_update`, a remote insert before the caret moves the caret on, and a composition while a remote edit arrives replaces only its marked text. A remote split before the caret still leaves the caret in the first half; the toolbar over the search field and blocks pasted at the start of a block landing after it are still open. These are listed as known issues.
-- Versions were already 1.0.0-rc.1. The tag `v1.0.0-rc.1` goes on main once this is merged.
-
-## 2026-12-08: one crate for apps to embed the editor, 1.0.0-rc.1
-
-- `EditorState::merge` (and so `Editor::apply_update`) keeps a text selection on its text the same way: text another replica put in before the caret, or right at it, moves the caret on, so two people typing in one block keep their places. `Editor::run` now returns whether the command changed the document; `false` tells an app that an edit was refused (read-only, a range off the text, text over the limits) or had nothing to do. New tests: a merge that puts text before, at and after the caret, before a range and before a caret at the end (`editor-gpui/tests/apply.rs`); `run`'s result for applied, refused and no-op commands (`isonomic-editor/tests/api.rs`).
-- `EditorState::apply` keeps a text selection on its text when the transaction names no selection: it anchors both ends before the change and resolves them after, moved back to a grapheme boundary if the new text joined the one before. Text put in right at an end goes before it. It is one undo step, refused in a read-only editor (no event then), and nothing when the store refuses the transaction. The crate uses it for the new `Command::ReplaceText`, which puts plain text into a range of a block; the demo's Tick line button uses that.
-- `Editor::apply_update` and the guide now say that `Change::Merged` is sent also when the updates held nothing new. The demo's window size is named as the host's starting size, not a view size.
-- New tests: `editor-gpui/tests/apply.rs` (read-only refusal, a refused transaction, one undo and redo step, the selection where the transaction says, a selection following text put in and taken out, a caret whose block goes, a caret after a joining mark, `merge` sending `Merged` and not `Edited`, a refused merge sending nothing, merging while read-only); `ReplaceText` in `isonomic-editor/tests/api.rs`; Tick line in `examples/embed/tests/demo.rs`.
-
-- New crate `isonomic-editor`, the stable surface for apps. An `Editor` handle is made empty, from Markdown or from saved bytes, and gives the element to put in a window. It saves and loads bytes (`load` keeps the element and every subscription), exchanges a `Version` and updates with other replicas, sends `Change`s (`Edited`, `Merged`, `Loaded`, `Selection`, `Submitted`), runs `Command`s, reads and moves the selection, switches `Mode::Document` and `Mode::Compact` and read-only, and gives Markdown, plain text, HTML and canonical JSON. `theme` switches light and dark and edits the theme. Fallible calls return `isonomic_editor::Error`. The guide is `docs/api.md`; its examples are compiled as doctests.
-- `examples/embed` (`cargo run -p embed`): two replicas of one document side by side, each forwarding its edits to the other, Save and Load through a file, a read-only switch and a light or dark switch. Its tests build the app and drive it in a headless window.
-- In the view, `EditorState::merge` merges updates and sends the new `EditorEvent::Merged` in place of `Edited`, so a host forwarding edits does not echo merges back; `EditorState::store`, `can_redo` and `apply` are new.
-- Every crate is at 1.0.0-rc.1; `CHANGELOG.md` is new. The layout table of the specification lists the new crate and the example.
-- New tests: `isonomic-editor/tests/api.rs` (save and open, refused bytes, commands with undo, two replicas in step both ways with undo, updates in any order and twice, read-only that still merges, load keeping subscribers, a compact editor submitting, the theme hooks) and `examples/embed/tests/demo.rs`.
-
-**Not built yet:** opening a long document in the background through the new crate (the view already can), the host interface, custom block types, presence. Run on Linux in a virtual display: typing on the left shows on the right, Save writes the file, and the light or dark switch redraws both. **Not checked:** on macOS.
 
 Earlier entries: [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
