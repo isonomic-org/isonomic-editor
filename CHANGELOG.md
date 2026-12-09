@@ -4,6 +4,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Added
+
+- `Store::open_with_limits` in `editor-store` opens saved bytes under given limits; `Store::open` keeps the defaults (#133).
+
 ### Fixed
 
 - Reading Markdown with a tagged fenced block whose ID the ID source produces later no longer drops a later block (#67).
