@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: remote text past the local limit is held as the replica holds it (BUG-08, #50)
+
+- A remote edit that takes a block's text, marks or properties past a limit of this replica is taken in as the replica holds it, as the specification (B19) now says: the snapshot and the replica, and every replica that holds the block, show the same text, so offsets mean the same everywhere. `Document::over_limit` names the limit; an edit made here that would grow the block is refused; past the ceiling of four times the limit the block is left out until another replica cuts it down. This was built with the store-correctness change below; the stress test that asked for the text to be cut to the local limit now checks this behaviour and is no longer ignored. Cutting the text instead would leave this replica's text different from the others' and every later offset wrong.
+- `stress::limits::remote_text_past_the_local_limit` checks the block is held whole, flagged and equal on both replicas, refuses to grow here, is left out past the ceiling and comes back once cut down.
+
 ## 2026-12-09: remote edits to blocks left out for the block or depth limit
 
 - An edit from another replica to a block this replica leaves out for the limit on blocks or on depth, or to a block under one that is left out, changes nothing here and no longer re-reads the whole document (BUG-07, #90): ten remote keystrokes in such a block cost no full read instead of ten. The last full read remembers which blocks it left out whatever they hold. Once a block is removed, added or moved here while blocks are left out, one of them may fit again, so the next remote edit to it reads the document again and brings it in. A change to the tree from another replica while blocks are left out still reads the whole document, as before.

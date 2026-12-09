@@ -2,7 +2,7 @@
 
 Found on main as of 8 December 2026 by reading the headless crates and by the tests under `tests/stress/` and `tests/integration/` (crate `editor-qa`). A test that shows a defect is marked `#[ignore = "BUG-NN"]`; run them with `cargo test -p editor-qa --test stress --test integration --no-fail-fast -- --ignored`, a run that fails while the defects stand. The large-document checks are a separate target that shows no defect and passes: `cargo test -p editor-qa --test scale -- --ignored`. Costs come from `cargo run --release -p editor-qa --example scale -- 10000 20000 50000 100000` and are given as growth with size, or as a ratio to a comparable operation, because absolute times depend on the machine.
 
-Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-07, BUG-09, BUG-14 and BUG-15; the tests of BUG-03 to BUG-07, BUG-09, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 9 (0 high, 3 medium, 6 low). A fixed entry keeps its report and says what changed.
+Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. Where an entry repeats an issue already filed it says so. Fixed: BUG-01 to BUG-09, BUG-14 and BUG-15; the tests of BUG-03 to BUG-09, BUG-14 and BUG-15 run with the others and are no longer ignored. Open: 8 (0 high, 2 medium, 6 low). A fixed entry keeps its report and says what changed.
 
 | ID | Severity | Title |
 |---|---|---|
@@ -13,7 +13,7 @@ Entries are sorted by severity; as found: 0 critical, 5 high, 6 medium, 8 low. W
 | BUG-05 | high | A refused transaction can roll back part of the user's previous edit (fixed) |
 | BUG-06 | medium | Undo and redo of any structural change re-read the whole document (fixed) |
 | BUG-07 | medium | Each remote edit to a block left out for a limit re-reads the whole document (fixed) |
-| BUG-08 | medium | A remote edit can grow a block's text past the local limit (issue #50) |
+| BUG-08 | medium | A remote edit can grow a block's text past the local limit (issue #50) (fixed) |
 | BUG-09 | medium | Property values have no size limit; `Limits::props` counts keys (fixed) |
 | BUG-10 | medium | Markdown and plain-text import drop an over-long paragraph without a trace |
 | BUG-11 | medium | `Store::open` always uses the default limits |
@@ -32,14 +32,6 @@ All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed.md`](bu
 
 ## Medium
 
-
-### BUG-08: A remote edit can grow a block's text past the local limit
-
-- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe` and `Document::refresh` apply no limits). Already filed as issue #50.
-- **Repro:** `stress::limits::remote_text_past_the_local_limit`.
-- **Expected:** a block held to 64 bytes when the local limit is 64.
-- **Actual:** it holds 100 bytes.
-- **Suggested fix:** as in issue #50: check limits in `Document::refresh` and truncate or keep the old text.
 
 ### BUG-10: Markdown and plain-text import drop an over-long paragraph
 

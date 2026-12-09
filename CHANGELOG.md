@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- A block another replica takes past a limit on text, marks or properties is held as that replica holds it, so all replicas show the same text; `Document::over_limit` names the limit, edits here cannot grow it, and past four times the limit it is left out until cut down (#50).
 - An edit from another replica to a block left out for the limit on blocks or depth no longer reads the whole document again; it changes nothing here until the block fits (#90). A block inserted after a block that is left out lands where it was put (#51).
 - A nested paste that would go past the depth limit goes in, with the blocks past the limit lifted to the deepest level allowed; it used to be dropped whole (#94).
 - Copying or duplicating a block selection that names a block and one of its children copies the block once, with the child under it; it used to do nothing (#93).

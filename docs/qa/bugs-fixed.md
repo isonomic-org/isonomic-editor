@@ -91,3 +91,12 @@ The entries of `bugs.md` that are fixed, with their reports as found and what ch
 - **Actual:** the block is not in `by_node`, so every such update re-reads the whole document. Ten remote keystrokes give ten full reads. Related to issue #51.
 - **Suggested fix:** remember the nodes left out on load and ignore their events (or re-read only when the left-out set may change).
 - **Fixed:** the full read remembers the blocks it left out whatever they hold: past the limit on blocks or on depth, or under a block that is left out. A remote edit to one of them changes nothing in the snapshot and costs no full read; ten remote keystrokes in a block past the block limit now make none. A block removed, added or moved here while blocks are left out forgets that list, since a left-out block may fit again, and the next remote edit to one reads the document and brings it in. A block left out past the ceiling was already passed over the same way. Tests: `integration::remote::remote_edits_past_the_block_limit_do_not_re_read_everything` (no longer ignored) and `editor-store/tests/left_out.rs`. Still open: a change to the tree from another replica while any block is left out reads the whole document.
+
+### BUG-08: A remote edit can grow a block's text past the local limit
+
+- **Crate and place:** `editor-store`, `crates/editor-store/src/store.rs` (`observe` and `Document::refresh` apply no limits). Already filed as issue #50.
+- **Repro:** `stress::limits::remote_text_past_the_local_limit`.
+- **Expected:** a block held to 64 bytes when the local limit is 64.
+- **Actual:** it holds 100 bytes.
+- **Suggested fix:** as in issue #50: check limits in `Document::refresh` and truncate or keep the old text.
+- **Fixed:** by design, with the store-correctness change: the specification (B19) now holds a block that another replica took past a content limit exactly as the replica holds it, so no replica's text differs from another's and offsets mean the same in all of them. Cutting it to 64 bytes, as this entry first asked, would have left this replica with other text than the rest. The block is flagged by `Document::over_limit`, an edit here that would grow it is refused, and past the ceiling (four times the limit) it is left out until another replica cuts it down. The same holds for marks and properties (issue #50). The test now checks this: `stress::limits::remote_text_past_the_local_limit` (no longer ignored), with the store's cases in `editor-store/tests/limits.rs` and `editor-store/tests/ceiling.rs`.
