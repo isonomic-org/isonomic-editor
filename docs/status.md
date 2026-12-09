@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: end-to-end suite through the shared UI QA workflow
+
+- `.github/workflows/editor-e2e.yml` calls the organization's shared UI QA workflow at a fixed commit, on Linux and Windows, every night and by hand, instead of a matrix of its own; macOS stays off. Each system's `runs/editor/` folder is uploaded as `ui-qa-linux` and `ui-qa-windows` (#98).
+
 ## 2026-12-09: end-to-end suite nightly on Linux and Windows
 
 - `.github/workflows/editor-e2e.yml` runs the end-to-end suite every night on Linux and Windows, and by hand; macOS runs only when started by hand with the `macos` input (default off), never on the nightly run (#98).
