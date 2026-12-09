@@ -11,9 +11,7 @@
 //! [`EditorState::preview`], and swaps the whole state in with
 //! [`EditorView::set_state`] when it is read.
 
-use std::sync::Arc;
-
-use editor_blocks::{normalizer, standard_registry};
+use editor_blocks::{Specs, normalizer};
 use editor_formats::FormatError;
 use editor_model::{Intent, Limits, Selection, Transaction};
 use editor_store::{Store, StoreError};
@@ -31,7 +29,12 @@ impl EditorState {
     /// Opens a saved document on the calling thread. `replica` must be
     /// unique among the replicas that will ever edit it.
     pub fn open(bytes: &[u8], replica: u64) -> Result<Self, StoreError> {
-        Ok(Self::over(read(bytes, replica)?))
+        Self::open_with(Specs::standard(), bytes, replica)
+    }
+
+    /// Opens a saved document of the types `specs` holds.
+    pub fn open_with(specs: Specs, bytes: &[u8], replica: u64) -> Result<Self, StoreError> {
+        Ok(Self::over_with(read(&specs, bytes, replica)?, specs))
     }
 
     /// Opens a saved document without holding up the thread that draws:
@@ -42,10 +45,12 @@ impl EditorState {
         replica: u64,
         cx: &mut App,
     ) -> Task<Result<Entity<Self>, StoreError>> {
-        let reading = cx.background_spawn(async move { read(&bytes, replica) });
+        let specs = Specs::standard();
+        let given = specs.clone();
+        let reading = cx.background_spawn(async move { read(&given, &bytes, replica) });
         cx.spawn(async move |cx| {
             let store = reading.await?;
-            Ok(cx.new(|_| Self::over(store)))
+            Ok(cx.new(|_| Self::over_with(store, specs)))
         })
     }
 }
@@ -63,7 +68,7 @@ impl EditorState {
     /// refused. Blocks keep their IDs, so a selection carries over to
     /// the whole document.
     pub fn preview(top: &str, replica: u64) -> Result<Self, FormatError> {
-        let registry = Arc::new(standard_registry());
+        let registry = Specs::standard().registry();
         let doc = editor_formats::from_json(top, registry.clone(), Limits::default())?;
         let mut store = Store::new(registry, replica);
         store.set_normalizer(normalizer());
@@ -121,8 +126,8 @@ impl EditorView {
     }
 }
 
-fn read(bytes: &[u8], replica: u64) -> Result<Store, StoreError> {
-    let mut store = Store::open(Arc::new(standard_registry()), replica, bytes)?;
+fn read(specs: &Specs, bytes: &[u8], replica: u64) -> Result<Store, StoreError> {
+    let mut store = Store::open(specs.registry(), replica, bytes)?;
     store.set_normalizer(normalizer());
     Ok(store)
 }

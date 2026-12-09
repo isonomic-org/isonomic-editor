@@ -4,7 +4,7 @@
 //! The insert menu: typing the trigger in a block of text opens a list
 //! of block types under the caret, filtered by what is typed next.
 
-use editor_blocks::{MenuEntry, search_menu, standard};
+use editor_blocks::MenuEntry;
 use editor_commands as cmd;
 use editor_model::Position;
 use ui::base::PressableExt as _;
@@ -49,7 +49,7 @@ impl EditorState {
             return;
         }
         if let Some(from) = cmd::menu_trigger(&self.snapshot(), self.selection()) {
-            let entries = self.offered(search_menu(&standard(), ""));
+            let entries = self.offered(self.specs.search(""));
             self.menu = Some(InsertMenu { from, entries, selected: 0 });
             cx.notify();
         }
@@ -61,7 +61,7 @@ impl EditorState {
         let Some(from) = self.menu.as_ref().map(|menu| menu.from) else { return };
         let doc = self.store.snapshot();
         let entries = cmd::menu_query(&doc, &self.selection, from)
-            .map(|query| self.offered(search_menu(&standard(), &query)))
+            .map(|query| self.offered(self.specs.search(&query)))
             .unwrap_or_default();
         let Some(menu) = &mut self.menu else { return };
         if entries.is_empty() {
