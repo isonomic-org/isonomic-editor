@@ -111,7 +111,12 @@ impl EditorState {
         let Some(menu) = self.mention.as_mut().filter(|menu| menu.asked == asked) else {
             return false;
         };
-        menu.hits = hits.into_iter().take(MOST_HITS).collect();
+        // An ID is the host's to read back: one that is empty or past the
+        // limit of a reference is dropped.
+        let fits = |hit: &MentionHit| {
+            !hit.id.is_empty() && hit.id.len() <= editor_blocks::media::MOST_REFERENCE_BYTES
+        };
+        menu.hits = hits.into_iter().filter(fits).take(MOST_HITS).collect();
         for hit in &mut menu.hits {
             hit.label = cmd::cut_to(&hit.label, cmd::MOST_LABEL_BYTES);
         }
@@ -160,19 +165,39 @@ impl EditorView {
     /// are dropped, and with them their futures.
     pub(crate) fn search_mentions(&mut self, query: &str, asked: u64, cx: &mut Context<Self>) {
         let Some(host) = self.custom.host.clone() else { return };
-        let searches: Vec<_> = self
+        let mut searches: Vec<_> = self
             .mention_kinds()
             .into_iter()
-            .map(|(kind, _)| host.search_mentions(&kind, query))
+            .map(|(kind, _)| (kind.clone(), Some(host.search_mentions(&kind, query)), Vec::new()))
             .collect();
         let task = cx.spawn(async move |this, cx| {
-            let mut hits = Vec::new();
-            for search in searches {
-                hits.extend(search.await);
-                if hits.len() >= MOST_HITS {
-                    break;
+            // All kinds are awaited together: one slow kind holds back
+            // only its own hits' place, not the others' asking.
+            std::future::poll_fn(|task| {
+                for (_, search, found) in searches.iter_mut() {
+                    if let Some(running) = search.as_mut()
+                        && let std::task::Poll::Ready(hits) = running.as_mut().poll(task)
+                    {
+                        *found = hits;
+                        *search = None;
+                    }
                 }
-            }
+                match searches.iter().all(|(_, search, _)| search.is_none()) {
+                    true => std::task::Poll::Ready(()),
+                    false => std::task::Poll::Pending,
+                }
+            })
+            .await;
+            // A hit is held to the kind it was asked for.
+            let hits: Vec<MentionHit> = searches
+                .into_iter()
+                .flat_map(|(kind, _, found)| {
+                    found.into_iter().map(move |mut hit| {
+                        hit.kind = kind.clone();
+                        hit
+                    })
+                })
+                .collect();
             let _ = this.update(cx, |this, cx| {
                 this.state.update(cx, |state, cx| state.set_mention_hits(asked, hits, cx))
             });
@@ -180,6 +205,14 @@ impl EditorView {
         // The search before it is let go outside the borrow.
         let replaced = self.custom.media.borrow_mut().search.replace(task);
         drop(replaced);
+    }
+
+    /// Lets go of the search under way once the menu has closed.
+    pub(crate) fn drop_closed_search(&mut self, cx: &mut Context<Self>) {
+        if self.state.read(cx).mention_menu().is_none() {
+            let closed = self.custom.media.borrow_mut().search.take();
+            drop(closed);
+        }
     }
 
     /// The mention drawn at `at`, as its kind and ID.

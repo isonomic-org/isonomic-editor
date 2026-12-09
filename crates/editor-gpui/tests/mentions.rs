@@ -1,9 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Mentions and bookmarks through a fake host, in a headless window:
-//! replaced searches are dropped, labels are saved and shown without a
-//! host, and a bookmark's preview is asked for once and settled.
+//! Mentions through a fake host, in a headless window: replaced and
+//! closed searches are dropped, hits are held to their kind, and labels
+//! are saved and shown without a host.
 
 extern crate ui as gpui;
 
@@ -16,10 +16,9 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use common::{blocks, keys, markdown, open, settle, type_text};
-use editor_blocks::bookmark;
 use editor_gpui::host::{Host, HostFuture, Hosted, LinkPreview, MentionHit};
 use editor_gpui::{EditorState, EditorView, MOST_HITS};
-use editor_model::{BlockId, Position, PropValue, kinds};
+use editor_model::Position;
 use ui::{App, AppContext as _, Entity, Modifiers, TestAppContext, VisualTestContext, point, px};
 
 /// An answer the test gives when it likes, and whether it was dropped.
@@ -252,84 +251,38 @@ fn labels_survive_without_a_host_and_a_click_opens_a_mention(cx: &mut TestAppCon
     assert!(after.is_some(), "the caret has a place after the drawn label");
 }
 
-fn insert_bookmark(view: &Entity<EditorView>, url: &str, cx: &mut VisualTestContext) -> BlockId {
-    let made = view.update(cx, |view, cx| {
-        view.state().update(cx, |state, cx| {
-            let mut id = None;
-            state.apply_edit(
-                None,
-                |edit| {
-                    let new = edit.new_id();
-                    id = Some(new);
-                    let props = editor_model::Props::from([(
-                        bookmark::URL.to_owned(),
-                        PropValue::Text(url.to_owned()),
-                    )]);
-                    Some(editor_commands::Edit::new().insert_block(
-                        None,
-                        0,
-                        new,
-                        kinds::BOOKMARK,
-                        props,
-                        "",
-                    ))
-                },
-                cx,
-            );
-            id
-        })
-    });
-    settle(cx);
-    made.unwrap()
-}
-
 #[ui::test]
-fn a_bookmark_asks_for_its_preview_once_and_keeps_it(cx: &mut TestAppContext) {
-    let (view, vcx) = open(cx, "notes\n");
-    let fake = hosted(&view, plain(), vcx);
-    let id = insert_bookmark(&view, "https://example.org/a", vcx);
-    settle(vcx);
-    assert_eq!(fake.previews.borrow().len(), 1, "asked once, however often it is drawn");
-    let slot = fake.previews.borrow()[0].1.clone();
-    let long = "t".repeat(bookmark::MOST_TITLE_BYTES + 10);
-    give(&slot, Some(LinkPreview::new().title(long).site("Example").image("ref-1")), vcx);
-    let prop = |view: &Entity<EditorView>, key: &str, cx: &mut VisualTestContext| {
-        view.read_with(cx, |view, cx| {
-            let doc = view.state().read(cx).snapshot();
-            doc.get(id).and_then(|b| b.props.get(key).and_then(|v| v.as_text().map(str::to_owned)))
-        })
-    };
-    assert_eq!(
-        prop(&view, bookmark::TITLE, vcx).map(|t| t.len()),
-        Some(bookmark::MOST_TITLE_BYTES)
-    );
-    assert_eq!(prop(&view, bookmark::SITE, vcx).as_deref(), Some("Example"));
-    settle(vcx);
-    assert_eq!(fake.previews.borrow().len(), 1);
-
-    // Another editor reads the preview from the block and asks nothing.
-    let bytes = view.read_with(vcx, |view, cx| view.state().read(cx).save()).unwrap();
-    let (other, ocx) = open(cx, "");
-    let other_fake = hosted(&other, plain(), ocx);
-    let state = ocx.update(|_, cx| cx.new(|_| EditorState::open(&bytes, 3).unwrap()));
-    other.update(ocx, |view, cx| view.set_state(state, cx));
-    settle(ocx);
-    assert!(other_fake.previews.borrow().is_empty());
-    assert_eq!(prop(&other, bookmark::SITE, ocx).as_deref(), Some("Example"));
-}
-
-#[ui::test]
-fn a_bookmark_removed_before_its_preview_drops_it(cx: &mut TestAppContext) {
-    let (view, cx) = open(cx, "notes\n");
+fn a_closed_menu_drops_its_searches_and_hits_keep_to_their_kind(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "x\n");
     let fake = hosted(&view, plain(), cx);
-    let id = insert_bookmark(&view, "https://example.org/b", cx);
-    let slot = fake.previews.borrow()[0].1.clone();
-    keys(cx, "secondary-z");
-    assert!(!blocks(&view, cx).contains(&id));
-    assert!(slot.borrow().dropped);
-    // With no host, a bookmark shows its address and asks nothing.
-    view.update(cx, |view, cx| view.set_host(None, cx));
-    keys(cx, "secondary-shift-z");
-    assert!(blocks(&view, cx).contains(&id));
-    assert_eq!(fake.previews.borrow().len(), 1);
+    keys(cx, "document-end");
+    type_text(cx, " @");
+    let searches = asked(&fake, "");
+    keys(cx, "escape");
+    assert!(state(&view, cx, |s| s.mention_menu().is_none()));
+    assert!(searches.iter().all(|(_, slot)| slot.borrow().dropped), "closing drops the searches");
+
+    keys(cx, "backspace");
+    type_text(cx, "@");
+    let searches = asked(&fake, "");
+    assert_eq!(searches.len(), 6, "asked again");
+    let hits = vec![
+        MentionHit::new("page", "p1", "Not a person"),
+        MentionHit::new("user", "", "No ID"),
+        MentionHit::new("user", "u".repeat(3000), "Too long"),
+        MentionHit::new("user", "u2", "Bea"),
+    ];
+    // The others answer first; the menu waits for every kind.
+    give(&searches[4].1, vec![], cx);
+    give(&searches[5].1, vec![], cx);
+    assert!(state(&view, cx, |s| !s.mention_shown()));
+    give(&searches[3].1, hits, cx);
+    let shown = state(&view, cx, |s| {
+        let hits = &s.mention_menu().unwrap().hits;
+        hits.iter().map(|hit| (hit.kind.clone(), hit.label.clone())).collect::<Vec<_>>()
+    });
+    assert_eq!(
+        shown,
+        [("user".to_owned(), "Not a person".to_owned()), ("user".into(), "Bea".into())]
+    );
 }

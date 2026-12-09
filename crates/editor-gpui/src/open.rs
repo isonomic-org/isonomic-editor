@@ -145,6 +145,7 @@ impl EditorView {
             if this.upstream.as_ref() != Some(state.read(cx).selection()) {
                 this.upstream = None;
             }
+            this.drop_closed_search(cx);
             // Any change shows the caret and starts its blink over.
             this.restart_blink(cx);
             cx.notify();

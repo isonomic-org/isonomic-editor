@@ -62,9 +62,11 @@ pub(crate) struct Media {
     /// The mention search under way; a newer one replaces it.
     pub(crate) search: Option<Task<()>>,
     /// Bookmark blocks whose preview was asked for, with the work.
-    pub(crate) previews: HashMap<BlockId, Option<Task<()>>>,
+    pub(crate) previews: HashMap<BlockId, (String, Task<()>)>,
     /// The address fields of empty bookmark blocks.
     pub(crate) fields: HashMap<BlockId, (Entity<InputState>, Subscription)>,
+    /// The bookmark whose field takes the keyboard when next drawn.
+    pub(crate) focus_field: Option<BlockId>,
     /// The choices the host is asked for, by the block they fill.
     picks: HashMap<BlockId, Task<()>>,
 }
@@ -397,8 +399,7 @@ impl EditorView {
         let doc = self.state.read(cx).snapshot();
         let keep = |id| doc.get(id).is_some_and(|b| is_media(&b.kind));
         let gone = self.custom.media.borrow_mut().prune(keep);
-        let bookmark = |id| doc.get(id).is_some_and(|b| b.kind.is(kinds::BOOKMARK));
-        let unmarked = self.custom.media.borrow_mut().prune_bookmarks(bookmark);
+        let unmarked = self.custom.media.borrow_mut().prune_bookmarks(&doc);
         drop(unmarked);
         // Let go outside the borrow: a host's future may do anything
         // when it is dropped.
@@ -417,6 +418,10 @@ impl EditorView {
                 self.choose_for(*block, *what, cx);
             }
             EditorEvent::MentionQuery { query, asked } => self.search_mentions(query, *asked, cx),
+            EditorEvent::Address { block } => {
+                self.custom.media.borrow_mut().focus_field = Some(*block);
+                cx.notify();
+            }
             _ => {}
         }
     }

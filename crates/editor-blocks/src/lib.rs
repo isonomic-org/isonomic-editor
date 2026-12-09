@@ -181,6 +181,9 @@ pub mod bookmark {
     pub const SITE: &str = "site";
     /// A reference to an image, as an image block holds one.
     pub const IMAGE: &str = "image";
+    /// The address the preview is for. A preview whose address is no
+    /// longer the block's is not shown, and the new one is asked for.
+    pub const PREVIEWED: &str = "previewed";
     /// The longest title, description and site name kept (B27).
     pub const MOST_TITLE_BYTES: usize = 512;
     pub const MOST_DESCRIPTION_BYTES: usize = 2048;
@@ -199,6 +202,7 @@ fn bookmark() -> Standard {
         text(bookmark::DESCRIPTION, bookmark::MOST_DESCRIPTION_BYTES),
         text(bookmark::SITE, bookmark::MOST_TITLE_BYTES),
         text(bookmark::IMAGE, media::MOST_REFERENCE_BYTES),
+        text(bookmark::PREVIEWED, 2048),
     ];
     let entry = entry("Bookmark", &["bookmark", "link", "preview", "embed"], kinds::BOOKMARK);
     let mut spec = spec(kinds::BOOKMARK, ContentKind::None, ChildPolicy::None, vec![entry]);

@@ -185,7 +185,7 @@ pub(crate) fn bookmark_row(
     cx: &mut App,
 ) -> AnyElement {
     let text = |name: &str| block.props.get(name).and_then(|v| v.as_text()).unwrap_or_default();
-    let (url, title) = (text(bookmark::URL).to_owned(), text(bookmark::TITLE));
+    let url = text(bookmark::URL).to_owned();
     let read_only = state.read(cx).is_read_only();
     let theme = cx.theme();
     let (muted, radius, border) = (theme.muted_foreground, theme.radius, theme.border);
@@ -207,17 +207,26 @@ pub(crate) fn bookmark_row(
         else {
             return frame.text_color(muted).child("Bookmark").into_any_element();
         };
+        let focus = rows.media.borrow().focus_field == Some(block.id);
+        if focus {
+            rows.media.borrow_mut().focus_field = None;
+            ui::Focusable::focus_handle(&input, cx).focus(window, cx);
+        }
         return frame
             .child(ui::component::input::Input::new(&input).appearance(false))
             .into_any_element();
     }
-    if let Some(host) = &rows.host
-        && title.is_empty()
-    {
+    // A preview is shown only for the address it was given for; a new
+    // address is asked about. A read-only editor writes nothing, so it
+    // asks nothing.
+    let fresh = text(bookmark::PREVIEWED) == url;
+    if let Some(host) = rows.host.as_ref().filter(|_| !fresh && !read_only) {
         crate::media::Media::preview(&rows.media, host, block.id, &url, state, cx);
     }
+    let field = |name: &str| if fresh { text(name) } else { "" };
+    let (title, description, site) =
+        (field(bookmark::TITLE), field(bookmark::DESCRIPTION), field(bookmark::SITE));
     let shown = if title.is_empty() { url.clone() } else { title.to_owned() };
-    let (description, site) = (text(bookmark::DESCRIPTION), text(bookmark::SITE));
     let (host, state) = (rows.host.clone(), state.clone());
     frame
         .pressable(true)
