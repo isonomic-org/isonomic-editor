@@ -113,7 +113,8 @@ impl EditorView {
             (old.selection().clone(), old.takes_files)
         };
         // Uploads were for the blocks of the old document.
-        self.custom.media.borrow_mut().clear();
+        let dropped = self.custom.media.borrow_mut().clear();
+        drop(dropped);
         state.update(cx, |state, cx| {
             state.takes_files = takes_files;
             let doc = state.snapshot();

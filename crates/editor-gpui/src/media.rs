@@ -58,13 +58,24 @@ pub(crate) struct Media {
     uploads: HashMap<BlockId, Upload>,
     waiting: VecDeque<BlockId>,
     images: HashMap<String, Shown>,
+    /// The choices the host is asked for, by the block they fill.
+    picks: HashMap<BlockId, Task<()>>,
 }
 
 impl Media {
-    /// Drops every upload, as when another document is shown.
-    pub fn clear(&mut self) {
-        self.uploads.clear();
+    /// Drops every upload and choice, as when another document is
+    /// shown. What is dropped is given back, to be let go once the
+    /// media are no longer borrowed.
+    #[must_use]
+    pub fn clear(&mut self) -> Box<dyn std::any::Any> {
         self.waiting.clear();
+        Box::new((std::mem::take(&mut self.uploads), std::mem::take(&mut self.picks)))
+    }
+
+    /// Forgets the images the host gave, as when another host is set.
+    #[must_use]
+    pub fn forget_images(&mut self) -> Box<dyn std::any::Any> {
+        Box::new(std::mem::take(&mut self.images))
     }
 
     pub fn status(&self, block: BlockId) -> Option<UploadStatus> {
@@ -84,13 +95,16 @@ impl Media {
         self.uploads.values().filter(|upload| upload.task.is_some()).count()
     }
 
-    /// Drops the uploads into blocks `keep` says are gone, which drops
-    /// the host's futures for them.
-    fn prune(&mut self, keep: impl Fn(BlockId) -> bool) -> bool {
-        let before = self.uploads.len();
-        self.uploads.retain(|id, _| keep(*id));
+    /// Takes out the uploads and choices for blocks `keep` says are no
+    /// longer empty media blocks; dropping them drops the host's
+    /// futures.
+    fn prune(&mut self, keep: impl Fn(BlockId) -> bool) -> (Vec<Upload>, Vec<Task<()>>) {
+        let gone: Vec<BlockId> = self.uploads.keys().copied().filter(|id| !keep(*id)).collect();
+        let uploads = gone.iter().filter_map(|id| self.uploads.remove(id)).collect();
         self.waiting.retain(|id| keep(*id));
-        before != self.uploads.len()
+        let unpicked: Vec<BlockId> = self.picks.keys().copied().filter(|id| !keep(*id)).collect();
+        let picks = unpicked.iter().filter_map(|id| self.picks.remove(id)).collect();
+        (uploads, picks)
     }
 
     /// The image `reference` names, asking `host` the first time. A
@@ -195,20 +209,40 @@ impl EditorView {
     /// Asks the host for images or files to fill the empty block
     /// `block`: the first goes in it, the others into new blocks after
     /// it, as one more undo step.
+    /// `false` with no host, when the block is not an empty image or
+    /// file block, or when a choice for it is already asked for.
     pub fn choose_for(&mut self, block: BlockId, what: Pick, cx: &mut Context<Self>) -> bool {
         let Some(host) = self.custom.host.clone() else { return false };
+        if self.custom.media.borrow().picks.contains_key(&block) || !self.fillable(block, cx) {
+            return false;
+        }
         let chosen = host.pick(what, cx);
-        cx.spawn(async move |this, cx| {
+        let task = cx.spawn(async move |this, cx| {
             let files = chosen.await;
-            let _ = this.update(cx, |this, cx| this.chosen(block, files, cx));
-        })
-        .detach();
+            let _ = this.update(cx, |this, cx| {
+                let pick = this.custom.media.borrow_mut().picks.remove(&block);
+                this.chosen(block, files, cx);
+                drop(pick);
+            });
+        });
+        self.custom.media.borrow_mut().picks.insert(block, task);
         true
+    }
+
+    /// Whether `block` is an empty image or file block with no upload.
+    fn fillable(&self, block: BlockId, cx: &App) -> bool {
+        let doc = self.state.read(cx).snapshot();
+        let empty =
+            doc.get(block).is_some_and(|b| is_media(&b.kind) && reference(&b.props).is_none());
+        empty && !self.custom.media.borrow().uploads.contains_key(&block)
     }
 
     fn chosen(&mut self, block: BlockId, files: Vec<Incoming>, cx: &mut Context<Self>) {
         let mut files = files.into_iter();
         let Some(first) = files.next() else { return };
+        if !self.fillable(block, cx) {
+            return;
+        }
         let kind = self.state.read(cx).snapshot().get(block).map(|b| b.kind.clone());
         let Some(kind) = kind.filter(is_media) else { return };
         let rest: Vec<Incoming> = files.collect();
@@ -300,6 +334,18 @@ impl EditorView {
         result: Result<Stored, HostError>,
         cx: &mut Context<Self>,
     ) {
+        let media_block = {
+            let doc = self.state.read(cx).snapshot();
+            doc.get(block).is_some_and(|b| is_media(&b.kind))
+        };
+        if !media_block {
+            // Turned into something else: the upload is dropped, as for
+            // a block that is gone.
+            let gone = self.custom.media.borrow_mut().uploads.remove(&block);
+            drop(gone);
+            self.start_waiting(cx);
+            return;
+        }
         if !self.custom.media.borrow().uploads.contains_key(&block) {
             return;
         }
@@ -317,22 +363,37 @@ impl EditorView {
                 upload.task = None;
             }
         }
-        let next = self.custom.media.borrow_mut().waiting.pop_front();
-        if let Some(next) = next {
-            self.start_or_queue(next, cx);
-        }
+        self.start_waiting(cx);
         cx.notify();
     }
 
-    /// Drops the uploads into blocks that left the document.
+    /// Starts waiting uploads while fewer than [`MOST_UPLOADS`] run.
+    fn start_waiting(&mut self, cx: &mut Context<Self>) {
+        loop {
+            let next = {
+                let mut media = self.custom.media.borrow_mut();
+                if media.running() >= MOST_UPLOADS {
+                    return;
+                }
+                media.waiting.pop_front()
+            };
+            let Some(next) = next else { return };
+            self.start_or_queue(next, cx);
+        }
+    }
+
+    /// Drops the uploads and choices into blocks that left the
+    /// document or are no longer image or file blocks.
     pub(crate) fn prune_uploads(&mut self, cx: &mut Context<Self>) {
         let doc = self.state.read(cx).snapshot();
-        let gone = self.custom.media.borrow_mut().prune(|id| doc.contains(id));
-        if gone {
-            let next = self.custom.media.borrow_mut().waiting.pop_front();
-            if let Some(next) = next {
-                self.start_or_queue(next, cx);
-            }
+        let keep = |id| doc.get(id).is_some_and(|b| is_media(&b.kind));
+        let gone = self.custom.media.borrow_mut().prune(keep);
+        // Let go outside the borrow: a host's future may do anything
+        // when it is dropped.
+        let any = !gone.0.is_empty() || !gone.1.is_empty();
+        drop(gone);
+        if any {
+            self.start_waiting(cx);
         }
     }
 
