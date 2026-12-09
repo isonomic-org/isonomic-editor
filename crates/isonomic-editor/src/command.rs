@@ -70,8 +70,9 @@ pub enum Command {
     Redo,
     SelectAll,
     /// Runs an app's command (`extend::BlockCommand`) by name, on the
-    /// selection. Nothing happens when no command has the name, the
-    /// arguments are past the limits, or it makes no edit.
+    /// selection. Nothing happens when the editor is read-only, no
+    /// command has the name, the arguments are past the limits, the
+    /// command's `is_enabled` says no, or it makes no edit or panics.
     #[cfg(feature = "extend-preview")]
     Custom {
         name: String,
