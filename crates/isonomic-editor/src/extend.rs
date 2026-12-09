@@ -158,9 +158,10 @@ impl ExtensionsBuilder {
     }
 
     /// Binds `keystroke` (as `"ctrl-shift-p"`) to command `command` with
-    /// `args`, in the whole editor. It needs Control, Alt, the platform
-    /// key or Function; a keystroke the editor binds itself never
-    /// reaches it.
+    /// `args`, in the whole editor. It needs Control, the platform key
+    /// or Function; Alt without the platform key or Function types
+    /// characters on many layouts and is refused. A keystroke the editor
+    /// binds itself never reaches it.
     pub fn key(self, keystroke: &'static str, command: &str, args: impl Into<PropValue>) -> Self {
         self.bound(keystroke, None, command, args.into())
     }
