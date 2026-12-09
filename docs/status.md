@@ -8,6 +8,31 @@ Newest first.
 - Commands still take a selection that ends inside a grapheme, as an input method can name one: typing, deleting and Enter widen their operation to the graphemes the selection touches and put the parts outside the selection back with their marks and atoms, so the text comes out as before. Enter with the caret inside a grapheme (typed text joined the one after it) splits after that grapheme. The view anchors marked text, and a selection end inside a grapheme, at the start of that grapheme.
 - Tests: `editor-store/tests/mid_grapheme.rs` is no longer ignored; new `editor-blocks/tests/grapheme_ranges.rs`; `editor-blocks/tests/joining.rs` takes the caret's anchor at the start of its grapheme.
 
+## 2026-12-09: fixture replay for Markdown, paste, input rules and HTML export
+
+- `corpus/fixtures/` holds 157 small cases with the output each is expected to give, replayed by `crates/editor-blocks/tests/fixtures.rs`, one test per area: the Markdown reader (49 cases, compared as the block tree), the Markdown writer (28, which must also read back to the same tree), HTML export (21), paste of Markdown and plain text (24, the tree and selection after it) and input rules (35, typed keys including Enter, Backspace, Tab, undo and redo). The cases cover each block type and mark, escapes, unpaired delimiters, links and their schemes, fences, list nesting and limits, CRLF line ends, mixed scripts, emoji sequences, combining marks, bidirectional and control characters.
+- `UPDATE_GOLDEN=1` writes the expected outputs anew. A case that shows an open defect is listed in its folder's `known.txt` with the issue and keeps the correct output, written by hand; it fails once it matches. Eleven cases are listed now: HTML export (#43, #46, #154, #159), the Markdown reader (#152, #153, #156, #157) and the Markdown writer (#155, #158). `docs/spec/integration.md` (B12) now names the fixtures as the Markdown mapping and lists the losses that are intended. The format is in `corpus/fixtures/README.md` and `docs/spec/integration.md` (B17).
+
+## 2026-12-09: find matches a word-final sigma in any case
+
+- `find_text` takes the word-final sigma (`ς`) as the ordinary one (`σ`) on both sides, so a search for `οδος` finds `ΟΔΟΣ` and the other way round; a capital sigma lowers to `σ` one character at a time, which missed every word-final one (#53). The test in `editor-blocks/tests/find_replace.rs` is no longer ignored.
+
+## 2026-12-09: rich text from runs with a huge length
+
+- `InlineText::from_runs` refuses runs whose lengths add up past the largest offset with `ModelError::BadRuns`, on every build. A debug build used to panic on them, and a release build could accept runs that no longer cover the text (#57). The test in `editor-model/tests/inline_offsets.rs` is no longer ignored.
+
+## 2026-12-09: recording a change takes constant work (BUG-19, #135)
+
+- Recording an undo step no longer adds up the commits of the whole history (up to 100,000) to know whether to trim it: the store keeps the count as steps are recorded, joined, undone, redone and trimmed, and drops the oldest step from the front of a `VecDeque`. What the history keeps is unchanged. New unit tests in `editor-store/src/store/tests.rs`.
+
+## 2026-12-09: a local edit that makes room brings in a left-out block (#127)
+
+- When blocks are left out for the limit on blocks or depth, a local transaction that removes or moves blocks reads the document again, so a block that now fits comes in at once and is reported as added with what the transaction changed. The snapshot is what a fresh load of the same bytes shows; it used to stay without the block until the next remote change. Other local edits, and every edit to a document with nothing left out, read nothing again. The specification (B19, blocks and depth) now says a left-out block comes in as soon as there is room. New tests in `editor-store/tests/left_out.rs`.
+
+## 2026-12-09: saved bytes open under given limits (BUG-11, #133)
+
+- `Store::open_with_limits` opens saved bytes under the limits it is given, so a store whose limits are raised or lowered opens its own bytes as it saved them: blocks past the limits are left out and edits are held to them. `Store::open` keeps the default limits. The scale example opens its second replica under the raised block limit it builds with, so at 100,000 blocks nothing is left out. New tests in `editor-store/tests/open_limits.rs`.
+
 ## 2026-12-09: release candidate 1.0.0-rc.3
 
 - Version 1.0.0-rc.3, tagged `v1.0.0-rc.3` on its merge commit. Since 1.0.0-rc.2: remote edits to blocks left out for a limit no longer read the whole document, a block another replica takes past a limit is held as that replica holds it, deep pastes are lifted instead of dropped, copying a block with its child works, over-long imported paragraphs are cut instead of dropped, and the Markdown reader and writer keep marks, empty blocks, leading markers and fenced blocks as written and read in about linear time. `CHANGELOG.md` lists the changes; `docs/integration.md` and `docs/api.md` now speak of 1.0.0-rc.3.
@@ -48,6 +73,8 @@ Newest first.
 - `crates/editor-model/tests/inline_offsets.rs`, `crates/editor-store/tests/offsets.rs` and `crates/editor-store/tests/remote_text.rs` cover byte offsets over emoji sequences, combining marks, CJK and atoms: grapheme boundaries, inserts, deletes and marks at every boundary, anchors, undo, and text edited by another replica.
 - Two known defects are tests marked ignored: offsets inside a grapheme cluster are accepted (#48, `crates/editor-store/tests/mid_grapheme.rs`, since fixed), and a run length that overflows makes `InlineText::from_runs` panic (#57).
 
+- Two known defects are tests marked ignored: offsets inside a grapheme cluster are accepted (#48, `crates/editor-store/tests/mid_grapheme.rs`), and a run length that overflows makes `InlineText::from_runs` panic (#57, since fixed).
+
 ## 2026-12-09: tests for the input rules at their edges
 
 - `crates/editor-blocks/tests/input_rules.rs` covers the input rules at their edges: every trigger and its near misses, a prefix typed before existing text or away from the start, rules only in paragraphs (also inside a quote), list items changing kind with their children, undo and redo of a rule, divider and code rules, rules past the limits, and rules fired on two replicas at once.
@@ -56,7 +83,7 @@ Newest first.
 ## 2026-12-09: tests for find and replace at their edges
 
 - `crates/editor-blocks/tests/find_replace.rs` covers find and replace at their edges: matches at block edges that never overlap, case ignored in every script, document order through nesting and every kind of text, marks across and inside a match, multi-byte replacements, the caret after replace-all, ranges inside a character or from an older document, a replacement over the text limit, convergence on two replicas, and replace-all as one undo step.
-- A known defect is a test marked ignored: a word-final sigma is not found when the case differs (#53).
+- A known defect is a test marked ignored: a word-final sigma is not found when the case differs (#53, since fixed).
 
 ## 2026-12-09: tests for damaged, stale and out-of-order remote bytes
 

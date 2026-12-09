@@ -1,0 +1,2 @@
+paragraph
+  | "a\u{202e}b\u{202c}c \u{2066}d\u{2069}"

@@ -1,0 +1,6 @@
+bulleted_list
+  | "item"
+paragraph
+  | "text after"
+paragraph
+  | "paragraph"
