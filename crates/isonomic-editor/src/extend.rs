@@ -73,11 +73,14 @@ use std::sync::Arc;
 
 pub use crate::command::CommandArgs;
 use editor_blocks::Specs;
-pub use editor_blocks::{BlockSpec, MenuEntry};
+pub use editor_blocks::{
+    API_LEVEL, BlockSpec, DeclaredSpec, MOST_MANIFEST_BYTES, ManifestError, MenuEntry, read_manifest,
+};
 use editor_commands::Commands;
 pub use editor_commands::{
     BlockCommand, CommandCx, CommandError, Edit, MOST_ARGS_BYTES, MOST_ARGS_DEPTH, MOST_COMMANDS,
 };
+pub use editor_formats::{Forms, MOST_FORM_BYTES, sanitize_html};
 pub use editor_gpui::Preset;
 use editor_gpui::extend::{AppKeys, BlockViews, KeySpec};
 pub use editor_gpui::extend::{

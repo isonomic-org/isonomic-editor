@@ -18,7 +18,6 @@
 //!   "content": "inline",
 //!   "children": "none",
 //!   "enter": "paragraph",
-//!   "tunes": "all",
 //!   "props": [
 //!     { "name": "question", "type": "text", "default": "", "rule": { "max_bytes": 200 } }
 //!   ],
@@ -29,20 +28,20 @@
 //!
 //! `content` is `inline`, `plain` or `none`; `children` is `any`, `none`
 //! or a list of type names; `enter` is `same_kind`, `paragraph` or
-//! `line_break` (optional); `tunes` is `all`, `none` or a list of tune
-//! names (optional, `all`); a rule is `{ "range": [min, max] }`,
+//! `line_break` (optional); a rule is `{ "range": [min, max] }`,
 //! `{ "max_bytes": n }`, `{ "one_of": [...] }` or
 //! `{ "items": { "type": t, "max": n } }`; `markdown` is `fence`, the
 //! lossless form, or `text`, which writes the block's text in readable
-//! Markdown. `version`, `enter`, `tunes`, `props`, `menu` and `markdown`
-//! may be left out.
+//! Markdown. `version`, `enter`, `props`, `menu` and `markdown` may be
+//! left out. Unknown fields are refused, so a manifest for a later
+//! reader is not read wrongly.
 
 use std::fmt;
 use std::sync::Arc;
 
 use editor_model::{
-    BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, Enter, PropDef, PropRule,
-    PropType, PropValue, Props, RegisterError, Registry, TunePolicy,
+    BlockKind, BlockRef, BlockSchema, ChildPolicy, ContentKind, Enter, PropDef, PropRule, PropType,
+    PropValue, Props, RegisterError, Registry,
 };
 use serde_json::Value;
 
@@ -152,9 +151,25 @@ pub fn read_manifest(text: &str) -> Result<DeclaredSpec, ManifestError> {
     if format > MANIFEST_FORMAT {
         return Err(ManifestError::Level { needs: format, has: MANIFEST_FORMAT });
     }
-    let level = object.get("api_level").and_then(Value::as_u64).ok_or_else(|| field("api_level"))?;
+    let level =
+        object.get("api_level").and_then(Value::as_u64).ok_or_else(|| field("api_level"))?;
     if level > u64::from(API_LEVEL) {
         return Err(ManifestError::Level { needs: level, has: u64::from(API_LEVEL) });
+    }
+    const KNOWN: [&str; 10] = [
+        "manifest",
+        "api_level",
+        "type",
+        "version",
+        "content",
+        "children",
+        "enter",
+        "props",
+        "menu",
+        "markdown",
+    ];
+    if let Some(unknown) = object.keys().find(|key| !KNOWN.contains(&key.as_str())) {
+        return Err(field(unknown));
     }
     let kind = object.get("type").and_then(Value::as_str).ok_or_else(|| field("type"))?;
     let content = match object.get("content").and_then(Value::as_str) {
@@ -188,18 +203,18 @@ pub fn read_manifest(text: &str) -> Result<DeclaredSpec, ManifestError> {
             _ => return Err(field("enter")),
         };
     }
-    if let Some(tunes) = object.get("tunes") {
-        schema.tunes = match tunes {
-            Value::String(all) if all == "all" => TunePolicy::All,
-            Value::String(none) if none == "none" => TunePolicy::None,
-            Value::Array(names) => TunePolicy::Only(strings(names).ok_or_else(|| field("tunes"))?),
-            _ => return Err(field("tunes")),
-        };
-    }
-    for prop in object.get("props").map_or(Some(&Vec::new()), Value::as_array).ok_or_else(|| field("props"))? {
+    let props = match object.get("props") {
+        None => &[][..],
+        Some(props) => props.as_array().ok_or_else(|| field("props"))?.as_slice(),
+    };
+    for prop in props {
         schema.props.push(prop_def(prop)?);
     }
-    // Checked as registration checks it: name, version, properties.
+    // Checked as registration checks it: an app's name, the version,
+    // the properties.
+    if !editor_model::names::is_app_name(kind) {
+        return Err(ManifestError::Register(RegisterError::Name(kind.to_owned())));
+    }
     Registry::new().register(schema.clone()).map_err(ManifestError::Register)?;
     let rows = match object.get("menu") {
         None => Vec::new(),
@@ -244,7 +259,8 @@ fn prop_def(prop: &Value) -> Result<PropDef, ManifestError> {
     let name = prop.get("name").and_then(Value::as_str).ok_or_else(|| field("name"))?;
     let ty = prop_type(prop.get("type")).ok_or_else(|| field("type"))?;
     let default = prop.get("default").ok_or_else(|| field("default"))?;
-    let default: PropValue = serde_json::from_value(default.clone()).map_err(|_| field("default"))?;
+    let default: PropValue =
+        serde_json::from_value(default.clone()).map_err(|_| field("default"))?;
     let mut def = PropDef::new(name, ty, default);
     if let Some(rule) = prop.get("rule") {
         def = def.rule(prop_rule(rule).ok_or_else(|| field("rule"))?);
@@ -303,7 +319,9 @@ fn menu_row(row: &Value) -> Result<MenuRow, ManifestError> {
         Some(Value::Array(words)) => strings(words).ok_or_else(|| field("keywords"))?,
         Some(_) => return Err(field("keywords")),
     };
-    if keywords.len() > crate::MOST_KEYWORDS || keywords.iter().any(|w| w.len() > crate::MOST_TITLE_BYTES) {
+    if keywords.len() > crate::MOST_KEYWORDS
+        || keywords.iter().any(|w| w.len() > crate::MOST_TITLE_BYTES)
+    {
         return Err(ManifestError::Limit("menu keywords".into()));
     }
     let props: Props = match row.get("props") {

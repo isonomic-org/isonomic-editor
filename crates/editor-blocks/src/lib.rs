@@ -46,6 +46,12 @@ pub trait BlockSpec: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// The type's readable forms (B25): Markdown for people, HTML and
+    /// plain text. None keeps the default ones.
+    fn forms(&self) -> Option<std::sync::Arc<dyn editor_formats::Forms>> {
+        None
+    }
+
     /// Typed prefixes that turn a paragraph into this type (B24), at
     /// most [`editor_commands::MOST_RULES`]. Each must name this type
     /// and take a prefix no standard rule and no other rule has.

@@ -41,7 +41,7 @@ pub trait BlockSpec: Send + Sync + 'static {
     fn migrate(&self, from: u32, props: Props) -> Props { props } // B28
     fn duplicate(&self, _props: &mut Props) {}                    // B25
     fn convert_from(&self, _other: &Block) -> Option<Props> { None }
-    fn forms(&self) -> Option<&dyn Forms> { None }                // B25
+    fn forms(&self) -> Option<Arc<dyn Forms>> { None }            // B25
 }
 ```
 
@@ -158,13 +158,13 @@ Built with step 5 of B31 for types without text: `render`; `BlockCx` without `te
 
 - **Canonical JSON.** A custom block is `{id, type, props, tunes, content, children}` like any block. Properties are written as stored: not migrated, not defaulted, not checked, `$version` included. The reader holds them to the limits and nothing else.
 - **Markdown, by default.** The tagged fence that exists today: `` ```isonomic:acme.poll `` holding the block's canonical JSON, children included. Lossless; reads back with its ID where that ID is free.
-- **Markdown, readable.** `to_markdown` gains a mode: `Lossless` (the default; what a saved file and `Editor::markdown` give) and `Readable`, which writes a block through its type's `Forms::markdown` when it has one. Readable output is for people and for other apps; it is not read back as the block. The plain text a copy puts on the clipboard is readable; the typed payload beside it stays lossless.
-- **HTML.** By default `<div data-block-type="acme.poll">` around the block's text, children after it. `Forms::html` may give its own markup; it goes through the same allow-list as HTML import before it is written (no script, no event attributes, links of the allowed schemes only), so an app cannot make the export unsafe.
+- **Markdown, readable.** `to_markdown` gains a mode: `Lossless` (the default; what a saved file and `Editor::markdown` give) and `Readable`, which writes a block through its type's `Forms::markdown` when it has one. Readable output is for people and for other apps; it is not read back as the block. The plain text a copy puts on the clipboard is readable; the typed payload beside it stays lossless. A paste without the payload reads the readable text, so a block with a Markdown form comes back as that text.
+- **HTML.** By default `<div data-block-type="acme.poll">` around the block's text, children after it. `Forms::html` may give its own markup; it goes through the allow-list (`sanitize_html`) before it is written, which also keeps it balanced so it cannot close or wrap what is around the block; an item or cell written without its list or table is kept as given (no script, no event attributes, links of the allowed schemes only), so an app cannot make the export unsafe.
 - **Plain text.** The block's text, or `Forms::plain`.
 
 ```rust
 // editor-formats
-pub trait Forms: Send + Sync {
+pub trait Forms: Send + Sync + 'static {
     fn markdown(&self, _block: BlockRef<'_>) -> Option<String> { None }
     fn html(&self, _block: BlockRef<'_>) -> Option<String> { None }
     fn plain(&self, _block: BlockRef<'_>) -> Option<String> { None }
@@ -185,20 +185,4 @@ A form's output is one block's worth: the writer indents it to the block's depth
 
 ## B26. Commands
 
-```rust
-// editor-commands
-pub trait BlockCommand: Send + Sync + 'static {
-    fn name(&self) -> &str;                                   // "acme.poll.close"
-    fn run(&self, cx: &mut CommandCx<'_>, args: &PropValue) -> Option<Edit>;
-    fn is_enabled(&self, _cx: &CommandCx<'_>) -> bool { true }
-}
-```
-
-- **Pure.** `CommandCx` gives the snapshot, the selection, the target block when the command was run from a block's menu or handle, the registry, and a source of new block IDs. The same inputs give the same `Edit`. A command reads nothing else and changes nothing: the editor applies what it returns.
-- **Arguments** are one `PropValue`, plain data, so a command can be run from a menu row, a key, a handle or the app: `editor.run(Command::Custom { name, args }, cx)`. In the stable `Command` enum, which is `Eq`, they are held as `CommandArgs`: the value's canonical JSON text, compared as bytes; `CommandArgs::new(value)` and `CommandArgs::value()` convert. The trait is `BlockCommand`, so it does not clash with the root `Command` when an app imports both. `run` returns `false` when the editor is read-only, the name is not registered, the arguments are past the limits, the command's `is_enabled` says no, the command returns `None` or panics, or the edit is refused.
-- **`Edit`** is the stable way to write a transaction: a builder over the primitive operations (insert, remove and move a block, set its type, set or clear a property or tune, replace text, add or remove a mark) plus the selection to show afterwards. The model's `Op` and `Transaction` stay outside the stable surface.
-- **Checks.** An `Edit` is applied whole or not at all, under every rule of the store: limits, checked writes (B23), positions on grapheme boundaries, IDs that exist. Normalization runs after it.
-- **Undo.** One applied `Edit` is one undo step. `edit_grouped(key, ...)` is for a run of small edits (a slider being dragged, a field written through on each keystroke): consecutive edits by this actor with the same key on the same block, with no other local transaction between them, are one step (remote merges do not break the group), as a run of typing is.
-- **Settling.** `settle` applies an `Edit` that is no undo step of its own: the result of something the user did not do by hand, such as an upload that finished (B29). Undo neither stops at it nor takes it back alone; undoing the step that made the block removes the block with what was settled into it.
-- **Built** in part with step 7: the trait, `CommandCx`, `Edit`, `Commands`, `Command::Custom`, `CommandArgs`, `BlockHandle::run` and `edit`.
-- **Later.** Commands are named and take plain data so that the agent tools of M5 can list and run them; that is not part of M4.
+In [part 3](extension-commands.md).

@@ -10,6 +10,7 @@ Small input files with the output each is expected to give, replayed by
 | `html-out` | `.md`, `.json` | `.html` | The HTML export |
 | `paste` | `.paste` | `.tree` | The tree and selection after pasting Markdown or plain text |
 | `input-rules` | `.keys` | `.tree` | The tree and selection after typing, with the input rules |
+| `manifests` | `.json` | `.out` | What the manifest reader makes of a declared block, or the fault it names (`crates/editor-blocks/tests/manifests.rs`) |
 
 A `.tree` file lists each block with its type and properties, its text
 one run per line with the run's marks (`| "text" bold`), then where the
