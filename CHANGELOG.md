@@ -14,6 +14,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - Text pasted into a code block, as Markdown or as plain text, goes in as it is written, line breaks included, instead of being read as Markdown or split into paragraphs (#151).
 - A Markdown link address keeps `%29` as written instead of reading it as `)` (#152), and an address with a space, a parenthesis, an angle bracket or a backslash is written in angle brackets (`[a](<https://example.com/a b>)`), which reads back to the same address (#155). A link written by an earlier version whose address ends in a backslash now reads as text, since `\)` is an escape.
 - Code-marked text that holds a backtick is written to Markdown between a longer run of backticks (``` ``a`b`` ```) and reads back the same, instead of the backtick turning into `'` (#158); a lone pair of backticks in Markdown stays as text instead of disappearing (#149).
+- Markdown `**bold *both***` reads as bold text ending in bold italic instead of leaving a stray `*` (#147), and underscores inside a word (`snake_case_name`) stay as text instead of making part of it italic (#148). Italic next to bold inside a word is written so that it reads back the same.
 
 ## 1.0.0-rc.4, 2026-12-09
 

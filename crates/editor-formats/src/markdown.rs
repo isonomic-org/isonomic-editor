@@ -107,11 +107,12 @@ impl Wrap {
         wraps
     }
 
-    /// The opening delimiter. Italic is `*`, or `_` where `*` would
-    /// run into the asterisks of bold (`**_a_**`, `_a_**b**`).
+    /// The opening delimiter. Italic is `*` and bold `**`, or `_` and
+    /// `__` where asterisks would run together (see [`underscores`]).
     fn open(&self, underscore: bool, out: &mut String) {
         out.push_str(match self {
             Wrap::Link(_) => "[",
+            Wrap::Bold if underscore => "__",
             Wrap::Bold => "**",
             Wrap::Italic if underscore => "_",
             Wrap::Italic => "*",
@@ -172,24 +173,72 @@ fn run_text(text: &InlineText, span: Range<usize>, run: &Run) -> Token {
     Token::Text(out)
 }
 
-/// Which delimiters of italic pairs are written as `_`: both of a pair
-/// where either one touches a bold delimiter.
-fn underscores(tokens: &[Token]) -> Vec<bool> {
-    let mut underscore = vec![false; tokens.len()];
-    let mut starts = Vec::new();
+/// The italic and bold pairs among `tokens`: where each opens and
+/// closes, and whether it is italic.
+fn pairs(tokens: &[Token]) -> Vec<(usize, usize, bool)> {
+    let mut pairs = Vec::new();
+    let mut starts: Vec<(usize, &Wrap)> = Vec::new();
     for (at, token) in tokens.iter().enumerate() {
         match token {
-            Token::Open(Wrap::Italic) => starts.push(at),
-            Token::Close(Wrap::Italic) => {
-                let Some(start) = starts.pop() else { continue };
-                let touches = [start, at].iter().any(|&index| {
-                    is_bold(index.checked_sub(1).and_then(|before| tokens.get(before)))
-                        || is_bold(tokens.get(index + 1))
-                });
-                underscore[start] = touches;
-                underscore[at] = touches;
+            Token::Open(wrap @ (Wrap::Italic | Wrap::Bold)) => starts.push((at, wrap)),
+            Token::Close(wrap @ (Wrap::Italic | Wrap::Bold)) => {
+                if let Some(index) = starts.iter().rposition(|(_, open)| *open == wrap) {
+                    let (start, _) = starts.remove(index);
+                    pairs.push((start, at, *wrap == Wrap::Italic));
+                }
             }
             _ => {}
+        }
+    }
+    pairs
+}
+
+/// Whether the text next to the delimiter at `at`, on the side away
+/// from what it marks, is a letter or digit: an underscore there would
+/// be inside a word, which the reader does not take as a delimiter.
+fn in_word(tokens: &[Token], at: usize, before: bool) -> bool {
+    let next =
+        if before { at.checked_sub(1).and_then(|at| tokens.get(at)) } else { tokens.get(at + 1) };
+    let Some(Token::Text(text)) = next else { return false };
+    let ch = if before { text.chars().next_back() } else { text.chars().next() };
+    ch.is_some_and(char::is_alphanumeric)
+}
+
+/// Which italic and bold delimiters are written with underscores, so
+/// that no asterisks of italic and bold run together where the reader
+/// could pair them otherwise. An italic pair that touches bold is
+/// written `_a_` where no letter or digit stands outside it; failing
+/// that, a bold pair it touches is written `__a__` where none stands
+/// outside that. Where neither can be, the asterisks run together in a
+/// way the reader still pairs as written (`x*a***b**y`).
+fn underscores(tokens: &[Token]) -> Vec<bool> {
+    let mut underscore = vec![false; tokens.len()];
+    let pairs = pairs(tokens);
+    let free =
+        |start: usize, end: usize| !in_word(tokens, start, true) && !in_word(tokens, end, false);
+    let near = |at: usize| [at.wrapping_sub(1), at + 1];
+    let mut italic_at = vec![false; tokens.len()];
+    for &(start, end, italic) in &pairs {
+        italic_at[start] = italic;
+        italic_at[end] = italic;
+    }
+    let is_italic = |at: usize| italic_at.get(at).copied().unwrap_or(false);
+    for &(start, end, italic) in &pairs {
+        let touches =
+            [start, end].iter().flat_map(|&at| near(at)).any(|at| is_bold(tokens.get(at)));
+        if italic && touches && free(start, end) {
+            underscore[start] = true;
+            underscore[end] = true;
+        }
+    }
+    for &(start, end, italic) in &pairs {
+        let around: Vec<usize> =
+            [start, end].iter().flat_map(|&at| near(at)).filter(|&at| is_italic(at)).collect();
+        let starred = around.iter().any(|&at| !underscore[at]);
+        let dashed = around.iter().any(|&at| underscore[at]);
+        if !italic && starred && !dashed && free(start, end) {
+            underscore[start] = true;
+            underscore[end] = true;
         }
     }
     underscore

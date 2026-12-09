@@ -109,13 +109,17 @@ impl<'s> Closers<'s> {
             }
             let escaped = text[..at].bytes().rev().take_while(|b| *b == b'\\').count() % 2 == 1;
             // A `*` touching another unescaped `*` belongs to a `**`,
-            // whichever side it is on, so it never closes italic.
+            // whichever side it is on, so it never closes italic; but
+            // the first of a run of three or more may (`*a***b**`).
+            let after_star = text[..at].ends_with('*')
+                && text[..at - 1].bytes().rev().take_while(|b| *b == b'\\').count() % 2 == 0;
             let doubled = close == "*"
-                && (text[at..].starts_with("**")
-                    || (text[..at].ends_with('*')
-                        && text[..at - 1].bytes().rev().take_while(|b| *b == b'\\').count() % 2
-                            == 0));
-            if !escaped && !doubled {
+                && (after_star || text[at..].starts_with("**"))
+                && (after_star || !run_of_three(&text[at..]));
+            // An underscore before a letter or digit is inside a word.
+            let in_word = close.starts_with('_')
+                && text[at + close.len()..].starts_with(char::is_alphanumeric);
+            if !escaped && !doubled && !in_word {
                 return Some(at);
             }
             // Every closing delimiter starts with an ASCII byte.
@@ -166,6 +170,47 @@ fn unescape(text: &str) -> String {
         }
     }
     out
+}
+
+/// Whether `text` starts with a run of three or more asterisks.
+fn run_of_three(text: &str) -> bool {
+    text.starts_with("***")
+}
+
+/// How many unescaped asterisks `text` holds, and how many pairs of
+/// them stand next to each other (`**`).
+fn stars(text: &str) -> (usize, usize) {
+    let (mut single, mut double, mut run) = (0, 0, 0);
+    let mut bytes = text.bytes();
+    while let Some(byte) = bytes.next() {
+        if byte == b'*' {
+            run += 1;
+            continue;
+        }
+        (single, double, run) = (single + run, double + run / 2, 0);
+        if byte == b'\\' {
+            bytes.next();
+        }
+    }
+    (single + run, double + run / 2)
+}
+
+/// Where the closing delimiter of a mark opened at `inner` ends what it
+/// marks, and whether the mark is read there at all. A run of three or
+/// more asterisks closes the marks still open inside first: bold takes
+/// the run's second and third when an italic inside is open
+/// (`**a *b***`), italic its third when a bold inside is (`*a **b***`),
+/// and what is left of the run opens what follows (`*a **b*****c**`).
+/// Bold opened by such a run is read as italic around bold when what it
+/// would mark leaves an italic open (`***a** b*`).
+fn emphasis_end(source: &str, open: &str, inner: usize, end: usize) -> Option<usize> {
+    let (single, double) = stars(&source[inner..end]);
+    match open {
+        "**" if run_of_three(&source[end..]) && single % 2 == 1 => Some(end + 1),
+        "**" if run_of_three(&source[inner - 2..]) && single % 2 == 1 => None,
+        "*" if run_of_three(&source[end..]) && double % 2 == 1 => Some(end + 2),
+        _ => Some(end),
+    }
 }
 
 /// Parses inline Markdown. A delimiter with no partner is literal.
@@ -229,11 +274,15 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
             rest = &source[end + 2..];
             continue;
         }
+        // An underscore after a letter or digit is inside a word.
+        let in_word = source[..at].ends_with(char::is_alphanumeric);
         for (open, close, mark) in &DELIMITERS {
             let inner = at + open.len();
             if rest.starts_with(open)
+                && !(in_word && open.starts_with('_'))
                 && !source[inner..].starts_with(char::is_whitespace)
                 && let Some(end) = closers.close(close, inner)
+                && let Some(end) = emphasis_end(source, open, inner, end)
                 && let Some(mark) = mark
             {
                 flush(&mut plain, out);
