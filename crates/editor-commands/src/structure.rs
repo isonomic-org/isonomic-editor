@@ -256,7 +256,9 @@ pub fn set_prop(doc: &Document, id: BlockId, key: &str, value: PropValue) -> Opt
     let schema = doc.registry().get(&block.kind)?;
     let def = schema.props.iter().find(|def| def.name == key)?;
     let fits = def.fits(&value);
-    let current = block.props.get(key).unwrap_or(&def.default);
+    // As the block reads, after any migration.
+    let read = doc.block_ref(id)?;
+    let current = read.prop(key).unwrap_or(&def.default);
     if !fits || *current == value {
         return None;
     }

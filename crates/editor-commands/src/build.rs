@@ -7,8 +7,8 @@ use std::collections::HashSet;
 use std::ops::Range;
 
 use editor_model::{
-    BlockDraft, BlockId, Content, Document, IdSource, InlineText, Op, Position, Props, Selection,
-    is_grapheme_boundary, kinds, next_grapheme, prev_grapheme,
+    BlockDraft, BlockId, Content, Document, IdSource, InlineText, Op, Position, PropValue, Props,
+    Selection, VERSION_KEY, is_grapheme_boundary, kinds, names, next_grapheme, prev_grapheme,
 };
 
 /// Builds a list of operations against a scratch copy of the
@@ -25,8 +25,30 @@ impl Builder {
 
     pub fn push(&mut self, op: Op) -> Option<()> {
         self.doc.apply(&op).ok()?;
+        let retyped = match &op {
+            Op::SetKind { id, .. } => Some(*id),
+            _ => None,
+        };
         self.ops.push(op);
-        Some(())
+        // A block given a type here is written under its version.
+        match retyped {
+            Some(id) => self.stamp(id),
+            None => Some(()),
+        }
+    }
+
+    /// Records in a block made or retyped here the version its type is
+    /// registered at (B28): `$version` for a type past version 1, none
+    /// otherwise. A pasted block keeps the version it carries.
+    pub fn stamp(&mut self, id: BlockId) -> Option<()> {
+        let block = self.doc.get(id)?;
+        let version = self.doc.registry().get(&block.kind).map_or(1, |schema| schema.version);
+        let stored = block.props.get(VERSION_KEY).cloned();
+        let wanted = (version > 1).then(|| PropValue::Int(i64::from(version)));
+        if stored == wanted {
+            return Some(());
+        }
+        self.push(Op::SetProp { id, key: VERSION_KEY.to_owned(), value: wanted })
     }
 
     /// Moves `id` to sit right after `after`, as its sibling.
@@ -245,7 +267,9 @@ pub fn delete_range(build: &mut Builder, start: Position, end: Position) -> Opti
 /// one place only.
 pub(crate) fn retype_props(build: &mut Builder, id: BlockId, props: &Props) -> Option<()> {
     let old = build.doc.get(id)?.props.clone();
-    for key in old.keys().filter(|key| !props.contains_key(*key)) {
+    // The editor's own keys, such as `$version`, are not the type's.
+    let gone = |key: &&String| !props.contains_key(*key) && !names::is_reserved_key(key);
+    for key in old.keys().filter(gone) {
         build.push(Op::SetProp { id, key: key.clone(), value: None })?;
     }
     for (key, value) in props {

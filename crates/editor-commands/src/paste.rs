@@ -191,6 +191,7 @@ pub fn insert_block(
         let parent = doc.parent(at.block);
         let index = doc.index_in_parent(at.block)? + 1;
         build.push(Op::InsertBlock { parent, index, block })?;
+        build.stamp(id)?;
         id
     };
     let caret = if content(&build.doc, id).is_some_and(Content::has_text) {

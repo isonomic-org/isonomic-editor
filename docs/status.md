@@ -7,6 +7,8 @@ Newest first.
 - `BlockSpec::migrate(from, props)` (default: unchanged) gives an older block's properties as the current version reads them. `Specs::with` hands it to the registry for every app type past version 1 (`Registry::set_migrate`, `editor_model::Migrate`).
 - `Document::migrated` runs it for a block whose `$version` (`stored_version`: a whole number of at least 1, else 1) is below the registered version, behind a guard: a migration that panics reads the block as stored. `BlockRef::prop` reads through it. Nothing is written when a document is read.
 - `Document::upgrade_ops` gives what the first edit writes: each key whose migrated value differs and fits, then `$version`; keys the migration drops stay. `editor_commands::set_prop` and `set_tune` put them before their own operation. A block newer than the app is not migrated.
+- A block made or retyped here is written under its type's version: the command builder records `$version` after a type change and on new blocks from the insert menu, and convert keeps the editor's `$` keys. `set_prop` compares with what the block reads after migration.
+- Next: the view caches migrated properties by block and revision (now each read migrates again), and a block newer than the app is not edited (now `set_prop` and `set_tune` still write it).
 - Tests: `editor-blocks/tests/migration.rs`.
 
 ## 2026-12-09: extension API, step 2a: checked writes

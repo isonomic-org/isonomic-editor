@@ -121,3 +121,41 @@ fn a_type_without_a_migration_reads_as_stored() {
     assert!(doc.migrated(BlockId(1)).is_none());
     assert!(doc.upgrade_ops(BlockId(1)).is_empty());
 }
+
+#[test]
+fn setting_a_property_compares_with_what_the_block_reads() {
+    // It reads as 3 votes; setting 0, the default, is a change.
+    let mut doc = doc(false, &[("count", PropValue::Int(3))]);
+    let tx = cmd::set_prop(&doc, BlockId(1), "votes", PropValue::Int(0)).expect("a change");
+    apply(&mut doc, tx);
+    let block = doc.get(BlockId(1)).unwrap();
+    assert_eq!(block.props.get("votes"), Some(&PropValue::Int(0)));
+    assert_eq!(stored_version(&block.props), 2);
+}
+
+#[test]
+fn blocks_made_or_retyped_here_record_their_version() {
+    let specs = Specs::with(vec![Box::new(Poll { panics: false })]).unwrap();
+    let mut doc = Document::new(specs.registry());
+    let para = BlockDraft::new(BlockId(1), kinds::PARAGRAPH).text(InlineText::plain("x"));
+    doc.apply(&Op::InsertBlock { parent: None, index: 0, block: para }).unwrap();
+    // Turned into a poll.
+    let one = Selection::Blocks(vec![BlockId(1)]);
+    let tx = cmd::convert_block(&doc, &one, "acme.poll", &Props::new()).expect("a change");
+    apply(&mut doc, tx);
+    assert_eq!(stored_version(&doc.get(BlockId(1)).unwrap().props), 2);
+    assert!(doc.migrated(BlockId(1)).is_none());
+    // Turned back into a paragraph, it drops the poll's version.
+    let tx = cmd::convert_block(&doc, &one, kinds::PARAGRAPH, &Props::new()).expect("a change");
+    apply(&mut doc, tx);
+    assert!(!doc.get(BlockId(1)).unwrap().props.contains_key(VERSION_KEY));
+    // Inserted new after a block.
+    let mut ids = SeqIds::new(50);
+    let caret = Selection::caret(BlockId(1), 1);
+    let tx =
+        cmd::insert_block(&doc, &caret, "acme.poll", &Props::new(), &mut ids).expect("inserted");
+    apply(&mut doc, tx);
+    let poll =
+        doc.flat().into_iter().find(|id| doc.get(*id).unwrap().kind.is("acme.poll")).unwrap();
+    assert_eq!(stored_version(&doc.get(poll).unwrap().props), 2);
+}
