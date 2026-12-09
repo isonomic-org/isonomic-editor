@@ -25,14 +25,16 @@ fn nested(session: &mut Session, depth: usize) -> Vec<editor_model::BlockId> {
 /// Copying a block selection that names a block and its child copies
 /// the block once, with the child under it.
 #[test]
-#[ignore = "BUG-14"]
 fn copying_a_parent_and_its_child() {
     let mut session = Session::new(1);
     session.type_text("parent");
     let chain = nested(&mut session, 2);
     let doc = session.doc();
     let fragment = cmd::copy_fragment(&doc, &Selection::Blocks(chain.clone()));
-    assert!(fragment.is_some(), "copy of a parent and its child gave nothing");
+    let fragment = fragment.expect("copy of a parent and its child gave nothing");
+    assert_eq!(fragment.root().len(), 1, "the parent is copied once");
+    assert_eq!(fragment.len(), 2, "the child is copied once");
+    assert_eq!(fragment.children(Some(fragment.root()[0])).len(), 1, "the child is under it");
     let tx = cmd::duplicate_blocks(&doc, &Selection::Blocks(chain), session.store.ids());
     assert!(tx.is_some(), "duplicate of a parent and its child did nothing");
 }
@@ -40,7 +42,6 @@ fn copying_a_parent_and_its_child() {
 /// A nested fragment pasted near the depth limit goes in, its deepest
 /// blocks lifted to fit, rather than the whole paste being dropped.
 #[test]
-#[ignore = "BUG-15"]
 fn pasting_nested_blocks_near_the_depth_limit() {
     let mut session = Session::new(1);
     let chain = nested(&mut session, 4);
@@ -54,8 +55,39 @@ fn pasting_nested_blocks_near_the_depth_limit() {
     let tx = cmd::insert_fragment(&doc, &at, &fragment, deep.store.ids());
     assert!(tx.is_some(), "the paste was dropped whole");
     deep.selection = at;
+    let before = doc.len();
     assert!(deep.run(tx), "the store refused the paste");
-    assert_valid(&deep.doc(), "pasted deep");
+    let doc = deep.doc();
+    assert_valid(&doc, "pasted deep");
+    assert_eq!(doc.len(), before + 4, "every pasted block went in");
+    let deepest = doc.flat().into_iter().map(|id| doc.depth(id)).max();
+    assert_eq!(deepest, Some(limit), "the deepest blocks were lifted to the limit");
+}
+
+/// Blocks pasted at the depth limit itself, each nested under the one
+/// before, all go in at that level and keep their order.
+#[test]
+fn pasting_nested_blocks_at_the_depth_limit() {
+    let mut session = Session::new(1);
+    session.type_text("top");
+    let chain = nested(&mut session, 3);
+    let doc = session.doc();
+    let fragment = cmd::copy_fragment(&doc, &Selection::Blocks(vec![chain[0]])).unwrap();
+    let mut deep = Session::new(2);
+    let limit = Limits::default().depth;
+    let spot = *nested(&mut deep, limit).last().unwrap();
+    let doc = deep.doc();
+    let at = Selection::caret(spot, doc.get(spot).unwrap().content.len());
+    let tx = cmd::insert_fragment(&doc, &at, &fragment, deep.store.ids());
+    deep.selection = at;
+    assert!(deep.run(tx), "the paste was dropped");
+    let doc = deep.doc();
+    assert_valid(&doc, "pasted at the limit");
+    let siblings = doc.children(doc.parent(spot)).to_vec();
+    let texts: Vec<&str> =
+        siblings.iter().filter_map(|id| doc.get(*id)).map(|b| b.content.text()).collect();
+    assert_eq!(texts, ["child", "top", "child", "child"], "lifted after the copy, in order");
+    assert!(siblings.iter().all(|id| doc.children(Some(*id)).is_empty()));
 }
 
 /// Pasting several blocks into a code block keeps the code block and

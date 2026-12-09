@@ -49,9 +49,8 @@ fn concurrent_trailing_repairs_add_one_paragraph() {
 }
 
 /// A remote keystroke in a block the receiver left out for the block
-/// limit re-reads the whole document each time.
+/// limit changes nothing here and reads no more than that block.
 #[test]
-#[ignore = "BUG-07"]
 fn remote_edits_past_the_block_limit_do_not_re_read_everything() {
     let mut big = Session::with_limits(1, Limits { blocks: 200, ..Limits::default() });
     let tx = flat_paragraphs(&mut big.store, 150);
@@ -75,10 +74,9 @@ fn remote_edits_past_the_block_limit_do_not_re_read_everything() {
     );
 }
 
-/// Undo of Enter re-reads the whole document rather than the blocks it
-/// touched.
+/// Undo of Enter reads only the blocks it touched, not the whole
+/// document.
 #[test]
-#[ignore = "BUG-06"]
 fn undo_of_enter_does_not_re_read_everything() {
     let mut a = Session::new(1);
     let tx = flat_paragraphs(&mut a.store, 200);
