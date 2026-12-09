@@ -21,7 +21,10 @@ use editor_model::{
 use ui::component::Theme;
 use ui::{AnyElement, App, AppContext as _, Entity, FocusHandle, SharedString, WeakEntity, Window};
 
-pub use editor_commands::{BlockCommand, CommandCx, CommandError, Commands, Edit};
+pub use crate::app_keys::{AppKeys, KeyError, KeySpec, MOST_KEYS};
+pub use editor_commands::{
+    BlockCommand, CommandCx, CommandError, Commands, Edit, InputRule, MOST_PREFIX_BYTES, MOST_RULES,
+};
 
 use crate::guard::Guard;
 pub use crate::guard::{
@@ -46,10 +49,59 @@ pub trait BlockView: 'static {
         None
     }
 
+    /// Rows the block's menu shows for it, between the types to turn
+    /// it into and the editor's own rows. At most [`MOST_MENU_ITEMS`]
+    /// are shown. Asked when the menu opens.
+    fn menu(&self, _block: &BlockCx<'_>) -> Vec<MenuItem> {
+        Vec::new()
+    }
+
     /// The decoration that joins the block's row and the rows of every
     /// block under it.
     fn frame(&self, _block: &BlockCx<'_>) -> Frame {
         Frame::None
+    }
+}
+
+/// The most block menu rows a view gives (B27); the rest are not shown.
+pub const MOST_MENU_ITEMS: usize = 32;
+
+/// A row of a block's menu that a view gives: it runs the app's command
+/// `command` with `args`, with the block as its target.
+#[derive(Clone, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct MenuItem {
+    pub title: SharedString,
+    pub command: String,
+    pub args: PropValue,
+    /// A row not enabled is shown muted and does nothing. A row whose
+    /// command is not registered or says it cannot run is not enabled
+    /// either.
+    pub enabled: bool,
+    /// Shown with a check mark, for a setting that is on.
+    pub checked: bool,
+}
+
+impl MenuItem {
+    /// An enabled, unchecked row with no arguments.
+    pub fn new(title: impl Into<SharedString>, command: impl Into<String>) -> Self {
+        let (title, command) = (title.into(), command.into());
+        Self { title, command, args: PropValue::Null, enabled: true, checked: false }
+    }
+
+    pub fn args(mut self, args: impl Into<PropValue>) -> Self {
+        self.args = args.into();
+        self
+    }
+
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    pub fn checked(mut self, checked: bool) -> Self {
+        self.checked = checked;
+        self
     }
 }
 

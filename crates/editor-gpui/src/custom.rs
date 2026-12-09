@@ -28,10 +28,12 @@ use crate::view::EditorView;
 /// documents the editor loads, until the views are given again.
 #[derive(Default)]
 pub(crate) struct Custom {
-    views: BlockViews,
-    guard: Rc<RefCell<Guard>>,
+    pub(crate) views: BlockViews,
+    pub(crate) guard: Rc<RefCell<Guard>>,
     /// The app's host, if it gave one (B29).
     pub host: Option<Hosted>,
+    /// The app's keys.
+    pub(crate) keys: crate::app_keys::AppKeys,
 }
 
 impl Custom {
@@ -49,7 +51,8 @@ impl EditorView {
     /// record of faults.
     pub fn set_views(&mut self, views: BlockViews, cx: &mut Context<Self>) {
         let guard = Rc::new(RefCell::new(Guard::new(views.keep_slow)));
-        self.custom = Custom { views, guard, host: self.custom.host.take() };
+        let keys = std::mem::take(&mut self.custom.keys);
+        self.custom = Custom { views, guard, host: self.custom.host.take(), keys };
         cx.notify();
     }
 
@@ -70,6 +73,24 @@ impl EditorView {
         let was = self.custom.guard.borrow_mut().resume(kind);
         cx.notify();
         was
+    }
+
+    /// Asks the open block menu's block for its view's rows, once per
+    /// opening, before the frame is drawn.
+    pub(crate) fn ask_block_menu_items(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (doc, block) = {
+            let state = self.state.read(cx);
+            // A read-only editor shows no rows of a view (B24).
+            let open = state.block_menu().filter(|_| !state.is_read_only());
+            let Some(menu) = open.filter(|menu| menu.items.is_none()) else {
+                return;
+            };
+            (state.snapshot(), menu.block)
+        };
+        let Some(block) = doc.get(block).cloned() else { return };
+        let rows = CustomRows::new(self.custom.views.clone(), self.custom.guard.clone());
+        let items = rows.menu(&doc, &block, &self.state, &self.focus, window, cx);
+        self.state.update(cx, |state, _| state.set_block_menu_items(items));
     }
 
     /// How many frames of blocks around it, its own included, block
@@ -202,6 +223,25 @@ impl CustomRows {
             None => element,
         };
         Some(row(element, block, key, has_text, state, focus))
+    }
+
+    /// The rows `block`'s view gives its menu; none when it has no view
+    /// or the call panicked.
+    pub fn menu(
+        &self,
+        doc: &Document,
+        block: &Block,
+        state: &Entity<EditorState>,
+        focus: &FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<crate::extend::MenuItem> {
+        let call = |view: &dyn BlockView, block: &BlockCx<'_>, _: &mut Window, _: &mut App| {
+            view.menu(block)
+        };
+        let items = self.call(doc, block, None, state, focus, window, cx, call);
+        self.send_faults(state, cx);
+        items.map(|(items, _)| items).unwrap_or_default()
     }
 
     /// What an empty block of `block`'s type says, from its view.

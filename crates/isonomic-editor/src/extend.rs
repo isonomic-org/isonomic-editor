@@ -79,9 +79,10 @@ pub use editor_commands::{
     BlockCommand, CommandCx, CommandError, Edit, MOST_ARGS_BYTES, MOST_ARGS_DEPTH, MOST_COMMANDS,
 };
 pub use editor_gpui::Preset;
-use editor_gpui::extend::BlockViews;
+use editor_gpui::extend::{AppKeys, BlockViews, KeySpec};
 pub use editor_gpui::extend::{
-    BlockCx, BlockHandle, BlockSelection, BlockView, Clock, Fault, FaultKind, Frame, ManualClock,
+    BlockCx, BlockHandle, BlockSelection, BlockView, Clock, Fault, FaultKind, Frame, InputRule,
+    KeyError, MOST_KEYS, MOST_MENU_ITEMS, MOST_PREFIX_BYTES, MOST_RULES, ManualClock, MenuItem,
     RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND, SystemClock,
 };
 use editor_gpui::host::{Host, Hosted};
@@ -100,6 +101,7 @@ pub struct Extensions {
     pub(crate) views: BlockViews,
     pub(crate) host: Option<Hosted>,
     pub(crate) commands: Commands,
+    pub(crate) keys: AppKeys,
 }
 
 /// Two sets are equal when they are the same set, built once and
@@ -118,6 +120,7 @@ pub struct ExtensionsBuilder {
     blocks: Vec<Box<dyn BlockSpec>>,
     views: Vec<(BlockKind, Rc<dyn BlockView>)>,
     commands: Vec<Arc<dyn BlockCommand>>,
+    keys: Vec<KeySpec>,
     clock: Option<Rc<dyn Clock>>,
     keep_slow: bool,
     host: Option<Hosted>,
@@ -153,6 +156,38 @@ impl ExtensionsBuilder {
         self
     }
 
+    /// Binds `keystroke` (as `"ctrl-shift-p"`) to command `command` with
+    /// `args`, in the whole editor. It needs Control, Alt, the platform
+    /// key or Function; a keystroke the editor binds itself never
+    /// reaches it.
+    pub fn key(self, keystroke: &'static str, command: &str, args: impl Into<PropValue>) -> Self {
+        self.bound(keystroke, None, command, args.into())
+    }
+
+    /// As [`ExtensionsBuilder::key`], only while the selection is in a
+    /// block of type `kind`, which the command gets as its target. A
+    /// key of a type comes before the same key for the whole editor.
+    pub fn key_in(
+        self,
+        kind: &str,
+        keystroke: &'static str,
+        command: &str,
+        args: impl Into<PropValue>,
+    ) -> Self {
+        self.bound(keystroke, Some(BlockKind::new(kind)), command, args.into())
+    }
+
+    fn bound(
+        mut self,
+        keystroke: &'static str,
+        kind: Option<BlockKind>,
+        command: &str,
+        args: PropValue,
+    ) -> Self {
+        self.keys.push((keystroke, kind, command.to_owned(), args));
+        self
+    }
+
     /// The clock views' calls are timed by (B27); the machine's own
     /// when none is given. Tests give a [`ManualClock`].
     pub fn clock(mut self, clock: impl Clock) -> Self {
@@ -184,9 +219,10 @@ impl ExtensionsBuilder {
     pub fn build(self) -> Result<Extensions, ExtendError> {
         let specs = Specs::with(self.blocks).map_err(ExtendError::Block)?;
         let commands = Commands::new(self.commands).map_err(ExtendError::Command)?;
+        let keys = AppKeys::new(self.keys).map_err(ExtendError::Key)?;
         let clock = self.clock.unwrap_or_else(|| Rc::new(SystemClock::default()));
         let views = BlockViews::new(self.views, clock, self.keep_slow);
-        Ok(Extensions { specs, views, commands, host: self.host })
+        Ok(Extensions { specs, views, commands, keys, host: self.host })
     }
 }
 
@@ -198,6 +234,8 @@ pub enum ExtendError {
     Block(RegisterError),
     /// A command was refused.
     Command(CommandError),
+    /// A key was refused.
+    Key(KeyError),
 }
 
 impl fmt::Display for ExtendError {
@@ -205,6 +243,7 @@ impl fmt::Display for ExtendError {
         match self {
             Self::Block(error) => error.fmt(f),
             Self::Command(error) => error.fmt(f),
+            Self::Key(error) => error.fmt(f),
         }
     }
 }

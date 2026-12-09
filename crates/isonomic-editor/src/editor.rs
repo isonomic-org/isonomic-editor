@@ -92,6 +92,15 @@ impl Options {
         None
     }
 
+    /// The keys of an app an editor made with these options reads.
+    pub(crate) fn keys(&self) -> editor_gpui::extend::AppKeys {
+        #[cfg(feature = "extend-preview")]
+        if let Some(extensions) = &self.extensions {
+            return extensions.keys.clone();
+        }
+        editor_gpui::extend::AppKeys::default()
+    }
+
     /// The commands of an app an editor made with these options runs.
     pub(crate) fn commands(&self) -> editor_commands::Commands {
         #[cfg(feature = "extend-preview")]
@@ -165,7 +174,8 @@ impl Editor {
         state: impl FnOnce(&mut App) -> Entity<EditorState>,
     ) -> Self {
         let state = state(cx);
-        let given = (options.specs(), options.views(), options.commands(), options.host());
+        let given = (options.specs(), options.views(), options.commands(), options.keys());
+        let given = (given, options.host());
         let (mode, read_only) = (options.mode, options.read_only);
         let inner = cx.new(|cx| Inner::new(state, mode, read_only, given, cx));
         Self { inner }
