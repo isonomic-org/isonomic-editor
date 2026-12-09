@@ -35,7 +35,7 @@ pub struct Handles {
 }
 
 pub fn text_of(text: &LoroText) -> InlineText {
-    convert::inline_from(&text.to_delta())
+    convert::inline_from_value(&text.get_richtext_value())
 }
 
 /// The rich text in a byte range of the replicated text, read without
@@ -270,7 +270,7 @@ pub fn materialize(tree: &LoroTree, registry: &Arc<Registry>, limits: &Limits) -
         if doc.get(id).is_some_and(|block| block.content.table().is_some()) {
             let census = tables.entry(id).or_default();
             let read = crate::tables::read::whole(&meta, limits);
-            let _ = take(&mut doc, census, id, read, limits);
+            let _ = take(&mut doc, census, (id, &meta), read, limits);
         }
         handles.insert(id, Handles { node: *node, meta, text });
     }

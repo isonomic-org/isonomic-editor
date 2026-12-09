@@ -11,6 +11,10 @@
 use std::collections::{HashMap, HashSet};
 
 use editor_model::{BlockId, CellKey, CellRead, Document, Limits, ModelError, Table, TableRead};
+use loro::LoroMap;
+
+use super::read::listed;
+use super::{columns_of, rows_of};
 
 #[derive(Clone, Debug, Default)]
 pub struct TableCensus {
@@ -22,6 +26,10 @@ pub struct TableCensus {
     /// The filled cells counted when the counts were last brought up
     /// to date.
     pub counted: usize,
+    /// The replica lists more rows, or more columns, than the document
+    /// holds.
+    pub cut_rows: bool,
+    pub cut_columns: bool,
 }
 
 impl TableCensus {
@@ -89,12 +97,12 @@ pub fn table_of(doc: &Document, id: BlockId) -> Option<&Table> {
     doc.get(id).and_then(|block| block.content.table())
 }
 
-/// Takes a read of a table into the snapshot through its census;
-/// whether the snapshot changed.
+/// Takes a read of a table, whose block's map is `meta`, into the
+/// snapshot through its census; whether the snapshot changed.
 pub fn take(
     doc: &mut Document,
     census: &mut TableCensus,
-    id: BlockId,
+    (id, meta): (BlockId, &LoroMap),
     mut read: TableRead,
     limits: &Limits,
 ) -> Result<bool, ModelError> {
@@ -103,6 +111,11 @@ pub fn take(
     let changed = doc.refresh_table(id, read)?;
     if lists && let Some(table) = table_of(doc, id) {
         census.keep(table);
+        // Only a table at a limit can have had its list cut.
+        census.cut_rows = table.rows().len() >= limits.table_rows
+            && listed(rows_of(meta), limits.table_rows) > limits.table_rows;
+        census.cut_columns = table.columns().len() >= limits.table_columns
+            && listed(columns_of(meta), limits.table_columns) > limits.table_columns;
     }
     Ok(changed)
 }

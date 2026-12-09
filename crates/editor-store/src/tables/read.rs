@@ -12,11 +12,11 @@ use std::collections::HashSet;
 use editor_model::{
     CellKey, CellRead, Column, ColumnId, Limits, RowId, Table, TableRead, width_fits,
 };
-use loro::{LoroMap, LoroMovableList, LoroValue, ValueOrContainer};
+use loro::{ContainerTrait as _, LoroMap, LoroMovableList, LoroValue, ValueOrContainer};
 
 use super::{
     Slot, align_of, cell_key, cells_of, columns_of, decode, parse_cell_key, rows_of, setting_key,
-    slot,
+    slot, slot_of,
 };
 use crate::read::text_of;
 
@@ -42,6 +42,14 @@ fn first(list: Option<LoroMovableList>, most: usize) -> Vec<u128> {
     out.retain(|id| seen.insert(*id));
     out.truncate(most);
     out
+}
+
+/// How many IDs a list holds, each counted once, up to one past `most`.
+pub fn listed(list: Option<LoroMovableList>, most: usize) -> usize {
+    match &list {
+        Some(held) if held.len() > most => first(list, most.saturating_add(1)).len(),
+        _ => 0,
+    }
 }
 
 /// The rows in the document: those after the limit's in list order
@@ -87,9 +95,9 @@ pub fn columns(meta: &LoroMap, limits: &Limits) -> Vec<Column> {
 
 /// What one cell key holds, as the model reads it. Text past four
 /// times a cell's limit on text is not decoded.
-fn cell(cells: &LoroMap, key: &str, limits: &Limits) -> Option<CellRead> {
+fn cell(held: Slot, limits: &Limits) -> Option<CellRead> {
     let ceiling = limits.ceiling.max(1);
-    match slot(cells, key) {
+    match held {
         Slot::Empty => None,
         Slot::Text(text) if text.len_utf8() > limits.cell_text_bytes.saturating_mul(ceiling) => {
             Some(CellRead::Held)
@@ -119,17 +127,18 @@ pub fn whole(meta: &LoroMap, limits: &Limits) -> TableRead {
         let rows: HashSet<RowId> = read.rows.iter().flatten().copied().collect();
         let columns: HashSet<ColumnId> =
             read.columns.iter().flatten().map(|column| column.id).collect();
-        for key in cells.keys() {
+        let parent = cells.id();
+        cells.for_each(|key, held| {
             // Cells of rows and columns not in the document are not
             // decoded.
-            let Some(at) = parse_cell_key(&key) else { continue };
+            let Some(at) = parse_cell_key(key) else { return };
             if !rows.contains(&at.row) || !columns.contains(&at.column) {
-                continue;
+                return;
             }
-            if let Some(held) = cell(&cells, &key, limits) {
+            if let Some(held) = cell(slot_of(&parent, key, held), limits) {
                 read.cells.push((at, held));
             }
-        }
+        });
     }
     read
 }
@@ -145,7 +154,7 @@ pub fn cells(
     };
     keys.into_iter()
         .map(|key| {
-            let held = cell(&cells, &cell_key(key), limits);
+            let held = cell(slot(&cells, &cell_key(key)), limits);
             (key, held.unwrap_or(CellRead::Text(Default::default())))
         })
         .collect()

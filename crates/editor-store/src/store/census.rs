@@ -21,8 +21,9 @@ use crate::tables::{self, read::Named};
 impl Store {
     /// Takes a read of a table into the snapshot; whether it changed.
     pub(super) fn take_table(&mut self, id: BlockId, read: TableRead) -> Option<bool> {
+        let meta = &self.handles.get(&id)?.meta;
         let census = self.census.tables.entry(id).or_default();
-        take(&mut self.snapshot, census, id, read, &self.limits).ok()
+        take(&mut self.snapshot, census, (id, meta), read, &self.limits).ok()
     }
 
     /// Reads a table block whole, when it is a table.
@@ -42,15 +43,15 @@ impl Store {
     /// come in.
     pub(super) fn lists_again(&mut self, id: BlockId) -> Option<bool> {
         let handles = self.handles.get(&id)?;
-        let longer = |list: Option<loro::LoroMovableList>, most: usize| {
-            list.is_some_and(|list| list.len() > most)
+        let table = table_of(&self.snapshot, id)?;
+        let longer = |list: Option<loro::LoroMovableList>, held: usize| {
+            list.is_some_and(|list| list.len() > held)
         };
-        if !longer(tables::rows_of(&handles.meta), self.limits.table_rows)
-            && !longer(tables::columns_of(&handles.meta), self.limits.table_columns)
+        if !longer(tables::rows_of(&handles.meta), table.rows().len())
+            && !longer(tables::columns_of(&handles.meta), table.columns().len())
         {
             return Some(false);
         }
-        let table = table_of(&self.snapshot, id)?;
         let named = Named { lists: true, cells: Vec::new() };
         let read = tables::read::named(&handles.meta, table, &named, &self.limits);
         let keys: Vec<CellKey> = read.cells.iter().map(|(key, _)| *key).collect();
@@ -160,21 +161,30 @@ impl Store {
         out
     }
 
-    /// Flags the table when its replica holds as many cell objects as
-    /// the limit or more, or a cell past a cell's limits; whether the
-    /// flag changed.
+    /// Flags the table past a limit only the store sees: rows or
+    /// columns left out, as many cell objects as the limit or more, or
+    /// a cell past a cell's limits. Whether the flag changed.
     fn flag(&mut self, id: BlockId) -> bool {
         let (Some(table), Some(handles)) = (table_of(&self.snapshot, id), self.handles.get(&id))
         else {
             return false;
         };
-        let over = self.census.tables.get(&id).is_some_and(|census| !census.over.is_empty());
-        let flagged =
-            over || tables::read::objects(&handles.meta) >= self.limits.table_cell_objects;
-        if flagged == table.flagged() {
+        let census = self.census.tables.get(&id);
+        let flag = if census.is_some_and(|census| census.cut_rows) {
+            Some("table rows")
+        } else if census.is_some_and(|census| census.cut_columns) {
+            Some("table columns")
+        } else if census.is_some_and(|census| !census.over.is_empty())
+            || tables::read::objects(&handles.meta) >= self.limits.table_cell_objects
+        {
+            Some("table cells")
+        } else {
+            None
+        };
+        if flag == table.flag() {
             return false;
         }
-        let read = TableRead { flagged: Some(flagged), ..TableRead::default() };
+        let read = TableRead { flag: Some(flag), ..TableRead::default() };
         self.snapshot.refresh_table(id, read).unwrap_or(false)
     }
 

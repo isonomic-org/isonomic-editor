@@ -7,6 +7,8 @@
 
 mod costs;
 mod edits;
+mod limits;
 mod merges;
 mod raw;
+mod room;
 mod support;

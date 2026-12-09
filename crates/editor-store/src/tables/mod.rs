@@ -138,11 +138,21 @@ pub enum Slot {
 }
 
 pub fn slot(cells: &LoroMap, key: &str) -> Slot {
-    if cells.get(key).is_none() {
-        return Slot::Empty;
+    match cells.get(key) {
+        None => Slot::Empty,
+        Some(held) => slot_of(&cells.id(), key, held),
     }
-    match mergeable(cells, key, ContainerType::Text) {
-        Some(Container::Text(text)) => Slot::Text(text),
+}
+
+/// What a key of `cells`, whose ID is `parent`, holds, given what the
+/// map gave for it.
+pub fn slot_of(parent: &ContainerID, key: &str, held: ValueOrContainer) -> Slot {
+    match held {
+        ValueOrContainer::Container(Container::Text(text))
+            if text.id() == ContainerID::new_mergeable(parent, key, ContainerType::Text) =>
+        {
+            Slot::Text(text)
+        }
         _ => Slot::Other,
     }
 }

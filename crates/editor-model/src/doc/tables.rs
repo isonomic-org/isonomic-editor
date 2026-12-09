@@ -189,10 +189,10 @@ impl Document {
             Some(ROWS)
         } else if table.columns().len() > limits.table_columns {
             Some(COLUMNS)
-        } else if table.filled() > limits.table_cells || !table.held.is_empty() || table.flagged {
+        } else if table.filled() > limits.table_cells || !table.held.is_empty() {
             Some(CELLS)
         } else {
-            None
+            table.flag
         }
     }
 }
