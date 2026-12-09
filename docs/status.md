@@ -2,6 +2,15 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 12: mentions and bookmarks through the host
+
+- Typing `@` at the start or after a space, outside code, in an editor with a host opens the mention menu (`MentionMenu`, `EditorState::mention_menu`, `mention_shown`). Each change of the query emits `EditorEvent::MentionQuery`, and the view asks `Host::search_mentions` once per kind: `user`, `page`, `date` (`STANDARD_MENTION_KINDS`), then the app's (`ExtensionsBuilder::mention_kind(name, title)`, named as block types are, carried by `Hosted::with_mention_kinds`). A newer query drops the searches before it with their futures, and an answer to a replaced search is refused (`set_mention_hits` gives `false`). Hits are grouped by kind, at most 50 (`MOST_HITS`), labels cut to 256 bytes. Up, Down, Enter and Escape work the menu.
+- Choosing a hit replaces the `@` and query with an inline atom `mention` holding `kind`, `id` and `label`, then a space, as one undo step (`editor_commands::insert_mention`, `mention_atom`, `mention_of`, `cut_to`). Atoms are drawn as their label (`@Ada`), standing for their one placeholder character, so carets and selections are unchanged. Markdown and HTML already wrote the label; with no host the label is still drawn. A click on a mention calls `Host::open_mention`; when the host opens nothing the click places the caret (`EditorView::mention_at`).
+- The `bookmark` block (`kinds::BOOKMARK`, properties in `editor_blocks::bookmark`: `url`, `title`, `description`, `site`, `image`), offered with a host. An empty one shows a field for its address; Enter sets it, when it is a web or mail address, as one undo step. With an address and no title, the view asks `Host::preview_link` once and settles the preview, held to its limits, with no undo step. The row shows the title, description and site, and a press opens the address as a link does. With no host it shows what it holds and asks nothing.
+- `Hosted::search_mentions`, `mention` and `preview_link` are guarded like the other calls.
+- Not yet: live labels from `Host::mention` (a renamed person shows the saved label), dates as their own atoms.
+- Tests: `editor-gpui/tests/mentions.rs` (a fake host: replaced searches dropped, a late answer refused, the choice saved as one step; limits and no menu without a host or inside an address; a click opens a mention; labels kept without a host; a bookmark asks once, keeps a cut preview, and another editor asks nothing; a bookmark removed before its preview drops it), `isonomic-editor/tests/host.rs` (mention kind names).
+
 ## 2026-12-09: extension API, step 11: images and files through the host
 
 - Standard `image` and `file` blocks (`kinds::IMAGE`, `kinds::FILE`): no text, no children, properties in `editor_blocks::media` (`reference`, at most 2,048 bytes; `name`, `mime`, `bytes`; an image's `width` and `height`). The insert menu offers Image and File only to an editor with a host.

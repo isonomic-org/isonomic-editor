@@ -40,6 +40,9 @@ pub enum EditorEvent {
     /// The insert menu made an empty image or file block, for the view
     /// to ask its host to fill (B29).
     Choose { block: BlockId, what: crate::host::Pick },
+    /// The mention menu's query changed, for the view to ask its host;
+    /// `asked` names the answer the state takes (B29).
+    MentionQuery { query: String, asked: u64 },
 }
 
 /// One document being edited: its store, its selection and the marks
@@ -52,6 +55,9 @@ pub struct EditorState {
     pub(crate) composing: Option<crate::compose::Composing>,
     pub(crate) menu: Option<InsertMenu>,
     pub(crate) block_menu: Option<BlockMenu>,
+    pub(crate) mention: Option<crate::mentions::MentionMenu>,
+    /// How many mention searches were asked for; each answer names its own.
+    pub(crate) mention_asks: u64,
     pub(crate) find: Option<Find>,
     /// A preview shown while the whole document loads: it moves the
     /// selection but changes nothing.
@@ -74,8 +80,9 @@ pub struct EditorState {
     pub(crate) group: Option<(BlockId, String, u64)>,
     /// Whether the view is as tall as its text; see [`EditorState::grows`].
     pub(crate) grows: bool,
-    /// Whether the view has a host to take images and files (B29).
-    pub(crate) takes_files: bool,
+    /// Whether the view has a host (B29): images, files, bookmarks and
+    /// mentions are offered only then.
+    pub(crate) has_host: bool,
     /// The code block whose list of languages is open.
     pub(crate) language_picker: Option<BlockId>,
     /// Blocks picked up by a handle, while its button is held.
@@ -148,6 +155,8 @@ impl EditorState {
             composing: None,
             menu: None,
             block_menu: None,
+            mention: None,
+            mention_asks: 0,
             find: None,
             read_only: false,
             collapsed: HashSet::new(),
@@ -155,7 +164,7 @@ impl EditorState {
             block_range: None,
             preset: Preset::Document,
             grows: false,
-            takes_files: false,
+            has_host: false,
             language_picker: None,
             block_drag: None,
             shape_at: 0,
@@ -239,6 +248,7 @@ impl EditorState {
     pub(crate) fn edited_as(&mut self, event: EditorEvent, cx: &mut Context<Self>) {
         self.prune_collapsed();
         self.follow_menu();
+        self.follow_mention(cx);
         self.refind();
         cx.emit(event);
         cx.notify();
@@ -259,6 +269,7 @@ impl EditorState {
             self.settle();
             self.pending = None;
             self.follow_menu();
+            self.follow_mention(cx);
             cx.emit(EditorEvent::SelectionChanged);
             cx.notify();
         }

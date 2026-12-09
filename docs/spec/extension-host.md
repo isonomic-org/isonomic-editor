@@ -122,18 +122,18 @@ pub type HostFuture<T> = Pin<Box<dyn Future<Output = T> + 'static>>;
 
 **Links.** A click that opens a link (B11) first passes the scheme allow-list (`https`, `http`, `mailto`), then goes to `open_link`. A link to a block of this document is followed by the editor itself; one to a block that is not here goes to the host when its address passes the list. The host gets the address as the list gives it (a bare domain with `https://` before it). When it declines, nothing opens.
 
-**Faults.** Every call and every poll of a host's future runs behind a guard. A panic counts as a denial (`false`, nothing, `Denied`; for `store`, a failure the row can retry) and is recorded as `FaultKind::Host`, once per editor with a count, with an empty type name since it is no block's; `Editor::faults` lists it and subscribers get `Change::Faulted` the first time.
+**Faults.** Every call and every poll of a host's future runs behind a guard. A panic counts as a denial (for `store`, a failure to retry) and is recorded as `FaultKind::Host` with a count and an empty type name; `Editor::faults` lists it and `Change::Faulted` tells it once.
 
-**Built** with step 10 of B31: the trait, its data types, `ExtensionsBuilder::host`, `open_link`. With step 11: `store`, `pick`, `image`, `open_file`; the `image` and `file` blocks (no text or children; `reference` of at most 2,048 bytes, `name`, `mime`, `bytes`, an image's `width` and `height`: `editor_blocks::media`); Image and File menu rows, only with a host; guarded futures; `BlockCx::host`; host faults. At most 16 uploads run per editor; the rest wait. More files from one `pick` go into new blocks after it, one more undo step. Not yet: paste and drop, a preview while uploading, the export's reference function (Markdown keeps both blocks in a tagged fence, the reference as data).
+**Built:** step 10, the trait, its data types, `ExtensionsBuilder::host`, `open_link`. Step 11: `store`, `pick`, `image`, `open_file`; `image` and `file` blocks (`editor_blocks::media`: `reference` of at most 2,048 bytes, `name`, `mime`, `bytes`, an image's `width`, `height`); Image and File menu rows, only with a host; guarded futures; `BlockCx::host`; host faults; at most 16 uploads at once; more files from one `pick` go into new blocks after it, one more undo step. Step 12: the mention menu and atoms, `mention_kind`, the `bookmark` block. Not yet: paste and drop, a preview while uploading, the export's reference function, live labels from `mention`.
 
-**Bookmarks.** `preview_link` feeds the bookmark block: the editor asks once when the block is made, and settles `LinkPreview { title, description, site, image }` into its properties, so other replicas and later opens need no host. The image is a reference like any other.
+**Bookmarks.** `preview_link` feeds the bookmark block (`url`; its address is typed in its row): asked once when the block has an address and no title, `LinkPreview { title, description, site, image }` is settled into it, held to B27, so other replicas need no host. The image is a reference.
 
 **Mentions.** Typing `@` opens the mention menu when the host answers at all.
 
 - Each change of the query calls `search_mentions(kind, query)` for each mention kind and drops the calls before it; hits are grouped by kind. The kinds are `user`, `page`, `date` and those the app registers with `Extensions::mention_kind(name, title)` (`acme.ticket`), named by the rule of B23.
 - Choosing a `MentionHit { kind, id, label, detail, icon }` inserts an inline atom holding kind, ID and label. The label is saved, so exports and an editor without a host still show it.
 - `mention(kind, id)` lets the view show the current label and state (a renamed person). What it returns is drawn, not written: a rename never edits documents.
-- `open_mention` is called for a click.
+- `open_mention` is called for a click. The atom is `mention` with `kind`, `id` and `label` (cut to 256 bytes); `@` opens the menu at the start or after a space, outside code.
 
 **Custom blocks** do not need the trait for their own work: a view is the app's code and calls the app's services itself, then writes results with `settle` or `edit`. `BlockCx::host()` is there so an app's block can store a file the same way the standard blocks do. The `embed` call sketched in B13 is gone: a block that hosts another engine is a `BlockView` registered by the adapter.
 
