@@ -131,6 +131,15 @@ fn list_item(line: &str) -> Option<(usize, &'static str, Option<bool>, &str)> {
     (digits > 0 && digits < 10).then_some((indent, kinds::NUMBERED, None, text))
 }
 
+fn children(value: &Value) -> impl Iterator<Item = &Value> {
+    value.get("children").and_then(Value::as_array).into_iter().flatten()
+}
+
+/// Whether `value` and every block under it can be read as a block.
+fn readable(value: &Value) -> bool {
+    draft_from(value).is_ok() && children(value).all(readable)
+}
+
 struct Reader<'a> {
     doc: Document,
     ids: &'a mut dyn IdSource,
@@ -153,10 +162,13 @@ impl Reader<'_> {
 
     fn fenced(&mut self, info: &str, body: &str) {
         self.lists.clear();
-        if info.starts_with(FENCE_TAG) {
-            if let Ok(value) = serde_json::from_str::<Value>(body) {
-                self.embedded(None, &value);
-            }
+        // A tagged fence that does not hold a readable block stays as
+        // a code block with its info string, so nothing is lost.
+        if info.starts_with(FENCE_TAG)
+            && let Ok(value) = serde_json::from_str::<Value>(body)
+            && readable(&value)
+            && self.embedded(None, &value).is_some()
+        {
             return;
         }
         let mut draft =
@@ -168,20 +180,17 @@ impl Reader<'_> {
     }
 
     /// A block carried as canonical JSON. It keeps its ID unless that
-    /// ID is already taken.
-    fn embedded(&mut self, parent: Option<BlockId>, value: &Value) {
-        let Ok(mut draft) = draft_from(value) else {
-            return;
-        };
+    /// ID is already taken. Its ID, or `None` when it was not added.
+    fn embedded(&mut self, parent: Option<BlockId>, value: &Value) -> Option<BlockId> {
+        let mut draft = draft_from(value).ok()?;
         if self.doc.contains(draft.id) {
             draft.id = self.ids.next_id();
         }
-        let Some(id) = self.add(parent, draft) else {
-            return;
-        };
-        for child in value.get("children").and_then(Value::as_array).into_iter().flatten() {
+        let id = self.add(parent, draft)?;
+        for child in children(value) {
             self.embedded(Some(id), child);
         }
+        Some(id)
     }
 }
 

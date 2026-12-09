@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: tagged fences that hold no readable block are kept
+
+- A fenced block tagged `isonomic:` whose body is not a readable block (not JSON, or JSON where a block has no valid `id` or `type`, at any depth) is now read as a code block with the same info string and body, so its text stays in the document and is written out again as it was. It used to be dropped without a trace (#70). A tagged block that cannot be added to the document (past a limit) is kept the same way. New test in `editor-blocks/tests/formats.rs`.
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.
