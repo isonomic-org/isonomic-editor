@@ -14,7 +14,7 @@ use ui::{
     ParentElement as _, Styled as _, Window, div,
 };
 
-use crate::block_menu::GUTTER_REMS;
+use crate::block_handle::GUTTER_REMS;
 use crate::state::EditorState;
 
 impl EditorState {
@@ -120,6 +120,7 @@ impl EditorState {
             Selection::Text { anchor, head } => vec![anchor.block, head.block],
             Selection::Blocks(blocks) => blocks.clone(),
             Selection::Cells { table, .. } => vec![*table],
+            _ => Vec::new(),
         };
         for id in ends {
             let mut at = doc.parent(id);
