@@ -38,7 +38,7 @@ impl BlockSpec for Dial {
     }
 
     fn schema(&self) -> BlockSchema {
-        BlockSchema::new(DIAL, ContentKind::None, ChildPolicy::None)
+        BlockSchema::new(DIAL, ContentKind::None, ChildPolicy::Any)
     }
 }
 
@@ -189,10 +189,33 @@ fn a_settled_edit_reaches_nothing_outside_its_block(cx: &mut TestAppContext) {
     let other = view.read_with(f.cx, |view, cx| view.state().read(cx).snapshot().root()[0]);
     let outside = move |_: &mut CommandCx<'_>| Some(Edit::new().set_prop(other, "x", 1_i64));
     assert!(!f.cx.update(|_, cx| handle.settle(cx, outside)));
+    let removes = move |cx: &mut CommandCx<'_>| Some(Edit::new().remove_block(cx.target()?));
+    assert!(!f.cx.update(|_, cx| handle.settle(cx, removes)), "not its own block");
     let panics = |_: &mut CommandCx<'_>| -> Option<Edit> { panic!("the edit fails on purpose") };
     assert!(!f.cx.update(|_, cx| handle.settle(cx, panics)));
     let set_on_other = view.read_with(f.cx, |view, cx| {
         view.state().read(cx).snapshot().get(other).unwrap().props.get("x").cloned()
     });
     assert_eq!(set_on_other, None);
+}
+
+#[ui::test]
+fn a_settled_edit_may_fill_in_what_it_inserts_under_its_block(cx: &mut TestAppContext) {
+    let mut f = open(cx);
+    let handle = f.handle.clone();
+    let fill = |cx: &mut CommandCx<'_>| {
+        let (dial, child) = (cx.target()?, cx.new_id());
+        let props = editor_model::Props::new();
+        let edit = Edit::new().insert_block(Some(dial), 0, child, "paragraph", props, "caption");
+        Some(edit.set_tune(child, "background", "blue").add_mark(
+            child,
+            0..7,
+            editor_model::Mark::Bold,
+        ))
+    };
+    assert!(f.cx.update(|_, cx| handle.settle(cx, fill)));
+    let (dial, view) = (f.dial, f.view.clone());
+    let children = view
+        .read_with(f.cx, |view, cx| view.state().read(cx).snapshot().children(Some(dial)).len());
+    assert_eq!(children, 1);
 }

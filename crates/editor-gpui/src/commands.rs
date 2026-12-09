@@ -135,14 +135,29 @@ impl EditorState {
         };
         let mut tx = edit.into_transaction(Intent::Command);
         tx.selection = None;
-        let within = |id: BlockId| id == target || doc.is_ancestor(target, id);
-        let reaches_out = tx.ops.iter().any(|op| match op {
-            editor_model::Op::InsertBlock { parent, .. } => !parent.is_some_and(within),
-            editor_model::Op::MoveBlock { id, parent, .. } => {
-                !within(*id) || !parent.is_some_and(within)
-            }
-            op => !within(op.target()),
-        });
+        // Inside: the block, what is under it, and what the edit inserts
+        // there. It may not remove the block itself, which undo could
+        // not bring back.
+        let mut inserted = std::collections::HashSet::new();
+        let mut reaches_out = false;
+        for op in &tx.ops {
+            let within =
+                |id: BlockId| id == target || doc.is_ancestor(target, id) || inserted.contains(&id);
+            reaches_out |= match op {
+                editor_model::Op::InsertBlock { parent, block, .. } => {
+                    let inside = parent.is_some_and(within);
+                    if inside {
+                        inserted.insert(block.id);
+                    }
+                    !inside
+                }
+                editor_model::Op::MoveBlock { id, parent, .. } => {
+                    *id == target || !within(*id) || !parent.is_some_and(within)
+                }
+                editor_model::Op::RemoveBlock { id } => *id == target || !within(*id),
+                op => !within(op.target()),
+            };
+        }
         if reaches_out {
             return false;
         }
