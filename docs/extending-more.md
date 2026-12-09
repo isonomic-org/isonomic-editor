@@ -167,7 +167,7 @@ The editor never opens an address, reads a path or fetches anything. What needs 
 
 - **Links.** With a host, a command-click on a web or mail link goes to `open_link` instead of the platform.
 - **Images and files.** The insert menu's Image and File rows call `pick`; each file goes to `store`, which reports `Progress` and gives back a `Stored` reference. The reference, never the bytes, is settled into the block. Image blocks are drawn from `image`; a click on a file block calls `open_file`.
-- **Mentions.** Typing `@` asks `search_mentions` once per kind (`user`, `page`, `date` and the app's, `ExtensionsBuilder::mention_kind`), dropping older searches. A choice is saved with its label, so documents read without a host still show it; a click calls `open_mention`.
+- **Mentions.** Typing `@` asks `search_mentions` once per kind (`user`, `page`, `date` and the app's, `ExtensionsBuilder::mention_kind`), dropping older searches. A choice is saved with its label, so documents read without a host still show it; a click calls `open_mention`. A mention in view shows the label `mention` gives for it, asked once per kind and ID while the editor lives and never written into the document; `None` keeps the saved label.
 - **Bookmarks.** A bookmark block's preview comes from `preview_link`, asked once for its address and kept in the block.
 
 ```rust
@@ -194,6 +194,11 @@ impl Host for AppHost {
             _ => Vec::new(),
         };
         Box::pin(std::future::ready(hits))
+    }
+
+    fn mention(&self, kind: &str, id: &str) -> HostFuture<Option<MentionHit>> {
+        let renamed = (kind == "user" && id == "u1").then(|| MentionHit::new(kind, id, "Ada L."));
+        Box::pin(std::future::ready(renamed))
     }
 
     fn preview_link(&self, _: &str) -> HostFuture<Option<LinkPreview>> {

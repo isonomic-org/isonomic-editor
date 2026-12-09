@@ -69,6 +69,8 @@ pub(crate) struct Media {
     pub(crate) focus_field: Option<BlockId>,
     /// The choices the host is asked for, by the block they fill.
     picks: HashMap<BlockId, Task<()>>,
+    /// The mentions' current labels the host gave.
+    pub(crate) labels: crate::labels::Labels,
 }
 
 impl Media {
@@ -84,11 +86,13 @@ impl Media {
     }
 
     /// Forgets what the host gave and was asked, as when another host
-    /// is set: its images, its previews under way, its mention search.
+    /// is set: its images, its previews under way, its mention search,
+    /// the labels it gave and the ones it is asked for.
     #[must_use]
     pub fn forget_host(&mut self) -> Box<dyn std::any::Any> {
-        let previews = std::mem::take(&mut self.previews);
-        Box::new((std::mem::take(&mut self.images), previews, self.search.take()))
+        let (previews, labels) =
+            (std::mem::take(&mut self.previews), std::mem::take(&mut self.labels));
+        Box::new((std::mem::take(&mut self.images), previews, self.search.take(), labels))
     }
 
     pub fn status(&self, block: BlockId) -> Option<UploadStatus> {

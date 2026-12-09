@@ -17,7 +17,9 @@
 //! own. Image blocks are drawn from [`Host::image`]; a click on a file
 //! block calls [`Host::open_file`]. Typing `@` opens the mention menu
 //! from [`Host::search_mentions`], for the standard kinds and those of
-//! `ExtensionsBuilder::mention_kind`; a bookmark block's preview comes
+//! `ExtensionsBuilder::mention_kind`; a mention in view shows the label
+//! [`Host::mention`] gives for it, asked once per kind and ID, without
+//! writing it into the document; a bookmark block's preview comes
 //! from [`Host::preview_link`], asked once. A host call, or its future, that panics counts as a
 //! denial and is reported by `Editor::faults` as `FaultKind::Host`.
 //!
