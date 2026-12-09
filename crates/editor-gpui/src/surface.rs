@@ -49,6 +49,8 @@ pub struct Frame {
     pub language_choices: HashMap<usize, Bounds<Pixels>>,
     /// Where each row was drawn, and where its text starts.
     pub rows: HashMap<BlockId, (Bounds<Pixels>, Pixels)>,
+    /// How many frame marks each row drew.
+    pub marks: HashMap<BlockId, usize>,
     /// The line that shows where dragged blocks would go.
     pub drop_line: Option<Bounds<Pixels>>,
 }

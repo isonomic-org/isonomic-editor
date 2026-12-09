@@ -287,6 +287,7 @@ pub(crate) fn row_with_handle(
     row: AnyElement,
     handle: AnyElement,
     indent: Pixels,
+    marks: Vec<AnyElement>,
     frame: &SharedFrame,
     window: &Window,
 ) -> AnyElement {
@@ -304,6 +305,8 @@ pub(crate) fn row_with_handle(
         .relative()
         .pl(indent + gutter)
         .child(note.absolute().top_0().left_0().size_full())
+        // Frames of the blocks around it, behind its content.
+        .children(marks)
         .child(div().absolute().top_0().bottom_0().left(indent).child(handle))
         .child(row)
         .into_any_element()
