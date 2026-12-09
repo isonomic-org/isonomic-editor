@@ -139,6 +139,22 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    /// An ID from the source that no block in the document has. A
+    /// tagged fence keeps the ID written in it, which the source may
+    /// produce later; such IDs are skipped, so no block is refused.
+    /// The source is asked at most once more than there are blocks,
+    /// which finds a free ID when it never repeats one.
+    fn fresh(&mut self) -> BlockId {
+        let mut id = self.ids.next_id();
+        for _ in 0..self.doc.len() {
+            if !self.doc.contains(id) {
+                break;
+            }
+            id = self.ids.next_id();
+        }
+        id
+    }
+
     fn add(&mut self, parent: Option<BlockId>, block: BlockDraft) -> Option<BlockId> {
         let id = block.id;
         let index = self.doc.children(parent).len();
@@ -147,7 +163,7 @@ impl Reader<'_> {
 
     fn top(&mut self, kind: &str, text: InlineText) -> Option<BlockId> {
         self.lists.clear();
-        let draft = BlockDraft::new(self.ids.next_id(), kind).text(text);
+        let draft = BlockDraft::new(self.fresh(), kind).text(text);
         self.add(None, draft)
     }
 
@@ -159,8 +175,7 @@ impl Reader<'_> {
             }
             return;
         }
-        let mut draft =
-            BlockDraft::new(self.ids.next_id(), kinds::CODE).text(InlineText::plain(body));
+        let mut draft = BlockDraft::new(self.fresh(), kinds::CODE).text(InlineText::plain(body));
         if !info.is_empty() {
             draft = draft.prop("language", info);
         }
@@ -174,7 +189,7 @@ impl Reader<'_> {
             return;
         };
         if self.doc.contains(draft.id) {
-            draft.id = self.ids.next_id();
+            draft.id = self.fresh();
         }
         let Some(id) = self.add(parent, draft) else {
             return;
@@ -231,7 +246,7 @@ pub fn from_markdown(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource
                 reader.lists.pop();
             }
             let parent = reader.lists.last().map(|(_, id)| *id);
-            let mut draft = BlockDraft::new(reader.ids.next_id(), kind).text(rich(item));
+            let mut draft = BlockDraft::new(reader.fresh(), kind).text(rich(item));
             if let Some(checked) = checked {
                 draft = draft.prop("checked", PropValue::Bool(checked));
             }
@@ -242,7 +257,7 @@ pub fn from_markdown(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource
             let level = trimmed.bytes().take_while(|b| *b == b'#').count();
             match trimmed[level..].strip_prefix(' ') {
                 Some(title) => {
-                    let draft = BlockDraft::new(reader.ids.next_id(), kinds::HEADING)
+                    let draft = BlockDraft::new(reader.fresh(), kinds::HEADING)
                         .text(rich(title))
                         .prop("level", PropValue::Int(level.min(3) as i64));
                     reader.lists.clear();

@@ -123,3 +123,27 @@ fn pasting_markdown_inserts_text_or_blocks() {
     assert!(s.undo());
     assert_eq!(s.markdown(), "start **big** end\n");
 }
+
+#[test]
+fn a_tagged_fence_id_does_not_displace_a_later_block() {
+    let read = |text: &str| from_markdown(text, registry(), &mut SeqIds::new(7));
+    let poll = |id: u64, children: &str| {
+        format!(
+            r#"{{"children":[{children}],"content":{{"text":""}},"id":"{:016x}{id:016x}","props":{{}},"tunes":{{}},"type":"acme.poll"}}"#,
+            7
+        )
+    };
+    let source =
+        format!("```isonomic:acme.poll\n{}\n```\n\nfirst\n\nsecond\n\nthird\n", poll(2, ""));
+    let doc = read(&source);
+    assert_eq!(doc.len(), 4, "{}", to_markdown(&doc));
+    assert!(to_markdown(&doc).contains("second"));
+    // A child repeating its parent's ID gets an ID no block has, even
+    // when the source would give the parent's next.
+    let source = format!("```isonomic:acme.poll\n{}\n```\n\nafter\n", poll(1, &poll(1, "")));
+    let doc = read(&source);
+    assert_eq!(doc.len(), 3, "{}", to_markdown(&doc));
+    let parent = doc.root()[0];
+    assert_eq!(doc.children(Some(parent)).len(), 1);
+    assert_ne!(doc.children(Some(parent))[0], parent);
+}
