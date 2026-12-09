@@ -8,6 +8,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 - `editor_formats::from_markdown_with_limits` and `from_plain_text_with_limits` read under the caller's `Limits`, refuse input past `paste_bytes`, and return an `Imported` that names the blocks cut to the text limit (BUG-18).
 
+## 1.0.0-rc.3, 2026-12-09
+
+Third release candidate: the defects of medium severity in sync, paste and import that reach the embedding surface are fixed, and the Markdown reader and writer keep what they write.
+
 ### Fixed
 
 - Reading Markdown with a tagged fenced block whose ID the ID source produces later no longer drops a later block (#67).
