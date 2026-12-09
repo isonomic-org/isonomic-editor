@@ -229,7 +229,7 @@ impl EditorView {
                     add(id, 0..len);
                 }
             }
-            Selection::Cells { .. } => {}
+            _ => {}
         }
         out
     }

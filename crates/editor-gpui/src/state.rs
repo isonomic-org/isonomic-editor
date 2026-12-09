@@ -210,6 +210,7 @@ impl EditorState {
                 !blocks.is_empty() && blocks.iter().all(|id| doc.contains(*id))
             }
             Selection::Cells { table, .. } => doc.contains(*table),
+            _ => false,
         };
         if !ok {
             let first = doc.flat().into_iter().find(|id| doc.edits_text(*id));

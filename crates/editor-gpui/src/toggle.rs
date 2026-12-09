@@ -120,6 +120,7 @@ impl EditorState {
             Selection::Text { anchor, head } => vec![anchor.block, head.block],
             Selection::Blocks(blocks) => blocks.clone(),
             Selection::Cells { table, .. } => vec![*table],
+            _ => Vec::new(),
         };
         for id in ends {
             let mut at = doc.parent(id);

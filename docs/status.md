@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-09: the model's enums open for later cases
+
+- `editor_model::Content` and `Selection`, which `isonomic-editor` re-exports in `model`, are `#[non_exhaustive]`, as `docs/api.md` promises for the stable enums; the table block (M3) adds a case to each. Every match on them outside `editor-model` has a wildcard arm now: an unknown content reads as no text, an unknown selection as selecting nothing (and is put back on the document's first text, as any selection that points nowhere is).
+- `RowId` and `ColumnId` hold 128 bits instead of 64.
+- Step 0 of the table plan (B44): it must land before 1.0.0, after which both would be breaking changes.
+
 ## 2026-12-09: selection-wide marks and tunes skip a block from a newer version
 
 - `editor_commands::set_tune` and the mark commands (`toggle_mark`, `toggle_highlight`, `set_link`, `set_color`, and `selection_has` and `selection_value`, which the toolbar reads) leave a block from a newer version out and change the rest of the selection, instead of making a transaction that `Store::apply` refuses whole. `Document::is_newer` (new, in `editor-model`) tells such a block; the check in `Document::apply` uses it. `docs/spec/extension-host.md` (B28) says so.
