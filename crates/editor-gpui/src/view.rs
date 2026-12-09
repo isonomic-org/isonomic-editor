@@ -343,6 +343,7 @@ impl Render for EditorView {
         let editor = div()
             .id("isonomic-editor")
             .key_context(CONTEXT)
+            .on_key_down(cx.listener(Self::app_key))
             .track_focus(&self.focus)
             .relative()
             .w_full()
