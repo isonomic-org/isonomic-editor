@@ -34,15 +34,38 @@ pub fn text_span(old: &str, new: &str) -> Option<Range<usize>> {
         return None;
     }
     let (a, b) = (old.as_bytes(), new.as_bytes());
-    let start = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let start = shared_prefix(a, b);
     // The shared end may not reach into the shared start in either text.
     let room = a.len().min(b.len()) - start;
-    let shared_end =
-        a.iter().rev().zip(b.iter().rev()).take(room).take_while(|(x, y)| x == y).count();
+    let shared_end = shared_suffix(&a[a.len() - room..], &b[b.len() - room..]);
     let end = b.len() - shared_end;
     let start = if is_grapheme_boundary(new, start) { start } else { prev_grapheme(new, start) };
     let end = if is_grapheme_boundary(new, end) { end } else { next_grapheme(new, end) };
     Some(start..end.max(start))
+}
+
+/// How many bytes `a` and `b` share at the start, compared a block
+/// at a time so a long text is scanned at memory speed.
+fn shared_prefix(a: &[u8], b: &[u8]) -> usize {
+    const STEP: usize = 64;
+    let n = a.len().min(b.len());
+    let mut i = 0;
+    while i + STEP <= n && a[i..i + STEP] == b[i..i + STEP] {
+        i += STEP;
+    }
+    i + a[i..n].iter().zip(&b[i..n]).take_while(|(x, y)| x == y).count()
+}
+
+/// How many bytes `a` and `b` share at the end, compared the same way.
+fn shared_suffix(a: &[u8], b: &[u8]) -> usize {
+    const STEP: usize = 64;
+    let n = a.len().min(b.len());
+    let (mut i, la, lb) = (0, a.len(), b.len());
+    while i + STEP <= n && a[la - i - STEP..la - i] == b[lb - i - STEP..lb - i] {
+        i += STEP;
+    }
+    let rest = a[..la - i].iter().rev().zip(b[..lb - i].iter().rev());
+    i + rest.take(n - i).take_while(|(x, y)| x == y).count()
 }
 
 #[cfg(test)]
@@ -62,5 +85,19 @@ mod tests {
         // A change inside a character or a grapheme covers all of it.
         assert_eq!(text_span("\u{e9}", "\u{e8}"), Some(0..2));
         assert_eq!(text_span("e\u{301}x", "e\u{300}x"), Some(0..3));
+    }
+
+    #[test]
+    fn long_texts_give_the_same_span_as_a_byte_scan() {
+        let base = "ab\u{301}c".repeat(300);
+        for at in [0, 1, 63, 64, 65, 500, base.len() - 1, base.len()] {
+            let at = (0..=at).rev().find(|i| base.is_char_boundary(*i)).unwrap_or(0);
+            let mut new = base.clone();
+            new.insert_str(at, "x");
+            let span = text_span(&base, &new).unwrap();
+            assert!(span.start <= at && at + 1 <= span.end, "{at}: {span:?}");
+            assert_eq!(&new[..span.start], &base[..span.start]);
+            assert_eq!(&new[span.end..], &base[base.len() - (new.len() - span.end)..]);
+        }
     }
 }

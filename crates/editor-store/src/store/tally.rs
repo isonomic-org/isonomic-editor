@@ -59,6 +59,7 @@ impl Tally {
 
     /// Adds what another round changed.
     pub fn merge(&mut self, more: Changes) {
+        // Text spans are filled in once all rounds are merged.
         let Changes { added, removed, moved, changed, .. } = more;
         let lists = [
             (List::Added, added, &mut self.changes.added),

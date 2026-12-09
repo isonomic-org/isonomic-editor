@@ -126,7 +126,8 @@ pub struct Changes {
     pub moved: Vec<BlockId>,
     /// Blocks whose type, properties, tunes or text changed.
     pub changed: Vec<BlockId>,
-    /// For each block in `changed` whose text differs, one span of its
+    /// For each block in `changed` whose text differs, in the order of
+    /// `changed`, one span of its
     /// new text that covers everything that changed in it: the text
     /// before the span and the text after it are as they were. The
     /// ends are grapheme boundaries, and an empty span is where text
