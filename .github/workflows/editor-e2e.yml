@@ -1,16 +1,23 @@
 name: Editor end-to-end
 
-# The editor's end-to-end suite on Linux, macOS and Windows, by hand
-# only. It never starts on a pull request: there the shared checks
-# already run the headless suite on Linux (they build every feature).
+# The editor's end-to-end suite on Linux and Windows, every night and
+# by hand; macOS too when asked for by hand. It never starts on a pull
+# request: there the shared checks already run the headless suite on
+# Linux (they build every feature).
 # Each machine's runs/editor/ folder is an artifact for 7 days.
 # docs/qa/e2e.md describes the run.
 
 on:
+  schedule:
+    - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
       window:
         description: Also play every scenario in an ordinary window
+        type: boolean
+        default: false
+      macos:
+        description: Also run on macOS
         type: boolean
         default: false
 
@@ -25,7 +32,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS only when asked for by hand; never on the nightly run.
+        os: ${{ fromJSON(inputs.macos && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:

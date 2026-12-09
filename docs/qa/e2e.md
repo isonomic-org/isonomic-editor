@@ -35,7 +35,7 @@ On Linux without a display, an ordinary window needs a virtual display; the wind
 
 The run fails when a scenario fails that is not a logged bug.
 
-`.github/workflows/editor-e2e.yml` runs it on GitHub's Linux, macOS and Windows machines, by hand only; each machine's folder is a run artifact for seven days. On Linux the shared checks already run the headless suite on every pull request.
+`.github/workflows/editor-e2e.yml` runs it on GitHub's Linux and Windows machines every night and by hand, and on macOS too when started by hand with the `macos` input; each machine's folder is a run artifact for seven days. On Linux the shared checks already run the headless suite on every pull request.
 
 ## Adding a scenario
 

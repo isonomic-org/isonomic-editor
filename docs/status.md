@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: end-to-end suite nightly on Linux and Windows
+
+- `.github/workflows/editor-e2e.yml` runs the end-to-end suite every night on Linux and Windows, and by hand; macOS runs only when started by hand with the `macos` input (default off), never on the nightly run (#98).
+
 ## 2026-12-09: Markdown code spans bind before marks
 
 - The inline Markdown reader finds the code spans of a stretch once, the way it reads them (a run of backticks not escaped, to the next run of as many), and a search for the closer of bold, italic, strikethrough, underline or highlight skips over them (#185). So ``*a `*` b*`` reads as italic around code holding `*`. Link text and addresses are found as before.
