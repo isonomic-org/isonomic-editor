@@ -30,8 +30,15 @@ pub struct Date {
     time: Option<(u8, u8)>,
 }
 
+impl Default for Date {
+    /// 1970-01-01, the day days are counted from.
+    fn default() -> Self {
+        Self { year: 1970, month: 1, day: 1, time: None }
+    }
+}
+
 fn leap(year: u16) -> bool {
-    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400))
 }
 
 fn days_in(year: u16, month: u8) -> u8 {
