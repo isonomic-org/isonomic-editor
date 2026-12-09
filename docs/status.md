@@ -6,6 +6,7 @@ Newest first.
 
 - The inline Markdown reader finds the code spans of a stretch once, the way it reads them (a run of backticks not escaped, to the next run of as many), and a search for the closer of bold, italic, strikethrough, underline or highlight skips over them (#185). So ``*a `*` b*`` reads as italic around code holding `*`. Link text and addresses are found as before.
 - The count of asterisks that decides how a run of three closes bold and italic together skips code spans too.
+- The writer writes a link address that holds a backtick in angle brackets with the backtick escaped, so the backtick starts no code span. A raw backtick in an address written by hand can still pair with a later one and hide a mark's closer; the text is kept.
 - New tests in `editor-blocks/tests/markdown_code_in_marks.rs`, among them a seeded round trip over bold, italic, strikethrough and code laid over text made of asterisks, underscores, backticks, `=` and `~`.
 
 ## 2026-12-09: release candidate 1.0.0-rc.5

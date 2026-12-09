@@ -82,3 +82,14 @@ fn random_marks_around_code_read_back() {
         assert_kept(&text, &format!("case {case} {source:?}"));
     }
 }
+
+#[test]
+fn a_backtick_in_a_link_address_starts_no_code_span() {
+    for url in ["u`v", "u\\`v", "``", "a b`"] {
+        let mut text = InlineText::plain("a b c d");
+        text.add_mark(0..1, &Mark::Link(url.into())).unwrap();
+        text.add_mark(4..5, &Mark::Italic).unwrap();
+        text.add_mark(6..7, &Mark::Code).unwrap();
+        assert_kept(&text, url);
+    }
+}
