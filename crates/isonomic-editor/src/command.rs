@@ -69,6 +69,53 @@ pub enum Command {
     Undo,
     Redo,
     SelectAll,
+    /// Runs an app's command (`extend::BlockCommand`) by name, on the
+    /// selection. Nothing happens when the editor is read-only, no
+    /// command has the name, the arguments are past the limits, the
+    /// command's `is_enabled` says no, or it makes no edit or panics.
+    #[cfg(feature = "extend-preview")]
+    Custom {
+        name: String,
+        args: CommandArgs,
+    },
+}
+
+/// A command's arguments: one plain value, held as its canonical JSON
+/// text so that [`Command`] compares as bytes. Arguments past the
+/// limits (64 KiB, nested 64 levels) are held as none, and a command
+/// given them does not run.
+#[cfg(feature = "extend-preview")]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CommandArgs(Option<String>);
+
+#[cfg(feature = "extend-preview")]
+impl CommandArgs {
+    pub fn new(value: impl Into<editor_model::PropValue>) -> Self {
+        let value = value.into();
+        Self(
+            editor_commands::args_fit(&value)
+                .then(|| editor_formats::value_to_json(&value))
+                .flatten(),
+        )
+    }
+
+    /// The value, or `None` for arguments past the limits.
+    pub fn value(&self) -> Option<editor_model::PropValue> {
+        self.0.as_deref().and_then(editor_formats::value_from_json)
+    }
+
+    /// The canonical JSON text, or `None` for arguments past the limits.
+    pub fn as_json(&self) -> Option<&str> {
+        self.0.as_deref()
+    }
+}
+
+#[cfg(feature = "extend-preview")]
+impl Default for CommandArgs {
+    /// No arguments: null.
+    fn default() -> Self {
+        Self::new(editor_model::PropValue::Null)
+    }
 }
 
 /// The transaction [`Command::ReplaceText`] applies, or `None` when it

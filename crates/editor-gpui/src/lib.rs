@@ -22,6 +22,7 @@ mod blocks;
 mod clipboard;
 mod code;
 mod colors;
+mod commands;
 mod compose;
 mod contents;
 mod custom;
