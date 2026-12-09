@@ -6,6 +6,8 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- Reading canonical JSON with many marks or atoms on one block takes time about linear in their number instead of growing with its square (#49).
+- A canonical document written under a depth limit above about 62 reads back; the reader takes the nesting such a document needs, up to 512 block levels (#45, in part: a property nested more than about 125 levels deep is still refused).
 - Reading Markdown with a tagged fenced block whose ID the ID source produces later no longer drops a later block (#67).
 - A tagged fenced block in Markdown whose body is not a readable block is kept as a code block instead of being dropped (#70).
 - The Markdown reader keeps the first characters of code lines indented less than their fence (#68).

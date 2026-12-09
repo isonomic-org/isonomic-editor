@@ -8,7 +8,7 @@
 mod common;
 
 use common::{ids, read, read_with, registry, sound, wrap};
-use editor_formats::{FormatError, from_json, to_json_string};
+use editor_formats::{FormatError, from_json, to_json, to_json_string};
 use editor_model::{BlockDraft, BlockId, Content, Document, InlineText, Limits, Op, PropValue};
 
 #[test]
@@ -355,7 +355,6 @@ fn a_deeply_nested_property_reads_back() {
 }
 
 #[test]
-#[ignore = "issue #45"]
 fn a_document_under_a_raised_depth_limit_reads_back() {
     let limits = Limits { depth: 100, ..Limits::default() };
     let mut doc = Document::with_limits(registry(), limits.clone());
@@ -367,4 +366,55 @@ fn a_document_under_a_raised_depth_limit_reads_back() {
     }
     let back = from_json(&to_json_string(&doc), registry(), limits).unwrap();
     assert_eq!(back.len(), 100);
+}
+
+#[test]
+fn a_document_at_the_deepest_depth_the_reader_takes_reads_back() {
+    // 512 levels of blocks, the most the reader makes room for, each
+    // with a property nested 120 deep.
+    let limits = Limits { depth: 512, ..Limits::default() };
+    let mut doc = Document::with_limits(registry(), limits.clone());
+    let mut parent = None;
+    for n in 1..=512u128 {
+        let block = BlockDraft::new(BlockId(n), "paragraph").prop("deep", vec_of(120));
+        doc.apply(&Op::InsertBlock { parent, index: 0, block }).unwrap();
+        parent = Some(BlockId(n));
+    }
+    let text = to_json(&doc).to_string();
+    let back = from_json(&text, registry(), limits.clone()).unwrap();
+    assert_eq!(back.len(), 512);
+    assert_eq!(back.get(BlockId(512)), doc.get(BlockId(512)));
+    // A deeper depth limit makes no more room.
+    let limits = Limits { depth: 10_000, ..limits };
+    let deeper = format!(r#"{{"format":"isonomic.doc/1","blocks":[{}]}}"#, "[".repeat(1200));
+    assert!(matches!(from_json(&deeper, registry(), limits), Err(FormatError::Syntax(_))));
+}
+
+/// A value of lists nested `levels` deep.
+fn vec_of(levels: usize) -> PropValue {
+    (0..levels).fold(PropValue::Null, |value, _| PropValue::List(vec![value]))
+}
+
+#[test]
+fn nesting_deeper_than_any_document_is_refused_without_overflowing() {
+    let limits = Limits { depth: usize::MAX, ..Limits::default() };
+    for open in ["[", "{\"a\":"] {
+        let input = format!(r#"{{"format":"isonomic.doc/1","blocks":[{}]}}"#, open.repeat(1 << 20));
+        let error = from_json(&input, registry(), limits.clone()).unwrap_err();
+        assert!(matches!(error, FormatError::Syntax(_)), "{error:?}");
+    }
+    // Brackets inside strings do not count.
+    let text = "[".repeat(1000);
+    let input = format!(
+        r#"{{"format":"isonomic.doc/1","blocks":[{{"id":"1","type":"p","content":{{"text":"{text}"}}}}]}}"#
+    );
+    assert_eq!(from_json(&input, registry(), Limits::default()).unwrap().len(), 1);
+}
+
+#[test]
+fn text_after_the_document_is_refused() {
+    let input = r#"{"format":"isonomic.doc/1","blocks":[]} x"#;
+    assert!(matches!(from_json(input, registry(), Limits::default()), Err(FormatError::Syntax(_))));
+    let input = "{\"format\":\"isonomic.doc/1\",\"blocks\":[]}\n\t ";
+    assert!(from_json(input, registry(), Limits::default()).is_ok());
 }

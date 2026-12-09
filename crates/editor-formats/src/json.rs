@@ -4,12 +4,13 @@
 use std::sync::Arc;
 
 use editor_model::{
-    ATOM_CHAR, Atom, Block, BlockDraft, BlockId, BlockKind, Content, Document, InlineText, Limits,
-    Mark, MarkKind, Marks, Op, PropValue, Props, Registry,
+    Block, BlockDraft, BlockId, BlockKind, Content, Document, InlineText, Limits, Mark, MarkKind,
+    Op, PropValue, Props, Registry,
 };
 use serde_json::{Map, Value, json};
 
 use crate::FormatError;
+use crate::json_inline::inline_from;
 
 /// The format tag every canonical document carries.
 pub const FORMAT: &str = "isonomic.doc/1";
@@ -130,36 +131,8 @@ pub fn to_json_string(doc: &Document) -> String {
     serde_json::to_string_pretty(&to_json(doc)).unwrap_or_default()
 }
 
-fn props_from(value: Option<&Value>) -> Props {
+pub(crate) fn props_from(value: Option<&Value>) -> Props {
     value.and_then(|value| serde_json::from_value(value.clone()).ok()).unwrap_or_default()
-}
-
-fn inline_from(value: &Value) -> InlineText {
-    let text = value.get("text").and_then(Value::as_str).unwrap_or_default();
-    let mut inline = InlineText::plain(text);
-    for atom in value.get("atoms").and_then(Value::as_array).into_iter().flatten() {
-        let at = atom.get("at").and_then(Value::as_u64).unwrap_or(u64::MAX) as usize;
-        let kind = atom.get("kind").and_then(Value::as_str).unwrap_or_default();
-        let end = at.saturating_add(ATOM_CHAR.len_utf8());
-        if kind.is_empty() || text.get(at..end) != Some(ATOM_CHAR.to_string().as_str()) {
-            continue;
-        }
-        let atom = Atom { kind: kind.to_owned(), attrs: props_from(atom.get("attrs")) };
-        let _ = inline.replace(at..end, &InlineText::atom(atom, Marks::default()));
-    }
-    for mark in value.get("marks").and_then(Value::as_array).into_iter().flatten() {
-        let number = |key: &str| mark.get(key).and_then(Value::as_u64).map(|n| n as usize);
-        let kind = mark.get("type").and_then(Value::as_str).and_then(MarkKind::from_key);
-        let (Some(start), Some(end), Some(kind)) = (number("start"), number("end"), kind) else {
-            continue;
-        };
-        let value = mark.get("value").and_then(Value::as_str);
-        if kind.has_value() && value.is_none() {
-            continue;
-        }
-        let _ = inline.add_mark(start..end, &Mark::new(kind, value));
-    }
-    inline
 }
 
 /// Reads one block object into a draft, without its children.
@@ -178,6 +151,57 @@ pub(crate) fn draft_from(value: &Value) -> Result<BlockDraft, FormatError> {
     })
 }
 
+/// How deep values inside one block (its properties, tunes and
+/// content) may nest, on top of the nesting of the blocks themselves.
+const VALUE_NESTING: usize = 128;
+
+/// How many block levels the reader makes room for at most, whatever
+/// the depth limit, so that reading never runs out of stack.
+const MOST_BLOCK_LEVELS: usize = 512;
+
+/// The deepest nesting of arrays and objects in `text`, strings
+/// skipped. Malformed input gives some number; the parser refuses it.
+fn nesting(text: &str) -> usize {
+    let (mut depth, mut most) = (0usize, 0usize);
+    let (mut in_string, mut escaped) = (false, false);
+    for byte in text.bytes() {
+        match (in_string, byte) {
+            (true, _) if escaped => escaped = false,
+            (true, b'\\') => escaped = true,
+            (true, b'"') | (false, b'"') => in_string = !in_string,
+            (false, b'[' | b'{') => {
+                depth += 1;
+                most = most.max(depth);
+            }
+            (false, b']' | b'}') => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    most
+}
+
+/// Parses `text` as JSON nested no deeper than a document under
+/// `limits` can be written: two levels per block level (the block and
+/// its list of children) up to the depth limit, plus the document's
+/// own two and [`VALUE_NESTING`] inside a block. Deeper input is
+/// refused before it is parsed.
+fn parse(text: &str, limits: &Limits) -> Result<Value, FormatError> {
+    let levels = limits.depth.clamp(1, MOST_BLOCK_LEVELS);
+    if nesting(text) > levels * 2 + 2 + VALUE_NESTING {
+        return Err(FormatError::Syntax("nested too deeply".into()));
+    }
+    let syntax = |error: serde_json::Error| FormatError::Syntax(error.to_string());
+    let mut parser = serde_json::Deserializer::from_str(text);
+    parser.disable_recursion_limit();
+    let mut values = parser.into_iter::<Value>();
+    let root = values.next().ok_or_else(|| FormatError::Syntax("no document".into()))?;
+    let root = root.map_err(syntax)?;
+    if !text[values.byte_offset()..].trim_start_matches([' ', '\t', '\n', '\r']).is_empty() {
+        return Err(FormatError::Syntax("trailing characters".into()));
+    }
+    Ok(root)
+}
+
 /// Reads a canonical document. Malformed input is an error; a block
 /// that repeats an ID or passes a limit is skipped with its children.
 pub fn from_json(
@@ -188,8 +212,7 @@ pub fn from_json(
     if text.len() > limits.paste_bytes {
         return Err(FormatError::TooLarge);
     }
-    let root: Value =
-        serde_json::from_str(text).map_err(|error| FormatError::Syntax(error.to_string()))?;
+    let root = parse(text, &limits)?;
     match root.get("format").and_then(Value::as_str) {
         Some(FORMAT) => {}
         other => {
