@@ -240,4 +240,5 @@ fn a_selection_wide_mark_or_tune_skips_a_newer_block() {
     assert_eq!(doc.get(poll).unwrap().tunes.get("background"), None);
     // Only the newer block: nothing to do.
     assert!(cmd::toggle_mark(&doc, &Selection::range(poll, 0, 4), MarkKind::Bold, None).is_none());
+    assert!(cmd::set_tune(&doc, &Selection::Blocks(vec![poll]), "background", red).is_none());
 }
