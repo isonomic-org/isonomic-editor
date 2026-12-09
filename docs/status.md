@@ -7,6 +7,68 @@ Newest first.
 - `crates/editor-formats/tests/json.rs` and `crates/editor-formats/tests/json_inline.rs` cover the canonical JSON reader on malformed, repeated and over-limit input: what is not a document is refused, repeated keys take the last value, repeated IDs and blocks past a limit are left out with what is under them, malformed marks and atoms degrade, and what is read always writes and reads back the same.
 - A known defect is two tests marked ignored: a deeply nested property, or a document under a raised depth limit, is written but not read back (#45).
 
+## 2026-12-09: tests for byte offsets over wide text
+
+- `crates/editor-model/tests/inline_offsets.rs`, `crates/editor-store/tests/offsets.rs` and `crates/editor-store/tests/remote_text.rs` cover byte offsets over emoji sequences, combining marks, CJK and atoms: grapheme boundaries, inserts, deletes and marks at every boundary, anchors, undo, and text edited by another replica.
+- Two known defects are tests marked ignored: offsets inside a grapheme cluster are accepted (#48, `crates/editor-store/tests/mid_grapheme.rs`), and a run length that overflows makes `InlineText::from_runs` panic (#57).
+
+## 2026-12-09: tests for the input rules at their edges
+
+- `crates/editor-blocks/tests/input_rules.rs` covers the input rules at their edges: every trigger and its near misses, a prefix typed before existing text or away from the start, rules only in paragraphs (also inside a quote), list items changing kind with their children, undo and redo of a rule, divider and code rules, rules past the limits, and rules fired on two replicas at once.
+- `crates/editor-gpui/tests/presets.rs` checks that a compact editor fires only the rules of the block types it offers, and a document editor fires them all.
+
+## 2026-12-09: tests for find and replace at their edges
+
+- `crates/editor-blocks/tests/find_replace.rs` covers find and replace at their edges: matches at block edges that never overlap, case ignored in every script, document order through nesting and every kind of text, marks across and inside a match, multi-byte replacements, the caret after replace-all, ranges inside a character or from an older document, a replacement over the text limit, convergence on two replicas, and replace-all as one undo step.
+- A known defect is a test marked ignored: a word-final sigma is not found when the case differs (#53).
+
+## 2026-12-09: tests for damaged, stale and out-of-order remote bytes
+
+- `crates/editor-store/tests/remote_bytes.rs` covers bytes from other replicas: every truncation and flipped byte of a snapshot or an update is refused or read as a valid document and leaves the receiver as it was, bad and stale version markers, an update that arrives before the one it builds on, the same bytes twice, IDs kept clear of the ones in opened bytes, structure past a limit left out, and repairs after an import kept out of the undo history.
+- `crates/editor-store/tests/raw_documents.rs` covers well-formed bytes that are not a valid document: malformed blocks skipped with their children, text with unexpected attributes and characters, and a document with no block tree.
+
+## 2026-12-09: tests for the HTML export
+
+- `crates/editor-blocks/tests/html_export.rs` covers the HTML export: text escaped once in every block type and under marks, link targets that cannot leave their attribute and unsafe schemes dropped with their text kept, marks nesting and closing in order, atoms, heading levels and to-do states of every shape, lists opening and closing where their kind changes and nesting to the depth limit, blocks with no form of their own, repeatable export, and large documents.
+- Three known defects are tests marked ignored: a heading level below 1 written as `<h3>` (#43), an atom's label not written (#46), and child blocks written inside `<p>` (#47).
+
+## 2026-12-09: an over-long imported paragraph is cut, not dropped (BUG-10, #92)
+
+- `from_markdown` and `from_plain_text` cut a block's text that is past the text limit to the limit, on a grapheme boundary, and keep the block; it used to be left out without a trace. The specification (B19) said such an import is refused and now says it is cut. The caller is not told that a block was cut. New test `integration::formats::an_over_long_paragraph_is_cut_on_a_grapheme_boundary`; `an_over_long_paragraph_is_truncated_not_dropped` is no longer ignored.
+
+## 2026-12-09: nested and adjacent bold and italic survive Markdown (#59)
+
+- `to_markdown` keeps a mark open across neighbouring runs that share it, so each marked stretch is written as one pair of delimiters and the pairs nest (`**a *b* c**`), instead of closing and reopening every mark at each run. Italic is written as `_` where its `*` would touch the `**` of bold (`**_a_**`, `_a_**b**`), and as `*` elsewhere, so the writer never writes three or more asterisks in a row. The reader is unchanged; the golden files do not change. New tests in `editor-blocks/tests/markdown_emphasis.rs`: the issue's cases, and every combination of bold, italic, strike, underline, highlight and links on three runs (in two sets of four marks) read back with the same text and marks.
+
+## 2026-12-09: empty headings and list items survive Markdown (#63, #64)
+
+- `from_markdown` takes a line of one or more `#` with nothing after them as an empty heading of that level, and a list marker with nothing after it (`-`, `*`, `+`, `1.`, `- [ ]`, `- [x]`) as an empty item of its type. The writer writes an empty heading as `## ` and an empty item as `- `, and trims the trailing space at the end of the document, so these used to read back as paragraphs `##` or `-`, or, for a to-do, a bulleted item `[ ]`. A `#` or marker followed by text with no space (`#tag`, `-1`) is still text. A line holding only a marker now ends a paragraph above it rather than continuing it. The golden files do not change. New tests in `editor-blocks/tests/markdown_empty.rs`.
+
+## 2026-12-09: Markdown escapes a block marker at the start of a paragraph (#61)
+
+- `to_markdown` escapes a `-`, `+`, `#` or `>` at the start of each line of a paragraph (after any leading spaces) and the `.` after leading digits, so a paragraph whose text starts with `- `, `1. `, `# `, `> ` or is `---` reads back as the same paragraph. The reader already turned these escapes back into the plain character. Other text is written as before; the golden files do not change. New tests in `editor-blocks/tests/markdown_markers.rs`; two view tests that type `> ` and `# ` into a paragraph now expect the marker escaped.
+
+## 2026-12-09: remote text past the local limit is held as the replica holds it (BUG-08, #50)
+
+- A remote edit that takes a block's text, marks or properties past a limit of this replica is taken in as the replica holds it, as the specification (B19) now says: the snapshot and the replica, and every replica that holds the block, show the same text, so offsets mean the same everywhere. `Document::over_limit` names the limit; an edit made here that would grow the block is refused; past the ceiling of four times the limit the block is left out until another replica cuts it down. This was built with the store-correctness change below; the stress test that asked for the text to be cut to the local limit now checks this behaviour and is no longer ignored. Cutting the text instead would leave this replica's text different from the others' and every later offset wrong.
+- `stress::limits::remote_text_past_the_local_limit` checks the block is held whole, flagged and equal on both replicas, refuses to grow here, is left out past the ceiling and comes back once cut down.
+
+## 2026-12-09: remote edits to blocks left out for the block or depth limit
+
+- An edit from another replica to a block this replica leaves out for the limit on blocks or on depth, or to a block under one that is left out, changes nothing here and no longer re-reads the whole document (BUG-07, #90): ten remote keystrokes in such a block cost no full read instead of ten. The last full read remembers which blocks it left out whatever they hold. Once a block is removed, added or moved here while blocks are left out, one of them may fit again, so the next remote edit to it reads the document again and brings it in. A change to the tree from another replica while blocks are left out still reads the whole document, as before.
+- A block inserted here after a block that is left out lands where it was put, in the replica as in the snapshot (#51; the store already placed it so, and now has the reported case as a test).
+- New tests: `editor-store/tests/left_out.rs` (edits past the depth limit, a left-out block coming in once there is room, an insert after a left-out block). `integration::remote::remote_edits_past_the_block_limit_do_not_re_read_everything` is no longer ignored.
+
+## 2026-12-09: nested pastes past the depth limit are lifted (BUG-15, #94)
+
+- `editor_commands::insert_fragment` and `duplicate_blocks` put a pasted block that would go past the depth limit at the deepest level allowed, after the blocks already pasted there, so the paste keeps its order and drops nothing. The whole paste used to be dropped. The specification (B19) said only that a block past the depth limit is left out; it now says that holds for load and remote update, and that a paste lifts such blocks instead.
+- Tests: `integration::paste::pasting_nested_blocks_near_the_depth_limit` (un-ignored, and now checks every block went in and none passes the limit) and `integration::paste::pasting_nested_blocks_at_the_depth_limit`.
+
+## 2026-12-09: copying a block with its child selected (BUG-14, #93)
+
+- `editor_commands::copy_fragment` drops a selected block whose ancestor is selected too, as other block commands do, so copying or duplicating a selection that names a block and one of its children copies the block once, with the child under it. It used to give nothing.
+- Un-ignored test: `integration::paste::copying_a_parent_and_its_child`, which now also checks the copy's shape.
+
 ## 2026-12-09: release candidate 1.0.0-rc.2
 
 - Version 1.0.0-rc.2, tagged `v1.0.0-rc.2` on its merge commit. Since 1.0.0-rc.1: the five defects of high severity and the three found in the window are fixed, undo, redo and imports follow changes block by block, a block's properties have a byte limit, and `editor-store` pins the replication crate's parts so a host resolves a working set without the editor's lock file. `CHANGELOG.md` lists the changes; `docs/integration.md` and `docs/api.md` now speak of 1.0.0-rc.2.
@@ -45,31 +107,5 @@ Newest first.
 
 - `editor-store` pins the parts of the replication crate (`loro-common`, `loro-delta`, `loro-internal`, `loro-kv-store`) at the versions the editor is tested with. The crate names them with open ranges, and a host resolving afresh got newer parts that do not build with it; such a host now resolves a working set with no lock pins of its own.
 - `docs/integration.md` setup gains a step for an app that takes the component library from a local copy: the patch that makes the editor use the same copy, and the oldest commit of it the editor builds with.
-
-## 2026-12-08: the format toolbar leaves the search bar clear
-
-- While the search is open and the selection is its current match, the format toolbar does not show, so it no longer opens over the search field and the match count while typing a query or stepping through matches (UI-02, #95). Escape closes the search with the match still selected, and the toolbar then shows for it; text selected some other way while the search is open still gets the toolbar. New: `EditorState::selection_is_found`. The scenario `the_toolbar_leaves_the_search_field_clear` is no longer ignored, and now also steps to the next match and closes the search.
-
-## 2026-12-08: large edits in about linear time
-
-- Replace-all, many mark operations in one transaction, and commands on a large block selection no longer take time growing with the square of their size (BUG-01, BUG-02 in `docs/qa/bugs.md`, now marked fixed, and the speed line of the known issues in `docs/integration.md`).
-- Replace-all keeps one edit per match and gives them middle first, then the middles of each half, which the replicated text takes in about linear time; from one end it took time growing with the square of their number. Text between matches is never put back, so edits another replica makes there at the same time stay. 4,000 matches in a 24 KiB block now take about 55 ms instead of 4.4 s.
-- The store reads back only the text an operation wrote, and copies a block's text only when that stretch differs from the model; the model checks limits and edits runs without copying the block's text. 4,000 bold ranges on a 1 MiB block in one transaction take about 55 ms instead of 9 s.
-- Commands on a block selection find the blocks to act on in one walk of the document instead of comparing each block with every other; deleting them removes the last first. Converting or deleting every one of 10,000 blocks takes milliseconds for the command instead of 2.6 s, and applying it grows about linearly.
-- The fixed high-severity entries of the defect log move to `docs/qa/bugs-fixed.md`, as `bugs.md` reached its size limit.
-- New tests: `tests/integration/large_edits.rs`; `scale::commands_on_every_block_at_scale` and `scale::replace_all_and_many_marks_in_a_mebibyte`; unit tests for which matches share an edit and for the order edits are given in.
-- Still open: replace-all of 100,000 matches and more in a block near 1 MiB (seconds, as the model shifts the text for each edit), indenting tens of thousands of siblings at once (about 1 s at 80,000), and undoing thousands of marks in one block (most of a second).
-
-## 2026-12-08: block IDs and undo steps (BUG-03, BUG-04, BUG-05)
-
-- A replica that opens its saved bytes, or imports bytes that hold its own earlier edits, no longer hands out the ID of a block it deleted: the ID source skips every ID the tree ever held, deleted blocks included.
-- A transaction that writes nothing to the replicated document (a property set to the value it has) records no undo step and keeps the redo history, so undo stays in step with the edits. A refused transaction is rolled back only when it wrote something, so it no longer undoes part of the edit before it.
-- The test for BUG-04 asked for the property to stay after one undo, which no fix that records no step can give; it now checks that each undo takes back one real step and none is left over. New tests: reusing a deleted ID through an import, and the redo history kept after a change that changes nothing (`tests/integration/`).
-- `StoreError` moved to its own file in `editor-store`, to keep `store.rs` under the size limit. The 6 and 7 December entries move to `status-2026-12-07.md`, as this file reached its size limit.
-
-## 2026-12-08: known issues of 1.0.0-rc.1 tracked as issues
-
-- Each known issue of 1.0.0-rc.1 now has a public issue, and the known-issues table in `docs/integration.md` names it, so an app can follow a fix: #84 to #98, with #50 for remote edits past the text limit. The release is tagged `v1.0.0-rc.1` on its merge commit.
-- `CHANGELOG.md` says the undo issue as `docs/integration.md` does: a transaction that changes nothing makes the next undo take back one step too many.
 
 Earlier entries: [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
