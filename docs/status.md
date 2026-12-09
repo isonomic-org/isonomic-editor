@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-09: undo reads and property limits marked fixed
+
+- The tests for BUG-06 (undo of a structural change re-reads the whole document) and BUG-09 (property values have no size limit) pass since the store-correctness change above, and run with the others. Both entries move to `docs/qa/bugs-fixed.md` and say what changed; the known issues of `docs/integration.md` and the changelog follow.
+
 ## 2026-12-09: store correctness
 
 - Structural undo and redo, and imports of remote changes, no longer re-read the whole document: the store follows the replica's changes block by block (added, removed, moved, changed) and keeps the old document's shared parts. Removing every block finds each sibling from either end instead of walking the list.

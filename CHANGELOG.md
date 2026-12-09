@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- Undo and redo of a structural change, and imports of remote changes, follow the changes block by block instead of reading the whole document again (#89). Edits made on this replica count the bytes of a block's properties and tunes and are refused past the limit, and a block from elsewhere past a limit is held as the replica holds it, up to a ceiling (#91).
 - When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96).
 - Blocks pasted with the caret at the start of a block go in before it, so blocks cut and pasted at the start of the block that follows go back where they were (#97).
 - A host that adds the editor without the editor's lock file resolves replication crates that build: `editor-store` pins their versions. `docs/integration.md` says how an app that takes the component library by path links one copy of it.
