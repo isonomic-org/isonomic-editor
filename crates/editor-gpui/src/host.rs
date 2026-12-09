@@ -89,7 +89,9 @@ pub trait Host: 'static {
         none()
     }
 
-    /// The current label and state of one mention.
+    /// The current label and state of one mention, to draw in place of
+    /// the saved label. Not asked yet: a mention shows the label saved
+    /// with it.
     fn mention(&self, _kind: &str, _id: &str) -> HostFuture<Option<MentionHit>> {
         none()
     }

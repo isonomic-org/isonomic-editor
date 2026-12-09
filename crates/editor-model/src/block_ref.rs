@@ -18,6 +18,7 @@ pub struct BlockRef<'a> {
 }
 
 impl<'a> BlockRef<'a> {
+    #[doc(hidden)]
     pub fn new(block: &'a Block, schema: Option<&'a BlockSchema>) -> Self {
         Self { block, schema, migrated: None }
     }

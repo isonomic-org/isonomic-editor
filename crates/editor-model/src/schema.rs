@@ -221,6 +221,13 @@ impl BlockSchema {
         Self { kind: BlockKind::new(kind), content, children, props, version: 1, enter, tunes }
     }
 
+    /// The type's version (B28), from 1. Raise it only when an older
+    /// app must not edit the block.
+    pub fn version(mut self, version: u32) -> Self {
+        self.version = version;
+        self
+    }
+
     /// Declares which registered tunes the type takes.
     pub fn tunes(mut self, tunes: crate::TunePolicy) -> Self {
         self.tunes = tunes;

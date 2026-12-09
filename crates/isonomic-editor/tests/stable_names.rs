@@ -19,9 +19,10 @@ use isonomic_editor::extend::{
     STRIKES_TO_SUSPEND, SystemClock, TuneChoice, TuneDef, TunePolicy, read_manifest, sanitize_html,
 };
 use isonomic_editor::host::{
-    Host, HostError, HostFuture, ImageLoad, Incoming, LinkPreview, MentionHit, Pick, Progress,
-    Source, Stored, deny, none,
+    Host, HostError, HostFuture, Hosted, ImageLoad, Incoming, LinkPreview, MentionHit, Pick,
+    Progress, Source, Stored, deny, none,
 };
+use isonomic_editor::model::{MarkKind, TextMark};
 use isonomic_editor::{Change, Command, Editor, Options};
 
 /// The traits, as an app implements them with nothing but what they
@@ -72,10 +73,28 @@ fn entry_points(editor: &Editor, cx: &mut isonomic_editor::ui::App) {
     let _ = Command::Custom { name: "acme.names.go".into(), args: CommandArgs::default() };
     let _ = MenuEntry::new("Names", &["names"], "acme.names").props(Props::new());
     let _ = |change: &Change| matches!(change, Change::Faulted(_));
+    let _: bool = editor.is_suspended("acme.names", cx);
+    let _ = BlockSchema::new("acme.names", ContentKind::None, ChildPolicy::None).version(2);
+}
+
+/// What a view and a command reach, named without being run.
+fn view_reach(block: &BlockCx<'_>, handle: &BlockHandle, cx: &mut isonomic_editor::ui::App) {
+    let _: Option<&Hosted> = block.host();
+    let id = handle.id();
+    let _ = handle.edit_grouped(cx, "acme.names.key", |_| Some(Edit::new().set_prop(id, "n", 1)));
+    let _ = handle.settle(cx, |_| Some(Edit::new().set_prop(id, "n", 2)));
+    let _ = |mark: TextMark, kind: MarkKind| {
+        Edit::new().add_mark(id, 0..1, mark).remove_mark(id, 0..1, kind)
+    };
+}
+
+fn command_reach(cx: &CommandCx<'_>) {
+    let _: bool = cx.is_known("acme.names");
+    let _: Option<&BlockSchema> = cx.schema("acme.names");
 }
 
 #[test]
 fn the_stable_names_exist() {
-    let _ = entry_points;
+    let _ = (entry_points, view_reach, command_reach);
     let _: u32 = API_LEVEL;
 }

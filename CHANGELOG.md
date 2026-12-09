@@ -8,6 +8,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 - The `extend-preview` cargo feature is gone: remove it from an app's manifest, where an unknown feature fails the build. What it enabled is now always there.
 - For apps that used the preview: `MenuEntry`, `BlockSchema`, `PropDef`, `TuneDef`, `TuneChoice`, `InputRule` and `Fault` are `#[non_exhaustive]`; build them with their constructors and setters (`MenuEntry::new(title, keywords, kind).props(..)` is new). `PropValue`, `ContentKind`, `ChildPolicy`, `PropRule`, `PropType` and `Preset` are `#[non_exhaustive]`; a `match` on one needs a wildcard arm.
+- `model::Block`, `model::Position` and `model::CellKey` are `#[non_exhaustive]`: build a position with `Position::new(block, offset)` and the new `with_affinity`, and read the others' fields. Internal methods of the `model` types (`Document::new`, `apply`, `InlineText::runs`, `spans`, the table's revisions, ...) are `#[doc(hidden)]` and outside the stable surface. New: `model::TextMark` and `model::MarkKind`, both `#[non_exhaustive]`; `host::Hosted`; `CommandCx::is_known` and `schema`; `BlockSchema::version`.
 
 ### Added
 
