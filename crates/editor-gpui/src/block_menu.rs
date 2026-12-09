@@ -6,10 +6,11 @@
 //! that turns the block into another type, duplicates, moves or
 //! deletes it, or copies a link to it.
 
-use editor_blocks::{MenuEntry, search_menu, standard};
+use editor_blocks::{BACKGROUND_TUNE, BACKGROUNDS, MenuEntry, search_menu, standard};
 use editor_commands as cmd;
-use editor_model::{BlockId, BlockKind, ContentKind, Registry, Selection};
+use editor_model::{BlockId, BlockKind, ContentKind, PropValue, Registry, Selection};
 use ui::base::PressableExt as _;
+use ui::component::scroll::ScrollableElement as _;
 use ui::component::{
     ActiveTheme as _, Icon, IconName, PressTintExt as _, Sizable as _, ThemeStyled as _,
 };
@@ -26,6 +27,11 @@ use crate::view::EditorView;
 
 /// The narrowest the menu is drawn, in rems.
 const MENU_REMS: f32 = 14.;
+/// How much of the window's height the menu leaves free, in rems.
+const MENU_MARGIN_REMS: f32 = 1.;
+/// The least height the menu is held to, in rems, however near the
+/// window's bottom it opens.
+const MENU_LEAST_REMS: f32 = 12.;
 /// The width of the space left of every row where its handle shows.
 pub(crate) const GUTTER_REMS: f32 = 1.5;
 /// The group every row belongs to, so its handle shows on hover.
@@ -53,7 +59,14 @@ pub enum BlockAction {
     Delete,
     /// Puts a link to the block on the clipboard: see [`block_link`].
     CopyLink,
+    /// Sets the block's background to this of
+    /// [`editor_blocks::BACKGROUNDS`], or clears it.
+    Background(Option<usize>),
 }
+
+/// The names the block menu gives the backgrounds, in the order of
+/// [`editor_blocks::BACKGROUNDS`].
+const BACKGROUND_TITLES: [&str; 6] = ["Red", "Yellow", "Green", "Blue", "Magenta", "Cyan"];
 
 /// A link to a block: its ID as a fragment, `#block-` and 32 hex
 /// digits. A host with an address for the document puts that before it.
@@ -110,14 +123,19 @@ pub fn block_menu_rows(registry: &Registry, holds_text: bool) -> Vec<(&'static s
     let turn = turn_into_entries(registry).into_iter().enumerate();
     let turn =
         turn.filter(|_| holds_text).map(|(at, entry)| (entry.title, BlockAction::TurnInto(at)));
-    turn.chain([
-        ("Duplicate", BlockAction::Duplicate),
-        ("Move up", BlockAction::MoveUp),
-        ("Move down", BlockAction::MoveDown),
-        ("Delete", BlockAction::Delete),
-        ("Copy link", BlockAction::CopyLink),
-    ])
-    .collect()
+    let backgrounds = std::iter::once(("No background", BlockAction::Background(None)));
+    let named = BACKGROUND_TITLES.iter().enumerate();
+    let backgrounds =
+        backgrounds.chain(named.map(|(at, title)| (*title, BlockAction::Background(Some(at)))));
+    turn.chain(backgrounds)
+        .chain([
+            ("Duplicate", BlockAction::Duplicate),
+            ("Move up", BlockAction::MoveUp),
+            ("Move down", BlockAction::MoveDown),
+            ("Delete", BlockAction::Delete),
+            ("Copy link", BlockAction::CopyLink),
+        ])
+        .collect()
 }
 
 impl EditorState {
@@ -197,9 +215,48 @@ impl EditorState {
             BlockAction::Delete => cmd::delete_selection(&doc, &selection),
             // Changes nothing in the document; the view writes the link.
             BlockAction::CopyLink => None,
+            BlockAction::Background(color) => {
+                let value = color.and_then(|at| BACKGROUNDS.get(at));
+                let value = value.map(|name| PropValue::Text((*name).to_owned()));
+                cmd::set_tune(&doc, &selection, BACKGROUND_TUNE, value)
+            }
         };
         self.run(tx, cx)
     }
+}
+
+/// One background of the block menu: "None", or a letter on that
+/// color, ringed when it is the block's or a key moved to it.
+fn swatch(
+    index: usize,
+    color: Option<usize>,
+    ringed: bool,
+    cx: &mut Context<EditorView>,
+) -> AnyElement {
+    let theme = cx.theme();
+    let (radius, ring, popover) = (theme.radius, theme.ring, theme.popover);
+    let fill = color
+        .and_then(|at| BACKGROUNDS.get(at))
+        .and_then(|name| crate::colors::background_color(name, cx));
+    div()
+        .id(("block-menu-row", index))
+        .px_2()
+        .py_1()
+        .rounded(radius)
+        .border_1()
+        .border_color(if ringed { ring } else { popover })
+        .when_some(fill, |this, fill| this.bg(fill))
+        .pressable(true)
+        .press_tint(cx)
+        .child(if color.is_some() { "A" } else { "None" })
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |this, _, _, cx| {
+                cx.stop_propagation();
+                this.press_block_action(BlockAction::Background(color), cx);
+            }),
+        )
+        .into_any_element()
 }
 
 /// The handle beside a row: hidden until the row is hovered, or while
@@ -298,11 +355,20 @@ impl EditorView {
     }
 
     /// The open block menu, floating where its handle was pressed.
-    pub(crate) fn render_block_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn render_block_menu(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         self.block_menu_drawn.set(None);
         let drawn = self.block_menu_drawn.clone();
         let state = self.state.read(cx);
         let menu = state.block_menu()?.clone();
+        // The space below where it opens, but never less than a few
+        // rows, which the window then moves up to fit.
+        let rem = window.rem_size();
+        let below = window.viewport_size().height - menu.at.y - rem * MENU_MARGIN_REMS;
+        let most = below.max(rem * MENU_LEAST_REMS);
         let rows = state.block_menu_rows();
         let turns = rows.iter().filter(|(_, a)| matches!(a, BlockAction::TurnInto(_))).count();
         let (muted, active) = (cx.theme().muted_foreground, cx.theme().list_active);
@@ -331,15 +397,30 @@ impl EditorView {
             .occlude()
             .popover_style(cx)
             .min_w(rems(MENU_REMS))
+            // Never taller than the window: past that its rows scroll.
+            .max_h(most)
+            .overflow_y_scrollbar()
             .py_1()
             .flex()
             .flex_col();
+        let current = state.snapshot().get(menu.block).and_then(|block| {
+            let name = block.tunes.get(BACKGROUND_TUNE)?.as_text()?;
+            BACKGROUNDS.iter().position(|known| *known == name)
+        });
+        let mut swatches = Vec::new();
         for (index, (title, action)) in rows.into_iter().enumerate() {
             if index == 0 && turns > 0 {
                 list = list.child(heading("Turn into"));
             }
-            if index == turns {
-                list = list.child(heading("Block"));
+            if let BlockAction::Background(color) = action {
+                let on = menu.selected == Some(index);
+                swatches.push(swatch(index, color, on || color == current, cx));
+                continue;
+            }
+            if !swatches.is_empty() {
+                let strip = div().px_3().py_1().flex().flex_row().gap_1();
+                // The block's background, under the block's own heading.
+                list = list.child(heading("Block")).child(strip.children(swatches.drain(..)));
             }
             list = list.child(row(index, title, action, cx));
         }
@@ -349,9 +430,17 @@ impl EditorView {
             }))
             .child(
                 // Notes where the menu ended up, for tests and for hosts.
-                canvas(move |bounds, _, _| drawn.set(Some(bounds)), |_, _, _, _| {})
-                    .absolute()
-                    .size_full(),
+                // Its rows may run past what shows, which is held to
+                // `most`.
+                canvas(
+                    move |mut bounds, _, _| {
+                        bounds.size.height = bounds.size.height.min(most);
+                        drawn.set(Some(bounds))
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
             );
         let floating = anchored().position(menu.at).snap_to_window().child(list);
         Some(deferred(floating).into_any_element())

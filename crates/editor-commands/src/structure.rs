@@ -266,6 +266,24 @@ pub fn set_prop(doc: &Document, id: BlockId, key: &str, value: PropValue) -> Opt
     Some(Transaction::new(Intent::Command).op(op))
 }
 
+/// Sets a tune, a setting any block can carry such as its background,
+/// on every block of the selection; `None` clears it. `None` when no
+/// block changes. The selection does not move; one undo step.
+pub fn set_tune(
+    doc: &Document,
+    selection: &Selection,
+    key: &str,
+    value: Option<PropValue>,
+) -> Option<Transaction> {
+    let mut tx = Transaction::new(Intent::Command);
+    for id in targets(doc, selection) {
+        if doc.get(id)?.tunes.get(key) != value.as_ref() {
+            tx = tx.op(Op::SetTune { id, key: key.to_owned(), value: value.clone() });
+        }
+    }
+    (!tx.ops.is_empty()).then(|| Transaction { selection: Some(selection.clone()), ..tx })
+}
+
 /// Select-all grows in steps: the block's text, then the block, then
 /// every top-level block.
 pub fn select_all(doc: &Document, selection: &Selection) -> Option<Selection> {

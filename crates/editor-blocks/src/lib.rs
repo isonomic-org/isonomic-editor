@@ -70,6 +70,14 @@ fn spec(
 /// The icon a new callout shows.
 pub const CALLOUT_ICON: &str = "\u{1F4A1}";
 
+/// The tune that colors a block's background, any block's: one of
+/// [`BACKGROUNDS`]. A name a view does not know draws no background.
+pub const BACKGROUND_TUNE: &str = "background";
+
+/// The background colors the block menu offers, by the name the
+/// document keeps, in the order it shows them.
+pub const BACKGROUNDS: [&str; 6] = ["red", "yellow", "green", "blue", "magenta", "cyan"];
+
 /// The tier 2 blocks built so far: callout, toggle (a toggle heading
 /// is a toggle with a level of 1 to 3) and table of contents.
 fn tier_two() -> Vec<Standard> {

@@ -4,6 +4,11 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Added
+
+- While blocks dragged by their handle are held past the top or the bottom of the editor, the rows scroll, faster the further out the pointer is, and the line that shows where they would go follows the row at the edge.
+- Tunes in the block menu: a row of swatches sets a block's background to one of six theme colors or clears it (`editor_blocks::BACKGROUND_TUNE`, `editor_commands::set_tune`); the row is drawn in that color. Canonical JSON keeps it; Markdown and HTML drop it.
+
 ### Fixed
 
 - The Markdown reader takes a tab before a list marker as indent to the next multiple of four columns, so list items indented with tabs nest as items indented with spaces do, instead of reading as a paragraph (#184).

@@ -88,6 +88,7 @@ scenarios! {
     clicks_place_extend_and_select,
     a_drag_selects_across_blocks,
     a_drag_past_the_bottom_scrolls,
+    a_block_dragged_past_the_bottom_scrolls,
     a_block_dragged_by_its_handle_moves,
     escape_puts_a_dragged_block_back,
     the_closed_hand_and_a_line_while_dragging,

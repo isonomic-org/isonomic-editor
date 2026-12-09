@@ -198,3 +198,49 @@ fn a_link_to_a_block_goes_to_it(cx: &mut ui::TestAppContext) {
     assert_eq!(selection(&view, cx), Selection::Blocks(vec![ids[1]]));
     assert_eq!(markdown(&view, cx), format!("[go]({link}) there\n\n---\n\nbeta\n"));
 }
+
+#[ui::test]
+fn the_menu_sets_and_clears_a_background(cx: &mut ui::TestAppContext) {
+    let (view, cx) = open(cx, "alpha\n\nbeta\n");
+    let ids = blocks(&view, cx);
+    let background = |view: &Entity<EditorView>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, cx| {
+            let doc = view.state().read(cx).snapshot();
+            let tune = doc.get(ids[1]).unwrap().tunes.get(editor_blocks::BACKGROUND_TUNE).cloned();
+            tune.and_then(|value| value.as_text().map(str::to_owned))
+        })
+    };
+    press_handle(&view, ids[1], cx);
+    choose(&view, BlockAction::Background(Some(1)), cx);
+    assert_eq!(background(&view, cx).as_deref(), Some("yellow"));
+    assert!(!menu_open(&view, cx), "choosing closes the menu");
+    // One undo step takes it away again; the text never changed.
+    keys(cx, "secondary-z");
+    assert_eq!(background(&view, cx), None);
+    keys(cx, "secondary-shift-z");
+    assert_eq!(background(&view, cx).as_deref(), Some("yellow"));
+    press_handle(&view, ids[1], cx);
+    choose(&view, BlockAction::Background(None), cx);
+    assert_eq!(background(&view, cx), None);
+    assert_eq!(markdown(&view, cx), "alpha\n\nbeta\n");
+}
+
+#[ui::test]
+fn keys_reach_a_background_and_enter_sets_it(cx: &mut ui::TestAppContext) {
+    let (view, cx) = open(cx, "alpha\n\nbeta\n");
+    let ids = blocks(&view, cx);
+    press_handle(&view, ids[0], cx);
+    let rows = editor_gpui::block_menu_rows(&editor_blocks::standard_registry(), true);
+    let last = rows.iter().rposition(|(_, action)| matches!(action, BlockAction::Background(_)));
+    for _ in 0..=last.unwrap() {
+        keys(cx, "down");
+    }
+    let chosen = view.read_with(cx, |view, cx| view.state().read(cx).selected_block_action());
+    assert_eq!(chosen, Some(BlockAction::Background(Some(5))));
+    keys(cx, "enter");
+    let tune = view.read_with(cx, |view, cx| {
+        let doc = view.state().read(cx).snapshot();
+        doc.get(ids[0]).unwrap().tunes.get(editor_blocks::BACKGROUND_TUNE).cloned()
+    });
+    assert_eq!(tune.as_ref().and_then(|value| value.as_text()), Some("cyan"));
+}

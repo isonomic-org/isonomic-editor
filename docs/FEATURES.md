@@ -18,7 +18,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 6 | Unknown block types kept intact | done | Drawn as text, not yet as a generic placeholder block |
 | 7 | Prop schema with defaults | done | |
 | 8 | Prop migration by schema version | missing | Schemas carry a version; no migration runs |
-| 9 | Tunes on every block | partial | Stored and serialized; no tune is defined or shown |
+| 9 | Tunes on every block | partial | Stored and serialized; `background` (`editor_blocks::BACKGROUND_TUNE`) colors a block's row in one of six theme colors, set by `editor_commands::set_tune`. Text alignment waits on the component library's text element |
 | 10 | Snapshots with a revision per block | done | |
 | 11 | Transactions: atomic, normalized, one change summary | done | |
 | 12 | Origins and actors on every transaction | partial | Intent recorded; actors beyond the local replica not yet |
@@ -99,7 +99,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 67 | IME composition, one undo step, UTF-16 at the boundary | partial | Built; marked text fires no input rule or menu until committed and follows edits from other replicas. Not yet verified on macOS with Japanese, Chinese and Korean |
 | 68 | Click, Shift-click, double and triple click | done | |
 | 69 | Drag selection with edge auto-scroll | done | |
-| 70 | Drag and drop of blocks by the handle | partial | A press on the handle picks up the block or the block selection it is in; a line shows where it would go (before, after, or a level in as first children), Escape puts it back, letting go is one undo step (`editor_commands::move_blocks`). Tested in headless windows, not yet checked on macOS. No scrolling while a drag is held past the top or bottom |
+| 70 | Drag and drop of blocks by the handle | partial | A press on the handle picks up the block or the block selection it is in; a line shows where it would go (before, after, or a level in as first children), Escape puts it back, letting go is one undo step (`editor_commands::move_blocks`). Tested in headless windows, not yet checked on macOS. Held past the top or bottom, the rows scroll and the line follows the row at the edge |
 | 71 | Files dropped from outside go to `Host` | missing | |
 | 72 | Copy and cut as Markdown | done | |
 | 73 | Paste Markdown as text or blocks | done | |
@@ -116,7 +116,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 79 | Insert menu on `/`, filtered, with hover and press | done | Not yet grouped or extensible |
 | 80 | Block handle with the grab cursor, hover and press | done | The open hand at rest and the closed hand while it drags, as the component library's rule for something a person drags; a press without a drag opens the block menu |
 | 81 | Block menu: turn into, duplicate, move, delete | done | Turn into offers the types of the document's own registry |
-| 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; a command-click on such a link goes to the block, opening the toggles around it (`EditorState::follow_block_link`). No tunes |
+| 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; a command-click on such a link goes to the block, opening the toggles around it (`EditorState::follow_block_link`). A row of background swatches sets or clears the block's background, by pointer or by Up, Down and Enter |
 | 83 | Moving through the block menu and toolbar with the keys | partial | Up, Down and Enter in the block menu; Option-F10 gives the toolbar the keys, Left, Right, Enter and Escape move, press and leave, into the row of colors too. The row or button the keys are on is marked. Tested in headless windows, not yet checked on macOS |
 | 84 | Format toolbar on selected text | done | |
 | 85 | Link bar | done | |
