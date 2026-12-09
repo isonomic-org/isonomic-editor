@@ -43,7 +43,7 @@ fn a_local_write_that_does_not_fit_is_refused_and_one_from_elsewhere_kept() {
     let before = here.version();
     assert!(here.apply(&tx(vec![set_votes(5), set_votes(50)]), None).is_err());
     assert_eq!(here.version(), before, "refused whole: nothing written");
-    assert!(here.snapshot().get(BlockId(1)).unwrap().props.get("votes").is_none());
+    assert!(!here.snapshot().get(BlockId(1)).unwrap().props.contains_key("votes"));
     // The newer replica writes 500, which this one cannot write itself.
     newer.apply(&tx(vec![set_votes(500)]), None).unwrap();
     here.import(&newer.export_since(&here.version()).unwrap()).unwrap();
