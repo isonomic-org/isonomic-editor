@@ -76,6 +76,7 @@ impl Staged {
     }
 
     fn push(&mut self, op: &Op) -> Result<(), StoreError> {
+        refuse_tables(op)?;
         let doomed = match op {
             Op::RemoveBlock { id } if self.draft.contains(*id) => self.draft.subtree(*id),
             _ => Vec::new(),
@@ -98,6 +99,18 @@ impl Staged {
         self.steps.push(Step { op, doomed, kept });
         Ok(())
     }
+}
+
+/// The replica does not hold a table's rows, columns and cells yet, so
+/// an edit of them, or a table inserted with any, is refused here,
+/// before the model sees it. A block of type `table` without them is
+/// kept, and reads as an empty table.
+fn refuse_tables(op: &Op) -> Result<(), StoreError> {
+    let with_table = matches!(op, Op::InsertBlock { block, .. } if block.table.is_some());
+    if op.is_table_edit() || with_table {
+        return Err(StoreError::Replication("a table's rows and cells are not kept yet".into()));
+    }
+    Ok(())
 }
 
 impl Store {

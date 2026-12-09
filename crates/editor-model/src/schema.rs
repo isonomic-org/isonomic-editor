@@ -14,6 +14,9 @@ pub enum ContentKind {
     Plain,
     /// No text of its own.
     None,
+    /// A table: rows, columns and the text of its cells, and no text of
+    /// its own (B32).
+    Table,
 }
 
 /// Which children a block may hold.

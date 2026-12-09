@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::{BlockId, InlineText, Props};
+use crate::{BlockId, InlineText, Props, Table, TableDraft};
 
 /// Names of the standard block types.
 pub mod kinds {
@@ -67,13 +67,18 @@ impl<'de> Deserialize<'de> for BlockKind {
     }
 }
 
-/// A block's own text.
+/// A block's own content: its text, or a table's rows, columns and
+/// cells.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum Content {
     Inline(InlineText),
     Plain(String),
     None,
+    /// A table. It has no text of its own: [`Content::text`] is empty
+    /// and [`Content::has_text`] is false, so code that knows nothing
+    /// of tables treats one as a block without text.
+    Table(Arc<Table>),
 }
 
 impl Content {
@@ -82,7 +87,7 @@ impl Content {
         match self {
             Self::Inline(inline) => inline.text(),
             Self::Plain(text) => text,
-            Self::None => "",
+            Self::None | Self::Table(_) => "",
         }
     }
 
@@ -95,7 +100,15 @@ impl Content {
     }
 
     pub fn has_text(&self) -> bool {
-        !matches!(self, Self::None)
+        matches!(self, Self::Inline(_) | Self::Plain(_))
+    }
+
+    /// The table, for a table block.
+    pub fn table(&self) -> Option<&Table> {
+        match self {
+            Self::Table(table) => Some(table),
+            _ => None,
+        }
     }
 
     /// How many runs the text has as rich text, without copying it.
@@ -103,7 +116,7 @@ impl Content {
         match self {
             Self::Inline(inline) => inline.runs().len(),
             Self::Plain(text) => usize::from(!text.is_empty()),
-            Self::None => 0,
+            Self::None | Self::Table(_) => 0,
         }
     }
 
@@ -111,7 +124,8 @@ impl Content {
     pub(crate) fn runs_over(&self, range: std::ops::Range<usize>) -> usize {
         match self {
             Self::Inline(inline) => inline.runs_over(range),
-            _ => usize::from(range.start < range.end),
+            Self::Plain(_) => usize::from(range.start < range.end),
+            Self::None | Self::Table(_) => 0,
         }
     }
 
@@ -120,7 +134,7 @@ impl Content {
         match self {
             Self::Inline(inline) => inline.clone(),
             Self::Plain(text) => InlineText::plain(text),
-            Self::None => InlineText::new(),
+            Self::None | Self::Table(_) => InlineText::new(),
         }
     }
 }
@@ -137,7 +151,9 @@ pub struct Block {
 }
 
 /// A block to insert. Its text is always given as rich text; the
-/// block type decides how it is kept.
+/// block type decides how it is kept. A table block is given its
+/// rows, columns and cells in `table`; a block of any other type takes
+/// none.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BlockDraft {
     pub id: BlockId,
@@ -145,17 +161,40 @@ pub struct BlockDraft {
     pub props: Props,
     pub tunes: Props,
     pub text: InlineText,
+    pub table: Option<TableDraft>,
 }
 
 impl BlockDraft {
     pub fn new(id: BlockId, kind: &str) -> Self {
+        Self::of_kind(id, BlockKind::new(kind))
+    }
+
+    /// As [`BlockDraft::new`], with the type's name already made.
+    pub fn of_kind(id: BlockId, kind: BlockKind) -> Self {
         Self {
             id,
-            kind: BlockKind::new(kind),
+            kind,
             props: Props::new(),
             tunes: Props::new(),
             text: InlineText::new(),
+            table: None,
         }
+    }
+
+    /// The rows, columns and cells of a table block.
+    pub fn table(mut self, table: TableDraft) -> Self {
+        self.table = Some(table);
+        self
+    }
+
+    pub fn props(mut self, props: Props) -> Self {
+        self.props = props;
+        self
+    }
+
+    pub fn tunes(mut self, tunes: Props) -> Self {
+        self.tunes = tunes;
+        self
     }
 
     pub fn text(mut self, text: InlineText) -> Self {

@@ -55,7 +55,8 @@ pub use ui;
 /// block are.
 pub mod model {
     pub use editor_model::{
-        Affinity, Block, BlockId, Content, Document, InlineText, Position, Selection, kinds,
+        Affinity, Align, Block, BlockId, CellKey, Column, ColumnId, Content, Document, InlineText,
+        Position, RowId, Selection, Table, kinds,
     };
 }
 

@@ -52,6 +52,11 @@ pub(crate) fn join_backward(doc: &Document, id: BlockId) -> Option<Transaction> 
         return done(build, here, Intent::Delete);
     }
     let prev = doc.prev_in_order(id)?;
+    // A table before the caret is selected as a block, never removed.
+    if doc.get(prev).is_some_and(|block| block.content.table().is_some()) {
+        let selection = Some(Selection::Blocks(vec![prev]));
+        return Some(Transaction { ops: Vec::new(), selection, intent: Intent::Command });
+    }
     let before = content(doc, prev)?;
     if !before.has_text() {
         build.push(Op::RemoveBlock { id: prev })?;
@@ -67,6 +72,11 @@ pub(crate) fn join_backward(doc: &Document, id: BlockId) -> Option<Transaction> 
 /// Delete at the end of a block: the next block joins onto it.
 pub(crate) fn join_forward(doc: &Document, id: BlockId) -> Option<Transaction> {
     let next = doc.next_in_order(id).filter(|_| doc.edits_text(id))?;
+    // A table after the caret is selected as a block, never removed.
+    if doc.get(next).is_some_and(|block| block.content.table().is_some()) {
+        let selection = Some(Selection::Blocks(vec![next]));
+        return Some(Transaction { ops: Vec::new(), selection, intent: Intent::Command });
+    }
     let at = content(doc, id)?.len();
     let after = content(doc, next)?;
     let mut build = Builder::new(doc);
@@ -220,7 +230,9 @@ pub fn convert_block(
     let mut build = Builder::new(doc);
     for id in targets(doc, selection) {
         let block = doc.get(id)?;
-        if !doc.registry().is_known(&block.kind) {
+        // A table, like a block of an unknown type, is not turned into
+        // anything: the rest of the selection is.
+        if !doc.registry().is_known(&block.kind) || block.content.table().is_some() {
             continue;
         }
         // The type first, so that the new properties are checked

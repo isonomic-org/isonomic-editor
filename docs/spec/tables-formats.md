@@ -104,7 +104,7 @@ Paste as plain text puts the text in the cell as written. A paste that would pas
 
 | Piece | Crate | Why there |
 |---|---|---|
-| `RowId`, `ColumnId`, `CellKey`, `Table`, `Column`, `Align`, `Content::Table`, `ContentKind::Table`, `TableDraft`, the seven operations and the cell field of the text operations, their checks, the limits of B35, the read rules of B36, `Selection::CellText`, `Changes::cells` and `rows` | `editor-model` | Plain data and pure checks, used by everything |
+| `RowId`, `ColumnId`, `CellKey`, `Table`, `Column`, `Align`, `Content::Table`, `ContentKind::Table`, `TableDraft`, the ten operations, their checks, the limits of B35, the read rules of B36, `Selection::CellText`, `Changes::cells` and `rows` | `editor-model` | Plain data and pure checks, used by everything |
 | The replicated form of B33: mergeable lists, cell map and cell texts, reading and re-reading, held-back cells, cell anchors and anchor bytes version 2 | `editor-store` | The only crate that names the replication library |
 | The commands of B39, text commands over a cell, the key moves of B37, copy and paste of cells, find and replace in cells, the table methods of `Edit` | `editor-commands` | Pure functions to transactions |
 | `$table` in canonical JSON, pipe tables in and out, the fit rule, HTML and plain text | `editor-formats` | Text in and out; no view |

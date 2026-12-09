@@ -128,7 +128,8 @@ pub fn node_for(
         start: ordered.then_some(number),
         span: None,
     };
-    if !doc.registry().is_known(&block.kind) {
+    // A table is drawn as an unknown block, with no text leaf.
+    if !doc.registry().is_known(&block.kind) || matches!(block.content, Content::Table(_)) {
         // Drawn by the view as the unknown block, with no text leaf.
         return BlockNode::Paragraph(Paragraph::default());
     }

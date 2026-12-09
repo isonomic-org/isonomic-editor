@@ -57,6 +57,16 @@ pub struct ColumnId(pub u128);
 /// Where new block IDs come from. Commands stay pure by taking one.
 pub trait IdSource {
     fn next_id(&mut self) -> BlockId;
+
+    /// A new table row ID, drawn as block IDs are.
+    fn next_row(&mut self) -> RowId {
+        RowId(self.next_id().0)
+    }
+
+    /// A new table column ID, drawn as block IDs are.
+    fn next_column(&mut self) -> ColumnId {
+        ColumnId(self.next_id().0)
+    }
 }
 
 /// IDs made of a replica number and a counter. Unique as long as the

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use editor_model::{
     BlockDraft, BlockId, BlockKind, Content, Document, IdSource, Intent, Op, Props, Selection,
-    Transaction, kinds,
+    Table, Transaction, kinds,
 };
 
 use crate::build::{
@@ -102,14 +102,14 @@ fn place_copies(
     for old in fragment.flat() {
         let block = fragment.get(old)?;
         let id = ids.next_id();
-        let draft = BlockDraft {
-            id,
-            kind: block.kind.clone(),
+        let mut draft = BlockDraft::of_kind(id, block.kind.clone())
             // What must not exist twice is cleared by the type (B25).
-            props: build.doc.registry().duplicated(&block.kind, &block.props),
-            tunes: block.tunes.clone(),
-            text: block.content.to_inline(),
-        };
+            .props(build.doc.registry().duplicated(&block.kind, &block.props))
+            .tunes(block.tunes.clone())
+            .text(block.content.to_inline());
+        // A table keeps its row and column IDs: they only need to be
+        // unique inside it.
+        draft.table = block.content.table().map(Table::to_draft);
         // The copy of the nearest ancestor that may take a child
         // without passing the depth limit.
         let mut under = fragment.parent(old).and_then(|p| fresh.get(&p).copied());
@@ -249,13 +249,17 @@ pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> 
         // Part of one block is just text; it does not carry the
         // block's type along.
         let plain = !whole_blocks && !whole;
-        let draft = BlockDraft {
-            id,
-            kind: if plain { BlockKind::new(kinds::PARAGRAPH) } else { block.kind.clone() },
-            props: if plain { Props::new() } else { block.props.clone() },
-            tunes: if plain { Props::new() } else { block.tunes.clone() },
-            text: text.slice(range),
+        let mut draft = if plain {
+            BlockDraft::new(id, kinds::PARAGRAPH)
+        } else {
+            BlockDraft::of_kind(id, block.kind.clone())
+                .props(block.props.clone())
+                .tunes(block.tunes.clone())
         };
+        draft.text = text.slice(range);
+        if !plain {
+            draft.table = block.content.table().map(Table::to_draft);
+        }
         let parent = doc.parent(id).filter(|parent| out.contains(*parent));
         let index = out.children(parent).len();
         out.apply(&Op::InsertBlock { parent, index, block: draft }).ok()?;

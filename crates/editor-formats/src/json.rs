@@ -4,8 +4,8 @@
 use std::sync::Arc;
 
 use editor_model::{
-    Block, BlockDraft, BlockId, BlockKind, Content, Document, InlineText, Limits, Mark, MarkKind,
-    Op, PropValue, Props, Registry,
+    Block, BlockDraft, BlockId, Content, Document, InlineText, Limits, Mark, MarkKind, Op,
+    PropValue, Props, Registry,
 };
 use serde_json::{Map, Value, json};
 
@@ -71,6 +71,8 @@ fn block_value(doc: &Document, block: &Block) -> Value {
     let content = match &block.content {
         Content::Inline(inline) => inline_json(inline),
         Content::Plain(text) => json!({ "text": text }),
+        // A table has no text of its own: its `content` is null.
+        Content::None | Content::Table(_) => Value::Null,
         _ => Value::Null,
     };
     let children: Vec<Value> = block
@@ -142,13 +144,10 @@ pub(crate) fn draft_from(value: &Value) -> Result<BlockDraft, FormatError> {
         .and_then(|id| id.parse().ok())
         .ok_or_else(|| FormatError::Syntax("a block has no valid id".into()))?;
     let kind = field("type").ok_or_else(|| FormatError::Syntax("a block has no type".into()))?;
-    Ok(BlockDraft {
-        id,
-        kind: BlockKind::new(kind),
-        props: props_from(value.get("props")),
-        tunes: props_from(value.get("tunes")),
-        text: value.get("content").map(inline_from).unwrap_or_default(),
-    })
+    Ok(BlockDraft::new(id, kind)
+        .props(props_from(value.get("props")))
+        .tunes(props_from(value.get("tunes")))
+        .text(value.get("content").map(inline_from).unwrap_or_default()))
 }
 
 /// How many block levels the reader makes room for at most, whatever
