@@ -160,7 +160,7 @@ impl Document {
 
     pub fn index_in_parent(&self, id: BlockId) -> Option<usize> {
         let node = self.inner.nodes.get(&id)?;
-        self.children(node.parent).iter().position(|child| *child == id)
+        place(self.children(node.parent), id)
     }
 
     /// How deep a block sits; top-level blocks are at depth 1.
@@ -298,7 +298,7 @@ impl Document {
             }
             Op::RemoveBlock { id } => {
                 let parent = inner.nodes.get(id).and_then(|node| node.parent);
-                inner.children_mut(parent).retain(|child| child != id);
+                unlink(inner.children_mut(parent), *id);
                 let mut stack = vec![*id];
                 while let Some(current) = stack.pop() {
                     if let Some(node) = inner.nodes.remove(&current) {
@@ -309,7 +309,7 @@ impl Document {
             }
             Op::MoveBlock { id, parent, index } => {
                 let old = inner.nodes.get(id).and_then(|node| node.parent);
-                inner.children_mut(old).retain(|child| child != id);
+                unlink(inner.children_mut(old), *id);
                 inner.touch_parent(old);
                 inner.children_mut(*parent).insert(*index, *id);
                 if let Some(node) = inner.nodes.get_mut(id) {
@@ -460,7 +460,11 @@ impl Document {
             Op::ReplaceText { id, range, with } => {
                 let content = &self.get(*id).ok_or(ModelError::UnknownBlock(*id))?.content;
                 check_range(content, range.start, range.end)?;
-                let runs = content.to_inline().runs().len() + with.runs().len() + 1;
+                // The runs the range covers go; at most two pieces stay.
+                let runs = match content.runs_over(range.clone()) {
+                    0 => content.run_count() + 1,
+                    gone => content.run_count() + 2 - gone,
+                } + with.runs().len();
                 self.check_text(content.len() - (range.end - range.start) + with.len(), runs)
             }
             Op::AddMark { id, range, .. } | Op::RemoveMark { id, range, .. } => {
@@ -469,7 +473,7 @@ impl Document {
                     return Err(ModelError::NoText);
                 }
                 check_range(content, range.start, range.end)?;
-                self.check_text(content.len(), content.to_inline().runs().len() + 2)
+                self.check_text(content.len(), content.run_count() + 2)
             }
         }
     }
@@ -490,6 +494,22 @@ impl Document {
         } else {
             Ok(())
         }
+    }
+}
+
+/// Where `id` is in `list`, looked for from both ends at once: edits
+/// over many blocks mostly work at one end of a long list.
+fn place(list: &[BlockId], id: BlockId) -> Option<usize> {
+    let len = list.len();
+    (0..len.div_ceil(2)).find_map(|k| {
+        let back = len - 1 - k;
+        (list[k] == id).then_some(k).or((list[back] == id).then_some(back))
+    })
+}
+
+fn unlink(list: &mut Vec<BlockId>, id: BlockId) {
+    if let Some(at) = place(list, id) {
+        list.remove(at);
     }
 }
 

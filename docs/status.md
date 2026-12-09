@@ -2,10 +2,24 @@
 
 Newest first.
 
-## 2026-12-08: hosts that link the component library by path
+## 2026-12-09: hosts that link the component library by path
 
 - `editor-store` pins the parts of the replication crate (`loro-common`, `loro-delta`, `loro-internal`, `loro-kv-store`) at the versions the editor is tested with. The crate names them with open ranges, and a host resolving afresh got newer parts that do not build with it; such a host now resolves a working set with no lock pins of its own.
 - `docs/integration.md` setup gains a step for an app that takes the component library from a local copy: the patch that makes the editor use the same copy, and the oldest commit of it the editor builds with.
+
+## 2026-12-08: the format toolbar leaves the search bar clear
+
+- While the search is open and the selection is its current match, the format toolbar does not show, so it no longer opens over the search field and the match count while typing a query or stepping through matches (UI-02, #95). Escape closes the search with the match still selected, and the toolbar then shows for it; text selected some other way while the search is open still gets the toolbar. New: `EditorState::selection_is_found`. The scenario `the_toolbar_leaves_the_search_field_clear` is no longer ignored, and now also steps to the next match and closes the search.
+
+## 2026-12-08: large edits in about linear time
+
+- Replace-all, many mark operations in one transaction, and commands on a large block selection no longer take time growing with the square of their size (BUG-01, BUG-02 in `docs/qa/bugs.md`, now marked fixed, and the speed line of the known issues in `docs/integration.md`).
+- Replace-all keeps one edit per match and gives them middle first, then the middles of each half, which the replicated text takes in about linear time; from one end it took time growing with the square of their number. Text between matches is never put back, so edits another replica makes there at the same time stay. 4,000 matches in a 24 KiB block now take about 55 ms instead of 4.4 s.
+- The store reads back only the text an operation wrote, and copies a block's text only when that stretch differs from the model; the model checks limits and edits runs without copying the block's text. 4,000 bold ranges on a 1 MiB block in one transaction take about 55 ms instead of 9 s.
+- Commands on a block selection find the blocks to act on in one walk of the document instead of comparing each block with every other; deleting them removes the last first. Converting or deleting every one of 10,000 blocks takes milliseconds for the command instead of 2.6 s, and applying it grows about linearly.
+- The fixed high-severity entries of the defect log move to `docs/qa/bugs-fixed.md`, as `bugs.md` reached its size limit.
+- New tests: `tests/integration/large_edits.rs`; `scale::commands_on_every_block_at_scale` and `scale::replace_all_and_many_marks_in_a_mebibyte`; unit tests for which matches share an edit and for the order edits are given in.
+- Still open: replace-all of 100,000 matches and more in a block near 1 MiB (seconds, as the model shifts the text for each edit), indenting tens of thousands of siblings at once (about 1 s at 80,000), and undoing thousands of marks in one block (most of a second).
 
 ## 2026-12-08: block IDs and undo steps (BUG-03, BUG-04, BUG-05)
 

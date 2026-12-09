@@ -7,5 +7,6 @@ mod anchors;
 mod formats;
 mod history;
 mod ids;
+mod large_edits;
 mod paste;
 mod remote;
