@@ -95,6 +95,6 @@ impl FormSet {
             Form::Html => forms.html(block),
             Form::Plain => forms.plain(block),
         }));
-        given.ok().flatten().filter(|text| text.len() <= MOST_FORM_BYTES)
+        given.ok().flatten().filter(|text| !text.trim().is_empty() && text.len() <= MOST_FORM_BYTES)
     }
 }

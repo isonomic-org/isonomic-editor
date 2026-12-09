@@ -84,48 +84,79 @@ fn tag_end(source: &str, from: usize) -> Option<usize> {
     None
 }
 
-/// The value of attribute `name` in a tag's inside, unquoted, if any.
+/// The value of attribute `name` in a tag's inside (`a href="x"`),
+/// read in one pass over its attributes in order, so the name inside
+/// another attribute's value is never taken for it.
 fn attribute<'a>(inside: &'a str, name: &str) -> Option<&'a str> {
-    let mut rest = inside;
-    while let Some(at) = rest.to_ascii_lowercase().find(name) {
-        let before = rest[..at].chars().next_back();
-        let after = rest[at + name.len()..].trim_start();
-        rest = &rest[at + name.len()..];
-        if !before.is_some_and(char::is_whitespace) {
-            continue;
+    let bytes = inside.as_bytes();
+    let space = |b: u8| b.is_ascii_whitespace() || b == b'/';
+    // Past the tag's name.
+    let mut at = bytes.iter().position(|b| space(*b)).unwrap_or(bytes.len());
+    loop {
+        while at < bytes.len() && space(bytes[at]) {
+            at += 1;
         }
-        let Some(value) = after.strip_prefix('=') else { continue };
-        let value = value.trim_start();
-        return Some(match value.chars().next() {
-            Some(quote @ ('"' | '\'')) => {
-                let body = &value[1..];
-                &body[..body.find(quote).unwrap_or(body.len())]
+        if at >= bytes.len() {
+            return None;
+        }
+        let start = at;
+        while at < bytes.len() && !space(bytes[at]) && bytes[at] != b'=' {
+            at += 1;
+        }
+        let key = &inside[start..at];
+        while at < bytes.len() && bytes[at].is_ascii_whitespace() {
+            at += 1;
+        }
+        let mut value = "";
+        if at < bytes.len() && bytes[at] == b'=' {
+            at += 1;
+            while at < bytes.len() && bytes[at].is_ascii_whitespace() {
+                at += 1;
             }
-            _ => value.split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or(""),
-        });
+            match bytes.get(at) {
+                Some(&quote @ (b'"' | b'\'')) => {
+                    let end =
+                        inside[at + 1..].find(quote as char).map_or(bytes.len(), |e| at + 1 + e);
+                    value = &inside[at + 1..end];
+                    at = (end + 1).min(bytes.len());
+                }
+                _ => {
+                    let end = inside[at..]
+                        .find(|c: char| c.is_ascii_whitespace())
+                        .map_or(bytes.len(), |e| at + e);
+                    value = &inside[at..end];
+                    at = end;
+                }
+            }
+        }
+        if key.eq_ignore_ascii_case(name) {
+            return Some(value);
+        }
     }
-    None
 }
 
-/// `markup` held to the allow-list. Total: any input gives output that
-/// opens no script, carries no attribute but a safe `href`, and leaves
-/// no `<` unescaped outside the tags it writes.
+/// `markup` held to the allow-list. Total and linear: any input gives
+/// output that opens no script, carries no attribute but a safe `href`,
+/// leaves no `<` unescaped outside the tags it writes, and is balanced:
+/// it closes only tags it opened and closes all of them at its end, so
+/// it can neither close nor wrap the markup around it.
 pub fn sanitize_html(markup: &str) -> String {
     let mut out = String::with_capacity(markup.len());
+    let mut open: Vec<String> = Vec::new();
     let mut at = 0;
     // A tag whose content is being left out, until it closes.
     let mut skipping: Option<String> = None;
     while at < markup.len() {
-        let Some(open) = markup[at..].find('<').map(|found| at + found) else {
+        let Some(lt) = markup[at..].find('<').map(|found| at + found) else {
             if skipping.is_none() {
                 escape_text(&markup[at..], &mut out);
             }
             break;
         };
         if skipping.is_none() {
-            escape_text(&markup[at..open], &mut out);
+            escape_text(&markup[at..lt], &mut out);
         }
-        let starts_tag = markup[open + 1..]
+        let starts_tag = markup[lt + 1..]
             .chars()
             .next()
             .is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, '/' | '!' | '?'));
@@ -134,22 +165,30 @@ pub fn sanitize_html(markup: &str) -> String {
             if skipping.is_none() {
                 out.push_str("&lt;");
             }
-            at = open + 1;
+            at = lt + 1;
             continue;
         }
-        if markup[open..].starts_with("<!--") {
-            // A comment, to its end or to the end of the input.
-            at = markup[open + 4..].find("-->").map_or(markup.len(), |end| open + 4 + end + 3);
+        if markup[lt..].starts_with("<!--") {
+            // A comment, to its end or to the end of the input; `<!-->`
+            // and `<!--->` end at once.
+            let body = lt + 4;
+            at = if markup[body..].starts_with('>') {
+                body + 1
+            } else if markup[body..].starts_with("->") {
+                body + 2
+            } else {
+                markup[body..].find("-->").map_or(markup.len(), |end| body + end + 3)
+            };
             continue;
         }
-        let Some(end) = tag_end(markup, open + 1) else {
+        let Some(end) = tag_end(markup, lt + 1) else {
             // A `<` that opens no tag is text.
             if skipping.is_none() {
-                escape_text(&markup[open..], &mut out);
+                escape_text(&markup[lt..], &mut out);
             }
             break;
         };
-        let inside = &markup[open + 1..end];
+        let inside = &markup[lt + 1..end];
         at = end + 1;
         if inside.starts_with('!') || inside.starts_with('?') {
             continue;
@@ -173,28 +212,46 @@ pub fn sanitize_html(markup: &str) -> String {
             }
             continue;
         }
-        if name == "a" {
-            if closing {
-                out.push_str("</a>");
-            } else {
-                out.push_str("<a");
-                if let Some(href) = attribute(inside, "href").filter(|href| safe_link(href)) {
-                    out.push_str(" href=\"");
-                    escape_into(href, &mut out);
-                    out.push('"');
+        if name != "a" && !KEPT.contains(&name.as_str()) {
+            continue;
+        }
+        if closing {
+            // Closes only a tag opened here, and what was opened in it.
+            if let Some(depth) = open.iter().rposition(|tag| *tag == name) {
+                for tag in open.drain(depth..).rev() {
+                    out.push_str(&format!("</{tag}>"));
                 }
-                out.push('>');
             }
             continue;
         }
-        if KEPT.contains(&name.as_str()) {
-            out.push_str(if closing { "</" } else { "<" });
-            out.push_str(&name);
-            out.push('>');
+        if VOID.contains(&name.as_str()) {
+            out.push_str(&format!("<{name}>"));
+            continue;
         }
+        if name == "a" {
+            if open.iter().any(|tag| tag == "a") {
+                continue;
+            }
+            out.push_str("<a");
+            if let Some(href) = attribute(inside, "href").filter(|href| safe_link(href)) {
+                out.push_str(" href=\"");
+                escape_into(href, &mut out);
+                out.push('"');
+            }
+            out.push('>');
+        } else {
+            out.push_str(&format!("<{name}>"));
+        }
+        open.push(name);
+    }
+    for tag in open.into_iter().rev() {
+        out.push_str(&format!("</{tag}>"));
     }
     out
 }
+
+/// Kept tags that have no content and are never closed.
+const VOID: &[&str] = &["br", "hr"];
 
 /// Text between tags, written escaped. An entity it holds, such as
 /// `&amp;`, is kept as it is.

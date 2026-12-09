@@ -138,10 +138,56 @@ fn the_allow_list_keeps_no_script_and_no_attribute_but_a_safe_link() {
         ("&amp; &#65; &lt; &bogus", "&amp; &#65; &lt; &amp;bogus"),
         ("<iframe src=x>inside</iframe>out", "out"),
         ("<svg><script>x</script></svg>s", "s"),
+        // Balanced: closes only what it opened, and all of it at the end.
+        ("</div></li></ul>after", "after"),
+        ("<b>open <a href=https://x>tail", "<b>open <a href=\"https://x\">tail</a></b>"),
+        ("<ul><li>a</ul>b", "<ul><li>a</li></ul>b"),
+        ("<a href='https://a'>x<a href='https://b'>y</a>", "<a href=\"https://a\">xy</a>"),
+        ("<p>a<br>b<hr></p>", "<p>a<br>b<hr></p>"),
+        // Attributes read in order, an unquoted address to its end.
+        ("<a href=https://e.com/path>t</a>", "<a href=\"https://e.com/path\">t</a>"),
+        ("<a href=https://x onclick=y>t</a>", "<a href=\"https://x\">t</a>"),
+        ("<a title=' href=javascript:x' href=https://ok>t</a>", "<a href=\"https://ok\">t</a>"),
+        ("<!-->x<b>y</b>", "x<b>y</b>"),
+        ("<!--->x", "x"),
     ];
     for (input, expected) in cases {
         assert_eq!(sanitize_html(input), expected, "{input}");
     }
+}
+
+#[test]
+fn a_long_tag_takes_no_longer_than_its_length() {
+    // Each attribute is read once: a huge tag of near misses is quick.
+    let tag = format!("<a{}>x</a>", " xhref".repeat(200_000));
+    assert_eq!(sanitize_html(&tag), "<a>x</a>");
+}
+
+#[test]
+fn a_form_that_gives_only_blank_text_is_the_default() {
+    struct Blank;
+    impl Forms for Blank {
+        fn plain(&self, _: BlockRef<'_>) -> Option<String> {
+            Some("  \n".into())
+        }
+    }
+    struct BlankPoll;
+    impl BlockSpec for BlankPoll {
+        fn name(&self) -> &'static str {
+            POLL
+        }
+        fn schema(&self) -> BlockSchema {
+            BlockSchema::new(POLL, ContentKind::Inline, ChildPolicy::Any)
+        }
+        fn forms(&self) -> Option<Arc<dyn Forms>> {
+            Some(Arc::new(Blank))
+        }
+    }
+    let specs = Specs::with(vec![Box::new(BlankPoll)]).unwrap();
+    let mut doc = Document::new(specs.registry());
+    let block = BlockDraft::new(BlockId(1), POLL).text(InlineText::plain("kept"));
+    doc.apply(&Op::InsertBlock { parent: None, index: 0, block }).unwrap();
+    assert_eq!(to_plain_text_with(&doc, specs.forms()), "kept\n");
 }
 
 #[test]
