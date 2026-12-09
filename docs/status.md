@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-09: extension API, step 7, second part: block menu rows from a view
+
+- `BlockView::menu` (asked once each time the menu opens, behind the guard) returns `MenuItem`s: `title`, `command`, `args`, `enabled`, `checked`, made with `MenuItem::new` and its builders. The block menu shows them after the turn-into rows and before the tunes and the editor's own rows, at most `MOST_MENU_ITEMS` (32). A checked row shows a check mark; a row that is not enabled, whose command is not registered, or whose command's `is_enabled` says no (or panics), is muted and does nothing.
+- Choosing a row (`BlockAction::Custom(index)`) runs `EditorState::run_command` with the block as the target: one transaction, one undo step. Up, Down and Enter reach the rows as any other.
+- A `menu` that panics adds no rows and is recorded as a fault of the block, like a panicking `render`.
+- `block_menu_rows` and the new `EditorState::open_block_menu_rows` give titles as `SharedString`, since a view's rows are not static text.
+- Tests: `editor-gpui/tests/view_menu.rs` (the rows' place and command, undo, a row not enabled and one with no command, keys and Enter, the limit, a panicking menu).
+
 ## 2026-12-09: extension API, step 7, first part: commands
 
 - `editor-commands`: `BlockCommand` (`name`, `run`, `is_enabled`), `CommandCx` (document, selection, target, registry, `new_id`), `Edit` (insert, remove and move a block, set its type, set or clear a property or tune, replace text, add or remove a mark, the selection after it; `into_transaction`), `Commands` (checked when made: names by the rule for an app's names, once, at most 1,024; `CommandError`), `args_fit` and the limits of B27 on arguments (64 KiB as `PropValue::size` counts, 64 levels). `Commands::run` catches a panic and gives `None`, as it does for an empty edit.

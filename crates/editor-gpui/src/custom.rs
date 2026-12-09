@@ -67,6 +67,22 @@ impl EditorView {
         was
     }
 
+    /// Asks the open block menu's block for its view's rows, once per
+    /// opening, before the frame is drawn.
+    pub(crate) fn ask_block_menu_items(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (doc, block) = {
+            let state = self.state.read(cx);
+            let Some(menu) = state.block_menu().filter(|menu| menu.items.is_none()) else {
+                return;
+            };
+            (state.snapshot(), menu.block)
+        };
+        let Some(block) = doc.get(block).cloned() else { return };
+        let rows = CustomRows::new(self.custom.views.clone(), self.custom.guard.clone());
+        let items = rows.menu(&doc, &block, &self.state, &self.focus, window, cx);
+        self.state.update(cx, |state, _| state.set_block_menu_items(items));
+    }
+
     /// How many frames of blocks around it, its own included, block
     /// `id`'s row drew in the last frame.
     pub fn frame_marks(&self, id: BlockId) -> usize {
@@ -194,6 +210,25 @@ impl CustomRows {
             None => element,
         };
         Some(row(element, block, key, has_text, state, focus))
+    }
+
+    /// The rows `block`'s view gives its menu; none when it has no view
+    /// or the call panicked.
+    pub fn menu(
+        &self,
+        doc: &Document,
+        block: &Block,
+        state: &Entity<EditorState>,
+        focus: &FocusHandle,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<crate::extend::MenuItem> {
+        let call = |view: &dyn BlockView, block: &BlockCx<'_>, _: &mut Window, _: &mut App| {
+            view.menu(block)
+        };
+        let items = self.call(doc, block, None, state, focus, window, cx, call);
+        self.send_faults(state, cx);
+        items.map(|(items, _)| items).unwrap_or_default()
     }
 
     /// What an empty block of `block`'s type says, from its view.

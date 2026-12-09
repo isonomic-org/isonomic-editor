@@ -43,6 +43,23 @@ impl EditorState {
         self.run(tx, cx)
     }
 
+    /// Keeps the rows the open block menu's view gave, at most
+    /// [`crate::extend::MOST_MENU_ITEMS`], each enabled only when its
+    /// command is registered and says it can run on the block.
+    pub(crate) fn set_block_menu_items(&mut self, mut items: Vec<crate::extend::MenuItem>) {
+        let Some(block) = self.block_menu.as_ref().map(|menu| menu.block) else { return };
+        items.truncate(crate::extend::MOST_MENU_ITEMS);
+        let (doc, selection, commands) =
+            (self.snapshot(), self.selection.clone(), self.commands.clone());
+        let command_cx = CommandCx::new(&doc, &selection, Some(block), self.store.ids());
+        for item in &mut items {
+            item.enabled = item.enabled && commands.is_enabled(&item.command, &command_cx);
+        }
+        if let Some(menu) = self.block_menu.as_mut() {
+            menu.items = Some(items);
+        }
+    }
+
     /// Applies what `make` returns for the snapshot as one transaction
     /// and one undo step. `false` when the editor is read-only, `make`
     /// returns `None` or an empty edit, or the store refuses it.

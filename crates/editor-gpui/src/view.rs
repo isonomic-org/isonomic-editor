@@ -256,6 +256,7 @@ impl Focusable for EditorView {
 impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.drag_past_edge(window, cx);
+        self.ask_block_menu_items(window, cx);
         let (doc, selection) = {
             let state = self.state.read(cx);
             (state.snapshot(), state.selection().clone())
