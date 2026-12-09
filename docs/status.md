@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-09: tests for damaged, stale and out-of-order remote bytes
+
+- `crates/editor-store/tests/remote_bytes.rs` covers bytes from other replicas: every truncation and flipped byte of a snapshot or an update is refused or read as a valid document and leaves the receiver as it was, bad and stale version markers, an update that arrives before the one it builds on, the same bytes twice, IDs kept clear of the ones in opened bytes, structure past a limit left out, and repairs after an import kept out of the undo history.
+- `crates/editor-store/tests/raw_documents.rs` covers well-formed bytes that are not a valid document: malformed blocks skipped with their children, text with unexpected attributes and characters, and a document with no block tree.
+
 ## 2026-12-09: tests for the HTML export
 
 - `crates/editor-blocks/tests/html_export.rs` covers the HTML export: text escaped once in every block type and under marks, link targets that cannot leave their attribute and unsafe schemes dropped with their text kept, marks nesting and closing in order, atoms, heading levels and to-do states of every shape, lists opening and closing where their kind changes and nesting to the depth limit, blocks with no form of their own, repeatable export, and large documents.
