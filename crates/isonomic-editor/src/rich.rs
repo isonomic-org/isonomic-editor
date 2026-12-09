@@ -61,13 +61,13 @@ impl<'a> RichText<'a> {
     /// An atom is a stretch of its own. Two stretches next to each other
     /// differ in their marks, unless one of them is an atom; empty text
     /// has none.
-    pub fn spans(&self) -> impl Iterator<Item = Span<'a>> + 'a {
+    pub fn spans(&self) -> impl Iterator<Item = Span<'a>> + use<'a> {
         let text = self.inline.text();
         self.inline.spans().map(move |(range, run)| Span { text: &text[range.clone()], range, run })
     }
 
     /// The inline atoms, in order.
-    pub fn atoms(&self) -> impl Iterator<Item = InlineAtom<'a>> + 'a {
+    pub fn atoms(&self) -> impl Iterator<Item = InlineAtom<'a>> + use<'a> {
         self.spans().filter_map(|span| span.atom())
     }
 
@@ -79,7 +79,7 @@ impl<'a> RichText<'a> {
     pub fn ranges(
         &self,
         kind: MarkKind,
-    ) -> impl Iterator<Item = (Range<usize>, Option<&'a str>)> + 'a {
+    ) -> impl Iterator<Item = (Range<usize>, Option<&'a str>)> + use<'a> {
         let mut spans = self.spans().filter(move |span| span.has(kind)).peekable();
         std::iter::from_fn(move || {
             let first = spans.next()?;
@@ -129,7 +129,7 @@ impl<'a> Span<'a> {
     }
 
     /// The marks the stretch has, in the order of [`MarkKind::ALL`].
-    pub fn marks(&self) -> impl Iterator<Item = MarkKind> + 'a {
+    pub fn marks(&self) -> impl Iterator<Item = MarkKind> + use<'a> {
         let marks = &self.run.marks;
         MarkKind::ALL.into_iter().filter(move |kind| marks.has(*kind))
     }
@@ -181,7 +181,7 @@ impl<'a> InlineAtom<'a> {
     }
 
     /// Every attribute, in the order of their names.
-    pub fn attrs(&self) -> impl Iterator<Item = (&'a str, &'a PropValue)> + 'a {
+    pub fn attrs(&self) -> impl Iterator<Item = (&'a str, &'a PropValue)> + use<'a> {
         self.atom.attrs.iter().map(|(name, value)| (name.as_str(), value))
     }
 }

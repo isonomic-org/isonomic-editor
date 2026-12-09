@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use editor_model::{
     Atom, BlockDraft, BlockSchema, ChildPolicy, ContentKind, Document, Mark, Marks, Op, Props,
-    Registry,
+    Registry, Run,
 };
 use isonomic_editor::extend::PropValue;
 use isonomic_editor::model::{
@@ -187,4 +187,39 @@ fn blocks_and_cells_are_read_alike() {
     assert_eq!(in_cell.ranges(MarkKind::Italic).collect::<Vec<_>>(), vec![(0..4, None)]);
     assert!(RichText::of_cell(found, CellKey::new(RowId(3), column)).is_none(), "an empty cell");
     assert!(RichText::of_cell(found, CellKey::new(RowId(9), column)).is_none(), "no such cell");
+}
+
+/// A mark from elsewhere may end inside a grapheme; the reader reports
+/// it on the character boundary it was given.
+#[test]
+fn a_mark_that_splits_a_grapheme_is_reported_as_given() {
+    let text = "e\u{301}x".to_owned();
+    let runs = vec![
+        Run { len: 1, marks: Marks::default().with(Mark::Bold), atom: None },
+        Run { len: 3, marks: Marks::default(), atom: None },
+    ];
+    let inline = InlineText::from_runs(text, runs).unwrap();
+    let rich = RichText::new(&inline);
+    let spans: Vec<_> = rich.spans().map(|s| (s.range(), s.text().to_owned())).collect();
+    assert_eq!(spans, vec![(0..1, "e".to_owned()), (1..4, "\u{301}x".to_owned())]);
+    let bold: Vec<_> = rich.ranges(MarkKind::Bold).collect();
+    assert_eq!(bold, vec![(0..1, None)]);
+}
+
+/// Iterators borrow the text, not the reader they came from, so a helper
+/// can return them.
+fn bold_of(inline: &InlineText) -> impl Iterator<Item = (std::ops::Range<usize>, Option<&str>)> {
+    RichText::new(inline).ranges(MarkKind::Bold)
+}
+
+fn first_marks(inline: &InlineText) -> Vec<MarkKind> {
+    let span = RichText::new(inline).spans().next().unwrap();
+    span.marks().collect()
+}
+
+#[test]
+fn iterators_outlive_the_reader_they_came_from() {
+    let inline = marked("bold", &[(0..4, Mark::Bold)]);
+    assert_eq!(bold_of(&inline).collect::<Vec<_>>(), vec![(0..4, None)]);
+    assert_eq!(first_marks(&inline), vec![MarkKind::Bold]);
 }
