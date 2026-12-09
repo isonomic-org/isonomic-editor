@@ -117,20 +117,17 @@ scenarios! {
     undo_after_a_remote_edit_in_the_same_block,
     a_composition_while_a_remote_edit_arrives,
     a_dragged_block_reaches_the_other_editor,
-    #[ignore = "UI-03"]
     a_remote_split_before_the_caret,
     // Combined interactions.
     typing_replaces_a_dragged_selection,
     a_triple_click_then_typing_replaces_the_block,
     shift_click_across_blocks_then_backspace,
-    #[ignore = "UI-04"]
     cut_and_paste_whole_blocks,
     delete_removes_selected_blocks,
     select_all_then_type_replaces_everything,
     a_slash_inside_a_word_opens_no_menu,
     enter_in_a_heading_and_backspace_at_its_start,
     read_only_ignores_paste_and_cut,
-    #[ignore = "UI-02"]
     the_toolbar_leaves_the_search_field_clear,
     undo_after_a_click_on_a_todo_box,
     word_motion_over_emoji_and_cjk,

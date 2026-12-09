@@ -4,14 +4,17 @@
 //! Building a model snapshot from the replicated document.
 
 use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::Arc;
 
 use editor_model::{
-    BlockDraft, BlockId, BlockKind, Changes, Document, InlineText, Limits, Op, Props, Registry,
+    BlockDraft, BlockId, BlockKind, Changes, Content, ContentKind, Document, InlineText, Limits,
+    Op, Props, Registry, props_size,
 };
+use loro::cursor::PosType;
 use loro::{
-    Container, ContainerTrait as _, LoroMap, LoroText, LoroTree, LoroValue, TreeID, TreeParentId,
-    ValueOrContainer,
+    Container, ContainerTrait as _, LoroMap, LoroResult, LoroText, LoroTree, LoroValue, TreeID,
+    TreeParentId, ValueOrContainer,
 };
 
 use crate::convert;
@@ -34,11 +37,63 @@ pub fn text_of(text: &LoroText) -> InlineText {
     convert::inline_from(&text.to_delta())
 }
 
+/// The rich text in a byte range of the replicated text, read without
+/// reading the rest of it.
+pub fn slice_of(text: &LoroText, range: Range<usize>) -> LoroResult<InlineText> {
+    if range.start >= range.end {
+        return Ok(InlineText::new());
+    }
+    Ok(convert::inline_from(&text.slice_delta(range.start, range.end, PosType::Bytes)?))
+}
+
+/// After an edit in `span`, the block's whole text as the replicated
+/// text holds it, when that differs from the model's `content`; the
+/// library may lend or drop marks differently from the model. Only the
+/// span can differ, so only the span is read, and the text is copied
+/// only when it does differ.
+pub fn patched(
+    content: &Content,
+    text: &LoroText,
+    span: Range<usize>,
+) -> LoroResult<Option<InlineText>> {
+    let stored = slice_of(text, span.clone())?;
+    let model = match content {
+        Content::Inline(inline) => inline.slice(span.clone()),
+        Content::Plain(plain) => InlineText::plain(plain.get(span.clone()).unwrap_or_default()),
+        Content::None => InlineText::new(),
+    };
+    if model == stored {
+        return Ok(None);
+    }
+    let mut whole = content.to_inline();
+    if whole.replace(span, &stored).is_err() {
+        whole = text_of(text);
+    }
+    Ok(Some(whole))
+}
+
 fn child_text(meta: &LoroMap) -> Option<LoroText> {
     match meta.get("text")? {
         ValueOrContainer::Container(Container::Text(text)) => Some(text),
         _ => None,
     }
+}
+
+/// Whether a tree node is past the ceiling on what a block may hold,
+/// measured as [`materialize`] and the snapshot measure it: text in the
+/// replica past it is not decoded; text under it is decoded to count
+/// its runs only when the block's type takes marks.
+pub fn past_ceiling(meta: &LoroMap, registry: &Registry, limits: &Limits) -> bool {
+    let Some(text) = child_text(meta) else { return false };
+    if text.len_utf8() > limits.held_text_bytes() {
+        return true;
+    }
+    let Some((_, kind, props, tunes)) = fields(meta) else { return false };
+    let kind = kind.map_or_else(|| registry.default_kind(), |kind| BlockKind::new(&kind));
+    props.len().max(tunes.len()) > limits.held_props()
+        || props_size(&props).saturating_add(props_size(&tunes)) > limits.held_text_bytes()
+        || (registry.content(&kind) == ContentKind::Inline
+            && text_of(&text).runs().len() > limits.held_runs())
 }
 
 type Fields = (BlockId, Option<String>, Props, Props);
@@ -65,18 +120,52 @@ fn fields(meta: &LoroMap) -> Option<Fields> {
     Some((id?, kind, props, tunes))
 }
 
-/// One block's current type, properties, tunes and text.
+/// The IDs of every block the tree has held, deleted ones included,
+/// so that an ID source can skip them all.
+pub fn every_id(tree: &LoroTree) -> Vec<BlockId> {
+    let id_of = |node| {
+        let LoroValue::String(text) = tree.get_meta(node).ok()?.get("id")?.into_value().ok()?
+        else {
+            return None;
+        };
+        text.parse::<BlockId>().ok()
+    };
+    tree.nodes().into_iter().filter_map(id_of).collect()
+}
+
+/// One block's current type, properties, tunes and text. `None` when
+/// its map no longer names `id`, or no longer holds the text object the
+/// block was read with: only a full read can say what it is then.
 pub fn block_of(
+    id: BlockId,
     handles: &Handles,
     registry: &Registry,
 ) -> Option<(BlockKind, Props, Props, InlineText)> {
-    let (_, kind, props, tunes) = fields(&handles.meta)?;
-    let kind = kind.map_or_else(|| registry.default_kind(), |kind| BlockKind::new(&kind));
-    Some((kind, props, tunes, text_of(&handles.text)))
+    let (held, kind, props, tunes, text) = node_of(&handles.meta, registry)?;
+    if held != id || text.id() != handles.text.id() {
+        return None;
+    }
+    Some((kind, props, tunes, text_of(&text)))
 }
 
-/// Reads the whole tree. Nodes that are malformed, duplicated or past
-/// a limit are skipped with everything under them; nothing panics.
+/// A block as its tree node holds it now: its ID, type, properties and
+/// tunes, and its text object.
+pub fn node_of(
+    meta: &LoroMap,
+    registry: &Registry,
+) -> Option<(BlockId, BlockKind, Props, Props, LoroText)> {
+    let (id, kind, props, tunes) = fields(meta)?;
+    let kind = kind.map_or_else(|| registry.default_kind(), |kind| BlockKind::new(&kind));
+    Some((id, kind, props, tunes, child_text(meta)?))
+}
+
+/// Reads the whole tree. Nodes that are malformed, duplicated, past
+/// the limit on blocks or depth, or past the ceiling on what a block
+/// may hold ([`Limits::ceiling`]) are skipped with everything under
+/// them; nothing panics. A block's content is otherwise taken as the
+/// replica holds it, past a content limit or not, so the snapshot
+/// never differs from the replica in a block it has. The flag returned tells
+/// whether every node became a block.
 ///
 /// The library keeps each block's two objects compressed, in the order
 /// of their identifiers, and decodes one the first time it is read. A
@@ -88,7 +177,7 @@ pub fn materialize(
     tree: &LoroTree,
     registry: &Arc<Registry>,
     limits: &Limits,
-) -> (Document, HashMap<BlockId, Handles>) {
+) -> (Document, HashMap<BlockId, Handles>, bool) {
     // Document order: each node with the place of its parent in the list.
     let mut nodes: Vec<(Option<usize>, TreeID)> = Vec::new();
     let roots = tree.children(TreeParentId::Root).unwrap_or_default();
@@ -112,7 +201,11 @@ pub fn materialize(
     let mut texts: Vec<Option<InlineText>> = Vec::new();
     texts.resize_with(nodes.len(), || None);
     for place in in_store_order(&read, |(_, text)| text.id().to_bytes()) {
-        texts[place] = read[place].as_ref().map(|(_, text)| text_of(text));
+        // Text past the ceiling is not decoded: the block is left out.
+        texts[place] = read[place]
+            .as_ref()
+            .filter(|(_, text)| text.len_utf8() <= limits.held_text_bytes())
+            .map(|(_, text)| text_of(text));
     }
 
     let mut doc = Document::with_limits(registry.clone(), limits.clone());
@@ -136,13 +229,14 @@ pub fn materialize(
         let kind = kind.unwrap_or_else(|| registry.default_kind().to_string());
         let draft = BlockDraft { id, kind: BlockKind::new(&kind), props, tunes, text: inline };
         let index = doc.children(parent).len();
-        if doc.apply(&Op::InsertBlock { parent, index, block: draft }).is_err() {
+        if doc.adopt(&Op::InsertBlock { parent, index, block: draft }).is_err() {
             continue;
         }
         placed[place] = Some(id);
         handles.insert(id, Handles { node: *node, meta, text });
     }
-    (doc, handles)
+    let exact = handles.len() == nodes.len();
+    (doc, handles, exact)
 }
 
 /// The places of the items that are there, in the order the library

@@ -103,7 +103,10 @@ impl EditorView {
 
     /// The toolbar, above the selected text. Nothing when no text is
     /// selected, while the pointer drags a selection, while a menu or
-    /// the link bar is open, or when the selection's start is not drawn.
+    /// the link bar is open, while the selection is the search's
+    /// current match (it shows once the search closes, and would
+    /// otherwise cover the search bar), or when the selection's start
+    /// is not drawn.
     pub(crate) fn render_format_toolbar(
         &self,
         window: &Window,
@@ -119,8 +122,10 @@ impl EditorView {
             self.close_toolbar_keys();
             return None;
         };
-        let busy =
-            state.insert_menu().is_some() || state.block_menu().is_some() || state.is_read_only();
+        let busy = state.insert_menu().is_some()
+            || state.block_menu().is_some()
+            || state.is_read_only()
+            || state.selection_is_found();
         if anchor == head || busy || self.dragging || self.linking.is_some() {
             // The row of colors, and the keys, go with the toolbar.
             self.close_toolbar_keys();

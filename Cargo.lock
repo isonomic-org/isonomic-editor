@@ -1671,6 +1671,10 @@ version = "1.0.0-rc.1"
 dependencies = [
  "editor-model",
  "loro",
+ "loro-common",
+ "loro-delta",
+ "loro-internal",
+ "loro-kv-store",
 ]
 
 [[package]]

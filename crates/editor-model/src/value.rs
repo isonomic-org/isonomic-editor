@@ -41,6 +41,39 @@ impl PropValue {
     }
 }
 
+impl PropValue {
+    /// About how many bytes the value holds: its text, keys and
+    /// numbers, nested values included. Walked without recursion.
+    pub fn size(&self) -> usize {
+        let mut total = 0usize;
+        let mut stack = vec![self];
+        while let Some(value) = stack.pop() {
+            total = total.saturating_add(match value {
+                Self::Null | Self::Bool(_) => 1,
+                Self::Int(_) | Self::Float(_) => 8,
+                Self::Text(text) => text.len(),
+                Self::List(items) => {
+                    stack.extend(items);
+                    1
+                }
+                Self::Map(map) => {
+                    stack.extend(map.values());
+                    map.keys().map(String::len).fold(1, usize::saturating_add)
+                }
+            });
+        }
+        total
+    }
+}
+
+/// About how many bytes a block's properties hold, keys included.
+pub fn props_size(props: &Props) -> usize {
+    props
+        .iter()
+        .map(|(key, value)| key.len().saturating_add(value.size()))
+        .fold(0, usize::saturating_add)
+}
+
 impl From<bool> for PropValue {
     fn from(v: bool) -> Self {
         Self::Bool(v)

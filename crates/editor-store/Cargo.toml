@@ -9,6 +9,13 @@ license.workspace = true
 [dependencies]
 editor-model.workspace = true
 loro = "=1.18.0"
+# The replication crate names its own parts with open ranges, and newer
+# releases of them do not build with it; these hold them at the versions
+# it is tested with, so a host that adds the editor resolves a working set.
+loro-common = "=1.19.0"
+loro-delta = "=1.19.0"
+loro-internal = "=1.19.2"
+loro-kv-store = "=1.19.1"
 
 [dev-dependencies]
 

@@ -1,61 +1,34 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use std::collections::{HashMap, HashSet};
-use std::fmt;
+mod apply;
+mod refresh;
+mod repair;
+mod structure;
+mod tally;
+
+use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use editor_model::{
-    ATOM_CHAR, BlockId, Changes, Content, Document, InlineText, Intent, Limits, ModelError,
-    Normalizer, Op, Position, Registry, Selection, SeqIds, Transaction,
+    BlockId, Changes, Document, Intent, Limits, Normalizer, Registry, Selection, SeqIds,
+    Transaction,
 };
-use loro::cursor::Side;
-use loro::event::Diff;
 use loro::{
-    ExpandType, ExportMode, Index, LoroDoc, LoroTree, StyleConfig, StyleConfigMap, Subscription,
-    TreeID, UndoManager, VersionVector,
+    ExpandType, ExportMode, LoroDoc, LoroTree, StyleConfig, StyleConfigMap, Subscription, TreeID,
+    UndoManager, VersionVector,
 };
 
-use crate::anchor::Anchor;
+use self::refresh::Watch;
 use crate::convert::ATOM_KEY;
+use crate::error::{StoreError, replication};
 use crate::read::{self, Handles};
-use crate::write;
 
 const TREE: &str = "blocks";
 const SYSTEM_ORIGIN: &str = "sys:normalize";
 const MAX_UNDO_COMMITS: usize = 100_000;
 const NORMALIZE_PASSES: usize = 4;
-
-#[derive(Debug)]
-pub enum StoreError {
-    /// The model refused an operation; nothing was changed.
-    Model(ModelError),
-    /// The replication library refused an operation or an update.
-    Replication(String),
-}
-
-impl fmt::Display for StoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Model(error) => write!(f, "{error}"),
-            Self::Replication(error) => write!(f, "replication: {error}"),
-        }
-    }
-}
-
-impl std::error::Error for StoreError {}
-
-impl From<ModelError> for StoreError {
-    fn from(error: ModelError) -> Self {
-        Self::Model(error)
-    }
-}
-
-fn replication(error: impl fmt::Display) -> StoreError {
-    StoreError::Replication(error.to_string())
-}
 
 /// The outcome of an undo or a redo.
 #[derive(Clone, Debug, PartialEq)]
@@ -72,40 +45,34 @@ struct Step {
     after: Option<Selection>,
 }
 
-/// What the replicated document reported as changed while the store
-/// was listening: the blocks, or that the tree's shape changed.
-#[derive(Default)]
-struct Seen {
-    structure: bool,
-    nodes: HashSet<TreeID>,
-}
-
-#[derive(Default)]
-struct Watch {
-    armed: AtomicBool,
-    seen: Mutex<Seen>,
-}
-
 /// One replicated document and its current snapshot.
 pub struct Store {
     watch: Arc<Watch>,
     _subscription: Subscription,
     by_node: HashMap<TreeID, BlockId>,
+    /// The snapshot holds every node of the replicated tree, so a
+    /// place in one is the same place in the other.
+    exact: bool,
     full_reads: usize,
     generation: u64,
-    doc: LoroDoc,
+    pub(crate) doc: LoroDoc,
     tree: LoroTree,
     undo: UndoManager,
     registry: Arc<Registry>,
     limits: Limits,
-    snapshot: Document,
-    handles: HashMap<BlockId, Handles>,
+    pub(crate) snapshot: Document,
+    pub(crate) handles: HashMap<BlockId, Handles>,
     ids: SeqIds,
     steps: Vec<Step>,
     undone: Vec<Step>,
     /// The next change joins the last undo step.
     join_next: bool,
     normalizer: Option<Normalizer>,
+    /// Why the last import's repairs were not made.
+    unrepaired: Option<StoreError>,
+    /// What the imports whose repairs were not made changed. The next
+    /// import's normalizing pass looks at these blocks too.
+    pending: Changes,
 }
 
 impl Store {
@@ -143,29 +110,12 @@ impl Store {
         undo.add_exclude_origin_prefix("sys:");
         let snapshot = Document::with_limits(registry.clone(), limits.clone());
         let watch = Arc::new(Watch::default());
-        let sink = watch.clone();
-        let subscription = doc.subscribe_root(Arc::new(move |event| {
-            if !sink.armed.load(Ordering::Relaxed) {
-                return;
-            }
-            let Ok(mut seen) = sink.seen.lock() else { return };
-            for change in &event.events {
-                let node = change.path.iter().find_map(|(_, index)| match index {
-                    Index::Node(node) => Some(*node),
-                    _ => None,
-                });
-                match node {
-                    Some(node) if !matches!(change.diff, Diff::Tree(_)) => {
-                        seen.nodes.insert(node);
-                    }
-                    _ => seen.structure = true,
-                }
-            }
-        }));
+        let subscription = doc.subscribe_root(watch.listener());
         Self {
             watch,
             _subscription: subscription,
             by_node: HashMap::new(),
+            exact: true,
             full_reads: 0,
             generation: next_generation(),
             ids: SeqIds::new(doc.peer_id()),
@@ -180,6 +130,8 @@ impl Store {
             undone: Vec::new(),
             join_next: false,
             normalizer: None,
+            unrepaired: None,
+            pending: Changes::default(),
         }
     }
 
@@ -192,6 +144,7 @@ impl Store {
         doc.import(bytes).map_err(replication)?;
         let mut store = Self::assemble(doc, registry, Limits::default());
         store.rebuild();
+        store.observe_every_id();
         Ok(store)
     }
 
@@ -202,6 +155,20 @@ impl Store {
     /// The current snapshot. Cheap to clone and safe to keep.
     pub fn snapshot(&self) -> Document {
         self.snapshot.clone()
+    }
+
+    /// How many times the whole replicated document has been read to
+    /// make the snapshot. Edits, and undo, redo and imports that can be
+    /// followed block by block, do not add to it.
+    pub fn full_reads(&self) -> usize {
+        self.full_reads
+    }
+
+    /// Names the snapshot's lineage, unique in this process: it is new
+    /// for each store and after each full read, when block revisions
+    /// start again. Caches keyed on revisions are kept while it holds.
+    pub fn generation(&self) -> u64 {
+        self.generation
     }
 
     pub fn replica(&self) -> u64 {
@@ -225,7 +192,7 @@ impl Store {
 
     /// Applies a transaction atomically: all of it, plus the repairs
     /// it calls for, or nothing. `before` is the selection the user
-    /// had, restored by undo.
+    /// had, restored by undo. One that changes nothing is no step.
     pub fn apply(
         &mut self,
         tx: &Transaction,
@@ -250,30 +217,44 @@ impl Store {
         record: bool,
     ) -> Result<Changes, StoreError> {
         let join = std::mem::take(&mut self.join_next);
-        let mut changes = Changes::default();
-        let mut dirty = false;
-        let mut result = self.apply_ops(&tx.ops, &mut changes, &mut dirty);
-        if result.is_ok() {
-            result = self.normalize(&mut changes, &mut dirty);
+        // The model refuses a transaction before anything is written,
+        // so one that fails leaves nothing in the history that other
+        // replicas receive.
+        let staged = self.stage(&tx.ops, Changes::default(), &Changes::default())?;
+        if staged.is_empty() {
+            return Ok(staged.into_changes());
         }
-        if let Err(error) = result {
-            if dirty {
+        let version = self.doc.oplog_vv();
+        let changes = match self.write(staged) {
+            Ok(changes) => changes,
+            Err(error) => {
+                // The replication library refused a write part of the
+                // way through: take back what it did accept, and only
+                // that, so the last step stays when nothing was written.
                 self.doc.commit();
-                let _ = self.undo.undo();
-                self.undone.clear();
+                // An accepted operation can write nothing (a property
+                // set to the value it has); then the commit is empty,
+                // and undoing would take back the step before it.
+                if self.doc.oplog_vv() != version {
+                    let _ = self.undo.undo();
+                    self.undone.clear();
+                }
                 self.rebuild();
+                return Err(error);
             }
-            return Err(error);
-        }
-        if !dirty {
-            return Ok(changes);
-        }
+        };
         if !record {
             // An excluded origin keeps the commit out of the undo
             // manager, so undo skips it at any point in the history.
             self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
         }
         self.doc.commit();
+        if self.doc.oplog_vv() == version {
+            // Nothing reached the replicated document, so there is no
+            // commit for an undo step to take back. An empty commit
+            // drops the origin set above.
+            return Ok(changes);
+        }
         self.undone.clear();
         if !record {
             return Ok(changes);
@@ -354,193 +335,36 @@ impl Store {
     /// Merges bytes from another replica and reports what changed.
     pub fn import(&mut self, bytes: &[u8]) -> Result<Changes, StoreError> {
         let mut imported = Ok(());
+        let replica = self.doc.peer_id();
+        let ours = self.doc.oplog_vv().get(&replica).copied();
         let changes = self.observe(|store| {
             let before = store.doc.oplog_frontiers();
             imported = store.doc.import(bytes).map(|_| ()).map_err(replication);
             before != store.doc.oplog_frontiers()
         });
+        if self.doc.oplog_vv().get(&replica).copied() != ours {
+            // This replica's own earlier edits came back, perhaps with
+            // blocks it deleted before: their IDs stay taken.
+            self.observe_every_id();
+        }
         imported?;
         Ok(self.repair(changes))
     }
 
-    /// Runs the normalization pass after a change made outside a
-    /// transaction (undo, redo, import), as a commit that is no undo
-    /// step, and adds its repairs to `changes`.
-    fn repair(&mut self, mut changes: Changes) -> Changes {
-        let mut dirty = false;
-        let repaired = self.normalize(&mut changes, &mut dirty);
-        if dirty {
-            // Set only when there is a commit to make: an origin left
-            // set would mark the next local change as no undo step.
-            self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
-            self.doc.commit();
+    /// Makes sure no new ID repeats one the tree ever held, a deleted
+    /// block's included: IDs are never reused.
+    fn observe_every_id(&mut self) {
+        for id in read::every_id(&self.tree) {
+            self.ids.observe(id);
         }
-        if repaired.is_err() {
-            self.rebuild();
-        }
-        changes
     }
 
-    /// An anchor at a position, or `None` when the block is gone or
-    /// has no text.
-    pub fn anchor(&self, at: Position) -> Option<Anchor> {
-        let block = self.snapshot.get(at.block)?;
-        let text = block.content.text();
-        let chars = text.get(..at.offset)?.chars().count();
-        let cursor = self.handles.get(&at.block)?.text.get_cursor(chars, Side::Middle);
-        Some(Anchor { block: at.block, cursor, affinity: at.affinity })
-    }
-
-    /// Where an anchor points now.
-    pub fn resolve(&self, anchor: &Anchor) -> Option<Position> {
-        let block = self.snapshot.get(anchor.block)?;
-        let text = block.content.text();
-        let chars = match &anchor.cursor {
-            Some(cursor) => self.doc.get_cursor_pos(cursor).ok()?.current.pos,
-            None => 0,
-        };
-        let offset = text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte);
-        Some(Position { block: anchor.block, offset, affinity: anchor.affinity })
-    }
-
-    fn apply_ops(
-        &mut self,
-        ops: &[Op],
-        changes: &mut Changes,
-        dirty: &mut bool,
-    ) -> Result<(), StoreError> {
-        for op in ops {
-            let doomed = match op {
-                Op::RemoveBlock { id } if self.snapshot.contains(*id) => self.snapshot.subtree(*id),
-                _ => Vec::new(),
-            };
-            let doomed_nodes: Vec<TreeID> = doomed
-                .iter()
-                .filter_map(|id| self.handles.get(id))
-                .map(|block| block.node)
-                .collect();
-            self.snapshot.apply(op)?;
-            let id = op.target();
-            let content = self.snapshot.get(id).map(|block| block.content.clone());
-            let kept = content.as_ref().map(Content::to_inline);
-            let plain;
-            let written = match (op, &content) {
-                (Op::ReplaceText { range, with, .. }, Some(Content::Plain(_))) => {
-                    let text: String = with.text().chars().filter(|ch| *ch != ATOM_CHAR).collect();
-                    plain = Op::ReplaceText {
-                        id,
-                        range: range.clone(),
-                        with: InlineText::plain(&text),
-                    };
-                    &plain
-                }
-                _ => op,
-            };
-            *dirty = true;
-            write::apply(&self.tree, &mut self.handles, written, kept).map_err(replication)?;
-            for gone in doomed {
-                self.handles.remove(&gone);
-            }
-            for node in doomed_nodes {
-                self.by_node.remove(&node);
-            }
-            if let (Op::InsertBlock { .. }, Some(block)) = (op, self.handles.get(&id)) {
-                self.by_node.insert(block.node, id);
-            }
-            if matches!(op, Op::ReplaceText { .. } | Op::AddMark { .. } | Op::RemoveMark { .. })
-                && let (Some(handles), Some(content)) = (self.handles.get(&id), &content)
-            {
-                let stored = read::text_of(&handles.text);
-                if content.has_text() && stored != content.to_inline() {
-                    self.snapshot.set_text(id, stored)?;
-                }
-            }
-            changes.record(op);
-        }
-        Ok(())
-    }
-
-    fn normalize(&mut self, changes: &mut Changes, dirty: &mut bool) -> Result<(), StoreError> {
-        let Some(mut normalizer) = self.normalizer.take() else {
-            return Ok(());
-        };
-        let mut result = Ok(());
-        for _ in 0..NORMALIZE_PASSES {
-            let ops = normalizer(&self.snapshot, changes, &mut self.ids);
-            if ops.is_empty() {
-                break;
-            }
-            result = self.apply_ops(&ops, changes, dirty);
-            if result.is_err() {
-                break;
-            }
-        }
-        self.normalizer = Some(normalizer);
-        result
-    }
-
-    /// How many times the whole document has been re-read. Undo, redo
-    /// and import refresh only the blocks that changed unless the
-    /// tree's shape changed; tests watch this to keep it so.
-    #[doc(hidden)]
-    pub fn full_reads(&self) -> usize {
-        self.full_reads
-    }
-
-    /// Names the snapshot's lineage, unique in this process: it is new
-    /// for each store and after each full read, when block revisions
-    /// start again. Caches keyed on revisions are kept while it holds.
-    pub fn generation(&self) -> u64 {
-        self.generation
-    }
-
-    /// Runs `act`, which changes the replicated document from outside
-    /// a transaction, and brings the snapshot up to date. `act`
-    /// returns whether it changed anything.
-    fn observe(&mut self, act: impl FnOnce(&mut Self) -> bool) -> Changes {
-        if let Ok(mut seen) = self.watch.seen.lock() {
-            *seen = Seen::default();
-        }
-        self.watch.armed.store(true, Ordering::Relaxed);
-        let acted = act(self);
-        self.watch.armed.store(false, Ordering::Relaxed);
-        let seen = self.watch.seen.lock().map(|mut seen| std::mem::take(&mut *seen)).ok();
-        let Some(seen) = seen.filter(|seen| !seen.structure) else { return self.rebuild() };
-        if seen.nodes.is_empty() {
-            // Nothing reported: either nothing happened, or the change
-            // was not reported and only a full read is safe.
-            return if acted { self.rebuild() } else { Changes::default() };
-        }
-        let mut changes = Changes::default();
-        for node in seen.nodes {
-            let read = self.by_node.get(&node).and_then(|id| {
-                let block = read::block_of(self.handles.get(id)?, &self.registry)?;
-                Some((*id, block))
-            });
-            let Some((id, (kind, props, tunes, text))) = read else { return self.rebuild() };
-            match self.snapshot.refresh(id, kind, props, tunes, text) {
-                Ok(true) => changes.changed.push(id),
-                Ok(false) => {}
-                Err(_) => return self.rebuild(),
-            }
-        }
-        changes
-    }
-
-    /// Re-reads the replicated document and reports what differs from
-    /// the previous snapshot.
-    fn rebuild(&mut self) -> Changes {
-        let (snapshot, handles) = read::materialize(&self.tree, &self.registry, &self.limits);
-        let changes = read::diff(&self.snapshot, &snapshot);
-        for id in &changes.added {
-            self.ids.observe(*id);
-        }
-        self.snapshot = snapshot;
-        self.by_node = handles.iter().map(|(id, block)| (block.node, *id)).collect();
-        self.handles = handles;
-        self.full_reads += 1;
-        self.generation = next_generation();
-        changes
+    /// Why the repairs the last import, undo or redo called for were
+    /// not made, if they were not: the document is then as the replica
+    /// holds it. The next import, undo or redo tries them again,
+    /// whichever blocks it touches itself.
+    pub fn repair_error(&self) -> Option<&StoreError> {
+        self.unrepaired.as_ref()
     }
 }
 

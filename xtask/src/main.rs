@@ -16,7 +16,13 @@ use serde_json::Value;
 const SHARED: &[&str] = &["serde", "serde_json", "unicode-segmentation"];
 
 /// Dependencies only one crate may name.
-const ONLY: &[(&str, &str)] = &[("editor-store", "loro")];
+const ONLY: &[(&str, &str)] = &[
+    ("editor-store", "loro"),
+    ("editor-store", "loro-common"),
+    ("editor-store", "loro-delta"),
+    ("editor-store", "loro-internal"),
+    ("editor-store", "loro-kv-store"),
+];
 
 const HEADLESS: &[&str] =
     &["editor-model", "editor-store", "editor-commands", "editor-formats", "editor-blocks"];

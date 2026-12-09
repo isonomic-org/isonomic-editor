@@ -9,12 +9,14 @@
 //! a [`ModelError`].
 
 mod block;
+mod bounds;
 mod doc;
 mod error;
 mod ids;
 mod inline;
 mod limits;
 mod marks;
+mod nodes;
 mod ops;
 mod position;
 mod schema;
@@ -33,4 +35,4 @@ pub use marks::{DEFAULT_HIGHLIGHT, Mark, MarkKind, Marks};
 pub use ops::{Changes, Intent, Normalizer, Op, Transaction};
 pub use position::{Affinity, Position, Selection};
 pub use schema::{BlockSchema, ChildPolicy, ContentKind, PropDef, PropType, Registry};
-pub use value::{PropValue, Props};
+pub use value::{PropValue, Props, props_size};
