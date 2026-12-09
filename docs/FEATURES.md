@@ -150,4 +150,4 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 101 | Extension API, agents, comments, presence, change feed, accessibility, bidirectional text | missing | M4 to M6; the shared parts wait on S1, R4 and R6 |
+| 101 | Extension API, agents, comments, presence, change feed, accessibility, bidirectional text | partial | Extension API started (preview): an app's block types, and views for its types without text, guarded against panics and slowness. The rest is M4 to M6; the shared parts wait on S1, R4 and R6 |
