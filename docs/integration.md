@@ -1,14 +1,14 @@
 # Integrating the editor
 
-How an app takes the editor in, end to end, as of version 1.0.0-rc.5. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
+How an app takes the editor in, end to end, as of version 1.0.0-rc.6. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
 
 ## 1. Setup
 
-1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.5` tag:
+1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.6` tag:
 
    ```toml
    [dependencies]
-   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.5" }
+   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.6" }
    ```
 
    The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
@@ -20,7 +20,7 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.5. The calls 
    isonomic-ui = { path = "../isonomic-ui/crates/ui" }
    ```
 
-   The local copy must be at the editor's pinned commit (`60d3866`) or a later one that keeps the parts the editor uses, which were added there. The replication crates the editor builds with are pinned by `editor-store`, so a host needs no lock pins of its own for them.
+   The local copy must be at the editor's pinned commit (`ef4cf32`) or a later one that keeps the parts the editor uses, which were added there. The replication crates the editor builds with are pinned by `editor-store`, so a host needs no lock pins of its own for them.
 4. Build needs the framework's system packages: on Linux the windowing, font and Vulkan development packages; on macOS, Xcode (its Metal shader compiler is used). The toolchain is the one `rust-toolchain.toml` names.
 5. Call `isonomic_editor::init(cx)` once, before the first editor is made. It registers the key bindings and sets up the component library unless the app already did.
 6. Make an `Editor` (`new`, `from_markdown` or `open`), put `editor.element(cx)` in a view inside a container that scrolls, and `focus` it.
@@ -58,7 +58,7 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.5. The calls 
 
 ## 7. Limits
 
-Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.5 the limits are the defaults below and an app cannot change them through this crate.
+Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.6 the limits are the defaults below and an app cannot change them through this crate.
 
 | Limit | Default |
 |---|---|
@@ -92,7 +92,7 @@ Fixed since 1.0.0-rc.3: the store underneath can open saved bytes under limits o
 
 Fixed since 1.0.0-rc.4: Markdown list items nested past the depth limit are read at the deepest level allowed instead of dropped, in a paste too (#157). The Markdown reader reads every divider form (`----`, `- - -`, `* * *`) as a divider (#156), in the place it was written, also right after a paragraph line (#144). The Markdown reader takes a non-breaking space at the start of a line as text, not indent, before any marker (#150), and a line such as `#Tag` continues the paragraph above it (#153). Empty paragraphs survive Markdown, written as a line `&nbsp;` (#145); `Editor::markdown` leaves out the empty paragraph a document ends with after a block with no text, or as its only block. HTML export writes line breaks in block text as `<br>` (#154) and matches link schemes in any case (#159). Text pasted into a code block goes in as written (#151). Markdown link addresses keep `%29` as written (#152), and an address with a space or a parenthesis is written in angle brackets and reads back the same (#155). Code text keeps its backticks through Markdown (#158), and a lone pair of backticks reads as text (#149). Markdown bold that ends in italic (`**bold *both***`) reads as written (#147), and underscores inside a word stay as text (#148). A line break inside a paragraph keeps through Markdown (#146). Deeply nested values from other replicas are handled without unbounded recursion; one past the nesting limit is left out with its block kept and flagged, however deep it is.
 
-Fixed since 1.0.0-rc.5: List items indented with tabs nest in Markdown as items indented with spaces do (#184). Blocks carried in a Markdown fence keep their structure also when deeply nested with deep values (#183). In Markdown, a delimiter inside code that sits in bold, italic, strikethrough, underline or highlight no longer closes the mark (#185). Blocks dragged by their handle scroll the rows when held past the top or bottom. The block menu sets a block's background (a tune, kept in canonical JSON). A Compact editor grows and shrinks with its text.
+Fixed since 1.0.0-rc.5: List items indented with tabs nest in Markdown as items indented with spaces do (#184). Blocks carried in a Markdown fence keep their structure also when deeply nested with deep values (#183). In Markdown, a delimiter inside code that sits in bold, italic, strikethrough, underline or highlight no longer closes the mark (#185). Blocks dragged by their handle scroll the rows when held past the top or bottom. The block menu sets a block's background (a tune, kept in canonical JSON). A Compact editor grows and shrinks with its text. The block menu sets how a block's text sits in its width (a tune, kept in canonical JSON).
 
 Not in 1.0: opening a long document in the background through this crate, the host interface (images, files, mentions and links handled by the app), custom block types, presence and remote carets, and configurable limits.
 
