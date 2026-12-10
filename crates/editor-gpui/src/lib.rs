@@ -29,6 +29,7 @@ mod cell_extend;
 mod cell_heights;
 mod cell_keys;
 mod cell_paint;
+mod cell_paste;
 mod clipboard;
 mod code;
 mod colors;

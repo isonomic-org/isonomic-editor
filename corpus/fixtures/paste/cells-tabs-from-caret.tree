@@ -1,0 +1,13 @@
+table
+  columns - -
+  row 0
+    0 | "a"
+    1 | "b"
+  row 1
+    0 | "1"
+    1 | "2"
+  row 2
+    0 | "3"
+    1 | "4"
+  cells rows [1, 2] columns [0, 1]
+paragraph
