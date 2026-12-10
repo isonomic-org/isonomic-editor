@@ -70,6 +70,59 @@ impl EditorView {
         }
     }
 
+    /// Shift-Up and Shift-Down with the selection in a table: a line more
+    /// of the cell's text, or from its first or last line the cells from
+    /// there; with cells selected, the head cell moves. `false` when the
+    /// selection is not in a table.
+    pub(crate) fn extend_vertically_in_table(
+        &mut self,
+        down: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let selection = self.state.read(cx).selection().clone();
+        let toward = if down { Toward::Down } else { Toward::Up };
+        match selection {
+            Selection::Cells { .. } => {}
+            Selection::CellText { table, cell, head, .. } => {
+                let key = self.keys.borrow().get_cell(table, cell);
+                if let Some((x, Some(y))) = key.and_then(|key| self.aim(key, head, down))
+                    && let Some(index) = self.index_in(key, x, y)
+                {
+                    self.state.update(cx, |state, cx| state.extend_in_cell(index, cx));
+                    return true;
+                }
+            }
+            _ => return false,
+        }
+        self.state.update(cx, |state, cx| state.extend_cells(toward, cx));
+        true
+    }
+
+    /// Home and End, with or without Shift, in a cell: to the start or
+    /// the end of the caret's line as the cell draws it, or of its text
+    /// where the cell is not drawn.
+    pub(crate) fn cell_line_edge(&mut self, end: bool, extend: bool, cx: &mut Context<Self>) {
+        let Selection::CellText { table, cell, head, .. } = self.state.read(cx).selection().clone()
+        else {
+            return;
+        };
+        let index = {
+            let frame = self.frame.borrow();
+            let key = self.keys.borrow().get_cell(table, cell);
+            key.and_then(|key| frame.leaves.get(&key)).map(|leaf| {
+                let at = leaf.position_for_caret(Caret::new(head.min(leaf.len())));
+                let bounds = leaf.bounds();
+                let x = if end { bounds.origin.x + bounds.size.width } else { bounds.origin.x };
+                leaf.index_for_position(point(x, at.y + leaf.line_height() * 0.5))
+            })
+        };
+        self.state.update(cx, |state, cx| match (index, extend) {
+            (Some(index), true) => state.extend_in_cell(index, cx),
+            (Some(index), false) => state.click_cell(table, cell, Some(index), cx),
+            (None, _) => state.move_to_edge(end, extend, cx),
+        });
+    }
+
     /// Where the caret at `offset` of leaf `key` is, across, and the
     /// height of the line above or below it when that line is in the
     /// same leaf.
