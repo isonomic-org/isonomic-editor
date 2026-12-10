@@ -33,6 +33,35 @@ fn an_anchor_decodes_to_where_it_points() {
     }
 }
 
+/// Version 1 bytes as this store has always written them: a cell
+/// anchor's version 2 changes none of them.
+#[test]
+fn version_1_bytes_are_unchanged() {
+    let mut store = Store::new(registry(), 1);
+    let id = add(&mut store, None, 0, "hello");
+    let empty = add(&mut store, None, 1, "");
+    let block = |n: u8| [n, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0];
+    let golden = |id: u8, rest: &[u8]| [&[1][..], &block(id), rest].concat();
+    let cases = [
+        (
+            Position::new(id, 2).with_affinity(Affinity::Before),
+            golden(1, &[0, 2, 0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 1, 1, 12, 1, 1, 6, 0, 1, 2]),
+        ),
+        (
+            Position::new(id, 5),
+            golden(1, &[1, 5, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 1, 1, 6, 0, 2, 5]),
+        ),
+        (
+            Position::new(empty, 0),
+            golden(2, &[1, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 1, 1, 24, 0, 0, 0]),
+        ),
+    ];
+    for (at, bytes) in cases {
+        assert_eq!(store.anchor(at).unwrap().encode(), bytes, "{at:?}");
+        assert_eq!(store.resolve(&store.decode_anchor(&bytes).unwrap()), Some(at));
+    }
+}
+
 #[test]
 fn an_anchor_in_empty_text_round_trips() {
     let mut store = Store::new(registry(), 1);
@@ -102,7 +131,9 @@ fn unknown_versions_and_extra_bytes_are_refused() {
     let mut store = Store::new(registry(), 1);
     let id = add(&mut store, None, 0, TEXT);
     let bytes = store.anchor(Position::new(id, 1)).unwrap().encode();
-    for version in [0, 2, 255] {
+    // A body of version 1 under version 2 reads as a cell anchor, and
+    // names no cell.
+    for version in [0, 2, 3, 255] {
         let mut other = bytes.clone();
         other[0] = version;
         assert!(store.decode_anchor(&other).is_none(), "version {version}");

@@ -18,6 +18,7 @@ use loro_kv_store as _;
 
 mod anchor;
 mod anchor_bytes;
+mod cell_anchor;
 mod convert;
 mod error;
 mod read;
@@ -26,6 +27,7 @@ mod tables;
 mod write;
 
 pub use anchor::Anchor;
+pub use cell_anchor::CellPosition;
 pub use editor_model::Normalizer;
 pub use error::StoreError;
 pub use store::{Store, Undone};

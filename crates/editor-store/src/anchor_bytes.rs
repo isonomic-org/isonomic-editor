@@ -17,14 +17,30 @@
 //!
 //! Nothing may follow. The block's text is not sent: the receiving
 //! store takes it, and the block after it, from its own document.
+//!
+//! Version 2 is a cell anchor (B33), and is version 1 with the cell
+//! between the block and the affinity:
+//!
+//! | Bytes | Field |
+//! |---|---|
+//! | 1 | version, `2` |
+//! | 16 | the table's block ID |
+//! | 16 | row ID |
+//! | 16 | column ID |
+//! | 1, 8, 4, n | the fields of version 1 from the affinity on; the marker is in the cell's text |
+//!
+//! An anchor in a block's own text is always written as version 1.
 
-use editor_model::{Affinity, BlockId, is_grapheme_boundary, prev_grapheme};
+use editor_model::{Affinity, BlockId, CellKey, ColumnId, RowId, is_grapheme_boundary};
 use loro::ContainerTrait;
 use loro::cursor::Cursor;
 
+use crate::anchor::byte_of;
+use crate::cell_anchor::on_grapheme;
 use crate::{Anchor, Store};
 
 const VERSION: u8 = 1;
+const CELL_VERSION: u8 = 2;
 /// No position marker is near this; a longer one is damaged.
 const MAX_MARKER: usize = 4096;
 
@@ -33,9 +49,13 @@ impl Anchor {
     /// [`Store::decode_anchor`].
     pub fn encode(&self) -> Vec<u8> {
         let marker = self.cursor.as_ref().map(Cursor::encode).unwrap_or_default();
-        let mut out = Vec::with_capacity(30 + marker.len());
-        out.push(VERSION);
+        let mut out = Vec::with_capacity(62 + marker.len());
+        out.push(if self.cell.is_some() { CELL_VERSION } else { VERSION });
         out.extend_from_slice(&self.block.0.to_le_bytes());
+        if let Some(cell) = self.cell {
+            out.extend_from_slice(&cell.row.0.to_le_bytes());
+            out.extend_from_slice(&cell.column.0.to_le_bytes());
+        }
         out.push(match self.affinity {
             Affinity::Before => 0,
             // After, and any later affinity, which reads back as After.
@@ -62,12 +82,22 @@ impl Store {
     /// `None`; decode it again after the next merge. A split made here
     /// before the anchor is decoded is not followed: the anchor lands at
     /// the end of the first block.
+    ///
+    /// A cell anchor (version 2) decodes likewise against the cell's
+    /// text here, and gives `None` too when the block here is not a
+    /// table, the cell's row or column is not in its list here, or the
+    /// cell is held back.
     pub fn decode_anchor(&self, bytes: &[u8]) -> Option<Anchor> {
         let mut read = Reader(bytes);
-        if read.take(1)? != [VERSION] {
+        let version = *read.take(1)?.first()?;
+        if version != VERSION && version != CELL_VERSION {
             return None;
         }
-        let block = BlockId(u128::from_le_bytes(read.take(16)?.try_into().ok()?));
+        let block = BlockId(read.id()?);
+        let cell = match version {
+            CELL_VERSION => Some(CellKey::new(RowId(read.id()?), ColumnId(read.id()?))),
+            _ => None,
+        };
         let affinity = match read.take(1)? {
             [0] => Affinity::Before,
             [1] => Affinity::After,
@@ -82,8 +112,10 @@ impl Store {
         if !read.0.is_empty() {
             return None;
         }
-        let text = self.snapshot.get(block)?.content.text();
-        let handles = self.handles.get(&block)?;
+        let (text, container) = match cell {
+            Some(cell) => (self.cell_text(block, cell)?, self.cell_text_id(block, cell)?),
+            None => (self.snapshot.get(block)?.content.text(), self.handles.get(&block)?.text.id()),
+        };
         let (cursor, offset) = if marker.is_empty() {
             let offset = usize::try_from(sent).ok()?;
             if !is_grapheme_boundary(text, offset) {
@@ -92,24 +124,17 @@ impl Store {
             (None, offset)
         } else {
             let cursor = Cursor::decode(marker).ok()?;
-            if cursor.container != handles.text.id() {
+            if cursor.container != container {
                 return None;
             }
             let chars = self.doc.get_cursor_pos(&cursor).ok()?.current.pos;
-            let mut offset = text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte);
-            if !is_grapheme_boundary(text, offset) {
-                offset = prev_grapheme(text, offset);
-            }
-            (Some(cursor), offset)
+            (Some(cursor), on_grapheme(text, byte_of(text, chars)))
         };
-        Some(Anchor {
-            block,
-            cursor,
-            affinity,
-            offset,
-            text: text.to_owned(),
-            next: self.snapshot.next_in_order(block),
-        })
+        let (text, next) = match cell {
+            Some(_) => (String::new(), None),
+            None => (text.to_owned(), self.snapshot.next_in_order(block)),
+        };
+        Some(Anchor { block, cell, cursor, affinity, offset, text, next })
     }
 }
 
@@ -120,5 +145,10 @@ impl<'a> Reader<'a> {
         let (head, rest) = (self.0.get(..n)?, self.0.get(n..)?);
         self.0 = rest;
         Some(head)
+    }
+
+    /// A 16-byte ID.
+    fn id(&mut self) -> Option<u128> {
+        Some(u128::from_le_bytes(self.take(16)?.try_into().ok()?))
     }
 }
