@@ -117,11 +117,18 @@ impl Census {
     }
 
     /// The most filled cells the table, and the document, can hold: the
-    /// filled cells counted and every cell object of rows not read.
+    /// filled cells counted and every cell object of rows not read. The
+    /// cell objects of columns not in the document count too, so this
+    /// can be more than a full read finds; it is never less.
     pub fn most(&self, id: BlockId) -> (usize, usize) {
         let unread = self.unread.get(&id).map_or(0, Unread::keys);
         let counted = self.tables.get(&id).map_or(0, |census| census.counted);
-        (counted.saturating_add(unread), self.total.saturating_add(self.unread_keys()))
+        (counted.saturating_add(unread), self.most_document())
+    }
+
+    /// The most filled cells the document can hold, as [`Census::most`].
+    pub fn most_document(&self) -> usize {
+        self.total.saturating_add(self.unread_keys())
     }
 }
 

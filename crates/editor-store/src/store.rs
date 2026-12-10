@@ -169,7 +169,10 @@ impl Store {
     }
 
     /// Opens a document from bytes written by [`Store::export_snapshot`]
-    /// or [`Store::export_since`], under the default limits.
+    /// or [`Store::export_since`], under the default limits. Table cells
+    /// are not read yet (B36): rows show no cells until they are read,
+    /// so a caller that writes the snapshot out, or reads whole tables
+    /// from it, calls [`Store::read_all`] first.
     pub fn open(registry: Arc<Registry>, replica: u64, bytes: &[u8]) -> Result<Self, StoreError> {
         Self::open_with_limits(registry, replica, bytes, Limits::default())
     }

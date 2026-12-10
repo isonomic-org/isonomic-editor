@@ -48,15 +48,17 @@ impl Store {
     /// yet, as for the rows on screen, and reports what came in. Which
     /// of them are held back past a cell limit is exact: when the rows
     /// before them, here or in an earlier table, could hold enough
-    /// filled cells to change it, those are read too.
+    /// filled cells to change it, those are read too, so a call can read
+    /// more than the rows it names.
     pub fn read_rows(&mut self, table: BlockId, rows: &[RowId]) -> Changes {
         self.reading(|store| {
             if store.read_unread(table, rows.iter().copied()) { vec![table] } else { Vec::new() }
         })
     }
 
-    /// Reads every row of the table that is not read yet, as copying,
-    /// duplicating, finding in or exporting the whole table needs.
+    /// Reads every row of the table that is not read yet. A caller that
+    /// copies, duplicates, finds in or exports a whole table from the
+    /// snapshot calls it first, or [`Store::read_all`].
     pub fn read_table(&mut self, table: BlockId) -> Changes {
         let rows = match (self.census.unread.get(&table), table_of(&self.snapshot, table)) {
             (Some(unread), Some(held)) => unread.rows_in(held).collect(),
@@ -68,7 +70,10 @@ impl Store {
     /// Reads more cells not read yet, about `budget` cell objects of
     /// them, in whole rows, in document order and row order: at least
     /// one row while any is left. For reading in the background, slice
-    /// by slice, until [`Store::pending`] is false.
+    /// by slice, until [`Store::pending`] is false. It can read more
+    /// than `budget`: when the cells read could be held back past a cell
+    /// limit for what earlier rows not read hold, those rows are read
+    /// too, so that what is held back stays exact (B36).
     pub fn read_more(&mut self, budget: usize) -> Changes {
         self.reading(|store| store.read_some(budget))
     }
@@ -173,47 +178,83 @@ impl Store {
     }
 
     /// Before a transaction: reads the rows whose cells it edits, so the
-    /// model checks it against their text. When it fills a cell and the
-    /// cells not read could take a table or the document to a cell
-    /// limit, everything is read, so the model's counts are exact. The
-    /// tables whose reading changed.
+    /// model checks it against their text. Then, when the cells it
+    /// fills (empty cells it writes text into, and the filled cells of
+    /// tables it inserts), added to the most the rows not read can hold,
+    /// could take a table or the document past a cell limit, everything
+    /// is read, so the model's counts are exact: a store with rows not
+    /// read accepts and refuses exactly what one that read them all
+    /// does. The tables whose reading changed.
     pub(super) fn read_for(&mut self, tx: &Transaction) -> Vec<BlockId> {
         if self.census.unread.is_empty() {
             return Vec::new();
         }
         let cells: Vec<(BlockId, RowId)> =
             tx.ops.iter().filter_map(|op| op.cell().map(|cell| (op.target(), cell.row))).collect();
-        if cells.is_empty() {
-            return Vec::new();
-        }
-        let fills = tx
+        let drafts: usize = tx
             .ops
             .iter()
-            .any(|op| matches!(op, Op::ReplaceCellText { with, .. } if !with.is_empty()));
-        let limits = (self.limits.table_cells, self.limits.document_cells);
-        let near = fills
-            && cells.iter().any(|(id, _)| {
-                let (table, document) = self.census.most(*id);
-                table >= limits.0 || document >= limits.1
-            });
-        let mut out = Vec::new();
-        if near {
-            out = self.read_some(usize::MAX);
+            .filter_map(|op| match op {
+                Op::InsertBlock { block, .. } => block.table.as_ref().map(|draft| draft.filled()),
+                _ => None,
+            })
+            .fold(0, usize::saturating_add);
+        if cells.is_empty() && drafts == 0 {
+            return Vec::new();
         }
+        let mut out = Vec::new();
         for (id, row) in cells {
             if self.read_unread(id, [row]) && !out.contains(&id) {
                 out.push(id);
             }
         }
-        if !out.is_empty() {
-            let changes = Changes { changed: out.clone(), ..Changes::default() };
-            for id in self.settle_cells(&changes, false) {
+        self.settle_read(&mut out);
+        if self.fills_past(tx, drafts) {
+            for id in self.read_some(usize::MAX) {
                 if !out.contains(&id) {
                     out.push(id);
                 }
             }
+            self.settle_read(&mut out);
         }
         out
+    }
+
+    /// Brings the counts up to date after reading `out`, adding the
+    /// tables whose holding back changed.
+    fn settle_read(&mut self, out: &mut Vec<BlockId>) {
+        if out.is_empty() {
+            return;
+        }
+        let changes = Changes { changed: out.clone(), ..Changes::default() };
+        for id in self.settle_cells(&changes, false) {
+            if !out.contains(&id) {
+                out.push(id);
+            }
+        }
+    }
+
+    /// Whether the cells `tx` fills could take a table or the document
+    /// past a cell limit, counting every row not read at the most it
+    /// can hold. A fill is a text written into a cell that reads as
+    /// empty now (each counted, though one may follow another into the
+    /// same cell), and each filled cell of a table inserted.
+    fn fills_past(&self, tx: &Transaction, drafts: usize) -> bool {
+        let mut fills: HashMap<BlockId, usize> = HashMap::new();
+        for op in &tx.ops {
+            let Op::ReplaceCellText { table, cell, with, .. } = op else { continue };
+            let empty = table_of(&self.snapshot, *table).is_none_or(|t| t.cell(*cell).is_none());
+            if !with.is_empty() && empty {
+                *fills.entry(*table).or_default() += 1;
+            }
+        }
+        let total = fills.values().copied().fold(drafts, usize::saturating_add);
+        if total == 0 {
+            return false;
+        }
+        let (most_table, most_document) = (self.limits.table_cells, self.limits.document_cells);
+        self.census.most_document().saturating_add(total) > most_document
+            || fills.iter().any(|(id, n)| self.census.most(*id).0.saturating_add(*n) > most_table)
     }
 
     /// What a change named of a table, read again. A cell named in a
