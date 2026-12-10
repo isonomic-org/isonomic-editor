@@ -60,7 +60,7 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.9. The calls 
 
 ## 7. Limits
 
-Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.8 the limits are the defaults below and an app cannot change them through this crate.
+Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.9 the limits are the defaults below and an app cannot change them through this crate.
 
 | Limit | Default |
 |---|---|
@@ -71,6 +71,7 @@ Documents, pastes and updates may come from other people, so the editor holds th
 | Nesting of a property, tune or atom attribute value | 64 levels |
 | Properties per block | 256 properties and as many tunes; together no more bytes than a block's text (1 MiB) |
 | Paste | 16 MiB |
+| Tables | 10,000 rows and 200 columns per table; 50,000 filled cells per table and 200,000 per document; 64 KiB of text per cell. Past them rows and columns are left out and cells held back, and the table is flagged (`Document::over_limit`). A table's first edit of a cell is refused once its replica holds 200,000 cell objects |
 
 A document past 50,000 blocks opens with the blocks past the limit left out of the view; they stay in the replicated document and are not lost. Documents of that size are better split into pages.
 
