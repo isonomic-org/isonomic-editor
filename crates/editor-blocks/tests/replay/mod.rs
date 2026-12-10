@@ -145,14 +145,51 @@ pub fn open(markdown: &str) -> (Store, Option<Selection>) {
             doc.apply(&Op::ReplaceText { id, range, with: InlineText::new() }).unwrap();
         }
     }
+    let in_cells = cell_markers(&mut doc);
     let tx = Transaction { ops: doc.insert_ops(), selection: None, intent: Intent::Command };
     store.apply_unrecorded(&tx).unwrap();
     let selection = match (found.get(&CARET), found.get(&ANCHOR), found.get(&HEAD)) {
         (Some(at), ..) => Some(Selection::caret(at.block, at.offset)),
         (None, Some(anchor), Some(head)) => Some(Selection::Text { anchor: *anchor, head: *head }),
-        _ => None,
+        _ => in_cells,
     };
     (store, selection)
+}
+
+/// The markers in a table's cells, taken out of their text: the caret,
+/// or the anchor and the head, in one cell a range of its text, in two
+/// cells the cells between them.
+fn cell_markers(doc: &mut Document) -> Option<Selection> {
+    let mut found: BTreeMap<char, (BlockId, CellKey, usize)> = BTreeMap::new();
+    for id in doc.flat() {
+        let Some(table) = doc.get(id).and_then(|block| block.content.table()).cloned() else {
+            continue;
+        };
+        for row in table.rows() {
+            for column in table.columns() {
+                let cell = CellKey::new(*row, column.id);
+                loop {
+                    let doc_table = doc.get(id).and_then(|block| block.content.table());
+                    let text = doc_table.and_then(|t| t.cell(cell)).map_or("", |t| t.text());
+                    let Some((at, ch)) =
+                        text.char_indices().find(|(_, c)| [CARET, ANCHOR, HEAD].contains(c))
+                    else {
+                        break;
+                    };
+                    found.insert(ch, (id, cell, at));
+                    let range = at..at + ch.len_utf8();
+                    let with = InlineText::new();
+                    doc.apply(&Op::ReplaceCellText { table: id, cell, range, with }).unwrap();
+                }
+            }
+        }
+    }
+    match (found.get(&CARET), found.get(&ANCHOR), found.get(&HEAD)) {
+        (Some((table, cell, at)), ..) => Some(Selection::cell_caret(*table, *cell, *at)),
+        (None, Some(a), Some(h)) if a.1 == h.1 => Some(Selection::cell_range(a.0, a.1, a.2, h.2)),
+        (None, Some(a), Some(h)) => editor_commands::cells_between(doc, a.0, a.1, h.1),
+        _ => None,
+    }
 }
 
 /// The document as an indented outline: each block with its kind and
@@ -198,7 +235,10 @@ fn block(
         Content::Plain(text) if !text.is_empty() => {
             out.push_str(&format!("{pad}  | {text:?}\n"));
         }
-        Content::Table(table) => table_outline(table, &pad, out),
+        Content::Table(table) => {
+            table_outline(table, &pad, out);
+            cell_selection(table, id, selection, &pad, out);
+        }
         _ => {}
     }
     if let Some(Selection::Text { anchor, head }) = selection {
@@ -248,6 +288,40 @@ fn table_outline(table: &Table, pad: &str, out: &mut String) {
                 ));
             }
         }
+    }
+}
+
+/// Where a selection in this table is: the caret or the ends of a range
+/// by row and column number and offset, or the rows and columns of
+/// selected cells by number, the anchor's first.
+fn cell_selection(
+    table: &Table,
+    id: BlockId,
+    selection: Option<&Selection>,
+    pad: &str,
+    out: &mut String,
+) {
+    let place = |cell: &CellKey| {
+        let row = table.row_index(cell.row).map_or("?".to_owned(), |at| at.to_string());
+        let column = table.column_index(cell.column).map_or("?".to_owned(), |at| at.to_string());
+        format!("{row}.{column}")
+    };
+    match selection {
+        Some(Selection::CellText { table: at, cell, anchor, head, .. }) if *at == id => {
+            let cell = place(cell);
+            match anchor == head {
+                true => out.push_str(&format!("{pad}  {CARET} cell {cell} {head}\n")),
+                false => {
+                    out.push_str(&format!("{pad}  {ANCHOR}{HEAD} cell {cell} {anchor}..{head}\n"))
+                }
+            }
+        }
+        Some(Selection::Cells { table: at, rows, columns }) if *at == id => {
+            let rows: Vec<_> = rows.iter().filter_map(|r| table.row_index(*r)).collect();
+            let columns: Vec<_> = columns.iter().filter_map(|c| table.column_index(*c)).collect();
+            out.push_str(&format!("{pad}  cells rows {rows:?} columns {columns:?}\n"));
+        }
+        _ => {}
     }
 }
 

@@ -1,0 +1,10 @@
+table
+  columns - -
+  row 0
+    0 | "a"
+    1 | "b"
+  row 1
+    0 | "czl"
+    1 | "d"
+  ‸ cell 1.0 2
+paragraph

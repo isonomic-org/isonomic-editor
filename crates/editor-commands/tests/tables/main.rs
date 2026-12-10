@@ -9,6 +9,7 @@ mod commands;
 mod find;
 mod keys;
 mod more;
+mod paste;
 mod random;
 mod support;
 mod text;

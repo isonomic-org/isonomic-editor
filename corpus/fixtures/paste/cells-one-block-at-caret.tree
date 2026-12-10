@@ -1,0 +1,12 @@
+table
+  columns - -
+  row 0
+    0 | "a"
+    1 | "b"
+  row 1
+    0 | "ce"
+    0 | "bold" bold
+    0 | " textll"
+    1 | "d"
+  ‸ cell 1.0 11
+paragraph

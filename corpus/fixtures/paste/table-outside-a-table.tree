@@ -1,0 +1,12 @@
+paragraph
+  | "text"
+  ‸ 4
+table
+  columns - -
+  row 0
+    0 | "x"
+    1 | "y"
+  row 1
+    0 | "1"
+    1 | "2"
+paragraph
