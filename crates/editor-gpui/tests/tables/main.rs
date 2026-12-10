@@ -13,4 +13,5 @@ mod drawing;
 mod find;
 mod keys;
 mod reads;
+mod roles;
 mod support;

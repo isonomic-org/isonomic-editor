@@ -66,6 +66,7 @@ mod state;
 mod surface;
 mod sync;
 mod table_motion;
+mod table_roles;
 mod table_view;
 mod toggle;
 mod toolbar;
