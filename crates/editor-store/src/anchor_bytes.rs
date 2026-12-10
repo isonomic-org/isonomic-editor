@@ -114,8 +114,12 @@ impl Store {
         }
         let (text, container) = match cell {
             Some(cell) => (self.cell_text(block, cell)?, self.cell_text_id(block, cell)?),
-            None => (self.snapshot.get(block)?.content.text(), self.handles.get(&block)?.text.id()),
+            None => {
+                let text = self.snapshot.get(block)?.content.text();
+                (std::borrow::Cow::Borrowed(text), self.handles.get(&block)?.text.id())
+            }
         };
+        let text = text.as_ref();
         let (cursor, offset) = if marker.is_empty() {
             let offset = usize::try_from(sent).ok()?;
             if !is_grapheme_boundary(text, offset) {

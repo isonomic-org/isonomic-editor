@@ -12,22 +12,15 @@ use editor_store::Store;
 
 use crate::support::*;
 
-/// Opens what `store` holds under `limits`.
+/// Opens what `store` holds under `limits`, every cell read.
 fn open(store: &Store, replica: u64, limits: &Limits) -> Store {
-    let bytes = store.export_snapshot().unwrap();
-    Store::open_with_limits(registry(), replica, &bytes, limits.clone()).unwrap()
+    open_read(store, replica, limits)
 }
 
 /// The snapshot is what a fresh replica under the same limits reads.
 #[track_caller]
 fn assert_fresh(store: &Store, limits: &Limits) {
-    let fresh = open(store, 98, limits).snapshot();
-    let ours = store.snapshot();
-    assert_eq!(ours.flat(), fresh.flat());
-    for id in ours.flat() {
-        assert_eq!(ours.get(id), fresh.get(id), "block {id}");
-        assert_eq!(ours.over_limit(id), fresh.over_limit(id), "block {id}");
-    }
+    assert_fresh_under(store, limits);
 }
 
 fn rows_of(store: &Store) -> Vec<RowId> {

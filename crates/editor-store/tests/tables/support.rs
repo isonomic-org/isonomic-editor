@@ -58,9 +58,12 @@ pub fn store_with(replica: u64, rows: u128, columns: u128) -> Store {
     store
 }
 
-/// A second replica that has everything `store` has.
+/// A second replica that has everything `store` has, every cell read.
 pub fn replica_of(store: &Store, replica: u64) -> Store {
-    Store::open(registry(), replica, &store.export_snapshot().unwrap()).unwrap()
+    let mut out = Store::open(registry(), replica, &store.export_snapshot().unwrap()).unwrap();
+    out.read_all();
+    assert!(!out.pending());
+    out
 }
 
 pub fn sync(a: &mut Store, b: &mut Store) {
@@ -89,29 +92,63 @@ pub fn edit(store: &mut Store, op: Op) -> Changes {
 /// The snapshot is what a fresh replica reads from the saved bytes.
 #[track_caller]
 pub fn assert_reopens(store: &Store) {
-    let fresh = replica_of(store, 99).snapshot();
-    let ours = store.snapshot();
-    assert_eq!(ours.flat(), fresh.flat());
-    for id in ours.flat() {
-        assert_eq!(ours.get(id), fresh.get(id), "block {id}");
-    }
+    assert_reads_as(store, &replica_of(store, 99), "");
 }
 
-/// Opens what `store` holds under `limits`.
+/// Opens what `store` holds under `limits`; the cells are not read yet.
 pub fn open_under(store: &Store, replica: u64, limits: &Limits) -> Store {
     let bytes = store.export_snapshot().unwrap();
     Store::open_with_limits(registry(), replica, &bytes, limits.clone()).unwrap()
+}
+
+/// Opens what `store` holds under `limits`, and reads every cell.
+pub fn open_read(store: &Store, replica: u64, limits: &Limits) -> Store {
+    let mut out = open_under(store, replica, limits);
+    out.read_all();
+    assert!(!out.pending());
+    out
 }
 
 /// The snapshot and its flags are what a fresh replica under the same
 /// limits reads.
 #[track_caller]
 pub fn assert_fresh_under(store: &Store, limits: &Limits) {
-    let fresh = open_under(store, 98, limits).snapshot();
-    let ours = store.snapshot();
-    assert_eq!(ours.flat(), fresh.flat());
-    for id in ours.flat() {
-        assert_eq!(ours.get(id), fresh.get(id), "block {id}");
-        assert_eq!(ours.over_limit(id), fresh.over_limit(id), "block {id}");
+    assert_reads_as(store, &open_read(store, 98, limits), "");
+}
+
+/// `ours` shows what `fresh`, every cell read, shows: blocks, flags
+/// and tables alike, except that a row of `ours` not read yet shows no
+/// cell, and the flag of a table with such rows is not compared. Every
+/// cell read is held back or not as in `fresh`.
+#[track_caller]
+pub fn assert_reads_as(ours: &Store, fresh: &Store, place: &str) {
+    assert!(!fresh.pending(), "{place}");
+    let (doc, theirs) = (ours.snapshot(), fresh.snapshot());
+    assert_eq!(doc.flat(), theirs.flat(), "{place}");
+    for id in doc.flat() {
+        let (Some(a), Some(b)) = (doc.get(id), theirs.get(id)) else { panic!("{place}") };
+        let (Some(one), Some(two)) = (a.content.table(), b.content.table()) else {
+            assert_eq!(a, b, "{place}, block {id}");
+            assert_eq!(doc.over_limit(id), theirs.over_limit(id), "{place}, block {id}");
+            continue;
+        };
+        if !ours.table_pending(id) {
+            assert_eq!(a, b, "{place}, block {id}");
+            assert_eq!(doc.over_limit(id), theirs.over_limit(id), "{place}, block {id}");
+            continue;
+        }
+        assert_eq!((one.rows(), one.columns()), (two.rows(), two.columns()), "{place}");
+        for row in one.rows() {
+            for column in one.columns() {
+                let key = CellKey::new(*row, column.id);
+                let shown = (one.cell(key), one.held_back(key));
+                if ours.row_pending(id, *row) {
+                    assert_eq!(shown, (None, false), "{place}, block {id}, {key:?}");
+                } else {
+                    let read = (two.cell(key), two.held_back(key));
+                    assert_eq!(shown, read, "{place}, block {id}, {key:?}");
+                }
+            }
+        }
     }
 }

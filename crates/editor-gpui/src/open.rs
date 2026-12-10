@@ -158,6 +158,9 @@ impl EditorView {
 
 fn read(specs: &Specs, bytes: &[u8], replica: u64) -> Result<Store, StoreError> {
     let mut store = Store::open(specs.registry(), replica, bytes)?;
+    // Table cells are read here, in the background, until the view
+    // reads the rows it shows as it shows them.
+    store.read_all();
     store.set_normalizer(normalizer());
     Ok(store)
 }

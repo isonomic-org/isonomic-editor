@@ -6,6 +6,7 @@ mod census;
 mod entries;
 #[cfg(test)]
 mod entry_tests;
+mod lazy;
 mod refresh;
 mod repair;
 mod spans;
@@ -186,7 +187,8 @@ impl Store {
         let doc = Self::blank(replica);
         doc.import(bytes).map_err(replication)?;
         let mut store = Self::assemble(doc, registry, limits);
-        store.rebuild();
+        // Table cells are read later (B36).
+        store.read_tree(true);
         store.observe_every_id();
         Ok(store)
     }
@@ -260,7 +262,8 @@ impl Store {
         record: bool,
     ) -> Result<Changes, StoreError> {
         let old = self.snapshot.clone();
-        let changes = self.apply_steps(tx, before, record)?;
+        let read = self.read_for(tx);
+        let changes = lazy::changed_too(self.apply_steps(tx, before, record)?, read);
         Ok(self.with_text(&old, changes))
     }
 
