@@ -6,6 +6,7 @@
 
 mod around;
 mod commands;
+mod find;
 mod keys;
 mod more;
 mod random;

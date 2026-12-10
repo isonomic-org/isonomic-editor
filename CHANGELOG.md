@@ -8,6 +8,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 - A horizontal wheel or swipe over a table wider than its row now scrolls the table sideways and is not passed on to what holds the editor; so is an upright wheel with Shift held. Over a table that fits, and anywhere else, wheels reach the parent as before.
 - A table's columns are laid out anew: a column with a width is that many rems wide and the others share the rest of the row equally, at least six rems each. A table wider than its row scrolls sideways where it used to be cut off at the row's edge.
+- Find (Command-F) looks in table cells too, and replace and replace all change them: the match find selects can be a `Selection::CellText`, which an app hears in `Change::Selection`, and one replace-all, in blocks and cells alike, is one undo step.
 - In a table cell, Shift with an arrow, Shift with a word move, Shift-Home and Shift-End grow the selection in the cell's text, and where it would leave the cell they select cells (`Selection::Cells`); before they did nothing there. Home and End go to the edges of the caret's line in a cell, where before they did nothing.
 - A text selection that starts outside a table and is dragged onto one of its cells now ends past the table, taking it whole, where before it ended in the text nearest the pointer.
 - Text typed through the platform's input with cells selected now replaces the anchor cell's text, as typed keys already did.
@@ -15,6 +16,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Added
 
 - Wide tables: sideways scroll by wheel, swipe or a scrollbar along the bottom of the part of the table in view, and to the caret's cell when the caret moves out of view. Only the cells of the columns in view are built, and each row is as tall as its tallest cell, also one scrolled out of view.
+- Find and replace in table cells, a table's cells row by row and then column by column. In a document just opened, find reads table rows only as far as it steps, so the match it goes to is the next one in the document; the count in the search bar grows, and says it is searching, until the background read has read every row.
+- Table rows and cells carry roles for assistive technology: a table of the whole table's size and a row with its place for each table row, and for each cell a cell, a column header (header row) or a row header (header column), named by its text.
+- `docs/api-more.md`, the guide's second part, with tables; `docs/keys.md` lists the keys in a table; `docs/integration.md` names what an editor from before tables does with them.
+- In the crates underneath (not the stable surface): `editor_commands::find_all`, `replace_found`, `replaceable_found`, `selection_found`, `Found` and `FoundIn`. The view's `Find::matches` gives `Found` values, and `Find::complete` says whether every cell was searched.
 - Selecting cells with the pointer: a drag from a cell selects its text, then the cells from there to the one under the pointer, and the table and the blocks up to the pointer once it leaves the table; a Shift-click grows the selection to the cell clicked; a double click in a cell selects a word, a triple click the cell's text. Selected cells, and every cell of a table a text or block selection takes whole, are drawn on the selection fill; `EditorView::cell_shown_selected` says whether a cell is. New in `editor_commands`: `cells_between`, `text_over_table` and `blocks_between`.
 
 ## 1.0.0-rc.9, 2026-12-10
