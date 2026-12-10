@@ -1,0 +1,16 @@
+table
+  columns - - -
+  row 0
+    0 | "a"
+    1 | "b"
+    2 | "c"
+  row 1
+    0 | "d"
+    1 | "x"
+    2 | "y"
+  row 2
+    0 | "g"
+    1 | "z"
+    2 | "w"
+  cells rows [1, 2] columns [1, 2]
+paragraph

@@ -16,7 +16,9 @@ use crate::preset::Preset;
 use crate::{EditorState, EditorView};
 
 /// What a copy puts on the clipboard: Markdown as the text, and the
-/// typed payload, canonical JSON, attached to it.
+/// typed payload, canonical JSON, attached to it. The payload is empty
+/// when it would pass the paste size limit, which no editor would read
+/// back: the text goes alone then (B41).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Copied {
     pub markdown: String,
@@ -25,7 +27,10 @@ pub struct Copied {
 
 impl Copied {
     fn item(self) -> ClipboardItem {
-        ClipboardItem::new_string_with_metadata(self.markdown, self.payload)
+        match self.payload.is_empty() {
+            true => ClipboardItem::new_string(self.markdown),
+            false => ClipboardItem::new_string_with_metadata(self.markdown, self.payload),
+        }
     }
 }
 
@@ -39,6 +44,11 @@ impl EditorState {
     /// whose rows are not all read yet is copied whole all the same.
     pub fn copy_with_payload(&self) -> Option<Copied> {
         let fragment = cmd::copy_fragment(&self.selection_document(), &self.selection)?;
+        let payload = editor_formats::to_json_string(&fragment);
+        let payload = match payload.len() > fragment.limits().paste_bytes {
+            true => String::new(),
+            false => payload,
+        };
         Some(Copied {
             // Readable for other apps; the payload beside it is lossless.
             markdown: editor_formats::to_markdown_with(
@@ -46,7 +56,7 @@ impl EditorState {
                 editor_formats::MarkdownMode::Readable,
                 self.specs.forms(),
             ),
-            payload: editor_formats::to_json_string(&fragment),
+            payload,
         })
     }
 
@@ -65,6 +75,9 @@ impl EditorState {
     pub fn paste(&mut self, markdown: &str, cx: &mut Context<Self>) {
         // Over selected cells, a paste builds from their text (B36).
         self.read_cells();
+        if self.paste_text_in_table(markdown, cx) {
+            return;
+        }
         let doc = self.snapshot();
         if cmd::pastes_as_written(&doc, &self.selection) {
             self.run(cmd::paste_as_written(&doc, &self.selection, markdown), cx);
@@ -93,6 +106,9 @@ impl EditorState {
             editor_formats::from_json(payload, doc.registry().clone(), doc.limits().clone()).ok()
         });
         match read {
+            Some(fragment) if !fragment.root().is_empty() && self.selection.table().is_some() => {
+                self.paste_in_table(&fragment, cx);
+            }
             Some(fragment) if !fragment.root().is_empty() => {
                 self.paste_fragment(&doc, &fragment, cx)
             }
@@ -106,6 +122,12 @@ impl EditorState {
     pub fn paste_plain(&mut self, text: &str, cx: &mut Context<Self>) {
         // Over selected cells, a paste builds from their text (B36).
         self.read_cells();
+        if self.selection.table().is_some() {
+            self.read_selected();
+            let doc = self.snapshot();
+            self.run(cmd::table_paste_plain(&doc, &self.selection, text), cx);
+            return;
+        }
         let doc = self.snapshot();
         if cmd::pastes_as_written(&doc, &self.selection) {
             self.run(cmd::paste_as_written(&doc, &self.selection, text), cx);

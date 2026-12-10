@@ -119,7 +119,17 @@ fn paste() {
         let doc = store.snapshot();
         let registry = doc.registry().clone();
         // As the editor does: in a code block the text goes in as written.
-        let tx = if cmd::pastes_as_written(&doc, &selection) {
+        let tx = if selection.table().is_some() {
+            // In a table, as the editor does (B41).
+            match (how.as_str(), cmd::tab_grid(body(text))) {
+                ("plain", _) => cmd::table_paste_plain(&doc, &selection, body(text)),
+                (_, Some(grid)) => cmd::table_paste_grid(&doc, &selection, &grid, store.ids()),
+                _ => {
+                    let fragment = from_markdown(body(text), registry, store.ids());
+                    cmd::table_paste(&doc, &selection, &fragment, store.ids())
+                }
+            }
+        } else if cmd::pastes_as_written(&doc, &selection) {
             cmd::paste_as_written(&doc, &selection, body(text))
         } else {
             let fragment = match how.as_str() {

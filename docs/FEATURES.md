@@ -48,7 +48,7 @@ Count: 101 features. 57 done, 24 partial, 20 missing.
 | 31 | Toggle to-do | done | |
 | 32 | Select all in steps: text, block, document | done | |
 | 33 | Duplicate blocks | done | |
-| 34 | Paste a fragment as text or blocks | done | |
+| 34 | Paste a fragment as text or blocks | done | In a table, a paste goes in cell by cell, or as text in a cell (#50) |
 | 35 | Normalization: deterministic, idempotent, no-op on a valid document | done | Runs after every transaction, import, undo and redo |
 | 36 | Leaving containers with Enter or Backspace | done | |
 | 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Escape lifts text to its blocks, Up and Down step, Shift moves the far end from an anchor, so it grows and shrinks back (`lift_selection`, `step_blocks`, `BlockRange`); a selection whose first block is hidden steps from its first block drawn. Tested in headless windows, not yet checked on macOS |
@@ -69,7 +69,7 @@ Count: 101 features. 57 done, 24 partial, 20 missing.
 | 47 | Code block with a language | partial | A button above the code says its language and opens a list of sixteen, plain text first; choosing one is one undo step (`editor_commands::set_prop`). Read-only shows the name only. Tested in headless windows, not yet checked on macOS; the code is not yet colored by it |
 | 48 | Callout | partial | An `icon` prop, a muted background and the icon before the text; tested in headless windows, not yet checked on macOS. The icon cannot be changed from the view, and children are drawn under it, outside its background |
 | 49 | Toggle and toggle heading, collapsing their children | partial | One type with a `level` (0 a toggle list, 1 to 3 a toggle heading). The triangle and Command-Enter collapse it; the caret steps over hidden rows and selecting inside opens it. Collapsing is the view's and is not saved. Tested in headless windows, not yet checked on macOS |
-| 50 | Table | partial | In the standard set: an insert menu row (three by three, a header row), its commands run by name, Markdown, JSON and HTML. The view draws it as rows of cells, each cell a text leaf: a click puts the caret in a cell, and typing and input methods work there; cells are read as rows are drawn and in the background; Tab, Enter and the arrows move through the cells and in and out of the table; cells are selected by a drag, Shift-click and Shift with an arrow (#38). Column widths, sideways scroll, grips and menus are still to come |
+| 50 | Table | partial | In the standard set: an insert menu row (three by three, a header row), its commands run by name, Markdown, JSON and HTML. The view draws it as rows of cells, each cell a text leaf: a click puts the caret in a cell, and typing and input methods work there; cells are read as rows are drawn and in the background; Tab, Enter and the arrows move through the cells and in and out of the table; cells are selected by a drag, Shift-click and Shift with an arrow (#38). Selected cells copy as a table, cut clears them, and a paste goes in cell by cell, adding rows and columns at the end, or as text in a cell. Column widths, sideways scroll, grips and menus are still to come |
 | 51 | Image, file, bookmark | done | Image and file blocks through the app's `Host`: chosen from the insert menu, kept by `store` with progress, Retry and Remove on failure, drawn from `image`, a file opened by `open_file`. Bookmark: an address typed in its row, its preview from `preview_link` asked once and kept |
 | 52 | Columns | missing | |
 | 53 | Equation (block and inline) | missing | |
