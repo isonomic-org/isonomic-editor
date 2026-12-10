@@ -12,7 +12,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
-- Table grips and menus: a grip on the row and the column under the pointer, and on those of the caret's cell, selects the row or column (Shift extends) and opens its menu: insert, move, duplicate, clear and delete, and a column's alignment, each one undo step. Bars under the last row and right of the last column add one. `editor_gpui::ROW_MENU`, `COLUMN_MENU`, `HEADER_SWITCHES`, `TABLE_FLAGGED`, `TableLines`, `EditorState::open_table_menu`.
+- Table grips and menus: a grip on the row and the column under the pointer, and on those of the caret's cell, selects the row or column (Shift extends) and opens its menu: insert, move, duplicate, clear and delete, and a column's alignment, each one undo step. Bars under the last row and right of the last column add one. Rows and columns drag by their grips, with a line where they land and Escape to put them back; a column's border drags its width, and a double click clears it; one undo step a drag. `editor_gpui::ROW_MENU`, `COLUMN_MENU`, `HEADER_SWITCHES`, `TABLE_FLAGGED`, `TableLines`, `EditorState::open_table_menu`.
 - A table past a limit says so over its first row.
 - Wide tables: sideways scroll by wheel, swipe or a scrollbar along the bottom of the part of the table in view, and to the caret's cell when the caret moves out of view. Only the cells of the columns in view are built, and each row is as tall as its tallest cell, also one scrolled out of view.
 

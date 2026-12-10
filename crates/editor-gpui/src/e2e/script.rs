@@ -117,6 +117,9 @@ pub enum Target {
     /// The middle of a table cell's text: the table block, then the
     /// row and the column, counted from 0.
     Cell(usize, usize, usize),
+    /// As [`Target::Cell`], this far across and down the cell's text
+    /// (0 its start or top, 1 its end or bottom).
+    CellAt(usize, usize, usize, f32, f32),
     /// A grip or an add bar of the table block, while it shows.
     Table(usize, TablePart),
 }
@@ -128,6 +131,8 @@ pub enum TablePart {
     ColumnGrip(usize),
     AddRow,
     AddColumn,
+    /// The border right of this column.
+    Border(usize),
 }
 
 /// One thing a person does, or a check of what they see.

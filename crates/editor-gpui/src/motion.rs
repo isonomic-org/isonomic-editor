@@ -203,6 +203,9 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.table_drag_move(event.position, window, cx) {
+            return;
+        }
         if event.pressed_button == Some(MouseButton::Left)
             && self.drag_blocks(event.position, window, cx)
         {

@@ -67,6 +67,7 @@ mod surface;
 mod sync;
 mod table_chrome;
 mod table_columns;
+mod table_drag;
 mod table_menu;
 mod table_motion;
 mod table_scroll;

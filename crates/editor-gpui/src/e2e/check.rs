@@ -64,13 +64,16 @@ pub(crate) fn point_of(view: &EditorView, target: &Target, cx: &App) -> Option<P
             Some(point(start + px(8.), row.center().y))
         }
         Target::Point(x, y) => Some(point(px(*x), px(*y))),
-        Target::Cell(ix, r, c) => {
+        Target::Cell(ix, r, c) => point_of(view, &Target::CellAt(*ix, *r, *c, 0.5, 0.5), cx),
+        Target::CellAt(ix, r, c, across, down) => {
             let id = block(view, *ix, cx)?;
             let doc = view.state().read(cx).snapshot();
             let table = doc.get(id)?.content.table()?;
-            let cell =
-                editor_model::CellKey::new(*table.rows().get(*r)?, table.columns().get(*c)?.id);
-            Some(view.cell_bounds(id, cell)?.center())
+            let row = *table.rows().get(*r)?;
+            let cell = editor_model::CellKey::new(row, table.columns().get(*c)?.id);
+            let bounds = view.cell_bounds(id, cell)?;
+            let size = bounds.size;
+            Some(bounds.origin + point(size.width * *across, size.height * *down))
         }
         Target::Table(ix, part) => {
             let id = block(view, *ix, cx)?;
@@ -83,6 +86,7 @@ pub(crate) fn point_of(view: &EditorView, target: &Target, cx: &App) -> Option<P
                 }
                 TablePart::AddRow => crate::TableChrome::AddRow,
                 TablePart::AddColumn => crate::TableChrome::AddColumn,
+                TablePart::Border(c) => crate::TableChrome::Border(table.columns().get(*c)?.id),
             };
             Some(view.table_chrome_bounds(id, piece)?.center())
         }

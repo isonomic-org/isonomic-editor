@@ -51,6 +51,9 @@ pub enum TableChrome {
     ColumnGrip(ColumnId),
     AddRow,
     AddColumn,
+    /// The border right of a column, while the pointer is over the
+    /// table.
+    Border(ColumnId),
 }
 
 /// Where `piece` of a table drawn as `drawn` goes, in window
@@ -84,6 +87,15 @@ pub(crate) fn place(
             let (row, at) = drawn.rows.last()?;
             (drawn.last_row == Some(*row)).then_some(())?;
             Some(Bounds::new(point(area.origin.x, at.bottom()), size(end_x - area.left(), bar)))
+        }
+        TableChrome::Border(column) => {
+            let ix = drawn.column_ids.iter().position(|id| *id == column)?;
+            let x = column_x(ix) + px(drawn.columns.width(ix));
+            if x < area.left() || x > area.right() + px(0.5) {
+                return None;
+            }
+            let width = crate::table_drag::border_width(rem);
+            Some(Bounds::new(point(x - width / 2., area.top()), size(width, area.size.height)))
         }
         TableChrome::AddColumn => {
             let x = column_x(drawn.columns.len());
@@ -217,6 +229,7 @@ impl EditorView {
         piece: TableChrome,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let view = cx.entity();
         let theme = cx.theme();
         let (state, focus) = (self.state.clone(), self.focus.clone());
         let key = self.keys.borrow().get(table).unwrap_or(0);
@@ -229,6 +242,7 @@ impl EditorView {
             }
             TableChrome::AddRow => ("table-add-row", key, IconName::Plus),
             TableChrome::AddColumn => ("table-add-column", key, IconName::Plus),
+            TableChrome::Border(_) => return div().into_any_element(),
         };
         let element = div()
             .id((name, number))
@@ -246,13 +260,17 @@ impl EditorView {
             .on_mouse_down(MouseButton::Left, move |event, window, cx| {
                 cx.stop_propagation();
                 window.focus(&focus, cx);
-                let shift = event.modifiers.shift;
+                let (shift, at) = (event.modifiers.shift, event.position);
                 state.update(cx, |state, cx| state.press_table_chrome(table, piece, shift, cx));
+                view.update(cx, |view, cx| view.pick_up_lines(table, piece, at, cx));
             });
-        let state = self.state.clone();
+        let (state, tables) = (self.state.clone(), self.tables.clone());
         let element = element.on_mouse_up(MouseButton::Left, move |event, _, cx| {
-            let at = event.position;
-            state.update(cx, |state, cx| state.release_table_chrome(table, piece, at, cx));
+            // A press that moved is a drag, which lands on its own.
+            if EditorView::let_go_unmoved(&tables) {
+                let at = event.position;
+                state.update(cx, |state, cx| state.release_table_chrome(table, piece, at, cx));
+            }
         });
         let (tables, list) = (self.tables.clone(), self.list.clone());
         let place = place_of(tables, list, table, piece);
@@ -309,6 +327,7 @@ impl EditorState {
                 self.run_command("table_insert_columns", &after(last.id.0), Some(table), cx);
                 return;
             }
+            TableChrome::Border(_) => return,
         };
         let anchor = selected_anchor(self.selection(), found, table, lines).filter(|_| shift);
         if let Some(selection) = whole_lines(found, table, lines, anchor.unwrap_or(id), id) {
