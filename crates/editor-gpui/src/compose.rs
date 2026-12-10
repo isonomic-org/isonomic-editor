@@ -63,7 +63,13 @@ impl EditorState {
     }
 
     /// Selects `start..end` of the text of `spot`.
-    pub(crate) fn select_in(&mut self, spot: Spot, start: usize, end: usize, cx: &mut Context<Self>) {
+    pub(crate) fn select_in(
+        &mut self,
+        spot: Spot,
+        start: usize,
+        end: usize,
+        cx: &mut Context<Self>,
+    ) {
         let selection = match spot {
             Spot::Block(id) => Selection::range(id, start, end),
             Spot::Cell(table, cell) => Selection::cell_range(table, cell, start, end),

@@ -12,9 +12,9 @@ mod repair;
 mod spans;
 mod structure;
 mod tally;
-mod whole;
 #[cfg(test)]
 mod tests;
+mod whole;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;

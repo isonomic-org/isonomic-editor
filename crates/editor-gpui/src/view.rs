@@ -4,7 +4,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use editor_model::{BlockId, Position, Selection};
+use editor_model::{BlockId, CellKey, Position, Selection};
 use ui::base::Scrollbar;
 use ui::base::input::InputState;
 use ui::base::text::editor_host::Caret;
@@ -72,6 +72,8 @@ pub struct EditorView {
     pub(crate) missed: crate::lazy_rows::Missed,
     /// The next slice of the background read of table cells.
     pub(crate) idle: Option<Task<()>>,
+    /// Whether the background read is held back, for tests.
+    pub(crate) reads_held: bool,
     /// Set by the surface when the head's row turned out not to be
     /// drawn after all, to try once more on the next frame.
     reveal_again: Rc<Cell<bool>>,
@@ -115,6 +117,7 @@ impl EditorView {
             drawn: Drawn::default(),
             missed: Default::default(),
             idle: None,
+            reads_held: false,
             reveal_again: Rc::default(),
             estimated: Rc::default(),
             last_head: None,
@@ -165,6 +168,12 @@ impl EditorView {
         Some(frame.leaves.get(&self.keys.borrow().get(id)?)?.bounds())
     }
 
+    /// Where a table cell's text was drawn in the last frame.
+    pub fn cell_bounds(&self, table: BlockId, cell: CellKey) -> Option<Bounds<Pixels>> {
+        let frame = self.frame.borrow();
+        Some(frame.leaves.get(&self.keys.borrow().get_cell(table, cell)?)?.bounds())
+    }
+
     /// Where a caret at this position was, or would be, drawn.
     pub fn caret_point(&self, at: Position) -> Option<Point<Pixels>> {
         let frame = self.frame.borrow();
@@ -200,7 +209,6 @@ impl EditorView {
         }
         Some(Position::new(id, offset))
     }
-
 }
 
 impl Focusable for EditorView {

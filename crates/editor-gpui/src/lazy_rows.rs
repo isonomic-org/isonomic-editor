@@ -78,7 +78,7 @@ impl EditorView {
     /// asks for the next slice. The reading so goes on a slice a frame
     /// and stops when every table is read; it needs no timer.
     pub(crate) fn read_idle(&mut self, cx: &mut Context<Self>) {
-        if self.idle.is_some() || !self.state.read(cx).store().pending() {
+        if self.idle.is_some() || self.reads_held || !self.state.read(cx).store().pending() {
             return;
         }
         self.idle = Some(cx.spawn(async move |this, cx| {
@@ -89,6 +89,15 @@ impl EditorView {
                 }
             });
         }));
+    }
+
+    /// Holds the background read back, or lets it go on: for tests that
+    /// look at a document whose cells are not all read yet. The rows a
+    /// frame draws are read all the same.
+    #[doc(hidden)]
+    pub fn hold_background_reads(&mut self, hold: bool, cx: &mut Context<Self>) {
+        self.reads_held = hold;
+        cx.notify();
     }
 
     /// Whether table rows are still waiting to be read in the
@@ -182,5 +191,9 @@ pub(crate) fn tables_between(
     let place = |id: BlockId| flat.iter().position(|at| *at == id);
     let (Some(a), Some(b)) = (place(anchor.block), place(head.block)) else { return Vec::new() };
     let (from, to) = (a.min(b), a.max(b));
-    flat[from..=to].iter().copied().filter(|id| crate::flat::drawn_table(doc, *id).is_some()).collect()
+    flat[from..=to]
+        .iter()
+        .copied()
+        .filter(|id| crate::flat::drawn_table(doc, *id).is_some())
+        .collect()
 }

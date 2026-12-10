@@ -80,7 +80,11 @@ impl EditorView {
 impl EditorView {
     /// A highlight under every match of the open search, by leaf key.
     /// The selection is drawn over the one it is on.
-    pub(crate) fn found_decorations(&self, color: Hsla, cx: &App) -> HashMap<u64, Vec<(Range<usize>, Hsla)>> {
+    pub(crate) fn found_decorations(
+        &self,
+        color: Hsla,
+        cx: &App,
+    ) -> HashMap<u64, Vec<(Range<usize>, Hsla)>> {
         let mut out: HashMap<u64, Vec<(Range<usize>, Hsla)>> = HashMap::new();
         let Some(find) = self.state.read(cx).found() else { return out };
         for (id, range) in find.matches() {

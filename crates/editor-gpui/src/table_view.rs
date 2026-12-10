@@ -8,8 +8,8 @@
 //! frame; a held-back cell is drawn muted and takes no caret.
 
 use editor_model::{
-    Align, Block, BlockId, CellKey, Column, InlineText, RowId, Selection, Table, is_grapheme_boundary,
-    prev_grapheme,
+    Align, Block, BlockId, CellKey, Column, InlineText, RowId, Selection, Table,
+    is_grapheme_boundary, prev_grapheme,
 };
 use ui::base::text::editor_host::{FlowPosition, ParagraphAlign};
 use ui::component::ActiveTheme as _;
@@ -130,13 +130,17 @@ impl Rows {
                     let bar = div().h(window.line_height()).w_full().rounded(theme.radius);
                     bar.bg(theme.muted).into_any_element()
                 }
-                _ => self.cell_leaf((id, cell), table.cell(cell), leaf, align_of(column), window, cx),
+                _ => {
+                    self.cell_leaf((id, cell), table.cell(cell), leaf, align_of(column), window, cx)
+                }
             };
-            let (state, focus, frame) = (self.state.clone(), self.focus.clone(), self.frame.clone());
+            let (state, focus, frame) =
+                (self.state.clone(), self.focus.clone(), self.frame.clone());
             out = out.on_mouse_down(MouseButton::Left, move |event, window, cx| {
                 cx.stop_propagation();
                 window.focus(&focus, cx);
-                let index = frame.borrow().leaves.get(&leaf).map(|g| g.index_for_position(event.position));
+                let index =
+                    frame.borrow().leaves.get(&leaf).map(|g| g.index_for_position(event.position));
                 state.update(cx, |state, cx| state.click_cell(id, cell, index, cx));
             });
             line = line.child(out.child(content));
@@ -241,11 +245,8 @@ impl EditorState {
             Some(column) => column.id,
             None => {
                 let column = editor_model::IdSource::next_column(self.store.ids());
-                let op = editor_model::Op::InsertColumn {
-                    table,
-                    index: 0,
-                    column: Column::new(column),
-                };
+                let op =
+                    editor_model::Op::InsertColumn { table, index: 0, column: Column::new(column) };
                 tx = tx.op(op);
                 column
             }

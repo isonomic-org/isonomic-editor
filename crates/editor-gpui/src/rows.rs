@@ -193,11 +193,15 @@ impl Rows {
         self.ask_labels(&mentions, cx);
         let hint = self.hint(block, window, cx);
         // Spacing depends on what comes before, so build that too.
-        let before = ix
-            .checked_sub(1)
-            .and_then(|at| self.order.get(at))
-            .and_then(|flat| self.doc.get(flat.block))
-            .map(|block| self.node(block, window, cx).0);
+        // A table's own node has no text and is not kept: it changes with
+        // every keystroke in a cell.
+        let before =
+            ix.checked_sub(1).and_then(|at| self.order.get(at)).and_then(|flat| match drawn_table(
+                &self.doc, flat.block,
+            ) {
+                Some(_) => Some(Rc::new(BlockNode::Paragraph(Default::default()))),
+                None => Some(self.node(self.doc.get(flat.block)?, window, cx).0),
+            });
         let last = ix + 1 == self.order.len();
         let flow = match &before {
             Some(before) => FlowPosition::at(&[before, &node], 1, last),

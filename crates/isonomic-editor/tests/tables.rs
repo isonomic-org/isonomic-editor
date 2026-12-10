@@ -122,3 +122,35 @@ fn an_app_type_that_holds_a_table_is_refused() {
         Some(ExtendError::Command(CommandError::Name("table_insert".into())))
     );
 }
+
+/// A table of `rows` by two columns as a pipe table, each cell holding
+/// "cell row.column".
+fn pipe_table(rows: usize) -> String {
+    let mut out = String::from("| a | b |\n|---|---|\n");
+    for row in 0..rows {
+        out.push_str(&format!("| cell {row}.0 | cell {row}.1 |\n"));
+    }
+    out
+}
+
+#[ui::test]
+fn exports_of_a_document_just_opened_hold_every_cell(cx: &mut TestAppContext) {
+    // Opened from saved bytes, the editor reads no cell: it reads the
+    // rows it draws, and the rest in the background. Every export holds
+    // every cell all the same, also before that read is done.
+    cx.update(isonomic_editor::init);
+    let made = cx.update(|cx| Editor::from_markdown(&pipe_table(3_000), Options::new(1), cx));
+    let bytes = cx.read(|cx| made.save(cx)).unwrap();
+    let editor = cx.update(|cx| Editor::open(&bytes, Options::new(2), cx)).unwrap();
+    let last = "cell 2999.1";
+    let doc = cx.read(|cx| editor.document(cx));
+    assert_eq!(the_table(&doc).filled(), 2 * 3_000 + 2);
+    assert!(cx.read(|cx| editor.markdown(cx)).contains(last));
+    assert!(cx.read(|cx| editor.readable_markdown(cx)).contains(last));
+    assert!(cx.read(|cx| editor.html(cx)).contains(last));
+    assert!(cx.read(|cx| editor.plain_text(cx)).contains(last));
+    assert!(cx.read(|cx| editor.json(cx)).contains(last));
+    let saved = cx.read(|cx| editor.save(cx)).unwrap();
+    let reopened = cx.update(|cx| Editor::open(&saved, Options::new(3), cx)).unwrap();
+    assert!(cx.read(|cx| reopened.markdown(cx)).contains(last));
+}

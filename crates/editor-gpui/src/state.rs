@@ -104,6 +104,14 @@ pub struct EditorState {
 
 impl EventEmitter<EditorEvent> for EditorState {}
 
+/// A table's first cell, by its first row and column.
+fn first_cell(table: &editor_model::Table) -> editor_model::CellKey {
+    match (table.rows().first(), table.columns().first()) {
+        (Some(row), Some(column)) => editor_model::CellKey::new(*row, column.id),
+        _ => editor_model::CellKey::new(editor_model::RowId(0), editor_model::ColumnId(0)),
+    }
+}
+
 impl EditorState {
     /// An empty document. `replica` must be unique among the replicas
     /// that will ever edit it.
@@ -276,9 +284,14 @@ impl EditorState {
             _ => false,
         };
         if !ok {
-            let first = doc.flat().into_iter().find(|id| doc.edits_text(*id));
-            self.selection =
-                first.map_or(Selection::Blocks(Vec::new()), |id| Selection::caret(id, 0));
+            // The first text, a block's or the first cell of a table.
+            let first = doc.flat().into_iter().find_map(|id| match doc.edits_text(id) {
+                true => Some(Selection::caret(id, 0)),
+                false => cmd::table_enter(&doc, id, cmd::Toward::Right).filter(|_| {
+                    cmd::table_of(&doc, id).is_some_and(|t| !t.held_back(first_cell(t)))
+                }),
+            });
+            self.selection = first.unwrap_or(Selection::Blocks(Vec::new()));
         }
         self.reveal_selection();
     }
