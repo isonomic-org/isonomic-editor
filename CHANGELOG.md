@@ -2,6 +2,18 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Breaking
+
+- In a table cell, Shift with an arrow, Shift with a word move, Shift-Home and Shift-End grow the selection in the cell's text, and where it would leave the cell they select cells (`Selection::Cells`); before they did nothing there. Home and End go to the edges of the caret's line in a cell, where before they did nothing.
+- A text selection that starts outside a table and is dragged onto one of its cells now ends past the table, taking it whole, where before it ended in the text nearest the pointer.
+- Text typed through the platform's input with cells selected now replaces the anchor cell's text, as typed keys already did.
+
+### Added
+
+- Selecting cells with the pointer: a drag from a cell selects its text, then the cells from there to the one under the pointer, and the table and the blocks up to the pointer once it leaves the table; a Shift-click grows the selection to the cell clicked; a double click in a cell selects a word, a triple click the cell's text. Selected cells, and every cell of a table a text or block selection takes whole, are drawn on the selection fill; `EditorView::cell_shown_selected` says whether a cell is. New in `editor_commands`: `cells_between`, `text_over_table` and `blocks_between`.
+
 ## 1.0.0-rc.9, 2026-12-10
 
 Ninth release candidate: tables. The standard set holds a `table` type; the insert menu makes one, the view draws it and its cells are typed into, with Tab, Enter and the arrows, and Markdown, HTML, plain text and canonical JSON read and write it. Opening a document reads the rows of a table it shows and the rest in the background, so a table at its cell limit opens within budget. Breaking for apps whose documents or commands meet the changes below (see Breaking); the API an app compiles against only grows.

@@ -26,7 +26,9 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) -> Option<(Spot, usize)> {
         self.state.update(cx, |state, cx| {
-            let (spot, ..) = state.head_spot()?;
+            // Typed with cells selected, text replaces the anchor cell's
+            // (B37), in one step that starts from the cells.
+            let spot = state.typing_spot()?;
             let current = state.spot_text(spot);
             let composing = state.composing().filter(|(at, _)| *at == spot).map(|(_, r)| r);
             // Each update of a composition replaces the last: to the

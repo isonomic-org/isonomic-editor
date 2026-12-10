@@ -4,7 +4,7 @@ Every feature the specification names, and where it stands. The list follows the
 
 **done**: built and tested. **partial**: built in part, or built and not yet checked where the specification asks (by hand, on macOS). **missing**: not built.
 
-Count: 101 features. 57 done, 22 partial, 22 missing.
+Count: 101 features. 57 done, 24 partial, 20 missing.
 
 ## Document model and store (B4, B5)
 
@@ -52,8 +52,8 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 35 | Normalization: deterministic, idempotent, no-op on a valid document | done | Runs after every transaction, import, undo and redo |
 | 36 | Leaving containers with Enter or Backspace | done | |
 | 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Escape lifts text to its blocks, Up and Down step, Shift moves the far end from an anchor, so it grows and shrinks back (`lift_selection`, `step_blocks`, `BlockRange`); a selection whose first block is hidden steps from its first block drawn. Tested in headless windows, not yet checked on macOS |
-| 38 | Cell selection inside tables | missing | M3 |
-| 39 | Islands (tables, columns) select whole | missing | M3 |
+| 38 | Cell selection inside tables | partial | A drag from a cell selects its text, then the cells from there to the one under the pointer, then the table and the blocks up to the pointer once it leaves the table; Shift-click grows the selection to a cell; a double click selects a word in a cell and a triple click its text; Shift with an arrow grows a cell's text and, where it would leave the cell, the cells from there; Escape lifts a cell's text to the cell and cells to the table; with cells selected, Backspace and Delete clear them, typing replaces the anchor cell's text, a mark key marks all their text, each one undo step. Selected cells are drawn on the selection fill and keep their place through another replica's row moves and removals. Tested in headless windows, not yet checked on macOS |
+| 39 | Islands (tables, columns) select whole | partial | Tables: a text selection that starts outside a table, by Shift with an arrow or a drag, takes the table whole and ends past it; deleting it removes the table with the text around it. There are no column layouts yet |
 
 ## Blocks (B6)
 
@@ -69,7 +69,7 @@ Count: 101 features. 57 done, 22 partial, 22 missing.
 | 47 | Code block with a language | partial | A button above the code says its language and opens a list of sixteen, plain text first; choosing one is one undo step (`editor_commands::set_prop`). Read-only shows the name only. Tested in headless windows, not yet checked on macOS; the code is not yet colored by it |
 | 48 | Callout | partial | An `icon` prop, a muted background and the icon before the text; tested in headless windows, not yet checked on macOS. The icon cannot be changed from the view, and children are drawn under it, outside its background |
 | 49 | Toggle and toggle heading, collapsing their children | partial | One type with a `level` (0 a toggle list, 1 to 3 a toggle heading). The triangle and Command-Enter collapse it; the caret steps over hidden rows and selecting inside opens it. Collapsing is the view's and is not saved. Tested in headless windows, not yet checked on macOS |
-| 50 | Table | partial | In the standard set: an insert menu row (three by three, a header row), its commands run by name, Markdown, JSON and HTML. The view draws it as rows of cells, each cell a text leaf: a click puts the caret in a cell, and typing and input methods work there; cells are read as rows are drawn and in the background; Tab, Enter and the arrows move through the cells and in and out of the table. Cell selection by drag and Shift, column widths, sideways scroll, grips and menus are still to come |
+| 50 | Table | partial | In the standard set: an insert menu row (three by three, a header row), its commands run by name, Markdown, JSON and HTML. The view draws it as rows of cells, each cell a text leaf: a click puts the caret in a cell, and typing and input methods work there; cells are read as rows are drawn and in the background; Tab, Enter and the arrows move through the cells and in and out of the table; cells are selected by a drag, Shift-click and Shift with an arrow (#38). Column widths, sideways scroll, grips and menus are still to come |
 | 51 | Image, file, bookmark | done | Image and file blocks through the app's `Host`: chosen from the insert menu, kept by `store` with progress, Retry and Remove on failure, drawn from `image`, a file opened by `open_file`. Bookmark: an address typed in its row, its preview from `preview_link` asked once and kept |
 | 52 | Columns | missing | |
 | 53 | Equation (block and inline) | missing | |

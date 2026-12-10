@@ -189,3 +189,55 @@ fn the_background_read_goes_past_rows_of_cleared_cells(cx: &mut TestAppContext) 
     assert_eq!(text(&view, cx, key(1_199, 1)), "1199.1");
     assert_eq!(table_of(&view, cx).filled(), 200 * 2);
 }
+
+/// Cells of rows `r0` and `r0 + 1`, columns 0 and 1, of a table opened
+/// cold, with the background read held: those rows are not read yet.
+fn cold_with_cells(
+    cx: &mut TestAppContext,
+    r0: u128,
+) -> (ui::Entity<editor_gpui::EditorView>, &mut ui::VisualTestContext) {
+    let bytes = saved(ROWS, 3);
+    let (view, cx) = show_held(cx, move || EditorState::open(&bytes, 2).unwrap());
+    let pending =
+        view.read_with(cx, |view, cx| view.state().read(cx).store().row_pending(TABLE, row(r0)));
+    assert!(pending, "row {r0} is not read yet");
+    let cells = Selection::Cells {
+        table: TABLE,
+        rows: vec![row(r0), row(r0 + 1)],
+        columns: vec![col(0), col(1)],
+    };
+    edit(&view, cx, |s, cx| s.select(cells, cx));
+    (view, cx)
+}
+
+#[ui::test]
+fn edits_over_cells_in_rows_not_read_yet_read_them_first(cx: &mut TestAppContext) {
+    use crate::common::{keys, type_text};
+    // A mark over all their text.
+    let (view, cx) = cold_with_cells(cx, 1_500);
+    keys(cx, "secondary-b");
+    let cell = table_of(&view, cx).cell(key(1_501, 1)).cloned().unwrap();
+    assert_eq!(cell.text(), "1501.1");
+    assert!(cell.runs().iter().all(|run| run.marks.has(editor_model::MarkKind::Bold)));
+    // Clearing them.
+    let (view, cx) = cold_with_cells(cx, 1_500);
+    keys(cx, "backspace");
+    assert_eq!(
+        (text(&view, cx, key(1_500, 0)), text(&view, cx, key(1_501, 1))),
+        (String::new(), String::new())
+    );
+    assert_eq!(text(&view, cx, key(1_500, 2)), "1500.2", "the cells not selected keep their text");
+    // Typing over them through the platform's input.
+    let (view, cx) = cold_with_cells(cx, 1_500);
+    type_text(cx, "z");
+    assert_eq!(text(&view, cx, key(1_500, 0)), "z", "replaced, not put before the text");
+    assert_eq!(text(&view, cx, key(1_501, 1)), "1501.1");
+    // Growing them with Shift into rows not read yet.
+    let (view, cx) = cold_with_cells(cx, 1_500);
+    keys(cx, "shift-down shift-right");
+    let Selection::Cells { rows, columns, .. } = selection(&view, cx) else { panic!() };
+    assert_eq!(
+        (rows, columns),
+        (vec![row(1_500), row(1_501), row(1_502)], vec![col(0), col(1), col(2)])
+    );
+}
