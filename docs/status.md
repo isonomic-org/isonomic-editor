@@ -13,6 +13,11 @@ Newest first.
 - Specification: B26 says what `Command::Custom` does with an edit that only selects and where the standard commands live; B32 names the refusal; B37 and B39 say how the menu inserts a table and drop the line that `Command::Custom` does not apply a move.
 - Tests: `editor-blocks/tests/table_block.rs` (the schema; a table from the menu in place of an empty paragraph and after a block with text, undone in one step; saved bytes, canonical JSON and Markdown read back; a pipe table read and pasted; the commands under their standard names; an app's type refused), `isonomic-editor/tests/tables.rs` (commands through `Command::Custom`, a Tab that only selects, a Tab that adds a row, saved and opened; nothing changed outside a table; an app's table type and a command named `table_insert` refused).
 
+## 2026-12-10: cell anchors, follow-ups
+
+- View tests for a selection in a table cell: a local edit that says nothing of the selection carries it along (typing before it or right at its end, edits in another cell, a row put in above, text taken out before it); undo puts back the selection from before the step and redo keeps it in its cell; a held-back cell coming in after another replica makes room leaves a selection in another cell where it was (`editor-gpui/tests/cell_selection.rs`).
+- `docs/spec/model.md` describes anchor bytes version 2 next to version 1, and names the versions a decoder reads. The capacity of an encoded anchor is named after the longest header instead of a bare number.
+
 ## 2026-12-10: the table block, step 3: cell anchors
 
 - An anchor may be in a table cell's text: `Store::cell_anchor(table, cell, offset, affinity)` takes one and `Store::resolve_cell` gives where it is now as a `CellPosition` (new in `editor-store`), always on a grapheme boundary of the cell's text. It follows edits in its cell, local and remote, and moves of its row and column; while its row or column is out of its list, or the cell is held back, it resolves to `None`, and again once the row is back (undo, or a merge). `Anchor::cell` tells a cell anchor from one in a block's text; `Store::resolve` gives `None` for a cell anchor.
