@@ -81,7 +81,8 @@ impl EditorView {
             // A checked row of a view, or an app's tune the block has.
             let block = snapshot.get(menu.block);
             let checked = item.is_some_and(|item| item.checked)
-                || crate::block_tunes::app_tune_on(snapshot.registry(), block, action);
+                || crate::block_tunes::app_tune_on(snapshot.registry(), block, action)
+                || crate::table_menu::switch_on(block, action);
             let title =
                 if checked { SharedString::from(format!("\u{2713} {title}")) } else { title };
             div()

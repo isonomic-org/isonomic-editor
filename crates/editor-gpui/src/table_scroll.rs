@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use editor_model::{BlockId, CellKey, Document, RowId, Selection, Table};
+use editor_model::{BlockId, CellKey, ColumnId, Document, RowId, Selection, Table};
 use ui::base::{Scrollbar, ScrollbarHandle};
 use ui::{
     AnyElement, App, Bounds, Context, IntoElement as _, ListState, ParentElement as _, Pixels,
@@ -37,6 +37,14 @@ pub(crate) struct Tables {
     /// follows when it changes.
     head: Option<(BlockId, CellKey)>,
     pub(crate) counts: TableCounts,
+    /// What of a table the pointer is over.
+    pub(crate) hover: Option<crate::table_chrome::Hover>,
+    /// The grip a press began on, until the next press.
+    pub(crate) pressed: Option<(BlockId, crate::table_chrome::TableChrome)>,
+    /// The grips and bars the frame drew, by table.
+    pub(crate) chrome_drawn: Vec<(BlockId, crate::table_chrome::TableChrome)>,
+    /// The size of a rem in the frame being drawn.
+    pub(crate) rem: Pixels,
 }
 
 /// The work frames have done drawing tables. For tests.
@@ -64,7 +72,7 @@ impl TableCounts {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Scroll {
     /// How far the table is scrolled sideways, in pixels.
     offset: f32,
@@ -75,6 +83,22 @@ struct Scroll {
     /// Where its rows were drawn this frame, and in the last one.
     bounds: Option<Bounds<Pixels>>,
     last: Option<Bounds<Pixels>>,
+    /// Each row drawn this frame, in the order drawn.
+    rows: Vec<(RowId, Bounds<Pixels>)>,
+    /// The table's columns and its last row, as laid out.
+    column_ids: Rc<[ColumnId]>,
+    last_row: Option<RowId>,
+}
+
+/// Where a table was drawn: the part of its rows in view, each row, its
+/// sideways offset and its columns.
+pub(crate) struct Drawn {
+    pub bounds: Bounds<Pixels>,
+    pub rows: Vec<(RowId, Bounds<Pixels>)>,
+    pub offset: f32,
+    pub columns: Rc<Columns>,
+    pub column_ids: Rc<[ColumnId]>,
+    pub last_row: Option<RowId>,
 }
 
 impl Tables {
@@ -91,6 +115,7 @@ impl Tables {
         self.laid.clear();
         for scroll in self.scrolls.values_mut() {
             scroll.last = scroll.bounds.take();
+            scroll.rows.clear();
         }
     }
 
@@ -104,6 +129,8 @@ impl Tables {
         let width = if scroll.width > 0. { scroll.width } else { guess };
         let laid = Rc::new(Columns::new(table.columns(), width, rem));
         scroll.total = laid.total();
+        scroll.column_ids = table.columns().iter().map(|column| column.id).collect();
+        scroll.last_row = table.rows().last().copied();
         scroll.offset = scroll.offset.clamp(0., laid.max_offset(width));
         self.laid.insert(id, laid.clone());
         laid
@@ -122,8 +149,15 @@ impl Tables {
     /// Where a row of the table was drawn: its width becomes the
     /// table's, and a width other than the one it was laid out for
     /// draws again.
-    pub fn note(&mut self, id: BlockId, bounds: Bounds<Pixels>, assumed: f32, window: &mut Window) {
+    pub fn note(
+        &mut self,
+        (id, row): RowKey,
+        bounds: Bounds<Pixels>,
+        assumed: f32,
+        window: &mut Window,
+    ) {
         let scroll = self.scrolls.entry(id).or_default();
+        scroll.rows.push((row, bounds));
         let width = f32::from(bounds.size.width);
         scroll.bounds = Some(match scroll.bounds {
             Some(drawn) => drawn.union(&bounds),
@@ -148,7 +182,36 @@ impl Tables {
         true
     }
 
-    fn set_offset(&mut self, id: BlockId, offset: f32) {
+    /// Where table `id` was drawn in the frame being drawn, once its
+    /// rows are, or in the last one between frames.
+    pub fn drawn(&self, id: BlockId) -> Option<Drawn> {
+        let scroll = self.scrolls.get(&id)?;
+        let columns = self.laid.get(&id)?.clone();
+        let bounds = scroll.bounds?;
+        let mut rows = scroll.rows.clone();
+        rows.sort_by(|a, b| f32::from(a.1.origin.y).total_cmp(&f32::from(b.1.origin.y)));
+        let (column_ids, last_row) = (scroll.column_ids.clone(), scroll.last_row);
+        Some(Drawn { bounds, rows, offset: scroll.offset, columns, column_ids, last_row })
+    }
+
+    /// The tables whose rows were drawn in the frame being drawn, or in
+    /// the last one between frames.
+    pub fn drawn_now(&self) -> Vec<BlockId> {
+        let mut out: Vec<BlockId> =
+            self.scrolls.iter().filter(|(_, s)| s.bounds.is_some()).map(|(id, _)| *id).collect();
+        out.sort();
+        out
+    }
+
+    /// The tables drawn in the last frame.
+    pub fn drawn_last(&self) -> Vec<BlockId> {
+        let mut out: Vec<BlockId> =
+            self.scrolls.iter().filter(|(_, s)| s.last.is_some()).map(|(id, _)| *id).collect();
+        out.sort();
+        out
+    }
+
+    pub(crate) fn set_offset(&mut self, id: BlockId, offset: f32) {
         if let Some(scroll) = self.scrolls.get_mut(&id) {
             scroll.offset = offset.clamp(0., (scroll.total - scroll.width).max(0.));
         }
@@ -192,7 +255,7 @@ impl Tables {
 
     /// The tables drawn in the last frame that are wider than their rows.
     fn scrolling(&self) -> Vec<BlockId> {
-        let wide = |scroll: &Scroll| scroll.last.is_some() && scroll.total > scroll.width + 0.5;
+        let wide = |s: &Scroll| s.last.is_some() && s.total > s.width + 0.5;
         let mut out: Vec<BlockId> =
             self.scrolls.iter().filter(|(_, s)| wide(s)).map(|(id, _)| *id).collect();
         out.sort();
@@ -259,6 +322,7 @@ impl EditorView {
         let leaves = &self.frame.borrow().leaves;
         let mut tables = self.tables.borrow_mut();
         tables.begin_frame(leaves);
+        tables.rem = window.rem_size();
         let (rem, line) = (f32::from(window.rem_size()), f32::from(window.line_height()));
         tables.heights.set_metrics(rem, line);
         tables.follow(doc, selection, f32::from(window.rem_size()));

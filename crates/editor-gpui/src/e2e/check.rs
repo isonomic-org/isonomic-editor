@@ -7,7 +7,7 @@ use editor_model::{BlockId, Position, Selection};
 use ui::{App, Entity, Pixels, Point, point, px};
 
 use super::play::Memory;
-use super::script::{Check, Target};
+use super::script::{Check, TablePart, Target};
 use crate::EditorView;
 
 /// The block at an index of the document order.
@@ -64,6 +64,28 @@ pub(crate) fn point_of(view: &EditorView, target: &Target, cx: &App) -> Option<P
             Some(point(start + px(8.), row.center().y))
         }
         Target::Point(x, y) => Some(point(px(*x), px(*y))),
+        Target::Cell(ix, r, c) => {
+            let id = block(view, *ix, cx)?;
+            let doc = view.state().read(cx).snapshot();
+            let table = doc.get(id)?.content.table()?;
+            let cell =
+                editor_model::CellKey::new(*table.rows().get(*r)?, table.columns().get(*c)?.id);
+            Some(view.cell_bounds(id, cell)?.center())
+        }
+        Target::Table(ix, part) => {
+            let id = block(view, *ix, cx)?;
+            let doc = view.state().read(cx).snapshot();
+            let table = doc.get(id)?.content.table()?;
+            let piece = match part {
+                TablePart::RowGrip(r) => crate::TableChrome::RowGrip(*table.rows().get(*r)?),
+                TablePart::ColumnGrip(c) => {
+                    crate::TableChrome::ColumnGrip(table.columns().get(*c)?.id)
+                }
+                TablePart::AddRow => crate::TableChrome::AddRow,
+                TablePart::AddColumn => crate::TableChrome::AddColumn,
+            };
+            Some(view.table_chrome_bounds(id, piece)?.center())
+        }
     }
 }
 

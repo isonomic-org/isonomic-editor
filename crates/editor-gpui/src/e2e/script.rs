@@ -114,6 +114,20 @@ pub enum Target {
     Row(usize),
     /// A point in the window.
     Point(f32, f32),
+    /// The middle of a table cell's text: the table block, then the
+    /// row and the column, counted from 0.
+    Cell(usize, usize, usize),
+    /// A grip or an add bar of the table block, while it shows.
+    Table(usize, TablePart),
+}
+
+/// A piece of a table's chrome, its rows and columns counted from 0.
+#[derive(Clone, Copy, Debug)]
+pub enum TablePart {
+    RowGrip(usize),
+    ColumnGrip(usize),
+    AddRow,
+    AddColumn,
 }
 
 /// One thing a person does, or a check of what they see.

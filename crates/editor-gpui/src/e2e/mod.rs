@@ -25,5 +25,5 @@ mod window;
 
 pub use catalogue::{Entry, UNCOVERED, catalogue, entry};
 pub use play::{Failure, Outcome, Player};
-pub use script::{Check, Probe, Scenario, Step, Target};
+pub use script::{Check, Probe, Scenario, Step, TablePart, Target};
 pub use window::{Host, SHOTS_ENV, TestWindow};

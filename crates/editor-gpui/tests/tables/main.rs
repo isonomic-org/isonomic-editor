@@ -13,6 +13,7 @@ mod clipboard;
 mod common;
 mod drawing;
 mod find;
+mod grips;
 mod heights;
 mod keys;
 mod pointer;

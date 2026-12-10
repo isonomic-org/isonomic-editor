@@ -213,6 +213,7 @@ impl EditorView {
         {
             return;
         }
+        self.table_hover(event.position, window, cx);
         // A drag from a cell (B37).
         if event.pressed_button == Some(MouseButton::Left)
             && self.drag_from_cell(event.position, window, cx)
