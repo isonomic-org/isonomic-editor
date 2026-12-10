@@ -231,8 +231,8 @@ pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> 
             .flat_map(|id| doc.subtree(id))
             .map(|id| (id, whole(id)))
             .collect(),
-        // Copying cells as a table of their own comes with pasting them.
-        Selection::Cells { .. } => Vec::new(),
+        // Selected cells copy as a table of their own (B41).
+        Selection::Cells { .. } => return crate::cell_paste::copy_cells(doc, selection),
         _ => Vec::new(),
     };
     // A block of an unknown type that the selection crosses comes
@@ -277,13 +277,29 @@ pub fn copy_fragment(doc: &Document, selection: &Selection) -> Option<Document> 
 /// that offers only some (a compact preset). A block of any other type
 /// that has text becomes a paragraph with its text, marks and
 /// children; one with no text (a divider, a table of contents) is left
-/// out, and its children take its place. Blocks of offered types are
+/// out, and its children take its place; a table becomes a paragraph
+/// per row, its cells joined by tabs. Blocks of offered types are
 /// kept as they are. IDs are kept; pasting gives fresh ones.
 pub fn restrict_fragment(fragment: &Document, offers: &dyn Fn(&str) -> bool) -> Document {
     let mut out = Document::with_limits(fragment.registry().clone(), fragment.limits().clone());
+    // IDs for the paragraphs a table turns into, past every ID in it.
+    let mut next = fragment.flat().iter().map(|id| id.0).max().unwrap_or(0);
     for id in fragment.flat() {
         let Some(block) = fragment.get(id) else { continue };
         let keep = offers(block.kind.as_str());
+        if let Some(table) = block.content.table().filter(|_| !keep) {
+            // A table becomes a paragraph per row, its cells joined by
+            // tabs (B37).
+            let parent = fragment.parent(id).filter(|up| out.contains(*up));
+            for line in crate::cell_paste::table_lines(table) {
+                let Some(after) = next.checked_add(1) else { break };
+                next = after;
+                let draft = BlockDraft::new(BlockId(next), kinds::PARAGRAPH).text(line);
+                let index = out.children(parent).len();
+                let _ = out.apply(&Op::InsertBlock { parent, index, block: draft });
+            }
+            continue;
+        }
         if !keep && !block.content.has_text() {
             continue;
         }

@@ -1,0 +1,11 @@
+table
+  columns - - -
+  row 0
+    0 | "a"
+    1 | "b"
+    2 | "c"
+  row 1
+    0 | "x"
+    2 | "y"
+  cells rows [1] columns [0, 1, 2]
+paragraph

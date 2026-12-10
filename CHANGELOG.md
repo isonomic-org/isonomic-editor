@@ -10,6 +10,9 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - In a table cell, Shift with an arrow, Shift with a word move, Shift-Home and Shift-End grow the selection in the cell's text, and where it would leave the cell they select cells (`Selection::Cells`); before they did nothing there. Home and End go to the edges of the caret's line in a cell, where before they did nothing.
 - A text selection that starts outside a table and is dragged onto one of its cells now ends past the table, taking it whole, where before it ended in the text nearest the pointer.
 - Text typed through the platform's input with cells selected now replaces the anchor cell's text, as typed keys already did.
+- A paste with the caret or a selection in a table no longer puts blocks next to the table: one table, or text holding a tab, goes in cell by cell, and anything else goes into the cell as text (see Added). Copying selected cells now copies them as a table, where before it copied nothing.
+- `Copied::payload` is empty, and the clipboard holds the text alone, when the typed payload would pass the paste size limit.
+- A compact editor takes a pasted table as a paragraph per row, its cells joined by tabs, where before it left the table out.
 
 ### Added
 
@@ -19,6 +22,8 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - In the crates underneath (not the stable surface): `editor_commands::find_all`, `replace_found`, `replaceable_found`, `selection_found`, `Found` and `FoundIn`. The view's `Find::matches` gives `Found` values, and `Find::complete` says whether every cell was searched.
 
 - Selecting cells with the pointer: a drag from a cell selects its text, then the cells from there to the one under the pointer, and the table and the blocks up to the pointer once it leaves the table; a Shift-click grows the selection to the cell clicked; a double click in a cell selects a word, a triple click the cell's text. Selected cells, and every cell of a table a text or block selection takes whole, are drawn on the selection fill; `EditorView::cell_shown_selected` says whether a cell is. New in `editor_commands`: `cells_between`, `text_over_table` and `blocks_between`.
+
+- Copy, cut and paste of cells. Selected cells copy as a table of their own, with their column settings, and the header row and column only when the first row or column is among them; the clipboard text is that table in Markdown. Cut clears the cells in one undo step and removes no row or column. A paste with the caret or cells selected in a table goes in cell by cell from the caret's cell or the top-left selected cell, right and down, replacing their text and adding rows and columns at the end where the pasted table is larger: one table (typed payload or Markdown) or text holding a tab, lines as rows and tabs between cells. One text block goes in at the caret, or in place of the anchor cell's text; anything else as the text of its blocks joined by line breaks. Paste as plain text puts the text in the cell as written. A paste past a limit changes nothing, and each paste is one undo step. New in `editor_commands`: `table_paste`, `table_paste_grid`, `table_paste_plain`, `tab_grid` and `Grid`.
 
 ## 1.0.0-rc.9, 2026-12-10
 

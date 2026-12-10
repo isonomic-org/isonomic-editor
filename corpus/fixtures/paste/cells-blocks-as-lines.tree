@@ -1,0 +1,11 @@
+table
+  columns - -
+  row 0
+    0 | "a"
+    1 | "b"
+  row 1
+    0 | "cHead\nitem\n"
+    0 | "more" italic
+    1 | "d"
+  ‸ cell 1.0 15
+paragraph
