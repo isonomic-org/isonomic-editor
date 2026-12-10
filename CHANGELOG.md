@@ -2,7 +2,19 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
-## Unreleased
+## 1.0.0-rc.9, 2026-12-10
+
+Ninth release candidate: tables. The standard set holds a `table` type; the insert menu makes one, the view draws it and its cells are typed into, with Tab, Enter and the arrows, and Markdown, HTML, plain text and canonical JSON read and write it. Opening a document reads the rows of a table it shows and the rest in the background, so a table at its cell limit opens within budget. Breaking for apps whose documents or commands meet the changes below (see Breaking); the API an app compiles against only grows.
+
+### Breaking
+
+- A pipe table in loaded or pasted Markdown is now read as a `table` block, and drawn and edited as a table, where before it stayed text; a document saved with tables keeps them. An app's own block type that declares table content (`ContentKind::Table`) is refused, as the new `RegisterError::Content`.
+- `Command::Custom` applies a command's edit that only moves the selection, such as `table_next_cell` to a cell that is there: the selection moves, the document does not change, no undo step is made, and `Editor::run` returns `false`. Before, such an edit was dropped.
+- Opening a saved document no longer reads every table cell before the editor shows it: the view reads the rows it draws, and the rest in the background, a slice a frame. Every export (`Editor::document`, `markdown`, `readable_markdown`, `html`, `plain_text`, `json`), copy, cut, duplicate and search holds every cell all the same. Until the background read is done, a table's over-limit flag and which of its cells further down are held back are not known yet; `EditorState::snapshot`, and the document an app's command or block view is given (`CommandCx::document`, `Edit::document`), show a row not read yet with no cells; `Editor::document` holds every cell.
+- With no selection to keep, a document that starts with a table puts the caret in its first cell.
+- In an editor with `SubmitPolicy::Submit`, Enter in a table cell submits, as it does in text; Shift-Enter breaks the line in the cell.
+- Without a host, typing `@` now opens the mention menu with dates only. Markdown escapes a typed `@` before an ISO date, `\@2026-12-09`, and reads an unescaped `@2026-12-09` as a date.
+- Markdown: a fenced block, code or tagged, indented under a list item is now read as the item's child, with any registry, instead of at the top level; a document that holds such Markdown now puts the block under the item, as the writer wrote it.
 
 ### Added
 
@@ -23,14 +35,8 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Changed
 
-- Opening a saved document no longer reads every table cell before the editor shows it: the view reads the rows it draws, and the rest in the background, a slice a frame. Every export (`Editor::document`, `markdown`, `readable_markdown`, `html`, `plain_text`, `json`), copy, cut, duplicate and search holds every cell all the same. Until the background read is done, a table's over-limit flag and which of its cells further down are held back are not known yet; `EditorState::snapshot` shows a row not read yet with no cells.
-- With no selection to keep, a document that starts with a table puts the caret in its first cell.
-- `Command::Custom` applies a command's edit that only moves the selection, such as `table_next_cell` to a cell that is there: the selection moves, the document does not change, no undo step is made, and `Editor::run` returns `false`. Before, such an edit was dropped.
-- An app's block type that declares table content (`ContentKind::Table`) is refused, as the new `RegisterError::Content`.
 - `Commands::get` also finds the standard table commands by their dotless names, in every command set; `Commands::is_empty` still counts only an app's commands, so it is true for a set with no app command although the standard ones run.
 - The mention menu shows its own dates at once, before the host answers, and shows a host's date with the same ID once. Two dates side by side are read back from Markdown as two.
-- Without a host, typing `@` now opens the mention menu with dates only. Markdown escapes a typed `@` before an ISO date, `\@2026-12-09`, and reads an unescaped `@2026-12-09` as a date.
-- Markdown: a fenced block, code or tagged, indented under a list item is now read as the item's child, with any registry, instead of at the top level; a document that holds such Markdown now puts the block under the item, as the writer wrote it.
 
 ## 1.0.0-rc.8, 2026-12-09
 

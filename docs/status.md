@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-10: 1.0.0-rc.9
+
+- Release candidate 1.0.0-rc.9: tables are in the standard set, drawn by the view and edited there, with lazy reading of their cells on open and a cold-open check in CI. `CHANGELOG.md` lists what changed, with a Breaking section; `docs/api.md` and `docs/integration.md` name the new version and tag.
+
 ## 2026-12-10: the table block, step 8, second part: the keys of a cell
 
 - Tab and Shift-Tab in a table go to the end of the next and the previous cell, in row order (`EditorState::indent` and `outdent` give them to the table); Tab in the last cell adds a row, one undo step, and Tab indents nothing in a table. Enter goes to the end of the cell below, adds a row in a last row with text, and in an empty last row among others removes it and leaves the table; with cells selected it puts the caret at the end of the head cell. Shift-Enter is a line break in the cell. A move that only selects makes no undo step (`cell_keys.rs`).
