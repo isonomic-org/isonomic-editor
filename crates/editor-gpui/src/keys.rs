@@ -198,6 +198,9 @@ impl EditorView {
     /// Escape closes the row of colors, then gives the toolbar's keys
     /// back, before it does what it does in the text.
     pub(crate) fn cancel(&mut self, cx: &mut Context<Self>) {
+        if self.cancel_table_drag(cx) {
+            return;
+        }
         self.grabbing = false;
         {
             let mut frame = self.frame.borrow_mut();

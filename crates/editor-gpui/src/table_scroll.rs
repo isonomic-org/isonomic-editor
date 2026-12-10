@@ -45,6 +45,12 @@ pub(crate) struct Tables {
     pub(crate) chrome_drawn: Vec<(BlockId, crate::table_chrome::TableChrome)>,
     /// The size of a rem in the frame being drawn.
     pub(crate) rem: Pixels,
+    /// A drag of rows, columns or a border, and how many border drags
+    /// there have been, each its own undo step.
+    pub(crate) drag: Option<crate::table_drag::TableDrag>,
+    pub(crate) drags: usize,
+    /// Where each table was drawn in the last frame.
+    last_drawn: HashMap<BlockId, Drawn>,
 }
 
 /// The work frames have done drawing tables. For tests.
@@ -92,6 +98,7 @@ struct Scroll {
 
 /// Where a table was drawn: the part of its rows in view, each row, its
 /// sideways offset and its columns.
+#[derive(Clone)]
 pub(crate) struct Drawn {
     pub bounds: Bounds<Pixels>,
     pub rows: Vec<(RowId, Bounds<Pixels>)>,
@@ -112,6 +119,8 @@ impl Tables {
         self.counts.measured += measured;
         self.counts.frame_built = 0;
         self.counts.frame_rows = 0;
+        let ids: Vec<BlockId> = self.scrolls.keys().copied().collect();
+        self.last_drawn = ids.into_iter().filter_map(|id| Some((id, self.drawn(id)?))).collect();
         self.laid.clear();
         for scroll in self.scrolls.values_mut() {
             scroll.last = scroll.bounds.take();
@@ -201,6 +210,11 @@ impl Tables {
             self.scrolls.iter().filter(|(_, s)| s.bounds.is_some()).map(|(id, _)| *id).collect();
         out.sort();
         out
+    }
+
+    /// Where table `id` was drawn in the last frame.
+    pub fn drawn_last_frame(&self, id: BlockId) -> Option<Drawn> {
+        self.last_drawn.get(&id).cloned()
     }
 
     /// The tables drawn in the last frame.
@@ -318,7 +332,13 @@ impl ScrollbarHandle for TableBar {
 impl EditorView {
     /// Before a frame's rows: measures what the last frame built and
     /// brings the head's column into view.
-    pub(crate) fn table_frame(&mut self, doc: &Document, selection: &Selection, window: &Window) {
+    pub(crate) fn table_frame(
+        &mut self,
+        doc: &Document,
+        selection: &Selection,
+        window: &mut Window,
+    ) {
+        self.table_drag_edges(window);
         let leaves = &self.frame.borrow().leaves;
         let mut tables = self.tables.borrow_mut();
         tables.begin_frame(leaves);

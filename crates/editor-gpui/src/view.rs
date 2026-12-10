@@ -409,6 +409,7 @@ impl Render for EditorView {
             .children(self.render_drop_line(cx))
             .children(self.render_table_bars())
             .children(self.render_table_chrome(cx))
+            .children(self.render_table_drags(cx))
             .children(self.render_format_toolbar(window, cx))
             .child(
                 div()

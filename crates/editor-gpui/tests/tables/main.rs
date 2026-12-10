@@ -11,6 +11,7 @@ extern crate ui as gpui;
 mod clipboard;
 #[path = "../common/mod.rs"]
 mod common;
+mod drags;
 mod drawing;
 mod find;
 mod grips;

@@ -154,6 +154,10 @@ scenarios! {
     the_header_row_switch,
     the_header_column_switch,
     the_add_bars_add_a_row_and_a_column,
+    a_row_dragged_by_its_grip,
+    escape_puts_a_dragged_row_back,
+    a_column_dragged_by_its_grip,
+    a_column_border_dragged_and_double_clicked,
     table_grips_and_menus_in_light_and_dark,
     a_read_only_table_shows_no_grips_or_bars,
 }

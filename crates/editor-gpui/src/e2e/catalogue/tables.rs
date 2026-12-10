@@ -38,6 +38,26 @@ fn header_column_on((view, cx): Probe) -> Result<(), String> {
     }
 }
 
+fn first_width(view: &EditorView, cx: &ui::App) -> Option<f64> {
+    let doc = view.state().read(cx).snapshot();
+    let id = *doc.flat().first()?;
+    doc.get(id)?.content.table()?.columns().first()?.width
+}
+
+fn first_column_widened((view, cx): Probe) -> Result<(), String> {
+    match first_width(view, cx) {
+        Some(width) if (2. ..=60.).contains(&width) => Ok(()),
+        other => Err(format!("width {other:?}")),
+    }
+}
+
+fn first_column_cleared((view, cx): Probe) -> Result<(), String> {
+    match first_width(view, cx) {
+        None => Ok(()),
+        other => Err(format!("width {other:?}")),
+    }
+}
+
 fn no_chrome((view, cx): Probe) -> Result<(), String> {
     let doc = view.state().read(cx).snapshot();
     let id = *doc.flat().first().ok_or("no blocks")?;
@@ -194,6 +214,57 @@ pub fn scenarios() -> Vec<Scenario> {
             .markdown("| h1 | h2 ||\n| --- | --- | --- |\n| a | b ||\n| c | d ||\n||||\n\nend\n")
             .keys("secondary-z")
             .keys("secondary-z")
+            .markdown(TABLE_OUT),
+        Scenario::new("a_row_dragged_by_its_grip", &[50, 90], TABLE)
+            .click(Target::Cell(0, 1, 0))
+            .then(Step::Drag {
+                from: Target::Table(0, TablePart::RowGrip(1)),
+                to: Target::CellAt(0, 2, 1, 0.5, 0.95),
+            })
+            .markdown("| h1 | h2 |\n| --- | --- |\n| c | d |\n| a | b |\n\nend\n")
+            .expect(Check::BlockMenuOpen(false))
+            .keys("secondary-z")
+            .markdown(TABLE_OUT),
+        Scenario::new("escape_puts_a_dragged_row_back", &[50, 90], TABLE)
+            .click(Target::Cell(0, 1, 0))
+            .then(Step::Press(Target::Table(0, TablePart::RowGrip(1))))
+            .then(Step::MoveHeld(Target::Cell(0, 2, 1)))
+            .shot("drop-line")
+            .keys("escape")
+            .then(Step::Release(Target::Cell(0, 2, 1)))
+            .markdown(TABLE_OUT),
+        Scenario::new("a_column_dragged_by_its_grip", &[50, 90], TABLE)
+            .click(Target::Cell(0, 1, 0))
+            .then(Step::Drag {
+                from: Target::Table(0, TablePart::ColumnGrip(0)),
+                to: Target::CellAt(0, 1, 1, 0.95, 0.5),
+            })
+            .markdown("| h2 | h1 |\n| --- | --- |\n| b | a |\n| d | c |\n\nend\n")
+            .keys("secondary-z")
+            .markdown(TABLE_OUT),
+        Scenario::new("a_column_border_dragged_and_double_clicked", &[50, 90], TABLE)
+            .then(Step::Hover(Target::Cell(0, 1, 1)))
+            .then(Step::Drag {
+                from: Target::Table(0, TablePart::Border(0)),
+                to: Target::Cell(0, 1, 1),
+            })
+            .expect(Check::Custom("the first column has a width", first_column_widened))
+            .shot("widened")
+            .keys("secondary-z")
+            .markdown(TABLE_OUT)
+            .then(Step::Hover(Target::Cell(0, 1, 1)))
+            .then(Step::Drag {
+                from: Target::Table(0, TablePart::Border(0)),
+                to: Target::Cell(0, 1, 1),
+            })
+            .then(Step::Hover(Target::Cell(0, 1, 1)))
+            .then(Step::Click {
+                at: Target::Table(0, TablePart::Border(0)),
+                clicks: 2,
+                shift: false,
+                secondary: false,
+            })
+            .expect(Check::Custom("the width is cleared", first_column_cleared))
             .markdown(TABLE_OUT),
         Scenario::new("table_grips_and_menus_in_light_and_dark", &[50, 90], TABLE)
             .click(Target::Cell(0, 1, 1))
