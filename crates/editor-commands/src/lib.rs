@@ -10,6 +10,7 @@
 mod blocks;
 mod build;
 mod cell;
+mod cell_paste;
 mod custom;
 mod drop;
 mod find;
@@ -31,6 +32,7 @@ mod text;
 pub use blocks::{BlockRange, blocks_between, lift_selection, step_blocks};
 pub use build::block_ranges as selection_ranges;
 pub use cell::table_of;
+pub use cell_paste::{Grid, tab_grid, table_paste, table_paste_grid, table_paste_plain};
 pub use custom::{
     BlockCommand, CommandCx, CommandError, Commands, Edit, MOST_ARGS_BYTES, MOST_ARGS_DEPTH,
     MOST_COMMANDS, args_fit,
