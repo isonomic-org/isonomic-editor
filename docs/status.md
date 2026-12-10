@@ -4,6 +4,10 @@ Newest first.
 
 Earlier entries: [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-10: 1.0.0-rc.10
+
+- Release candidate 1.0.0-rc.10: tables complete in the view (cell selection, copy and paste of cells, column widths and sideways scroll, grips, menus and drags, find and replace in cells, roles). `CHANGELOG.md` lists what changed, with a Breaking section; the 1.0.0-rc.8 section moved to `CHANGELOG-rc8.md`. `docs/api.md` and `docs/integration.md` name the new version and tag.
+
 ## 2026-12-10: the table docs
 
 - `docs/keys.md`: the table keys now cover selecting cells (Shift with arrows, words, Home and End; Shift-click; drag; double and triple click; Escape; Backspace, Delete, typing and mark keys over selected cells), copy, cut and paste of cells, column widths and sideways scroll (wheel, Shift with the wheel, scrollbar), grips and menus, and row, column and border drags (Escape puts rows and columns back; a double click on a border clears its width). Each key was checked against the specification (B37, B39) and the tests in `crates/editor-gpui/tests/tables`.
