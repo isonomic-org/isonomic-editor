@@ -43,13 +43,16 @@ const VERSION: u8 = 1;
 const CELL_VERSION: u8 = 2;
 /// No position marker is near this; a longer one is damaged.
 const MAX_MARKER: usize = 4096;
+/// Bytes before the marker in the longest form, version 2: version,
+/// block, row and column IDs, affinity, offset and marker length.
+const HEADER_MAX: usize = 1 + 16 * 3 + 1 + 8 + 4;
 
 impl Anchor {
     /// The anchor as bytes another replica can decode with
     /// [`Store::decode_anchor`].
     pub fn encode(&self) -> Vec<u8> {
         let marker = self.cursor.as_ref().map(Cursor::encode).unwrap_or_default();
-        let mut out = Vec::with_capacity(62 + marker.len());
+        let mut out = Vec::with_capacity(HEADER_MAX + marker.len());
         out.push(if self.cell.is_some() { CELL_VERSION } else { VERSION });
         out.extend_from_slice(&self.block.0.to_le_bytes());
         if let Some(cell) = self.cell {
