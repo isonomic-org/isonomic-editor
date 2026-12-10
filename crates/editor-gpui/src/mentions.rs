@@ -46,6 +46,9 @@ pub struct MentionMenu {
     pub selected: usize,
     /// The search whose answer the menu takes.
     pub(crate) asked: u64,
+    /// Whether the person moved the selection, which then stays on its
+    /// hit when more hits come in.
+    pub(crate) moved: bool,
 }
 
 impl MentionMenu {
@@ -87,6 +90,7 @@ impl EditorState {
                 hits: Vec::new(),
                 selected: 0,
                 asked,
+                moved: false,
             });
         }
     }
@@ -101,15 +105,23 @@ impl EditorState {
             Some(query) if self.mention.as_ref().is_some_and(|menu| menu.query != query) => {
                 let asked = self.ask(query.clone(), cx);
                 if let Some(menu) = &mut self.mention {
-                    *menu = MentionMenu { from, query, hits: Vec::new(), selected: 0, asked };
+                    *menu = MentionMenu {
+                        from,
+                        query,
+                        hits: Vec::new(),
+                        selected: 0,
+                        asked,
+                        moved: false,
+                    };
                 }
             }
             Some(_) => {}
         }
     }
 
-    /// The host's answer to search `asked`. An answer to a search that
-    /// was replaced, or to a menu that closed, is dropped: `false`.
+    /// The hits for search `asked`: the menu's own dates at once, then
+    /// with the host's answer. An answer to a search that was replaced,
+    /// or to a menu that closed, is dropped: `false`.
     pub fn set_mention_hits(
         &mut self,
         asked: u64,
@@ -119,6 +131,10 @@ impl EditorState {
         let Some(menu) = self.mention.as_mut().filter(|menu| menu.asked == asked) else {
             return false;
         };
+        // A hit the person moved to stays chosen when more come in for
+        // the same search.
+        let held = menu.hits.get(menu.selected).filter(|_| menu.moved);
+        let held = held.map(|hit| (hit.kind.clone(), hit.id.clone()));
         // An ID is the host's to read back: one that is empty or past the
         // limit of a reference is dropped.
         let fits = |hit: &MentionHit| {
@@ -130,7 +146,10 @@ impl EditorState {
             hit.detail = hit.detail.take().map(|d| cmd::cut_to(&d, MOST_DETAIL_BYTES));
             hit.icon = hit.icon.take().filter(|icon| icon.len() <= MOST_ICON_BYTES);
         }
-        menu.selected = 0;
+        let kept = held.and_then(|(kind, id)| {
+            menu.hits.iter().position(|hit| hit.kind == kind && hit.id == id)
+        });
+        menu.selected = kept.unwrap_or(0);
         cx.notify();
         true
     }
@@ -139,6 +158,7 @@ impl EditorState {
         if let Some(menu) = &mut self.mention {
             let count = menu.hits.len().max(1);
             menu.selected = (menu.selected + if down { 1 } else { count - 1 }) % count;
+            menu.moved = true;
             cx.notify();
         }
     }
@@ -176,12 +196,12 @@ impl EditorView {
     /// come first among the dates; with no host they are all it offers.
     pub(crate) fn search_mentions(&mut self, query: &str, asked: u64, cx: &mut Context<Self>) {
         let today = self.custom.views.calendar.today();
-        let mut own = Some(crate::mention_dates::date_hits(query, today));
-        let Some(host) = self.custom.host.clone() else {
-            let hits = own.unwrap_or_default();
-            self.state.update(cx, |state, cx| state.set_mention_hits(asked, hits, cx));
-            return;
-        };
+        let own = crate::mention_dates::date_hits(query, today);
+        // The menu's own dates are shown at once, before any host answers.
+        let shown = own.clone();
+        self.state.update(cx, |state, cx| state.set_mention_hits(asked, shown, cx));
+        let Some(host) = self.custom.host.clone() else { return };
+        let mut own = Some(own);
         let mut searches: Vec<_> = self
             .mention_kinds()
             .into_iter()
@@ -213,7 +233,12 @@ impl EditorView {
                         true => own.take().unwrap_or_default(),
                         false => Vec::new(),
                     };
-                    let found = found.into_iter().map(move |mut hit| {
+                    // A host's date that is one of the menu's own is shown once.
+                    let ours: Vec<String> = first.iter().map(|hit| hit.id.clone()).collect();
+                    let date = kind == editor_model::DATE_KIND;
+                    let found =
+                        found.into_iter().filter(move |hit| !date || !ours.contains(&hit.id));
+                    let found = found.map(move |mut hit| {
                         hit.kind = kind.clone();
                         hit
                     });

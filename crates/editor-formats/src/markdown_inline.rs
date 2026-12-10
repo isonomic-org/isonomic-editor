@@ -289,6 +289,8 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
     let mut plain = String::new();
     let mut closers = Closers::new(source);
     let mut rest = source;
+    // Where the last date read ended, for one that follows it at once.
+    let mut date_end = None;
     let flush = |plain: &mut String, out: &mut InlineText| {
         out.append(&InlineText::styled(plain, marks.clone()));
         plain.clear();
@@ -363,8 +365,9 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
             }
         }
         if ch == '@'
-            && let Some((date, len)) = crate::dates::date_at(source, at)
+            && let Some((date, len)) = crate::dates::date_at(source, at, date_end == Some(at))
         {
+            date_end = Some(at + len);
             flush(&mut plain, out);
             out.append(&InlineText::atom(editor_model::date_atom(date), marks.clone()));
             rest = &source[at + len..];

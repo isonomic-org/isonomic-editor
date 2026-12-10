@@ -131,6 +131,14 @@ fn state<R>(
     view.read_with(cx, |view, cx| f(view.state().read(cx)))
 }
 
+/// Whether the menu is open showing only dates.
+fn only_dates(view: &Entity<EditorView>, cx: &mut VisualTestContext) -> bool {
+    state(view, cx, |s| {
+        let hits = s.mention_menu().map(|menu| menu.hits.clone()).unwrap_or_default();
+        !hits.is_empty() && hits.iter().all(|hit| hit.kind == "date")
+    })
+}
+
 #[ui::test]
 fn replaced_searches_are_dropped_and_a_choice_is_saved(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, "Ask\n");
@@ -144,7 +152,7 @@ fn replaced_searches_are_dropped_and_a_choice_is_saved(cx: &mut TestAppContext) 
     let first = asked(&fake, "");
     let kinds: Vec<&str> = first.iter().map(|(kind, _)| kind.as_str()).collect();
     assert_eq!(kinds, ["user", "page", "date", "acme.ticket"]);
-    assert!(state(&view, cx, |s| s.mention_menu().is_some() && !s.mention_shown()));
+    assert!(only_dates(&view, cx), "the menu's own dates while the host is asked");
 
     // A newer query drops the searches before it.
     type_text(cx, "a");
@@ -287,7 +295,7 @@ fn a_closed_menu_drops_its_searches_and_hits_keep_to_their_kind(cx: &mut TestApp
     // The others answer first; the menu waits for every kind.
     give(&searches[4].1, vec![], cx);
     give(&searches[5].1, vec![], cx);
-    assert!(state(&view, cx, |s| !s.mention_shown()));
+    assert!(only_dates(&view, cx));
     give(&searches[3].1, hits, cx);
     let shown = state(&view, cx, |s| {
         let hits = s.mention_menu().unwrap().hits.iter().filter(|hit| hit.kind != "date");
