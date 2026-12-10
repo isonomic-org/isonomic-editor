@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet};
 use editor_model::{BlockId, CellKey, CellRead, Document, Limits, ModelError, Table, TableRead};
 use loro::LoroMap;
 
+use super::lazy::Unread;
 use super::read::listed;
 use super::{columns_of, rows_of};
 
@@ -93,6 +94,12 @@ pub struct Census {
     pub passes: usize,
     /// The tables read since the counts were last brought up to date.
     pub read: HashSet<BlockId>,
+    /// The rows of each table whose cells are not read yet (B36). A
+    /// table not here is read whole.
+    pub unread: HashMap<BlockId, Unread>,
+    /// A change named cell objects in rows not read yet, so that the
+    /// most those rows can hold grew.
+    pub grew: bool,
 }
 
 impl Census {
@@ -101,6 +108,27 @@ impl Census {
         if let Some(left) = self.tables.remove(&id) {
             self.total = self.total.saturating_sub(left.counted);
         }
+        self.unread.remove(&id);
+    }
+
+    /// The cell objects of rows not read yet, over all tables.
+    pub fn unread_keys(&self) -> usize {
+        self.unread.values().map(Unread::keys).sum()
+    }
+
+    /// The most filled cells the table, and the document, can hold: the
+    /// filled cells counted and every cell object of rows not read. The
+    /// cell objects of columns not in the document count too, so this
+    /// can be more than a full read finds; it is never less.
+    pub fn most(&self, id: BlockId) -> (usize, usize) {
+        let unread = self.unread.get(&id).map_or(0, Unread::keys);
+        let counted = self.tables.get(&id).map_or(0, |census| census.counted);
+        (counted.saturating_add(unread), self.most_document())
+    }
+
+    /// The most filled cells the document can hold, as [`Census::most`].
+    pub fn most_document(&self) -> usize {
+        self.total.saturating_add(self.unread_keys())
     }
 }
 

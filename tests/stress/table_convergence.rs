@@ -153,9 +153,17 @@ fn converge(seed: u64, replicas: usize, rounds: usize) {
         act(&mut stores[who], &mut rng);
         let found = table_problems(&stores[who].snapshot());
         assert!(found.is_empty(), "seed {seed} round {round}: {found:#?}");
-        let fresh = Store::open(registry(), 90, &stores[who].export_snapshot().unwrap()).unwrap();
-        let (ours, theirs) = (fingerprint(&stores[who].snapshot()), fingerprint(&fresh.snapshot()));
-        assert_eq!(ours, theirs, "seed {seed} round {round}: replica {who} reopened");
+        // Replicas open with no cell read and read a slice at a time;
+        // one that has read every cell shows what a fresh load does.
+        stores[who].read_more(6);
+        if !stores[who].pending() {
+            let mut fresh =
+                Store::open(registry(), 90, &stores[who].export_snapshot().unwrap()).unwrap();
+            fresh.read_all();
+            let ours = fingerprint(&stores[who].snapshot());
+            let theirs = fingerprint(&fresh.snapshot());
+            assert_eq!(ours, theirs, "seed {seed} round {round}: replica {who} reopened");
+        }
         if rng.chance(15) {
             exchange(&mut stores, &mut rng);
         }
@@ -163,11 +171,15 @@ fn converge(seed: u64, replicas: usize, rounds: usize) {
     for _ in 0..3 {
         exchange(&mut stores, &mut rng);
     }
+    for store in &mut stores {
+        store.read_all();
+    }
     let expected = fingerprint(&stores[0].snapshot());
     for (n, store) in stores.iter().enumerate() {
         assert!(store.repair_error().is_none(), "seed {seed}: replica {n} needed a repair");
         assert_eq!(fingerprint(&store.snapshot()), expected, "seed {seed}: replica {n} differs");
-        let fresh = Store::open(registry(), 90, &store.export_snapshot().unwrap()).unwrap();
+        let mut fresh = Store::open(registry(), 90, &store.export_snapshot().unwrap()).unwrap();
+        fresh.read_all();
         assert_eq!(fingerprint(&fresh.snapshot()), expected, "seed {seed}: replica {n} reopened");
         assert!(table_problems(&store.snapshot()).is_empty());
     }

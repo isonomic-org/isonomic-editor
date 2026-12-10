@@ -11,6 +11,7 @@
 //! `col:<column>:align`.
 
 pub mod census;
+pub mod lazy;
 pub mod read;
 pub mod write;
 

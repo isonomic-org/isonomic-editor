@@ -268,12 +268,19 @@ impl Store {
             let Some(table) = self.snapshot.get(id).and_then(|block| block.content.table()) else {
                 continue;
             };
+            let unread = self.census.unread.get_mut(&id);
             let keys: Vec<CellKey> = match (row, column) {
                 (Some(row), _) if table.has_row(row) => {
+                    // The row is read whole here.
+                    if let Some(unread) = unread {
+                        unread.forget(row);
+                    }
                     table.columns().iter().map(|column| CellKey::new(row, column.id)).collect()
                 }
                 (_, Some(column)) if table.column(column).is_some() => {
-                    table.rows().iter().map(|row| CellKey::new(*row, column)).collect()
+                    // Rows not read yet are left for their own read.
+                    let read = |row: &&RowId| unread.as_ref().is_none_or(|u| !u.has(**row));
+                    table.rows().iter().filter(read).map(|row| CellKey::new(*row, column)).collect()
                 }
                 _ => continue,
             };

@@ -191,16 +191,16 @@ impl Store {
         named: Option<&Named>,
     ) -> Option<(bool, bool)> {
         let now = self.snapshot.get(id).and_then(|block| block.content.table().cloned());
-        let (Some(now), Some(handles)) = (now, self.handles.get(&id)) else {
+        let Some(now) = now.filter(|_| self.handles.contains_key(&id)) else {
             return Some((false, false));
         };
         let read = match (was, named) {
-            (Some(_), Some(named)) => tables::read::named(&handles.meta, &now, named, &self.limits),
+            (Some(_), Some(named)) => self.read_named(id, &now, named),
             (Some(_), None) => return Some((false, false)),
             (None, _) => {
                 // A block that has just become a table starts again.
                 self.census.forget(id);
-                tables::read::whole(&handles.meta, &self.limits)
+                tables::read::whole(&self.handles.get(&id)?.meta, &self.limits)
             }
         };
         let keys: Vec<CellKey> = read.cells.iter().map(|(key, _)| *key).collect();
@@ -275,25 +275,26 @@ impl Store {
     /// Re-reads the replicated document and reports what differs from
     /// the previous snapshot.
     pub(super) fn rebuild(&mut self) -> Changes {
+        self.read_tree(false)
+    }
+
+    /// Re-reads the replicated document as [`Store::rebuild`] does. The
+    /// cells of tables are read again as far as they were read before;
+    /// those of a table new to the store are read too, unless `lazy`, as
+    /// when opening a document, leaves them to be read later (B36).
+    pub(super) fn read_tree(&mut self, lazy: bool) -> Changes {
         let read::Materialized { doc: snapshot, handles, exact, shut, tables: census } =
             read::materialize(&self.tree, &self.registry, &self.limits);
         let old = std::mem::replace(&mut self.snapshot, snapshot);
         self.by_node = handles.iter().map(|(id, block)| (block.node, *id)).collect();
         self.handles = handles;
-        let tables: Vec<BlockId> = self
-            .handles
-            .keys()
-            .copied()
-            .filter(|id| self.snapshot.get(*id).is_some_and(|b| b.content.table().is_some()))
-            .collect();
-        for id in tables {
-            self.observe_table(id);
-        }
         self.exact = exact;
         self.shut = shut;
         // The counts start again from what was read.
         self.census.tables = census;
         self.census.total = 0;
+        self.census.read.clear();
+        self.read_after(&old, lazy);
         self.settle_cells(&Changes::default(), true);
         let changes = read::diff(&old, &self.snapshot);
         for id in &changes.added {
