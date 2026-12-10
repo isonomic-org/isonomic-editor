@@ -84,6 +84,9 @@ impl EditorView {
         self.idle = Some(cx.spawn(async move |this, cx| {
             let _ = this.update(cx, |this, cx| {
                 this.idle = None;
+                // Draws again while anything is left, also after a slice
+                // that read nothing that shows (cleared cells), so the
+                // next frame asks for the next slice.
                 if this.state.update(cx, |state, _| state.read_slice(IDLE_BUDGET)) {
                     cx.notify();
                 }
@@ -110,7 +113,7 @@ impl EditorView {
 
 impl EditorState {
     /// Reads about `budget` more cell objects of rows not read yet;
-    /// whether anything came in.
+    /// whether anything came in or is still left to read.
     pub(crate) fn read_slice(&mut self, budget: usize) -> bool {
         let changes = self.store.read_more(budget);
         let read = !changes.is_empty();
@@ -118,7 +121,7 @@ impl EditorState {
             // A cell read can turn out held back, which takes no caret.
             self.settle();
         }
-        read
+        read || self.store.pending()
     }
 
     /// Reads every row of the tables in or under `blocks` that is not
