@@ -162,3 +162,30 @@ fn a_cell_far_down_held_back_shows_once_it_is_read(cx: &mut TestAppContext) {
     assert!(table.held_back(key(599, 1)) && !table.held_back(key(10, 0)));
     assert_eq!(table.filled(), 500);
 }
+
+#[ui::test]
+fn the_background_read_goes_past_rows_of_cleared_cells(cx: &mut TestAppContext) {
+    // The first 1,000 rows hold cell objects whose text was cleared: a
+    // slice of them reads nothing that shows, and the read goes on.
+    let mut store = store_with(1_200, 2, false);
+    let cleared: Vec<editor_model::Op> = (0..1_000)
+        .flat_map(|r| (0..2).map(move |c| (r, c)))
+        .map(|(r, c)| editor_model::Op::ReplaceCellText {
+            table: TABLE,
+            cell: key(r, c),
+            range: 0..format!("{r}.{c}").len(),
+            with: editor_model::InlineText::plain(""),
+        })
+        .collect();
+    store.apply(&tx(cleared), None).unwrap();
+    let bytes = store.export_snapshot().unwrap();
+    let (view, cx) = show_held(cx, move || EditorState::open(&bytes, 2).unwrap());
+    assert!(pending_rows(&view, cx) > 0);
+    // Let go, the read goes on by itself, a frame asking for the next
+    // slice, with no frame drawn from outside.
+    view.update(cx, |view, cx| view.hold_background_reads(false, cx));
+    cx.run_until_parked();
+    assert_eq!(pending_rows(&view, cx), 0);
+    assert_eq!(text(&view, cx, key(1_199, 1)), "1199.1");
+    assert_eq!(table_of(&view, cx).filled(), 200 * 2);
+}

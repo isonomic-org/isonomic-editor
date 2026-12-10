@@ -34,6 +34,7 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.8. The calls 
 - A save on every `Change` whose `is_document()` is true is a simple autosave; debounce it in the app if saves are costly.
 - Opening runs on the calling thread. A document of tens of thousands of blocks takes a few hundred milliseconds, so open such documents before the window shows.
 - Bytes that are not a saved document give `Error::Open` and change nothing.
+- Opening reads no table cell: the view reads the rows it draws, and the rest in the background, a slice a frame. Until that read is done, a host callback that looks at the document (`CommandCx::document()`, `Edit::document()`, a block view's document) may see a row not read yet as empty cells; `Editor::document(cx)` and every export (`markdown`, `html`, `plain_text`, `json`, `save`) always hold every cell.
 
 ## 3. Sync
 
@@ -102,9 +103,9 @@ Since 1.0.0-rc.8 the extension API (custom block types, an app's commands, keys 
 
 Changed since 1.0.0-rc.8: typing `@` opens the mention menu at once with dates, with or without a host, so `@` then Enter puts in a date instead of a new line: without a host, today's; with one, the first hit, which before the host answers is today. Escape closes the menu first.
 
-Changed since 1.0.0-rc.8: the standard set holds a `table` type. The insert menu offers a table, and a pipe table in loaded or pasted Markdown becomes a table block; until the editor's view draws tables, a table is drawn as an unknown block. The table's commands run by name with `Command::Custom`. A command whose edit only moves the selection (Tab to a cell that is there, or an app command that returns only a selection) now moves it; `Editor::run` still returns `false` for it, as nothing in the document changed, and makes no undo step.
+Changed since 1.0.0-rc.8: the standard set holds a `table` type. The insert menu offers a table, and a pipe table in loaded or pasted Markdown becomes a table block, which the view draws as rows of cells. The table's commands run by name with `Command::Custom`. A command whose edit only moves the selection (Tab to a cell that is there, or an app command that returns only a selection) now moves it; `Editor::run` still returns `false` for it, as nothing in the document changed, and makes no undo step.
 
-Not in 1.0: opening a long document in the background through this crate, the view of tables, presence and remote carets, and configurable limits.
+Not in 1.0: opening a long document in the background through this crate, presence and remote carets, and configurable limits.
 
 ## 9. Checking an integration
 

@@ -63,6 +63,8 @@ impl EditorState {
     /// anything more as blocks. In a code block the text goes in as it
     /// is written.
     pub fn paste(&mut self, markdown: &str, cx: &mut Context<Self>) {
+        // Over selected cells, a paste builds from their text (B36).
+        self.read_cells();
         let doc = self.snapshot();
         if cmd::pastes_as_written(&doc, &self.selection) {
             self.run(cmd::paste_as_written(&doc, &self.selection, markdown), cx);
@@ -85,6 +87,7 @@ impl EditorState {
         payload: Option<&str>,
         cx: &mut Context<Self>,
     ) {
+        self.read_cells();
         let doc = self.snapshot();
         let read = payload.and_then(|payload| {
             editor_formats::from_json(payload, doc.registry().clone(), doc.limits().clone()).ok()
@@ -101,6 +104,8 @@ impl EditorState {
     /// becomes a mark or a block type. One line goes in as text, more
     /// as paragraphs; in a code block, all of it goes in as its text.
     pub fn paste_plain(&mut self, text: &str, cx: &mut Context<Self>) {
+        // Over selected cells, a paste builds from their text (B36).
+        self.read_cells();
         let doc = self.snapshot();
         if cmd::pastes_as_written(&doc, &self.selection) {
             self.run(cmd::paste_as_written(&doc, &self.selection, text), cx);

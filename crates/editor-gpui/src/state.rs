@@ -321,7 +321,7 @@ impl EditorState {
 
     /// With cells selected, reads their rows, which an edit over them
     /// builds from (B36).
-    fn read_cells(&mut self) {
+    pub(crate) fn read_cells(&mut self) {
         if matches!(self.selection, Selection::Cells { .. }) {
             self.read_selected();
         }
