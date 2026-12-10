@@ -150,10 +150,10 @@ impl EditorState {
     /// A state over `store`, whose registry `specs` gave, that offers
     /// the types of `specs` in its menus. A store made with another registry
     /// offers types it may not know.
-    pub fn over_with(mut store: Store, specs: Specs) -> Self {
-        // The view draws every cell as read: a store opened elsewhere
-        // reads the rest of its cells now.
-        store.read_all();
+    pub fn over_with(store: Store, specs: Specs) -> Self {
+        // A store opened from saved bytes has read no table cell yet
+        // (B36): the view reads the rows it draws, and the rest in the
+        // background.
         let mut state = Self {
             store,
             specs,
@@ -185,8 +185,18 @@ impl EditorState {
         state
     }
 
+    /// The document as the view holds it. Opened from saved bytes, a
+    /// table row whose cells are not read yet shows no cells here (B36);
+    /// [`EditorState::document`] reads them.
     pub fn snapshot(&self) -> Document {
         self.store.snapshot()
+    }
+
+    /// The whole document, every table cell read, as exports need it. The
+    /// same as [`EditorState::snapshot`] once the view has read every
+    /// cell; before then it reads the rest of the cells into a copy.
+    pub fn document(&self) -> Document {
+        self.store.whole()
     }
 
     pub fn selection(&self) -> &Selection {
@@ -194,7 +204,7 @@ impl EditorState {
     }
 
     pub fn markdown(&self) -> String {
-        editor_formats::to_markdown(&self.snapshot())
+        editor_formats::to_markdown(&self.document())
     }
 
     pub fn can_undo(&self) -> bool {
@@ -241,6 +251,17 @@ impl EditorState {
         {
             self.selection = kept;
         }
+        // A held-back cell takes no caret (B38): it is selected whole. A
+        // cell read after opening can turn out held back.
+        let held = match &self.selection {
+            Selection::CellText { table, cell, .. } => Some((*table, *cell)),
+            _ => None,
+        };
+        if let Some((table, cell)) = held
+            && cmd::table_of(&doc, table).is_some_and(|found| found.held_back(cell))
+        {
+            self.selection = Selection::cell(table, cell);
+        }
         let ok = match &self.selection {
             Selection::Text { anchor, head } => {
                 Self::valid(&doc, anchor) && Self::valid(&doc, head)
@@ -276,11 +297,20 @@ impl EditorState {
         cx.notify();
     }
 
-    /// Notes a change that added, removed or moved blocks, after which
-    /// the view lists its rows again.
+    /// Notes a change that added, removed or moved blocks, or changed a
+    /// table's rows or columns, after which the view lists its rows again.
     pub(crate) fn reshaped(&mut self, changes: &editor_model::Changes) {
-        if !(changes.added.is_empty() && changes.removed.is_empty() && changes.moved.is_empty()) {
+        let blocks = changes.added.is_empty() && changes.removed.is_empty();
+        if !(blocks && changes.moved.is_empty() && changes.rows.is_empty()) {
             self.shape_at = self.store.snapshot().revision();
+        }
+    }
+
+    /// With cells selected, reads their rows, which an edit over them
+    /// builds from (B36).
+    fn read_cells(&mut self) {
+        if matches!(self.selection, Selection::Cells { .. }) {
+            self.read_selected();
         }
     }
 
@@ -336,6 +366,7 @@ impl EditorState {
 
     /// Types text at the selection, then lets an input rule fire.
     pub fn insert_text(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.read_cells();
         let doc = self.snapshot();
         let marks = self.pending.take();
         if self.run(cmd::insert_text(&doc, &self.selection, text, marks), cx) {
@@ -344,12 +375,14 @@ impl EditorState {
     }
 
     pub fn backspace(&mut self, word: bool, cx: &mut Context<Self>) {
+        self.read_cells();
         let unit = if word { cmd::Unit::Word } else { cmd::Unit::Grapheme };
         let doc = self.snapshot();
         self.run(cmd::delete_backward(&doc, &self.selection, unit), cx);
     }
 
     pub fn delete(&mut self, word: bool, cx: &mut Context<Self>) {
+        self.read_cells();
         let unit = if word { cmd::Unit::Word } else { cmd::Unit::Grapheme };
         let doc = self.snapshot();
         self.run(cmd::delete_forward(&doc, &self.selection, unit), cx);
@@ -374,6 +407,7 @@ impl EditorState {
     /// Toggles a mark on the selection, or with a caret arms it for
     /// the next typed text.
     pub fn toggle_mark(&mut self, kind: MarkKind, cx: &mut Context<Self>) {
+        self.read_cells();
         let doc = self.snapshot();
         if !self.selection.is_caret() {
             // A highlight is added in its default color where there is

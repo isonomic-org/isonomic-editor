@@ -35,9 +35,10 @@ impl EditorState {
         self.copy_with_payload().map(|copied| copied.markdown)
     }
 
-    /// The selection as Markdown with its typed payload.
+    /// The selection as Markdown with its typed payload. A table in it
+    /// whose rows are not all read yet is copied whole all the same.
     pub fn copy_with_payload(&self) -> Option<Copied> {
-        let fragment = cmd::copy_fragment(&self.snapshot(), &self.selection)?;
+        let fragment = cmd::copy_fragment(&self.selection_document(), &self.selection)?;
         Some(Copied {
             // Readable for other apps; the payload beside it is lossless.
             markdown: editor_formats::to_markdown_with(
@@ -51,6 +52,7 @@ impl EditorState {
 
     /// Copies the selection and removes it.
     pub fn cut(&mut self, cx: &mut Context<Self>) -> Option<Copied> {
+        self.read_selected();
         let copied = self.copy_with_payload()?;
         let doc = self.snapshot();
         self.run(cmd::delete_selection(&doc, &self.selection), cx);
@@ -137,7 +139,11 @@ impl EditorView {
     ) -> Stateful<Div> {
         element
             .on_action(cx.listener(|this, _: &Copy, _, cx| {
-                if let Some(copied) = this.state.read(cx).copy_with_payload() {
+                let copied = this.state.update(cx, |state, _| {
+                    state.read_selected();
+                    state.copy_with_payload()
+                });
+                if let Some(copied) = copied {
                     cx.write_to_clipboard(copied.item());
                 }
             }))

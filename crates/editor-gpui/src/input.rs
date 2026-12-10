@@ -5,31 +5,30 @@
 
 use std::ops::Range;
 
-use editor_model::{BlockId, Position, Selection};
 use ui::{
     App, Bounds, Context, EntityInputHandler, Pixels, Point, UTF16Selection, Window, px, size,
 };
 
+use crate::compose::Spot;
 use crate::units::{from_utf16, to_utf16};
 use crate::view::EditorView;
 
 impl EditorView {
-    /// Replaces a range of the head's block (or the text being
-    /// composed, or the selection) and returns where the new text
-    /// starts. `marked` text is still being composed: no input rule
-    /// fires for it.
+    /// Replaces a range of the head's text, a block's or a cell's (or
+    /// the text being composed, or the selection), and returns where the
+    /// new text starts. `marked` text is still being composed: no input
+    /// rule fires for it.
     fn replace(
         &mut self,
         range_utf16: Option<Range<usize>>,
         text: &str,
         marked: bool,
         cx: &mut Context<Self>,
-    ) -> Option<(BlockId, usize)> {
+    ) -> Option<(Spot, usize)> {
         self.state.update(cx, |state, cx| {
-            let head = state.head()?;
-            let current = state.text_of(head.block);
-            let composing =
-                state.composing().filter(|(block, _)| *block == head.block).map(|(_, r)| r);
+            let (spot, ..) = state.head_spot()?;
+            let current = state.spot_text(spot);
+            let composing = state.composing().filter(|(at, _)| *at == spot).map(|(_, r)| r);
             // Each update of a composition replaces the last: to the
             // person typing, all of them are one edit.
             state.store.join_next(composing.is_some());
@@ -40,7 +39,7 @@ impl EditorView {
             // armed for it.
             let pending = state.pending.clone();
             if let Some(range) = range {
-                state.select(Selection::range(head.block, range.start, range.end), cx);
+                state.select_in(spot, range.start, range.end, cx);
             }
             if composing.is_some() {
                 state.pending = pending;
@@ -56,18 +55,28 @@ impl EditorView {
                 state.insert_text(text, cx);
             }
             state.store.join_next(false);
-            let start = match state.selection().head()? {
-                at if state.snapshot().revision() != before => at.offset.checked_sub(text.len()),
-                _ => None,
+            let (now, head, _) = state.head_spot()?;
+            let start = match state.snapshot().revision() != before && now == spot {
+                true => head.checked_sub(text.len()),
+                false => None,
             };
-            Some((head.block, start?))
+            Some((spot, start?))
         })
     }
 
-    fn head_text(&self, cx: &App) -> Option<(Position, String)> {
+    /// The head's text, its offset in it and the anchor's.
+    fn head_text(&self, cx: &App) -> Option<(Spot, usize, usize, String)> {
         let state = self.state.read(cx);
-        let head = state.head()?;
-        Some((head, state.text_of(head.block)))
+        let (spot, head, anchor) = state.head_spot()?;
+        Some((spot, head, anchor, state.spot_text(spot)))
+    }
+
+    /// The leaf that draws a block's or a cell's text in the last frame.
+    fn spot_key(&self, spot: Spot) -> Option<u64> {
+        match spot {
+            Spot::Block(id) => self.keys.borrow().get(id),
+            Spot::Cell(table, cell) => self.keys.borrow().get_cell(table, cell),
+        }
     }
 }
 
@@ -81,7 +90,7 @@ impl EntityInputHandler for EditorView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<String> {
-        let (_, text) = self.head_text(cx)?;
+        let (.., text) = self.head_text(cx)?;
         text.get(from_utf16(&text, range.start)..from_utf16(&text, range.end)).map(str::to_owned)
     }
 
@@ -91,22 +100,18 @@ impl EntityInputHandler for EditorView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<UTF16Selection> {
-        let (head, text) = self.head_text(cx)?;
-        let anchor = match self.state.read(cx).selection() {
-            Selection::Text { anchor, .. } if anchor.block == head.block => anchor.offset,
-            _ => head.offset,
-        };
-        let (start, end) = (anchor.min(head.offset), anchor.max(head.offset));
+        let (_, head, anchor, text) = self.head_text(cx)?;
+        let (start, end) = (anchor.min(head), anchor.max(head));
         Some(UTF16Selection {
             range: to_utf16(&text, start)..to_utf16(&text, end),
-            reversed: head.offset < anchor,
+            reversed: head < anchor,
         })
     }
 
     fn marked_text_range(&self, _: &mut Window, cx: &mut Context<Self>) -> Option<Range<usize>> {
-        let (head, text) = self.head_text(cx)?;
+        let (spot, .., text) = self.head_text(cx)?;
         let state = self.state.read(cx);
-        let (_, range) = state.composing().filter(|(block, _)| *block == head.block)?;
+        let (_, range) = state.composing().filter(|(at, _)| *at == spot)?;
         Some(to_utf16(&text, range.start)..to_utf16(&text, range.end))
     }
 
@@ -139,16 +144,16 @@ impl EntityInputHandler for EditorView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((block, start)) = self.replace(range, new_text, true, cx) else {
+        let Some((spot, start)) = self.replace(range, new_text, true, cx) else {
             self.state.update(cx, |state, _| state.composing = None);
             return;
         };
         self.state.update(cx, |state, cx| {
-            state.mark(block, start, new_text);
+            state.mark(spot, start, new_text);
             if let Some(selected) = new_selected_range {
                 let from = start + from_utf16(new_text, selected.start);
                 let to = start + from_utf16(new_text, selected.end);
-                state.select(Selection::range(block, from, to), cx);
+                state.select_in(spot, from, to, cx);
             }
         });
     }
@@ -160,9 +165,9 @@ impl EntityInputHandler for EditorView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        let (head, text) = self.head_text(cx)?;
+        let (spot, .., text) = self.head_text(cx)?;
         let frame = self.frame.borrow();
-        let leaf = frame.leaves.get(&self.keys.borrow().get(head.block)?)?;
+        let leaf = frame.leaves.get(&self.spot_key(spot)?)?;
         let start = from_utf16(&text, range_utf16.start).min(leaf.len());
         Some(Bounds::new(leaf.position_for_index(start), size(px(1.), leaf.line_height())))
     }
@@ -173,8 +178,19 @@ impl EntityInputHandler for EditorView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<usize> {
-        let (head, text) = self.head_text(cx)?;
+        let (spot, .., text) = self.head_text(cx)?;
+        if let Spot::Cell(..) = spot {
+            let frame = self.frame.borrow();
+            let leaf = frame.leaves.get(&self.spot_key(spot)?)?;
+            let bounds = leaf.bounds();
+            let inside = at.y >= bounds.origin.y && at.y < bounds.origin.y + bounds.size.height;
+            let mut offset = inside.then(|| leaf.index_for_position(at).min(text.len()))?;
+            while !text.is_char_boundary(offset) {
+                offset -= 1;
+            }
+            return Some(to_utf16(&text, offset));
+        }
         let hit = self.position_at(at, cx)?;
-        (hit.block == head.block).then(|| to_utf16(&text, hit.offset))
+        (Spot::Block(hit.block) == spot).then(|| to_utf16(&text, hit.offset))
     }
 }

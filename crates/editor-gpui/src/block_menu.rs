@@ -217,6 +217,8 @@ impl EditorState {
         }
         let selection = Selection::Blocks(vec![menu.block]);
         self.select(selection.clone(), cx);
+        // A duplicate copies every cell of a table in it.
+        self.read_tables_in(&[menu.block]);
         let doc = self.snapshot();
         let tx = match action {
             BlockAction::TurnInto(index) => {

@@ -71,7 +71,7 @@ impl EditorState {
     /// the canonical JSON, for [`EditorState::preview`]. A host saves it
     /// beside the document; a screenful is a few dozen blocks.
     pub fn save_top(&self, blocks: usize) -> String {
-        editor_formats::to_json_head(&self.snapshot(), blocks).to_string()
+        editor_formats::to_json_head(&self.document(), blocks).to_string()
     }
 
     /// A state that shows the blocks a saved top holds and changes
@@ -158,10 +158,8 @@ impl EditorView {
 
 fn read(specs: &Specs, bytes: &[u8], replica: u64) -> Result<Store, StoreError> {
     let mut store = Store::open(specs.registry(), replica, bytes)?;
-    // Every table cell is read here, before the state is made, until
-    // the view reads the rows it shows as it shows them. `load` calls
-    // this off the drawing thread; `open` on the calling one.
-    store.read_all();
+    // No table cell is read here (B36): the view reads the rows it
+    // draws as it draws them, and the rest a slice at a time.
     store.set_normalizer(normalizer());
     Ok(store)
 }

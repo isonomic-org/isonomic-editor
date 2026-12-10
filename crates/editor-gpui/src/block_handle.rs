@@ -84,7 +84,13 @@ pub(crate) fn row_with_handle(
     let note = canvas(
         move |bounds, _, _| {
             let text = bounds.origin.x + indent + gutter;
-            frame.borrow_mut().rows.insert(id, (bounds, text));
+            // A table is many rows: it takes the space of all of them.
+            let mut frame = frame.borrow_mut();
+            let bounds = match frame.rows.get(&id) {
+                Some((drawn, _)) => drawn.union(&bounds),
+                None => bounds,
+            };
+            frame.rows.insert(id, (bounds, text));
         },
         |_, _, _, _| {},
     );

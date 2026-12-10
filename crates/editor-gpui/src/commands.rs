@@ -36,10 +36,14 @@ impl EditorState {
         target: Option<BlockId>,
         cx: &mut Context<Self>,
     ) -> bool {
-        let doc = self.snapshot();
-        if self.is_read_only() || target.is_some_and(|id| !doc.contains(id)) {
+        if self.is_read_only() || target.is_some_and(|id| !self.snapshot().contains(id)) {
             return false;
         }
+        // A command builds its edit from the snapshot: the tables it may
+        // copy or clear, its target's and the selection's, are read whole.
+        self.read_tables_in(&target.into_iter().collect::<Vec<_>>());
+        self.read_selected();
+        let doc = self.snapshot();
         let selection = self.selection.clone();
         let commands = self.commands.clone();
         let mut command_cx = CommandCx::new(&doc, &selection, target, self.store.ids());

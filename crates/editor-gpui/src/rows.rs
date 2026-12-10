@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
-use editor_model::{Block, BlockId, Document, kinds};
+use editor_model::{Block, BlockId, CellKey, Document, kinds};
 use ui::base::text::editor_host::{BlockNode, FlowPosition, RenderContext};
 use ui::component::ActiveTheme as _;
 use ui::{
@@ -22,6 +22,7 @@ use crate::code::code_block;
 use crate::colors::Highlights;
 use crate::contents::{callout, table_of_contents};
 use crate::custom::CustomRows;
+use crate::flat::{Flat, drawn_table};
 use crate::labels::{Labels, MentionKey};
 use crate::nodes::hint_for;
 use crate::projection::Projection;
@@ -33,10 +34,12 @@ use crate::unknown::unknown_block;
 /// How far each level of nesting is indented, in rems.
 pub(crate) const INDENT_REMS: f32 = 1.5;
 
-/// A stable number per block: its leaf key and its element ID.
+/// A stable number per block, and per table cell: its leaf key and its
+/// element ID.
 #[derive(Default)]
 pub struct Keys {
     map: HashMap<BlockId, u64>,
+    cells: HashMap<(BlockId, CellKey), u64>,
     next: u64,
 }
 
@@ -52,6 +55,18 @@ impl Keys {
     pub fn get(&self, id: BlockId) -> Option<u64> {
         self.map.get(&id).copied()
     }
+
+    /// A cell's key, made on first use (B38).
+    pub fn of_cell(&mut self, table: BlockId, cell: CellKey) -> u64 {
+        *self.cells.entry((table, cell)).or_insert_with(|| {
+            self.next += 1;
+            self.next
+        })
+    }
+
+    pub fn get_cell(&self, table: BlockId, cell: CellKey) -> Option<u64> {
+        self.cells.get(&(table, cell)).copied()
+    }
 }
 
 pub type SharedKeys = Rc<RefCell<Keys>>;
@@ -62,7 +77,7 @@ pub type Drawn = Rc<RefCell<BTreeMap<usize, (u64, BlockId)>>>;
 /// Everything a row needs to draw itself.
 pub struct Rows {
     pub doc: Document,
-    pub order: Rc<Vec<BlockId>>,
+    pub order: Rc<Vec<Flat>>,
     pub keys: SharedKeys,
     pub highlight: Highlights,
     /// The color of a hint in an empty block.
@@ -84,6 +99,9 @@ pub struct Rows {
     pub projection: Rc<RefCell<Projection>>,
     /// An app's block views, for the rows they draw.
     pub custom: CustomRows,
+    /// Table rows asked for this frame whose cells are not read yet:
+    /// drawn as skeletons, and read before the next frame.
+    pub missed: crate::lazy_rows::Missed,
 }
 
 impl Rows {
@@ -163,7 +181,11 @@ impl Rows {
 
     /// The element for the row at `ix`.
     pub fn row(&self, ix: usize, window: &mut Window, cx: &mut App) -> AnyElement {
-        let block = self.order.get(ix).and_then(|id| Some((*id, self.doc.get(*id)?)));
+        let Some(flat) = self.order.get(ix).copied() else { return div().into_any_element() };
+        if drawn_table(&self.doc, flat.block).is_some() {
+            return self.table_row(ix, flat, window, cx);
+        }
+        let block = Some(flat.block).and_then(|id| Some((id, self.doc.get(id)?)));
         let Some((id, block)) = block else { return div().into_any_element() };
         let key = self.keys.borrow_mut().of(id);
         self.drawn.borrow_mut().insert(ix, (key, id));
@@ -174,7 +196,7 @@ impl Rows {
         let before = ix
             .checked_sub(1)
             .and_then(|at| self.order.get(at))
-            .and_then(|id| self.doc.get(*id))
+            .and_then(|flat| self.doc.get(flat.block))
             .map(|block| self.node(block, window, cx).0);
         let last = ix + 1 == self.order.len();
         let flow = match &before {
@@ -182,23 +204,7 @@ impl Rows {
             None => FlowPosition::at(&[&node], 0, last),
         };
         let depth = self.doc.depth(id).saturating_sub(1);
-        // Left alone, a click on a link would open whatever it points
-        // at. Here it takes the command modifier: a link to a block of
-        // this document goes to it, and only web and mail addresses open,
-        // through the app's host when it gave one.
-        let (state, view) = (self.state.clone(), self.custom.view.clone());
-        let mut rcx = RenderContext::from_app(cx).on_link_click(move |url, event, _, cx| {
-            if event.modifiers().secondary(cx) {
-                // A view that is gone opens nothing: its host, if it had
-                // one, cannot be asked, and the platform must not be.
-                let host = match view.as_ref().map(|view| view.upgrade()) {
-                    Some(None) => return,
-                    Some(Some(view)) => view.read(cx).host().cloned(),
-                    None => None,
-                };
-                crate::host::open_link(&state, host.as_ref(), url, cx);
-            }
-        });
+        let mut rcx = self.render_context(cx);
         if let Some(hint) = hint {
             rcx = rcx.with_foreground_ranges(key, vec![(0..hint.len(), self.muted)]);
         }
@@ -237,6 +243,21 @@ impl Rows {
             Some(row) => row,
             None => self.standard(block, node, flow, &rcx, opaque, window, cx),
         };
+        self.finish(block, node, grip, indent, window, cx)
+    }
+
+    /// A row's content with its background tune, the frames of the
+    /// blocks around it and its handle.
+    pub(crate) fn finish(
+        &self,
+        block: &Block,
+        node: AnyElement,
+        grip: AnyElement,
+        indent: ui::Pixels,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let id = block.id;
         // A background tune colors the whole row, from where its text starts.
         let background = block.tunes.get(editor_blocks::BACKGROUND_TUNE).and_then(|v| v.as_text());
         let node = match background.and_then(|name| crate::colors::background_color(name, cx)) {
@@ -248,6 +269,26 @@ impl Rows {
         let marks = crate::custom::frame_marks(&frames, gutter, step, cx);
         self.frame.borrow_mut().marks.insert(id, marks.len());
         row_with_handle(id, node, grip, indent, marks, &self.frame, window)
+    }
+
+    /// How text in a row is drawn. Left alone, a click on a link would
+    /// open whatever it points at. Here it takes the command modifier: a
+    /// link to a block of this document goes to it, and only web and
+    /// mail addresses open, through the app's host when it gave one.
+    pub(crate) fn render_context(&self, cx: &App) -> RenderContext {
+        let (state, view) = (self.state.clone(), self.custom.view.clone());
+        RenderContext::from_app(cx).on_link_click(move |url, event, _, cx| {
+            if event.modifiers().secondary(cx) {
+                // A view that is gone opens nothing: its host, if it had
+                // one, cannot be asked, and the platform must not be.
+                let host = match view.as_ref().map(|view| view.upgrade()) {
+                    Some(None) => return,
+                    Some(Some(view)) => view.read(cx).host().cloned(),
+                    None => None,
+                };
+                crate::host::open_link(&state, host.as_ref(), url, cx);
+            }
+        })
     }
 
     /// A row drawn by the editor itself: an unknown block (also one of

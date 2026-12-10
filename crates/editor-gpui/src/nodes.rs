@@ -54,7 +54,7 @@ pub fn align_of(block: &Block) -> Option<ParagraphAlign> {
 
 /// A block's text as a leaf, keyed `key`, set in the width as `align`,
 /// its mentions drawn with the current labels in `labels`.
-fn paragraph(
+pub(crate) fn paragraph(
     text: &InlineText,
     key: u64,
     highlight: Highlights,
