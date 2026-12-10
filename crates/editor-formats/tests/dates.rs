@@ -133,7 +133,11 @@ fn a_damaged_date_is_written_as_a_mention() {
 
 #[test]
 fn typed_text_never_reads_back_as_a_date() {
-    // 3,000 seeded texts of date-like pieces, written and read again.
+    // 3,000 seeded texts of date-like pieces, written and read again,
+    // around one date and around two side by side. The text next to a
+    // date is held off by a space or a bracket: a date against a letter
+    // or a digit reads back as text, a documented limit, and is left
+    // out here on purpose.
     let pieces = ["@", "2026-12-09", "T10:00", "x", " ", "*", "_", "\\", "-", "(", "`", "é"];
     let mut seed: u64 = 0x2026_1209;
     let mut next = |n: usize| {
@@ -151,6 +155,12 @@ fn typed_text_never_reads_back_as_a_date() {
         let back = read_md(&written);
         assert!(dates(&back).len() <= 1, "{typed:?} gained a date");
         assert_eq!(to_markdown(&back), written, "{typed:?}: written twice the same");
+        let (open, close) = (text(&format!("({inner} ")), text(&format!("@{inner})")));
+        let two = paragraph(&[open, date(day()), date(day()), close]);
+        let written = to_markdown(&two);
+        let back = read_md(&written);
+        assert!(dates(&back).len() <= 2, "{inner:?} beside two dates gained a date");
+        assert_eq!(to_markdown(&back), written, "{inner:?}: two dates written twice the same");
         let alone = to_markdown(&paragraph(&[text(&typed)]));
         let back = read_md(&alone);
         assert!(dates(&back).is_empty(), "{typed:?}");

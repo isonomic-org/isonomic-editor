@@ -225,7 +225,9 @@ impl EditorView {
                 }
             })
             .await;
-            // A hit is held to the kind it was asked for.
+            // A hit is held to the kind it was asked for. The menu's own
+            // dates go into the `date` kind's place, which the standard
+            // kinds always hold.
             let hits: Vec<MentionHit> = searches
                 .into_iter()
                 .flat_map(|(kind, _, found)| {
