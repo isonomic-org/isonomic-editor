@@ -2,7 +2,20 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
-## Unreleased
+## 1.0.0-rc.9, 2026-12-10
+
+Ninth release candidate: tables. The standard set holds a `table` type; the insert menu makes one, the view draws it and its cells are typed into, with Tab, Enter and the arrows, and Markdown, HTML, plain text and canonical JSON read and write it. Opening a document reads the rows of a table it shows and the rest in the background, so a table at its cell limit opens within budget. Breaking for apps whose documents or commands meet the changes below (see Breaking); the API an app compiles against only grows.
+
+### Breaking
+
+- A pipe table in loaded or pasted Markdown is now read as a `table` block, and drawn and edited as a table, where before it stayed text; a document saved with tables keeps them. An app's own block type that declares table content (`ContentKind::Table`) is refused, as the new `RegisterError::Content`.
+- `Command::Custom` applies a command's edit that only moves the selection, such as `table_next_cell` to a cell that is there: the selection moves, the document does not change, no undo step is made, and `Editor::run` returns `false`. Before, such an edit was dropped.
+- Opening a saved document no longer reads every table cell before the editor shows it: the view reads the rows it draws, and the rest in the background, a slice a frame. Every export (`Editor::document`, `markdown`, `readable_markdown`, `html`, `plain_text`, `json`), copy, cut, duplicate and search holds every cell all the same. Until the background read is done, a table's over-limit flag and which of its cells further down are held back are not known yet; `EditorState::snapshot`, and the document an app's command or block view is given (`CommandCx::document`, `Edit::document`), show a row not read yet with no cells in a table the command is not run on (the tables it runs on are read first); `Editor::document` holds every cell.
+- With no selection to keep, a document that starts with a table puts the caret in its first cell.
+- In an editor with `SubmitPolicy::Submit`, Enter in a table cell submits, as it does in text; Shift-Enter breaks the line in the cell.
+- Typing `@` now opens the mention menu at once, with dates only when there is no host, so `@` then Enter puts in a date (today's, or the first hit) where it used to break the line. Markdown escapes a typed `@` before an ISO date, `\@2026-12-09`, and reads an unescaped `@2026-12-09` as a date.
+- A saved mention of kind `date` whose ID is an ISO date is now drawn in its readable form (`9 Dec 2026`) and not asked of `Host::mention`; Markdown writes it as `@2026-12-09`, HTML as a `time` element and plain text in the readable form, where each wrote its label. A `date` mention whose ID is not a date is unchanged.
+- Markdown: a fenced block, code or tagged, indented under a list item is now read as the item's child, with any registry, instead of at the top level; a document that holds such Markdown now puts the block under the item, as the writer wrote it.
 
 ### Added
 
@@ -18,19 +31,13 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - Table commands. `model::Selection` has a new case, `CellText`: a caret or a range in one table cell's text (`Selection::cell_caret`, `cell_range`, `cell` and `table` are new), and `Selection::is_caret` is now true for a caret in a cell. `extend::Edit` gains the table methods `insert_table`, `insert_row`, `remove_row`, `move_row`, `insert_column`, `remove_column`, `move_column`, `set_column`, `replace_cell_text`, `add_cell_mark` and `remove_cell_mark`, and `CommandCx` gains `new_row` and `new_column`; `model` names `TableDraft` (`#[non_exhaustive]`, built with `TableDraft::new` and `cell`) and `ColumnSetting`, which they take. Typing, deleting, marks, select-all and Escape work in a cell and on selected cells, and the table's commands (inserting a table, inserting, removing, moving and duplicating rows and columns, clearing cells, column settings, and the moves of Tab, Shift-Tab and Enter) are built, each one undo step.
 - Markdown reads and writes tables as pipe tables, when the document's registry has a table type: in the lossless mode a table that would not read back the same is written as a tagged fence holding its canonical JSON, and in the readable mode every table is a pipe table. A pipe table past the table limits is read as code blocks of its lines. HTML export writes tables (`table`, `colgroup`, `thead`, `tbody`, with widths and alignment), and the HTML allow-list keeps exactly that markup. Plain text writes a table a row per line, cells joined by tabs.
 - Canonical JSON writes and reads tables: a `table` block carries its rows, columns and cells in the reserved property `$table`, with `content: null`. Reading takes damaged values without error, passing over what it cannot read, and leaves out rows, columns and cells past the table limits. A reader without a table type keeps the block, `$table` included, and writes it back unchanged.
-- Tables are held to their limits when a document is opened or an update arrives: rows and columns past a limit are left out, filled cells past a cell limit are held back and read as empty, and the table is flagged; all of it comes back when an edit here or elsewhere makes room. A table's first edit of a cell is refused once its replica holds 200,000 cell objects (`Limits::table_cell_objects`), and a table past twice that is left out.
+- Tables are held to their limits when a document is opened or an update arrives: rows and columns past a limit are left out, filled cells past a cell limit are held back and read as empty, and the table is flagged; all of it comes back when an edit here or elsewhere makes room. A table's first edit of a cell is refused once its replica holds 200,000 cell objects, and a table past twice that is left out.
 - A declared block's manifest can name the tunes its type takes: `"tunes": "all"` (the default), `"none"`, or a list of tune names, each once, at most 64 (`extend::MOST_ONLY_TUNES`). A misnamed or repeated name is refused as the new `ManifestError::Tune`. `extend::API_LEVEL` is 2; a manifest that gives `tunes` names level 2. The manifest format stays 1.
 
 ### Changed
 
-- Opening a saved document no longer reads every table cell before the editor shows it: the view reads the rows it draws, and the rest in the background, a slice a frame. Every export (`Editor::document`, `markdown`, `readable_markdown`, `html`, `plain_text`, `json`), copy, cut, duplicate and search holds every cell all the same. Until the background read is done, a table's over-limit flag and which of its cells further down are held back are not known yet; `EditorState::snapshot` shows a row not read yet with no cells.
-- With no selection to keep, a document that starts with a table puts the caret in its first cell.
-- `Command::Custom` applies a command's edit that only moves the selection, such as `table_next_cell` to a cell that is there: the selection moves, the document does not change, no undo step is made, and `Editor::run` returns `false`. Before, such an edit was dropped.
-- An app's block type that declares table content (`ContentKind::Table`) is refused, as the new `RegisterError::Content`.
 - `Commands::get` also finds the standard table commands by their dotless names, in every command set; `Commands::is_empty` still counts only an app's commands, so it is true for a set with no app command although the standard ones run.
 - The mention menu shows its own dates at once, before the host answers, and shows a host's date with the same ID once. Two dates side by side are read back from Markdown as two.
-- Without a host, typing `@` now opens the mention menu with dates only. Markdown escapes a typed `@` before an ISO date, `\@2026-12-09`, and reads an unescaped `@2026-12-09` as a date.
-- Markdown: a fenced block, code or tagged, indented under a list item is now read as the item's child, with any registry, instead of at the top level; a document that holds such Markdown now puts the block under the item, as the writer wrote it.
 
 ## 1.0.0-rc.8, 2026-12-09
 
