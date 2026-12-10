@@ -166,8 +166,8 @@ fn arrived(handle: &BlockHandle, title: String, cx: &mut isonomic_editor::ui::Ap
 The editor never opens an address, reads a path or fetches anything. What needs the outside goes through `host::Host`, given with `ExtensionsBuilder::host`. Every method has a default that denies, so a host is written only as far as the app has something to offer. Calls come on the main thread and return at once; those that act at once get the app context; the work is in a `HostFuture`, which the editor drops when it is no longer wanted. A call or future that panics counts as a denial, and is reported as `FaultKind::Host`.
 
 - **Links.** With a host, a command-click on a web or mail link goes to `open_link` instead of the platform.
-- **Images and files.** The insert menu's Image and File rows call `pick`; each file goes to `store`, which reports `Progress` and gives back a `Stored` reference. The reference, never the bytes, is settled into the block. Image blocks are drawn from `image`; a click on a file block calls `open_file`.
-- **Mentions.** Typing `@` asks `search_mentions` once per kind (`user`, `page`, `date` and the app's, `ExtensionsBuilder::mention_kind`), dropping older searches. A choice is saved with its label, so documents read without a host still show it; a click calls `open_mention`. A mention in view shows the label `mention` gives for it, asked once per kind and ID while the editor lives and never written into the document; `None` keeps the saved label.
+- **Images and files.** The insert menu's Image and File rows call `pick`; each file goes to `store`, which reports `Progress` and gives back a `Stored` reference. The reference, never the bytes, is settled into the block. Image blocks are drawn from `image`; a click on a file block calls `open_file`. Pasted images and files, and files dropped from outside, go in the same way: an empty block each where they were pasted or dropped, one undo step for all, then `store`. At most 32 come in at once, and a pasted image of more than 32 MiB is left out. Without a host a paste reads its text as before.
+- **Mentions.** Typing `@` asks `search_mentions` once per kind (`user`, `page`, `date` and the app's, `ExtensionsBuilder::mention_kind`), dropping older searches. A choice is saved with its label, so documents read without a host still show it; a click calls `open_mention`. Dates need no host: `@` offers Today, Tomorrow, Yesterday and a typed `2026-12-09` (or `2026-12-09T14:30`), saved as a mention of kind `date` with the ISO date as its ID and drawn as `9 Dec 2026`; today comes from `ExtensionsBuilder::calendar`, the machine's clock in UTC by default, so an app that knows the person's time zone gives its own. Page links are mentions of kind `page`. A mention in view shows the label `mention` gives for it, asked once per kind and ID while the editor lives and never written into the document; `None` keeps the saved label.
 - **Bookmarks.** A bookmark block's preview comes from `preview_link`, asked once for its address and kept in the block.
 
 ```rust
@@ -209,6 +209,7 @@ impl Host for AppHost {
 let set = Extensions::new()
     .host(AppHost)
     .mention_kind("acme.ticket", "Tickets")
+    .calendar(isonomic_editor::extend::SystemCalendar)
     .build()
     .expect("a well-formed set");
 # let _ = set;

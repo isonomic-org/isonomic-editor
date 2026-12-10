@@ -23,6 +23,7 @@ mod block_menu_view;
 mod block_tunes;
 mod blocks;
 mod bookmarks;
+mod calendar;
 mod clipboard;
 mod code;
 mod colors;
@@ -34,6 +35,7 @@ mod drag;
 #[cfg(feature = "e2e")]
 pub mod e2e;
 pub mod extend;
+mod files_in;
 mod find;
 mod guard;
 pub mod host;
@@ -45,6 +47,7 @@ mod lines;
 mod link;
 mod media;
 mod media_rows;
+mod mention_dates;
 mod mentions;
 mod menu;
 mod motion;
@@ -73,12 +76,14 @@ pub use code::{CODE_LANGUAGES, code_language, language_label};
 pub use colors::TEXT_COLORS;
 pub use contents::NO_HEADINGS;
 pub use drag::BlockDrag;
+pub use files_in::{MOST_FILES_IN, MOST_PASTED_BYTES, clipboard_files, path_file};
 pub use find::{Find, REPLACE_BUTTONS, ReplaceButton};
 pub use keys::SubmitPolicy;
 pub use labels::MOST_LIVE_LABELS;
 pub use link::openable;
 pub use media::{MOST_UPLOADS, UploadStatus};
 pub use media_rows::{CHOOSE_FILE, CHOOSE_IMAGE, REMOVE, RETRY};
+pub use mention_dates::{NAMED_DAYS, date_hits};
 pub use mentions::{
     MOST_DETAIL_BYTES, MOST_HITS, MOST_ICON_BYTES, MentionMenu, STANDARD_MENTION_KINDS,
 };

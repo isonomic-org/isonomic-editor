@@ -86,9 +86,10 @@ pub use editor_formats::{Forms, MOST_FORM_BYTES, sanitize_html};
 pub use editor_gpui::Preset;
 use editor_gpui::extend::{AppKeys, BlockViews, KeySpec};
 pub use editor_gpui::extend::{
-    BlockCx, BlockHandle, BlockSelection, BlockView, Clock, Fault, FaultKind, Frame, InputRule,
-    KeyError, MOST_KEYS, MOST_MENU_ITEMS, MOST_PREFIX_BYTES, MOST_RULES, ManualClock, MenuItem,
-    RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND, SystemClock,
+    BlockCx, BlockHandle, BlockSelection, BlockView, Calendar, Clock, Fault, FaultKind,
+    FixedCalendar, Frame, InputRule, KeyError, MOST_KEYS, MOST_MENU_ITEMS, MOST_PREFIX_BYTES,
+    MOST_RULES, ManualClock, MenuItem, RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND,
+    SystemCalendar, SystemClock,
 };
 use editor_gpui::host::{Host, Hosted};
 pub use editor_model::{
@@ -128,6 +129,7 @@ pub struct ExtensionsBuilder {
     tunes: Vec<TuneDef>,
     keys: Vec<KeySpec>,
     clock: Option<Rc<dyn Clock>>,
+    calendar: Option<Rc<dyn Calendar>>,
     keep_slow: bool,
     host: Option<Hosted>,
     mention_kinds: Vec<(String, String)>,
@@ -211,6 +213,15 @@ impl ExtensionsBuilder {
         self
     }
 
+    /// Where the editors given this set read today's date, for the
+    /// dates the mention menu offers (Today, Tomorrow, Yesterday); the
+    /// machine's clock in UTC when none is given. An app that knows the
+    /// person's time zone gives its own; tests give a [`FixedCalendar`].
+    pub fn calendar(mut self, calendar: impl Calendar) -> Self {
+        self.calendar = Some(Rc::new(calendar));
+        self
+    }
+
     /// Counts slow views but never suspends them for it. A view that
     /// panics is still suspended.
     pub fn keep_slow_views(mut self) -> Self {
@@ -245,7 +256,10 @@ impl ExtensionsBuilder {
         let commands = Commands::new(self.commands).map_err(ExtendError::Command)?;
         let keys = AppKeys::new(self.keys).map_err(ExtendError::Key)?;
         let clock = self.clock.unwrap_or_else(|| Rc::new(SystemClock::default()));
-        let views = BlockViews::new(self.views, clock, self.keep_slow);
+        let mut views = BlockViews::new(self.views, clock, self.keep_slow);
+        if let Some(calendar) = self.calendar {
+            views = views.with_calendar(calendar);
+        }
         let mut seen = std::collections::HashSet::new();
         for (name, _) in &self.mention_kinds {
             if !editor_model::names::is_app_name(name) || !seen.insert(name.as_str()) {

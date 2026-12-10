@@ -126,10 +126,14 @@ pub fn atom_label(atom: &editor_model::Atom) -> String {
     atom_shown(atom, &Labels::default())
 }
 
-/// What an inline atom is drawn as: a mention's current label from
-/// `labels` when the host gave one, else its saved label, after `@`;
-/// or the atom's kind.
+/// What an inline atom is drawn as: a date in its readable form; a
+/// mention's current label from `labels` when the host gave one, else
+/// its saved label, after `@`; or the atom's kind.
 pub(crate) fn atom_shown(atom: &editor_model::Atom, labels: &Labels) -> String {
+    // A date is drawn from its date, readable, with no `@`.
+    if let Some(date) = editor_model::date_of(atom) {
+        return date.readable();
+    }
     let Some((kind, id, saved)) = editor_commands::mention_of(atom) else {
         return atom.kind.clone();
     };

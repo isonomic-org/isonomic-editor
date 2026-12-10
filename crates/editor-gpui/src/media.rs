@@ -71,6 +71,8 @@ pub(crate) struct Media {
     picks: HashMap<BlockId, Task<()>>,
     /// The mentions' current labels the host gave.
     pub(crate) labels: crate::labels::Labels,
+    /// Where files dragged in from outside would go.
+    pub(crate) file_drop: Option<editor_commands::DropPlace>,
 }
 
 impl Media {

@@ -171,7 +171,7 @@ fn check(store: &Store, seed: u64, at: usize) {
     assert!(ours.filled_cells() <= LIMITS.document_cells, "{place}");
 }
 
-pub fn run(seed: u64, steps: usize, fill: &str) {
+fn run(seed: u64, steps: usize, fill: &str) {
     let mut seq = Seq(seed);
     let (mut a, mut b) = replicas();
     let mut fresh = 0;

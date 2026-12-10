@@ -126,11 +126,13 @@ fn settle(media: &Rc<RefCell<Media>>, key: MentionKey, label: Option<String>) ->
 
 /// The mentions in `block`'s text the host can be asked about, each
 /// once, in order. A mention that came from elsewhere with an empty ID,
-/// or a kind or ID past its limit (B27), keeps its saved label.
+/// or a kind or ID past its limit (B27), keeps its saved label. A date
+/// is drawn from its date and not asked about.
 pub(crate) fn mentions_in(block: &Block) -> Vec<MentionKey> {
     let Content::Inline(text) = &block.content else { return Vec::new() };
     let mut seen = HashSet::new();
-    let mentions = text.spans().filter_map(|(_, run)| run.atom.as_ref());
+    let atoms = text.spans().filter_map(|(_, run)| run.atom.as_ref());
+    let mentions = atoms.filter(|atom| editor_model::date_of(atom).is_none());
     let keys = mentions.filter_map(editor_commands::mention_of).filter(|(kind, id, _)| {
         let id_fits = !id.is_empty() && id.len() <= editor_blocks::media::MOST_REFERENCE_BYTES;
         id_fits && !kind.is_empty() && kind.len() <= editor_model::names::MOST_NAME_BYTES
