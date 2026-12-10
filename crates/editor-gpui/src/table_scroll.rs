@@ -15,7 +15,7 @@ use editor_model::{BlockId, CellKey, ColumnId, Document, RowId, Selection, Table
 use ui::base::{Scrollbar, ScrollbarHandle};
 use ui::{
     AnyElement, App, Bounds, Context, IntoElement as _, ListState, ParentElement as _, Pixels,
-    Point, ScrollEvent, Size, Styled as _, Window, div, point, px, size,
+    Point, ScrollEvent, Size, Styled as _, Window, canvas, div, point, px, size,
 };
 
 use crate::cell_heights::Heights;
@@ -324,17 +324,28 @@ impl EditorView {
     }
 
     /// A scrollbar for each table in view that is wider than its rows.
+    /// Also measures the cells this frame built, once the rows are laid
+    /// out and their leaves are known.
     pub(crate) fn render_table_bars(&self) -> Vec<AnyElement> {
         let ids = self.tables.borrow().scrolling();
         let keys = self.keys.borrow();
-        ids.into_iter()
-            .filter_map(|id| {
-                let bar = TableBar { id, tables: self.tables.clone(), list: self.list.clone() };
-                let key = keys.get(id)?;
-                let bar = Scrollbar::horizontal(&bar).id(("table-bar", key as usize));
-                Some(div().absolute().top_0().left_0().size_full().child(bar).into_any_element())
-            })
-            .collect()
+        let (tables, frame) = (self.tables.clone(), self.frame.clone());
+        let measure = canvas(
+            move |_, _, _| {
+                let mut tables = tables.borrow_mut();
+                let measured = tables.heights.measure(&frame.borrow().leaves);
+                tables.counts.measured += measured;
+            },
+            |_, _, _, _| {},
+        );
+        let measure = measure.absolute().size_0().into_any_element();
+        let bars = ids.into_iter().filter_map(|id| {
+            let bar = TableBar { id, tables: self.tables.clone(), list: self.list.clone() };
+            let key = keys.get(id)?;
+            let bar = Scrollbar::horizontal(&bar).id(("table-bar", key as usize));
+            Some(div().absolute().top_0().left_0().size_full().child(bar).into_any_element())
+        });
+        std::iter::once(measure).chain(bars).collect()
     }
 
     /// How much work frames have done drawing tables. For tests.
