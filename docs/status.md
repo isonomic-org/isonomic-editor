@@ -2,6 +2,13 @@
 
 Newest first.
 
+## 2026-12-10: the table block, step 3: cell anchors
+
+- An anchor may be in a table cell's text: `Store::cell_anchor(table, cell, offset, affinity)` takes one and `Store::resolve_cell` gives where it is now as a `CellPosition` (new in `editor-store`), always on a grapheme boundary of the cell's text. It follows edits in its cell, local and remote, and moves of its row and column; while its row or column is out of its list, or the cell is held back, it resolves to `None`, and again once the row is back (undo, or a merge). `Anchor::cell` tells a cell anchor from one in a block's text; `Store::resolve` gives `None` for a cell anchor.
+- `Anchor::encode` writes a cell anchor as version 2 (B33): version byte `2`, the table's block ID, the row ID, the column ID, then the fields of version 1 from the affinity on. Anchors in a block's own text are written as version 1, byte for byte as before. Damaged, truncated, foreign and unknown-version bytes give `None`.
+- The view holds a text selection in a cell by two cell anchors, so another replica's typing in the cell and moves of its row carry it along; when its row goes, it moves to a cell that is left, as before.
+- Tests: `editor-store/tests/cell_anchors.rs` (edits in the cell and elsewhere, row and column moves, removal and undo of a row, a column and the table, text typed elsewhere in a removed row, grapheme joins, where an anchor can be taken, held-back cells), `cell_anchor_bytes.rs` (the layout of version 2, two replicas exchanging an anchor, a marker not yet received, foreign, damaged and unknown bytes), `anchor_bytes.rs` (version 1 golden bytes) and `editor-gpui/tests/cell_selection.rs` (a selection in a cell through a merge).
+
 ## 2026-12-09: dates and page links
 
 - A date is a mention of kind `date` whose ID is an ISO date, `2026-12-09`, or a date and time to the minute, `2026-12-09T14:30`, with no time zone; its saved label is the readable form, `9 Dec 2026`. No new atom shape and no change to canonical JSON, which keeps it exactly. `model::Date` (in `editor-model`, re-exported by `isonomic-editor`) checks, reads, writes and moves dates; `InlineAtom::date` gives an atom's date.
