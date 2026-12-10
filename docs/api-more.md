@@ -27,7 +27,7 @@ fn first_table_as_lines(doc: &Document) -> Vec<String> {
 # fn main() {}
 ```
 
-A caret or a range in a cell is `Selection::CellText`, with offsets in the cell's text; whole cells are `Selection::Cells`, every cell where a listed row crosses a listed column. A text selection never leaves its cell. Tab, Enter and the arrows move from cell to cell, and in and out of the table (`docs/keys.md`). Find looks in cells too, row by row, and replaces in them; every replacement of a replace-all, in blocks and cells alike, is one undo step.
+A caret or a range in a cell is `Selection::CellText`, with offsets in the cell's text; whole cells are `Selection::Cells`, every cell where a listed row crosses a listed column. A text selection never leaves its cell. Tab, Enter and the arrows move from cell to cell, and in and out of the table (`docs/keys.md`). A person selects cells by a drag, Shift-click or Shift with an arrow, so an app hears `Selection::Cells` in `Change::Selection`; copy and cut give selected cells as a table of their own, and a paste with the caret or cells in a table goes in cell by cell. Find looks in cells too, row by row, and replaces in them; every replacement of a replace-all, in blocks and cells alike, is one undo step.
 
 The table's commands are in every editor's command set and run by name with `Command::Custom`, on the selection's table: `table_insert`, `table_insert_rows`, `table_insert_columns`, `table_remove_rows`, `table_remove_columns`, `table_move_rows`, `table_move_columns`, `table_duplicate_rows`, `table_duplicate_columns`, `table_clear`, `table_set_column`, `table_next_cell`, `table_previous_cell` and `table_cell_below`. Their arguments are one map; a command given no `rows` or `columns` acts on those of the selection.
 

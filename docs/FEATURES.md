@@ -4,7 +4,7 @@ Every feature the specification names, and where it stands. The list follows the
 
 **done**: built and tested. **partial**: built in part, or built and not yet checked where the specification asks (by hand, on macOS). **missing**: not built.
 
-Count: 101 features. 60 done, 25 partial, 16 missing.
+Count: 101 features. 65 done, 27 partial, 9 missing.
 
 ## Document model and store (B4, B5)
 
@@ -14,10 +14,10 @@ Count: 101 features. 60 done, 25 partial, 16 missing.
 | 2 | Content kinds: rich text, plain text, none | done | |
 | 3 | Child policies (none, any, a fixed set) | done | |
 | 4 | Inline text with mark runs and its invariants | done | |
-| 5 | Inline atoms (one placeholder character with attributes) | partial | In the model and every format; no atom is drawn or inserted from the view |
+| 5 | Inline atoms (one placeholder character with attributes) | partial | In the model and every format. Mentions and dates, the inline atoms the view offers, are drawn and inserted by typing `@`; no other kind of atom is drawn or inserted from the view |
 | 6 | Unknown block types kept intact | done | Drawn as the unknown block: one row naming the type, with the first line of its text; selected, moved, copied and deleted as a block, never typed into, converted or searched; its children stay editable |
 | 7 | Prop schema with defaults | done | |
-| 8 | Prop migration by schema version | missing | Schemas carry a version; no migration runs |
+| 8 | Prop migration by schema version | done | `BlockSpec::migrate` and `Registry::set_migrate`: a block whose saved version is older reads through its type's migration |
 | 9 | Tunes on every block | partial | Stored and serialized; `background` (`editor_blocks::BACKGROUND_TUNE`) colors a block's row in one of six theme colors, set by `editor_commands::set_tune`; `align` (`editor_blocks::ALIGN_TUNE`) sets the rows of a block's text at the start, centered, at the end or justified |
 | 10 | Snapshots with a revision per block | done | |
 | 11 | Transactions: atomic, normalized, one change summary | done | |
@@ -48,11 +48,11 @@ Count: 101 features. 60 done, 25 partial, 16 missing.
 | 31 | Toggle to-do | done | |
 | 32 | Select all in steps: text, block, document | done | |
 | 33 | Duplicate blocks | done | |
-| 34 | Paste a fragment as text or blocks | done | In a table, a paste goes in cell by cell, or as text in a cell (#50) |
+| 34 | Paste a fragment as text or blocks | done | In a table, a paste goes in cell by cell, or as text in a cell (row 50) |
 | 35 | Normalization: deterministic, idempotent, no-op on a valid document | done | Runs after every transaction, import, undo and redo |
 | 36 | Leaving containers with Enter or Backspace | done | |
 | 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Escape lifts text to its blocks, Up and Down step, Shift moves the far end from an anchor, so it grows and shrinks back (`lift_selection`, `step_blocks`, `BlockRange`); a selection whose first block is hidden steps from its first block drawn. Tested in headless windows, not yet checked on macOS |
-| 38 | Cell selection inside tables | partial | A drag from a cell selects its text, then the cells from there to the one under the pointer, then the table and the blocks up to the pointer once it leaves the table; Shift-click grows the selection to a cell; a double click selects a word in a cell and a triple click its text; Shift with an arrow grows a cell's text and, where it would leave the cell, the cells from there; Escape lifts a cell's text to the cell and cells to the table; with cells selected, Backspace and Delete clear them, typing replaces the anchor cell's text, a mark key marks all their text, each one undo step. Selected cells are drawn on the selection fill and keep their place through another replica's row moves and removals. Tested in headless windows, not yet checked on macOS |
+| 38 | Cell selection inside tables | partial | A drag from a cell selects its text, then the cells from there to the one under the pointer, then the table and the blocks up to the pointer once it leaves the table; Shift-click grows the selection to a cell; a double click selects a word in a cell and a triple click its text; Shift with an arrow grows a cell's text and, where it would leave the cell, the cells from there; Escape lifts a cell's text to the cell and cells to the table; with cells selected, Backspace and Delete clear them, typing replaces the anchor cell's text, a mark key marks all their text, and Command-C and Command-X copy and cut them as a table, each one undo step. Selected cells are drawn on the selection fill and keep their place through another replica's row moves and removals. Tested in headless windows, not yet checked on macOS |
 | 39 | Islands (tables, columns) select whole | partial | Tables: a text selection that starts outside a table, by Shift with an arrow or a drag, takes the table whole and ends past it; deleting it removes the table with the text around it. There are no column layouts yet |
 
 ## Blocks (B6)
@@ -69,7 +69,7 @@ Count: 101 features. 60 done, 25 partial, 16 missing.
 | 47 | Code block with a language | partial | A button above the code says its language and opens a list of sixteen, plain text first; choosing one is one undo step (`editor_commands::set_prop`). Read-only shows the name only. Tested in headless windows, not yet checked on macOS; the code is not yet colored by it |
 | 48 | Callout | partial | An `icon` prop, a muted background and the icon before the text; tested in headless windows, not yet checked on macOS. The icon cannot be changed from the view, and children are drawn under it, outside its background |
 | 49 | Toggle and toggle heading, collapsing their children | partial | One type with a `level` (0 a toggle list, 1 to 3 a toggle heading). The triangle and Command-Enter collapse it; the caret steps over hidden rows and selecting inside opens it. Collapsing is the view's and is not saved. Tested in headless windows, not yet checked on macOS |
-| 50 | Table | partial | In the standard set: an insert menu row (three by three, a header row), its commands run by name, Markdown, JSON and HTML. The view draws it as rows of cells, each cell a text leaf: a click puts the caret in a cell, and typing and input methods work there; cells are read as rows are drawn and in the background; Tab, Enter and the arrows move through the cells and in and out of the table; cells are selected by a drag, Shift-click and Shift with an arrow (#38). Find and replace reach the cells, and the rows and cells carry the roles table, row, cell and column or row header, with their places, the table's size and each cell's text as its name. Selected cells copy as a table, cut clears them, and a paste goes in cell by cell, adding rows and columns at the end, or as text in a cell. Columns take their set widths in rems and share the rest of the row, never narrower than six rems; a wider table scrolls sideways by wheel, swipe, scrollbar or the caret, builds only the cells in view, and keeps each row as tall as its tallest cell. Grips select rows and columns and open their menus, bars add a row and a column, and the table's block menu has its header switches. Rows and columns drag by their grips, with a line where they land, and a column's border drags to set its width (a double click clears it). |
+| 50 | Table | partial | In the standard set: an insert menu row (three by three, a header row), its commands run by name, Markdown, JSON and HTML. The view draws it as rows of cells, each cell a text leaf: a click puts the caret in a cell, and typing and input methods work there; cells are read as rows are drawn and in the background; Tab, Enter and the arrows move through the cells and in and out of the table; cells are selected by a drag, Shift-click and Shift with an arrow (row 38). Selected cells copy as a table, cut clears them, and a paste goes in cell by cell, adding rows and columns at the end, or as text in a cell. Find and replace reach the cells, and the rows and cells carry the roles table, row, cell and column or row header, with their places, the table's size and each cell's text as its name. Columns take their set widths in rems and share the rest of the row, never narrower than six rems; a wider table scrolls sideways by wheel, swipe, scrollbar or the caret, builds only the cells in view, and keeps each row as tall as its tallest cell. Grips, bars, menus and drags are row 90. Tested in headless windows, and the 10,000 by 200 table at the cell limit in the scale tests, not yet checked on macOS. The header row does not stay in view while a long table scrolls, and moves of rows and columns are not announced to assistive technology |
 | 51 | Image, file, bookmark | done | Image and file blocks through the app's `Host`: chosen from the insert menu, kept by `store` with progress, Retry and Remove on failure, drawn from `image`, a file opened by `open_file`. Bookmark: an address typed in its row, its preview from `preview_link` asked once and kept |
 | 52 | Columns | missing | |
 | 53 | Equation (block and inline) | missing | |
@@ -100,12 +100,12 @@ Count: 101 features. 60 done, 25 partial, 16 missing.
 | 68 | Click, Shift-click, double and triple click | done | |
 | 69 | Drag selection with edge auto-scroll | done | |
 | 70 | Drag and drop of blocks by the handle | partial | A press on the handle picks up the block or the block selection it is in; a line shows where it would go (before, after, or a level in as first children), Escape puts it back, letting go is one undo step (`editor_commands::move_blocks`). Tested in headless windows, not yet checked on macOS. Held past the top or bottom, the rows scroll and the line follows the row at the edge |
-| 71 | Files dropped from outside go to `Host` | missing | |
+| 71 | Files dropped from outside go to `Host` | done | With a host, files dropped from outside the app make an image or file block each where they land, one undo step for all, kept through `Host::store`; a line shows where they would go. Without a host nothing changes |
 | 72 | Copy and cut as Markdown | done | |
 | 73 | Paste Markdown as text or blocks | done | |
 | 74 | Paste as plain text | partial | Command-Shift-V, one paragraph per line, one undo step; tested in headless windows, not yet checked on macOS |
 | 75 | Typed payload attached to copied text | partial | Copy and cut attach the fragment as canonical JSON to the Markdown text; paste reads it, with fresh IDs, and falls back to Markdown. Tested in headless windows, not yet checked with the macOS clipboard |
-| 76 | Paste images through `Host` | missing | |
+| 76 | Paste images through `Host` | done | With a host, an image on the clipboard makes an image block, kept through `Host::store`; an image of more than 32 MiB is left out |
 | 77 | HTML on the clipboard | missing | Waits on R5 |
 | 78 | Submit policy for compact editors | partial | `SubmitPolicy::Submit`: Enter sends `EditorEvent::Submitted`, Shift-Enter splits; the Compact preset sets it. Tested in headless windows, not yet checked on macOS |
 
@@ -123,8 +123,8 @@ Count: 101 features. 60 done, 25 partial, 16 missing.
 | 86 | Placeholder in an empty block | done | While the caret is in it: the paragraph's invitation, and the type's name in headings, lists, to-dos, quotes, callouts and toggles (`hint_for`). Code draws its own leaf and shows none |
 | 87 | Find, with every match shaded | done | In blocks and in table cells, row by row; table rows not read yet are read as find reaches them, so the match it goes to is always the next one |
 | 88 | Replace and replace all, one undo step | partial | Built and tested, in blocks and table cells alike; find and replace run on the main thread, not off it as B20 asks |
-| 89 | Mention and page-link pickers from `Host` | partial | `@` opens the mention menu with the host's hits, grouped by kind; replaced searches are dropped. No page-link picker |
-| 90 | Table grips | done | A grip at the left edge of a row and one over the top edge of a column, or of the view when the table's top has scrolled out, show for the row and column under the pointer and those of the caret's cell; a press selects the row or column (Shift extends from the selected ones) and letting go opens its menu: insert, move, duplicate, clear and delete, and for a column its alignment. Bars under the last row and right of the last column add one. A grip dragged a quarter of a rem moves the selected rows or columns, with a line where they land, scrolling at the edges; Escape puts them back; one undo step. The border right of a column drags its width, 2 to 60 rems, one undo step a drag; a double click clears it. Read-only and compact editors show none |
+| 89 | Mention and page-link pickers from `Host` | done | `@` opens the mention menu with the host's hits, grouped by kind (people, pages, dates and the app's own); replaced searches are dropped. Page links are mentions of kind `page` |
+| 90 | Table grips | partial | A grip at the left edge of a row and one over the top edge of a column, or of the view when the table's top has scrolled out, show for the row and column under the pointer and those of the caret's cell; a press selects the row or column (Shift extends from the selected ones) and letting go opens its menu: insert, move, duplicate, clear and delete, and for a column its alignment. Bars under the last row and right of the last column add one. A grip dragged a quarter of a rem moves the selected rows or columns, with a line where they land, scrolling at the edges; Escape puts them back; one undo step. The border right of a column drags its width, 2 to 60 rems, one undo step a drag; a double click clears it. Read-only and compact editors show none Tested in headless windows and end to end, not yet checked on macOS |
 | 91 | Presets: Document, Compact, ReadOnly | partial | `EditorState::set_preset`. Compact: fewer block types (`COMPACT_KINDS`) in the menu, keys and input rules, no handle or block menu, Enter submits. ReadOnly: no edits, undo or redo, no handle, menus, toolbar or language list. Tested in headless windows, not yet checked on macOS. A Compact paste is held to Compact's types: other types with text become paragraphs, those without are left out (`editor_commands::restrict_fragment`). Compact is as tall as its text, growing and shrinking with it (`EditorState::grows`); a host holds it to a height by putting it in a parent that scrolls |
 | 92 | Explicit cursors on every interactive element | done | I-beam on text, the pointing hand with hover and press on every button, row, box, color swatch, toggle triangle, table of contents entry, code language button and language in its list; the open hand on a block handle and the closed hand while blocks are dragged |
 
@@ -144,10 +144,10 @@ Count: 101 features. 60 done, 25 partial, 16 missing.
 | 97 | Markdown in and out, fenced fallback for other types | done | |
 | 98 | HTML export | partial | Export only; import through an allow-list missing |
 | 99 | Limits on load, paste, import and remote update | done | |
-| 100 | `Host` trait (images, files, links, mentions, embeds) | missing | Links open through the platform; the trait is not defined |
+| 100 | `Host` trait (images, files, links, mentions, embeds) | done | `Host` (`editor_gpui::host`): images, picking and storing files, opening files and links, bookmark previews and mentions, each call guarded against panics; no call for embeds |
 
 ## Later milestones (B6, B14, B15, B20)
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 101 | Extension API, agents, comments, presence, change feed, accessibility, bidirectional text | partial | Extension API started (preview): an app's block types, and views for its types without text, guarded against panics and slowness. The rest is M4 to M6; the shared parts wait on S1, R4 and R6 |
+| 101 | Extension API, agents, comments, presence, change feed, accessibility, bidirectional text | partial | The extension API is stable and always built (rc.8): an app's block types, and views for its types without text, guarded against panics and slowness. The rest is M5 and M6; the shared parts wait on S1, R4 and R6 |
