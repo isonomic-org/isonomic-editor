@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-10: the table block, step 8, second part: the keys of a cell
+
+- Tab and Shift-Tab in a table go to the end of the next and the previous cell, in row order (`EditorState::indent` and `outdent` give them to the table); Tab in the last cell adds a row, one undo step, and Tab indents nothing in a table. Enter goes to the end of the cell below, adds a row in a last row with text, and in an empty last row among others removes it and leaves the table; with cells selected it puts the caret at the end of the head cell. Shift-Enter is a line break in the cell. A move that only selects makes no undo step (`cell_keys.rs`).
+- Left and Right move by graphemes in a cell's text, and at its edges to the end of the cell before or the start of the next, out of the table from its first and last cells, and into it from the end of the block before and the start of the block after; a range collapses to its end that way. Word motion and Home and End stay in the cell's text. With cells selected, the arrows step to the cell beside the head cell and stop at the table's edge.
+- Up and Down move by the cell's lines; on its first or last line they go to the cell above or below at the same horizontal place, and past the table's edge to the block above or below; from a block's edge line next to a table they go into its last or first row, in the cell under the caret (`table_motion.rs`). Where the cell is not drawn, the caret goes where the pure key puts it.
+- Typing in one cell, then another, is two undo steps: moving to another cell ends the run of typing.
+- Tests: `editor-gpui/tests/tables/keys.rs` (Tab and Shift-Tab through the cells, a row added from the last cell and undone; two cells typed in are two steps; Enter down, out and adding and removing a last row, Shift-Enter; Left and Right across cells and in and out of the table, ranges, words and edges; Up and Down by lines, cells, and into the cell under the caret; the arrows with cells selected).
+
 ## 2026-12-10: the table block, step 8, first part, and the view part of step 2c
 
 - The view draws a table (B38). Each table row is a row of the index (`flat.rs`): a row is now a block, or a table and one of its rows, so the list that virtualizes long documents virtualizes long tables, and a table with no rows or no columns is one row that offers its first cell. A table's rows are listed again only when its list of rows changes (`Changes::rows` now counts as a change of shape) or it is new to the view; typing in a cell, here or on another replica, lists none. The table's handle sits beside its first row, and its block bounds join across its rows for drops.

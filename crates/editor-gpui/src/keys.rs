@@ -46,6 +46,10 @@ impl EditorState {
             self.choose_mention(None, cx);
             return;
         }
+        // Shift-Enter in a cell is a line break in its text (B37).
+        if modified && matches!(self.selection, editor_model::Selection::CellText { .. }) {
+            return self.insert_text("\n", cx);
+        }
         if self.submit == SubmitPolicy::Submit && !modified {
             cx.emit(EditorEvent::Submitted);
             return;

@@ -81,6 +81,10 @@ impl EditorView {
         if self.state.update(cx, |state, cx| state.step_block_selection(down, extend, cx)) {
             return;
         }
+        // In and into a table, by its cells (B37).
+        if !extend && self.vertically_in_table(down, cx) {
+            return;
+        }
         let Some(head) = self.state.read(cx).head() else { return };
         let target = {
             let frame = self.frame.borrow();

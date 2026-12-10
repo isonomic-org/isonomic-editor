@@ -30,6 +30,11 @@ impl EditorState {
     /// at an edge. Without `extend`, a range collapses to its end in
     /// that direction.
     pub fn move_horizontally(&mut self, forward: bool, extend: bool, cx: &mut Context<Self>) {
+        if !extend
+            && (self.horizontally_in_table(forward, cx) || self.enter_table_beside(forward, cx))
+        {
+            return;
+        }
         let doc = self.snapshot();
         let Selection::Text { anchor, head } = self.selection.clone() else { return };
         if !extend && anchor != head {
@@ -79,6 +84,9 @@ impl EditorState {
 
     /// Moves to the start or the end of the block's text.
     pub fn move_to_edge(&mut self, end: bool, extend: bool, cx: &mut Context<Self>) {
+        if !extend && self.cell_edge(end, cx) {
+            return;
+        }
         let Some(head) = self.head() else { return };
         let offset = if end { self.text_of(head.block).len() } else { 0 };
         self.move_head(Position::new(head.block, offset), extend, cx);
@@ -87,6 +95,9 @@ impl EditorState {
     /// Moves to the start of the word before the head or the end of
     /// the word after it, crossing into the next block at an edge.
     pub fn move_by_word(&mut self, forward: bool, extend: bool, cx: &mut Context<Self>) {
+        if !extend && self.word_in_cell(forward, cx) {
+            return;
+        }
         let Some(head) = self.head() else { return };
         let text = self.text_of(head.block);
         let at = head.offset.min(text.len());
