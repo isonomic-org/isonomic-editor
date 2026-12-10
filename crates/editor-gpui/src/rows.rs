@@ -40,6 +40,8 @@ pub(crate) const INDENT_REMS: f32 = 1.5;
 pub struct Keys {
     map: HashMap<BlockId, u64>,
     cells: HashMap<(BlockId, CellKey), u64>,
+    /// The cell each cell key is for.
+    of_key: HashMap<u64, (BlockId, CellKey)>,
     next: u64,
 }
 
@@ -58,10 +60,18 @@ impl Keys {
 
     /// A cell's key, made on first use (B38).
     pub fn of_cell(&mut self, table: BlockId, cell: CellKey) -> u64 {
-        *self.cells.entry((table, cell)).or_insert_with(|| {
-            self.next += 1;
-            self.next
-        })
+        if let Some(key) = self.cells.get(&(table, cell)) {
+            return *key;
+        }
+        self.next += 1;
+        self.cells.insert((table, cell), self.next);
+        self.of_key.insert(self.next, (table, cell));
+        self.next
+    }
+
+    /// The table and cell whose leaf has the key `key`.
+    pub fn cell_of(&self, key: u64) -> Option<(BlockId, CellKey)> {
+        self.of_key.get(&key).copied()
     }
 
     pub fn get_cell(&self, table: BlockId, cell: CellKey) -> Option<u64> {
@@ -102,6 +112,8 @@ pub struct Rows {
     /// Table rows asked for this frame whose cells are not read yet:
     /// drawn as skeletons, and read before the next frame.
     pub missed: crate::lazy_rows::Missed,
+    /// The cells the selection covers, drawn as selected.
+    pub painted: crate::cell_paint::Painted,
 }
 
 impl Rows {

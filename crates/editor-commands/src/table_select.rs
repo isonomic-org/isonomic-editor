@@ -12,7 +12,7 @@
 //! anchors name are gone.
 
 use editor_model::{
-    BlockId, CellKey, ColumnId, Document, RowId, Selection, Table, is_grapheme_boundary,
+    BlockId, CellKey, ColumnId, Document, Position, RowId, Selection, Table, is_grapheme_boundary,
     prev_grapheme,
 };
 
@@ -166,4 +166,47 @@ pub fn keep_selection(
         }
         _ => Some(selection.clone()),
     }
+}
+
+/// The cells from `anchor` to `head` of the table `id`, as a pointer
+/// dragged from one cell to another or a Shift-click selects them.
+/// `None` when either cell is not in the table.
+pub fn cells_between(
+    doc: &Document,
+    id: BlockId,
+    anchor: CellKey,
+    head: CellKey,
+) -> Option<Selection> {
+    let table = table_of(doc, id)?;
+    if !table.has_cell(anchor) || !table.has_cell(head) {
+        return None;
+    }
+    rectangle(table, id, anchor, head)
+}
+
+/// A text selection from `anchor` extended over the table `table`
+/// (B37): it never ends inside the table, so it takes the table whole
+/// and ends just past it, at the start of the first block of text
+/// after it or at the end of the last one before it, away from
+/// `anchor`. With no such block the selection is of blocks, from the
+/// anchor's block to the table. `None` when either is not in the
+/// document.
+pub fn text_over_table(doc: &Document, anchor: Position, table: BlockId) -> Option<Selection> {
+    let forward = doc.path(anchor.block)? < doc.path(table)?;
+    let mut at = table;
+    if forward {
+        // Past the table and anything under it.
+        at = doc.subtree(table).last().copied().unwrap_or(table);
+    }
+    loop {
+        let next = if forward { doc.next_in_order(at) } else { doc.prev_in_order(at) };
+        let Some(next) = next else { break };
+        at = next;
+        if doc.edits_text(at) {
+            let offset = if forward { 0 } else { doc.get(at)?.content.len() };
+            let head = Position::new(at, offset);
+            return Some(Selection::Text { anchor, head });
+        }
+    }
+    crate::blocks::blocks_between(doc, &doc.flat(), anchor.block, table)
 }
