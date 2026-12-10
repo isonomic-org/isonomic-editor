@@ -401,18 +401,35 @@ impl EditorState {
         self.run(cmd::delete_forward(&doc, &self.selection, unit), cx);
     }
 
+    /// Enter: splits the block, or in a table goes to the cell below
+    /// (B37), which only selects unless it adds or removes a row.
     pub fn newline(&mut self, cx: &mut Context<Self>) {
         let doc = self.snapshot();
         let tx = cmd::split_block(&doc, &self.selection, self.store.ids());
-        self.run(tx, cx);
+        match self.selection.table() {
+            Some(_) => {
+                self.run_key(tx, cx);
+            }
+            None => {
+                self.run(tx, cx);
+            }
+        }
     }
 
+    /// Tab: indents, or in a table goes to the next cell (B37).
     pub fn indent(&mut self, cx: &mut Context<Self>) {
+        if self.tab_in_table(true, cx) {
+            return;
+        }
         let doc = self.snapshot();
         self.run(cmd::indent(&doc, &self.selection), cx);
     }
 
+    /// Shift-Tab: outdents, or in a table goes to the cell before.
     pub fn outdent(&mut self, cx: &mut Context<Self>) {
+        if self.tab_in_table(false, cx) {
+            return;
+        }
         let doc = self.snapshot();
         self.run(cmd::outdent(&doc, &self.selection), cx);
     }

@@ -148,3 +148,18 @@ pub fn pending_rows(view: &Entity<EditorView>, cx: &mut VisualTestContext) -> us
         rows.iter().filter(|row| store.row_pending(TABLE, **row)).count()
     })
 }
+
+pub const BEFORE: BlockId = BlockId(9);
+
+/// As [`store_with`], with a paragraph "before" ahead of the table.
+pub fn store_between(rows: u128, columns: u128) -> Store {
+    let mut store = store_with(rows, columns, false);
+    let before = BlockDraft::new(BEFORE, kinds::PARAGRAPH).text(InlineText::plain("before"));
+    let op = Op::InsertBlock { parent: None, index: 0, block: before };
+    store.apply(&tx(vec![op]), None).unwrap();
+    store
+}
+
+pub fn can_undo(view: &Entity<EditorView>, cx: &mut VisualTestContext) -> bool {
+    view.read_with(cx, |view, cx| view.state().read(cx).can_undo())
+}

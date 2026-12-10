@@ -33,6 +33,8 @@ pub enum Selection {
 | Backspace at the start, Delete at the end | Nothing: cells never join, and a key never removes a row, a column or the table from inside a cell |
 | Select all | The cell's text; again, every cell; again, the document |
 
+Under `SubmitPolicy::Submit` (B10), Enter in a cell submits, as it does anywhere else in such an editor, and changes nothing; Shift-Enter is still a line break in the cell.
+
 **Keys with cells selected.** Arrows move the selection to the neighbouring cell; Backspace and Delete clear the text of the selected cells and leave rows and columns in place (one undo step); typed text replaces the anchor cell's text and leaves the caret there; a mark key toggles the mark over all text of the selected cells in one transaction; copy and cut are in B41. Tab and Shift-Tab go to the next and previous cell.
 
 Commands that act on whole blocks (turn into, indent, move, tunes) do nothing while the selection is in a table: Escape, twice, selects the table as a block for them.
