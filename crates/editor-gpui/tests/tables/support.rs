@@ -63,26 +63,26 @@ pub fn store_with(rows: u128, columns: u128, header: bool) -> Store {
 }
 
 /// An editor over `state` in a headless window, one frame drawn.
-pub fn show<'a>(
-    cx: &'a mut TestAppContext,
+pub fn show(
+    cx: &mut TestAppContext,
     state: impl FnOnce() -> EditorState + 'static,
-) -> (Entity<EditorView>, &'a mut VisualTestContext) {
+) -> (Entity<EditorView>, &mut VisualTestContext) {
     show_with(cx, state, false)
 }
 
 /// As [`show`], with the background read of cells held back.
-pub fn show_held<'a>(
-    cx: &'a mut TestAppContext,
+pub fn show_held(
+    cx: &mut TestAppContext,
     state: impl FnOnce() -> EditorState + 'static,
-) -> (Entity<EditorView>, &'a mut VisualTestContext) {
+) -> (Entity<EditorView>, &mut VisualTestContext) {
     show_with(cx, state, true)
 }
 
-fn show_with<'a>(
-    cx: &'a mut TestAppContext,
+fn show_with(
+    cx: &mut TestAppContext,
     state: impl FnOnce() -> EditorState + 'static,
     held: bool,
-) -> (Entity<EditorView>, &'a mut VisualTestContext) {
+) -> (Entity<EditorView>, &mut VisualTestContext) {
     cx.update(|cx| {
         ui::init(cx);
         editor_gpui::init(cx);

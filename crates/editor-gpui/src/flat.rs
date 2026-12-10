@@ -41,7 +41,15 @@ pub(crate) fn drawn_table(doc: &Document, id: BlockId) -> Option<&Table> {
 /// so that typing in a cell, here or on another replica, lists no rows.
 #[derive(Default)]
 pub(crate) struct TableRows {
-    kept: HashMap<BlockId, (Vec<RowId>, bool, Rc<[Flat]>)>,
+    kept: HashMap<BlockId, Listed>,
+}
+
+/// A table's rows as last listed: its list of rows, whether it had no
+/// rows or no columns, and its flat rows.
+struct Listed {
+    rows: Vec<RowId>,
+    empty: bool,
+    flats: Rc<[Flat]>,
 }
 
 impl TableRows {
@@ -49,11 +57,11 @@ impl TableRows {
     /// again to `listed`.
     pub fn of(&mut self, id: BlockId, table: &Table, listed: &mut usize) -> Rc<[Flat]> {
         let empty = table.rows().is_empty() || table.columns().is_empty();
-        if let Some((rows, was_empty, flats)) = self.kept.get(&id)
-            && *was_empty == empty
-            && rows.as_slice() == table.rows()
+        if let Some(listed) = self.kept.get(&id)
+            && listed.empty == empty
+            && listed.rows.as_slice() == table.rows()
         {
-            return flats.clone();
+            return listed.flats.clone();
         }
         let flats: Rc<[Flat]> = match empty {
             true => Rc::from([Flat::block(id)]),
@@ -62,7 +70,8 @@ impl TableRows {
                 table.rows().iter().map(|row| Flat { block: id, row: Some(*row) }).collect()
             }
         };
-        self.kept.insert(id, (table.rows().to_vec(), empty, flats.clone()));
+        let listed = Listed { rows: table.rows().to_vec(), empty, flats: flats.clone() };
+        self.kept.insert(id, listed);
         flats
     }
 
