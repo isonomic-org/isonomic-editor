@@ -9,9 +9,8 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use editor_model::{
-    Align, BlockDraft, BlockId, BlockKind, BlockSchema, CellKey, ChildPolicy, Column, ColumnId,
-    ColumnSetting, ContentKind, Document, InlineText, Limits, Mark, MarkKind, Op, Registry, RowId,
-    TableDraft,
+    Align, BlockDraft, BlockId, BlockKind, CellKey, Column, ColumnId, ColumnSetting, Document,
+    InlineText, Limits, Mark, MarkKind, Op, Registry, RowId, TableDraft,
 };
 use editor_qa::{PIECES, Rng, table_problems};
 
@@ -26,9 +25,7 @@ const LIMITS: Limits = Limits {
 };
 
 fn registry() -> Arc<Registry> {
-    let mut registry = editor_blocks::standard_registry();
-    registry.register(BlockSchema::new("table", ContentKind::Table, ChildPolicy::None)).unwrap();
-    Arc::new(registry)
+    Arc::new(editor_blocks::standard_registry())
 }
 
 /// IDs come from a small pool, so that they are often already there.

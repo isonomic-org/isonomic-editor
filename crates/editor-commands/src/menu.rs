@@ -10,6 +10,7 @@ use editor_model::{
 };
 
 use crate::build::{Builder, replace_op};
+use crate::table::place_table;
 
 /// The character that opens the insert menu.
 pub const MENU_TRIGGER: char = '/';
@@ -58,11 +59,17 @@ pub fn menu_query(doc: &Document, selection: &Selection, from: Position) -> Opti
     (query.chars().count() <= LONGEST_QUERY).then(|| query.to_owned())
 }
 
+/// The rows and columns of a table inserted from the menu.
+pub const MENU_TABLE: (usize, usize) = (3, 3);
+
 /// Applies a menu choice: removes the trigger and the query, then
 /// makes the block a `kind` with `props`. A kind that holds no text
 /// takes the block's place when the block is otherwise empty, with a
 /// paragraph after it for the caret; when the block has other text it
-/// goes in after the block instead. One undo step.
+/// goes in after the block instead. A table is always a new block of
+/// [`MENU_TABLE`] with the caret in its first cell: it takes the place
+/// of a block that is otherwise empty (the block is removed, and its ID
+/// goes with it), else it goes in after the block. One undo step.
 pub fn choose_menu_entry(
     doc: &Document,
     selection: &Selection,
@@ -78,7 +85,13 @@ pub fn choose_menu_entry(
     let mut build = Builder::new(doc);
     build.push(replace_op(doc, id, from.offset..at.offset, InlineText::new())?)?;
     let mut caret = Selection::caret(id, from.offset);
-    if doc.registry().content(&to) == ContentKind::None {
+    let content = doc.registry().content(&to);
+    if content == ContentKind::Table {
+        // A new block, made with its rows, columns and cells.
+        let block = build.doc.get(id)?;
+        let replace = block.content.is_empty() && build.doc.children(Some(id)).is_empty();
+        caret = place_table(&mut build, Some(id), replace, MENU_TABLE, props, ids)?;
+    } else if content == ContentKind::None {
         let block = build.doc.get(id)?;
         if block.content.is_empty() && build.doc.children(Some(id)).is_empty() {
             build.push(Op::SetKind { id, kind: to })?;

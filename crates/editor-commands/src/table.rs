@@ -11,8 +11,8 @@
 
 use editor_model::{
     Align, BlockDraft, BlockId, BlockKind, CellKey, Column, ColumnId, ColumnSetting, ContentKind,
-    Document, IdSource, Intent, Op, PropValue, RowId, Selection, Table, TableDraft, Transaction,
-    kinds,
+    Document, IdSource, Intent, Op, PropValue, Props, RowId, Selection, Table, TableDraft,
+    Transaction, kinds,
 };
 
 use crate::build::{Builder, content, targets};
@@ -20,7 +20,7 @@ use crate::cell::{clear_op, table_of};
 use crate::table_select::keep_selection;
 
 /// The type name of the table block.
-pub const TABLE: &str = "table";
+pub const TABLE: &str = kinds::TABLE;
 
 /// Rows or columns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -140,30 +140,55 @@ pub fn table_insert(
     header_row: bool,
     ids: &mut dyn IdSource,
 ) -> Option<Transaction> {
-    let kind = BlockKind::new(TABLE);
-    let registry = doc.registry();
-    if !registry.is_known(&kind) || registry.content(&kind) != ContentKind::Table {
-        return None;
-    }
-    let limits = doc.limits();
-    if !(1..=limits.table_rows).contains(&rows) || !(1..=limits.table_columns).contains(&columns) {
-        return None;
-    }
     let after = at.or_else(|| match selection {
         Selection::Text { head, .. } => Some(head.block),
         Selection::Blocks(_) => targets(doc, selection).last().copied(),
         _ => selection.table(),
     });
     let after = after.filter(|id| doc.contains(*id)).or_else(|| doc.root().last().copied());
+    let replace = after.and_then(|id| doc.get(id)).is_some_and(|block| {
+        block.kind.is(kinds::PARAGRAPH) && block.content.is_empty() && block.children.is_empty()
+    });
+    let mut props = Props::new();
+    let default = doc.registry().default_prop(&BlockKind::new(TABLE), "header_row");
+    if default.is_some_and(|default| *default != PropValue::Bool(header_row)) {
+        props.insert("header_row".to_owned(), PropValue::Bool(header_row));
+    }
     let mut build = Builder::new(doc);
-    let (parent, index) = match after.and_then(|id| Some((id, doc.get(id)?))) {
-        Some((id, block)) => {
-            let parent = doc.parent(id);
-            let index = doc.index_in_parent(id)?;
-            let empty = block.kind.is(kinds::PARAGRAPH)
-                && block.content.is_empty()
-                && block.children.is_empty();
-            if empty {
+    let caret = place_table(&mut build, after, replace, (rows, columns), &props, ids)?;
+    let mut tx = Transaction::new(Intent::Command).select(caret);
+    tx.ops = build.ops;
+    Some(tx)
+}
+
+/// Puts a new table of `size` (rows, columns) with `props` after block
+/// `after`, or in its place when `replace`, or first in the document
+/// when there is no block, and gives the caret in its first cell. The
+/// table and its first rows, columns and cells are made in one
+/// operation. `None` when the document has no table type, either count
+/// is 0 or past its limit, or the table may not go there.
+pub(crate) fn place_table(
+    build: &mut Builder,
+    after: Option<BlockId>,
+    replace: bool,
+    (rows, columns): (usize, usize),
+    props: &Props,
+    ids: &mut dyn IdSource,
+) -> Option<Selection> {
+    let kind = BlockKind::new(TABLE);
+    let registry = build.doc.registry();
+    if !registry.is_known(&kind) || registry.content(&kind) != ContentKind::Table {
+        return None;
+    }
+    let limits = build.doc.limits();
+    if !(1..=limits.table_rows).contains(&rows) || !(1..=limits.table_columns).contains(&columns) {
+        return None;
+    }
+    let (parent, index) = match after {
+        Some(id) => {
+            let parent = build.doc.parent(id);
+            let index = build.doc.index_in_parent(id)?;
+            if replace {
                 build.push(Op::RemoveBlock { id })?;
                 (parent, index)
             } else {
@@ -177,15 +202,10 @@ pub fn table_insert(
     let columns: Vec<Column> = (0..columns).map(|_| Column::new(ids.next_column())).collect();
     let first = CellKey::new(rows[0], columns[0].id);
     let mut block = BlockDraft::new(id, TABLE).table(TableDraft::new(rows, columns));
-    let default = registry.default_prop(&kind, "header_row");
-    if default.is_some_and(|default| *default != PropValue::Bool(header_row)) {
-        block = block.prop("header_row", header_row);
-    }
+    block.props = props.clone();
     build.push(Op::InsertBlock { parent, index, block })?;
     build.stamp(id)?;
-    let mut tx = Transaction::new(Intent::Command).select(Selection::cell_caret(id, first, 0));
-    tx.ops = build.ops;
-    Some(tx)
+    Some(Selection::cell_caret(id, first, 0))
 }
 
 /// Inserts `count` empty rows or columns before or after line `at`. A

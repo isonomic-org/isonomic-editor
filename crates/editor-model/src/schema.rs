@@ -139,6 +139,9 @@ pub enum RegisterError {
     /// A tune misnamed, registered twice, with a default or a choice
     /// that does not fit it, or one more than [`crate::MOST_TUNES`].
     Tune(String),
+    /// An app's type declares table content, which only the standard
+    /// set's `table` holds (B32).
+    Content(String),
 }
 
 impl std::fmt::Display for RegisterError {
@@ -158,6 +161,7 @@ impl std::fmt::Display for RegisterError {
             Self::Menu(kind) => write!(f, "{kind}: a menu entry inserts another type"),
             Self::Rule(kind) => write!(f, "{kind}: an input rule is refused"),
             Self::Tune(name) => write!(f, "the tune {name:?} is refused"),
+            Self::Content(kind) => write!(f, "{kind}: only a standard type holds a table"),
         }
     }
 }
@@ -267,11 +271,15 @@ impl Registry {
     /// standard or an app's name (`crate::names`), not registered yet;
     /// its version is at least 1; it declares at most
     /// [`MOST_DECLARED_PROPS`] properties, each named by one segment,
-    /// once, with a default that fits. A type refused changes nothing.
+    /// once, with a default that fits; an app's type does not hold a
+    /// table ([`ContentKind::Table`]). A type refused changes nothing.
     pub fn register(&mut self, schema: BlockSchema) -> Result<(), RegisterError> {
         let kind = schema.kind.as_str().to_owned();
         if !names::is_standard_name(&kind) && !names::is_app_name(&kind) {
             return Err(RegisterError::Name(kind));
+        }
+        if schema.content == ContentKind::Table && !names::is_standard_name(&kind) {
+            return Err(RegisterError::Content(kind));
         }
         if self.blocks.contains_key(&schema.kind) {
             return Err(RegisterError::Twice(kind));

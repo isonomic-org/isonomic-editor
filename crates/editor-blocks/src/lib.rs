@@ -9,6 +9,7 @@
 
 mod manifest;
 mod specs;
+pub mod table;
 mod tunes;
 
 pub use manifest::{
@@ -271,7 +272,8 @@ fn media(kind: &'static str) -> Standard {
 }
 
 /// The standard blocks: tier 1 (paragraph, headings, lists, to-do,
-/// quote, divider and code) and the tier 2 blocks built so far.
+/// quote, divider and code) and the tier 2 blocks built so far, the
+/// table among them.
 pub fn standard() -> Vec<Box<dyn BlockSpec>> {
     use ChildPolicy::{Any, None as NoChildren};
     use ContentKind::{Inline, Plain};
@@ -332,8 +334,15 @@ pub fn standard() -> Vec<Box<dyn BlockSpec>> {
         ),
         code,
     ];
-    let specs = specs.into_iter().chain(tier_two());
-    specs.map(|spec| Box::new(spec) as Box<dyn BlockSpec>).collect()
+    let mut specs: Vec<Box<dyn BlockSpec>> = specs
+        .into_iter()
+        .chain(tier_two())
+        .map(|spec| Box::new(spec) as Box<dyn BlockSpec>)
+        .collect();
+    // Before the table of contents, so that "table" finds it first.
+    let contents = specs.iter().position(|spec| spec.name() == kinds::TABLE_OF_CONTENTS);
+    specs.insert(contents.unwrap_or(specs.len()), Box::new(table::TableSpec));
+    specs
 }
 
 /// A registry holding the given specs, or the first fault in them.

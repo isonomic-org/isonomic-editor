@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use editor_gpui::EditorState;
 use editor_model::{
-    Affinity, BlockDraft, BlockId, BlockSchema, CellKey, ChildPolicy, Column, ColumnId,
-    ContentKind, InlineText, Intent, Op, RowId, Selection, TableDraft, Transaction,
+    Affinity, BlockDraft, BlockId, CellKey, Column, ColumnId, InlineText, Intent, Op, RowId,
+    Selection, TableDraft, Transaction,
 };
 use editor_store::Store;
 use ui::{AppContext as _, Entity, TestAppContext};
@@ -31,8 +31,7 @@ fn tx(ops: Vec<Op>) -> Transaction {
 /// A store whose table has three rows and two columns, each cell
 /// holding "cell".
 fn store() -> Store {
-    let mut registry = editor_blocks::standard_registry();
-    registry.register(BlockSchema::new("table", ContentKind::Table, ChildPolicy::None)).unwrap();
+    let registry = editor_blocks::standard_registry();
     let mut store = Store::new(Arc::new(registry), 1);
     let columns = (0..2).map(|c| Column::new(ColumnId(200 + c))).collect();
     let mut draft = TableDraft::new((0..3).map(|r| RowId(100 + r)).collect(), columns);

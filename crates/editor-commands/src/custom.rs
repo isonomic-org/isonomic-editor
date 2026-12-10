@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::ops::Range;
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use editor_model::{
     BlockDraft, BlockId, BlockKind, CellKey, Column, ColumnId, ColumnSetting, Document, IdSource,
@@ -350,7 +350,8 @@ impl fmt::Display for CommandError {
 
 impl std::error::Error for CommandError {}
 
-/// An app's commands by name. Cheap to clone.
+/// An app's commands by name, with the standard set's commands, whose
+/// names have no dot. Cheap to clone.
 #[derive(Clone, Default)]
 pub struct Commands {
     by_name: Arc<HashMap<String, Arc<dyn BlockCommand>>>,
@@ -385,25 +386,32 @@ impl Commands {
         Ok(Self { by_name: Arc::new(by_name) })
     }
 
+    /// The app's command `name`, else the standard one. Standard names
+    /// have no dot and an app's always have one, so neither hides the
+    /// other.
     pub fn get(&self, name: &str) -> Option<&Arc<dyn BlockCommand>> {
-        self.by_name.get(name)
+        self.by_name.get(name).or_else(|| standard_commands().get(name))
     }
 
+    /// Whether it holds no app command; the standard ones are always there.
     pub fn is_empty(&self) -> bool {
         self.by_name.is_empty()
     }
 
     /// The transaction command `name` makes with `args`, or `None` when
     /// no command has that name, the arguments are past the limits, the
-    /// command says it cannot run, returns nothing or an empty edit, or
-    /// panics.
+    /// command says it cannot run, returns nothing or an edit with no
+    /// operation and no selection, or panics. An edit that only selects
+    /// (Tab to a cell that is there) gives a transaction with no
+    /// operation: the editor moves the selection and changes nothing.
     pub fn run(&self, name: &str, cx: &mut CommandCx<'_>, args: &PropValue) -> Option<Transaction> {
         let command = self.get(name)?;
         if !args_fit(args) || !self.is_enabled(name, cx) {
             return None;
         }
         let edit = catch_unwind(AssertUnwindSafe(|| command.run(cx, args))).ok()??;
-        (!edit.is_empty()).then(|| edit.into_transaction(Intent::Command))
+        let moves = edit.selection.is_some();
+        (!edit.is_empty() || moves).then(|| edit.into_transaction(Intent::Command))
     }
 
     /// Whether command `name` is registered and says it can run. A
@@ -412,6 +420,16 @@ impl Commands {
         let Some(command) = self.get(name) else { return false };
         catch_unwind(AssertUnwindSafe(|| command.is_enabled(cx))).unwrap_or(false)
     }
+}
+
+/// The standard set's commands by name: the table's (B39), every one
+/// in each [`Commands`], even one made with no app command.
+fn standard_commands() -> &'static HashMap<String, Arc<dyn BlockCommand>> {
+    static STANDARD: OnceLock<HashMap<String, Arc<dyn BlockCommand>>> = OnceLock::new();
+    STANDARD.get_or_init(|| {
+        let commands = crate::table_commands().into_iter();
+        commands.map(|command| (command.name().to_owned(), command)).collect()
+    })
 }
 
 /// Whether arguments are within [`MOST_ARGS_BYTES`] and

@@ -9,17 +9,15 @@ use std::sync::Arc;
 
 use earlier_model as old;
 use editor_model::{
-    BlockDraft, BlockId, BlockSchema, CellKey, ChildPolicy, Column, ColumnId, ContentKind,
-    InlineText, Intent, Op, Registry, RowId, Table, TableDraft, Transaction,
+    BlockDraft, BlockId, CellKey, Column, ColumnId, InlineText, Intent, Op, Registry, RowId, Table,
+    TableDraft, Transaction,
 };
 use editor_store::Store;
 
 const TABLE: BlockId = BlockId(3);
 
 fn registry() -> Arc<Registry> {
-    let mut registry = editor_blocks::standard_registry();
-    registry.register(BlockSchema::new("table", ContentKind::Table, ChildPolicy::None)).unwrap();
-    Arc::new(registry)
+    Arc::new(editor_blocks::standard_registry())
 }
 
 fn earlier_registry() -> Arc<old::Registry> {
