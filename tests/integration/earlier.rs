@@ -84,7 +84,8 @@ fn an_earlier_store_keeps_a_table_whole_and_writes_it_back_unchanged() {
     let edit = old::Transaction { ops: vec![edit], selection: None, intent: old::Intent::Typing };
     earlier.apply(&edit, None).unwrap();
     let saved = earlier.export_snapshot().unwrap();
-    let reopened = Store::open(registry(), 3, &saved).unwrap();
+    let mut reopened = Store::open(registry(), 3, &saved).unwrap();
+    reopened.read_all();
     assert_eq!(reopened.snapshot().get(TABLE), store.snapshot().get(TABLE));
     send_from_earlier(&earlier, &mut store);
     assert_eq!(table(&store).cell(key(2, 2)).map(|t| t.text().to_owned()), Some("four".into()));
@@ -114,6 +115,7 @@ fn a_table_removed_and_brought_back_by_an_earlier_store_shows_what_was_typed() {
     send_from_earlier(&earlier, &mut store);
     send_to_earlier(&store, &mut earlier);
     assert_eq!(table(&store).cell(key(1, 2)).map(|t| t.text().to_owned()), Some("typed".into()));
-    let reopened = Store::open(registry(), 3, &earlier.export_snapshot().unwrap()).unwrap();
+    let mut reopened = Store::open(registry(), 3, &earlier.export_snapshot().unwrap()).unwrap();
+    reopened.read_all();
     assert_eq!(reopened.snapshot().get(TABLE), store.snapshot().get(TABLE));
 }

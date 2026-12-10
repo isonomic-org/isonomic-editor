@@ -3,7 +3,8 @@
 
 //! Cold opens of documents full of table cells, against the budgets
 //! the cell limits must meet (B35): one table of 50,000 filled cells
-//! in 150 ms, and a document of 200,000 filled cells in 1 s. Run with
+//! in 150 ms, and a document of 200,000 filled cells in 1 s, each to
+//! its first screen, the other cells read afterwards (B36). Run with
 //! `cargo run --release -p editor-store --example table_open`; pass
 //! `--check` to fail when a budget is missed.
 
@@ -50,17 +51,31 @@ fn document(tables: u128) -> Vec<u8> {
     store.export_snapshot().expect("export")
 }
 
-/// The fastest of three cold opens.
-fn open(bytes: &[u8]) -> (Duration, usize, usize) {
-    let mut best = Duration::MAX;
+/// The fastest of three cold opens to the first screen: the document
+/// opened and the first 50 rows of its first table read (B36). Then
+/// how long reading every other cell takes, as the background read
+/// does, and the filled cells it ends with.
+fn open(bytes: &[u8]) -> (Duration, Duration, usize, usize) {
+    let mut best = (Duration::MAX, Duration::MAX);
     let mut counts = (0, 0);
     for _ in 0..3 {
         let started = Instant::now();
-        let store = Store::open(registry(), 2, bytes).expect("open");
-        best = best.min(started.elapsed());
+        let mut store = Store::open(registry(), 2, bytes).expect("open");
+        let first = store.snapshot().flat()[0];
+        let rows: Vec<RowId> = store
+            .snapshot()
+            .get(first)
+            .and_then(|block| block.content.table())
+            .map(|table| table.rows().iter().take(50).copied().collect())
+            .unwrap_or_default();
+        store.read_rows(first, &rows);
+        let screen = started.elapsed();
+        let started = Instant::now();
+        store.read_all();
+        best = (best.0.min(screen), best.1.min(started.elapsed()));
         counts = (store.snapshot().filled_cells(), store.cell_passes());
     }
-    (best, counts.0, counts.1)
+    (best.0, best.1, counts.0, counts.1)
 }
 
 fn main() {
@@ -68,12 +83,13 @@ fn main() {
     let mut missed = false;
     for (tables, budget) in [(1, Duration::from_millis(150)), (4, Duration::from_secs(1))] {
         let bytes = document(tables);
-        let (took, filled, passes) = open(&bytes);
+        let (took, rest, filled, passes) = open(&bytes);
         let fits = took <= budget;
         missed |= !fits;
         println!(
-            "cold open, {filled} filled cells in {tables} table(s), {} KiB: {took:?} \
-             (budget {budget:?}{}; {passes} passes over held-back cells)",
+            "cold open, {tables} table(s), {} KiB, to the first screen: {took:?} \
+             (budget {budget:?}{}); the rest read in {rest:?}, {filled} filled cells \
+             ({passes} passes over held-back cells)",
             bytes.len() / 1024,
             if fits { "" } else { ", missed" },
         );

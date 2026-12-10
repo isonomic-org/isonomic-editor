@@ -8,6 +8,7 @@
 mod costs;
 mod edits;
 mod history_hang;
+mod lazy;
 mod limits;
 mod merges;
 mod raw;
