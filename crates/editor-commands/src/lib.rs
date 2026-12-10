@@ -28,7 +28,7 @@ mod table_keys;
 mod table_select;
 mod text;
 
-pub use blocks::{BlockRange, lift_selection, step_blocks};
+pub use blocks::{BlockRange, blocks_between, lift_selection, step_blocks};
 pub use build::block_ranges as selection_ranges;
 pub use cell::table_of;
 pub use custom::{
@@ -66,5 +66,5 @@ pub use table_keys::{
     table_cell_below, table_enter, table_enter_cells, table_extend_cells, table_leave_cell,
     table_next_cell, table_previous_cell, table_step_cells,
 };
-pub use table_select::{Toward, keep_selection};
+pub use table_select::{Toward, cells_between, keep_selection, text_over_table};
 pub use text::{Unit, delete_backward, delete_forward, delete_selection, insert_text};

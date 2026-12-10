@@ -95,3 +95,18 @@ fn span(doc: &Document, order: &[BlockId], (a, b): (usize, usize)) -> Vec<BlockI
     let blocks = order[a.min(b)..=a.max(b)].to_vec();
     targets(doc, &Selection::Blocks(blocks))
 }
+
+/// The blocks drawn from `a` to `b` in `order`, either way round, as a
+/// block selection: what a drag from a cell out of its table selects,
+/// the table and the blocks up to the pointer (B37). `None` when either
+/// is not in `order`.
+pub fn blocks_between(
+    doc: &Document,
+    order: &[BlockId],
+    a: BlockId,
+    b: BlockId,
+) -> Option<Selection> {
+    let at = |id: BlockId| order.iter().position(|o| *o == id);
+    let blocks = span(doc, order, (at(a)?, at(b)?));
+    (!blocks.is_empty()).then_some(Selection::Blocks(blocks))
+}

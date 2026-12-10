@@ -122,6 +122,9 @@ impl Rows {
                 let head = out.bg(theme.table_head).text_color(theme.table_head_foreground);
                 out = head.font_weight(FontWeight::SEMIBOLD);
             }
+            if self.painted.selected(id, cell) {
+                out = out.bg(theme.selection);
+            }
             let held = table.held_back(cell);
             let content = match (pending, held) {
                 // A row not read yet, and a held-back cell, show a muted
@@ -141,7 +144,10 @@ impl Rows {
                 window.focus(&focus, cx);
                 let index =
                     frame.borrow().leaves.get(&leaf).map(|g| g.index_for_position(event.position));
-                state.update(cx, |state, cx| state.click_cell(id, cell, index, cx));
+                let (shift, clicks) = (event.modifiers.shift, event.click_count);
+                let press = state
+                    .update(cx, |state, cx| state.press_cell((id, cell), index, shift, clicks, cx));
+                frame.borrow_mut().cell_press = press;
             });
             let role = crate::table_roles::cell_role(header_row, header_column && place == 0);
             let text = table.cell(cell).map(InlineText::text);

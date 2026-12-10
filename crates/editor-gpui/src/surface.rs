@@ -53,6 +53,9 @@ pub struct Frame {
     pub marks: HashMap<BlockId, usize>,
     /// The line that shows where dragged blocks would go.
     pub drop_line: Option<Bounds<Pixels>>,
+    /// The cell a press went down in, and the offset in its text, while
+    /// a drag from there may select its text, then cells (B37).
+    pub cell_press: Option<crate::cell_drag::CellPress>,
 }
 
 pub type SharedFrame = Rc<RefCell<Frame>>;
