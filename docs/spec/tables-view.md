@@ -112,7 +112,7 @@ Commands that act on whole blocks (turn into, indent, move, tunes) do nothing wh
 | Row | Insert above, insert below, move up, move down, duplicate, clear, delete |
 | Column | Insert left, insert right, move left, move right, align left, center, right (checked), duplicate, clear, delete |
 | Block menu of the table | Header row and header column (switches), then the standard rows: background, duplicate, copy link, delete. No turn-into rows |
-| Insert menu | Table: a new block of three rows and three columns, a header row, the caret in the first cell; in place of the block typed in when that is otherwise empty |
+| Insert menu | Table: a new block of three rows and three columns, a header row, the caret in the first cell; in place of the block typed in when that is otherwise empty, of any type, as the menu does for a divider (`table_insert` replaces only an empty paragraph) |
 
 **Commands.** The table's commands are `BlockCommand`s of the standard set (B26): pure functions of the snapshot, the selection, the target and their arguments to an `Edit`. Standard names have no dot; every editor's command set holds them (B26). Arguments are one map; IDs are 32 hex digits; a command with no `rows` or `columns` argument acts on those of the selection. With no `at`, the first selected row or column is taken for `before` and the last for `after` (the default side); `count` is 1. In a table with no rows, or no columns, the new ones are the first, as the view offers for an empty table (B38). `table_set_column` with no `column` sets every selected column; `table_clear` without one of `rows` and `columns` takes the selection's, or all when the selection is not in the table. The table is the command's target, else the selection's.
 

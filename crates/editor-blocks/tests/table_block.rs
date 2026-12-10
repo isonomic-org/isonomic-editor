@@ -24,7 +24,9 @@ fn table_from_menu(typed: &str) -> (Session, BlockId) {
     s.type_text(typed);
     let doc = s.doc();
     let block = s.selection.head().unwrap().block;
-    let from = Position::new(block, typed.rfind('/').unwrap());
+    // Where the slash is in the block's text, after any input rule.
+    let slash = doc.get(block).unwrap().content.text().rfind('/').unwrap();
+    let from = Position::new(block, slash);
     let query = cmd::menu_query(&doc, &s.selection, from).unwrap();
     let entries = search_menu(&standard(), &query);
     assert_eq!(entries[0].title, "Table", "the table is the first row for {query:?}");
@@ -83,6 +85,24 @@ fn a_table_from_the_menu_takes_the_place_of_an_empty_paragraph() {
     let doc = s.doc();
     assert_eq!(doc.root(), [paragraph]);
     assert_eq!(doc.get(paragraph).unwrap().content.text(), "/tab");
+}
+
+#[test]
+fn a_table_from_the_menu_takes_the_place_of_an_empty_heading() {
+    // The menu replaces an otherwise empty block of any type, as it
+    // does for a divider; `table_insert` replaces only a paragraph.
+    let (mut s, heading) = table_from_menu("# /tab");
+    let doc = s.doc();
+    assert!(!doc.contains(heading));
+    let id = doc.root()[0];
+    assert!(doc.get(id).unwrap().kind.is(kinds::TABLE));
+    assert_eq!(s.selection.table(), Some(id));
+    assert!(s.undo());
+    let doc = s.doc();
+    assert_eq!(doc.root(), [heading]);
+    let block = doc.get(heading).unwrap();
+    assert!(block.kind.is(kinds::HEADING), "{:?}", block.kind);
+    assert_eq!(block.content.text(), "/tab");
 }
 
 #[test]
