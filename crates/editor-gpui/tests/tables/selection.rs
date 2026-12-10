@@ -152,6 +152,15 @@ fn typing_with_cells_selected_replaces_the_anchor_cells_text(cx: &mut TestAppCon
     assert_eq!(text(&view, cx, key(1, 1)), "x");
     assert_eq!(selection(&view, cx), caret(key(1, 1), 1), "the caret stays there");
     assert_eq!(text(&view, cx, key(2, 2)), "2.2", "the other cells keep their text");
+    // One undo step, which gives the cells back.
+    edit(&view, cx, |s, cx| s.undo(cx));
+    assert_eq!(text(&view, cx, key(1, 1)), "1.1");
+    assert_eq!(selection(&view, cx), cells(&[1, 2], &[1, 2]));
+    // Typed by a key, the same.
+    edit(&view, cx, |s, cx| s.insert_text("y", cx));
+    assert_eq!(text(&view, cx, key(1, 1)), "y");
+    edit(&view, cx, |s, cx| s.undo(cx));
+    assert_eq!(selection(&view, cx), cells(&[1, 2], &[1, 2]));
 }
 
 #[ui::test]

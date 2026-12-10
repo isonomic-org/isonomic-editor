@@ -16,6 +16,7 @@ use editor_model::{
 use ui::Context;
 
 use crate::cell_drag::CellPress;
+use crate::compose::Spot;
 use crate::state::EditorState;
 
 /// The ends of a text selection in a cell: its table, cell, anchor and
@@ -95,22 +96,15 @@ impl EditorState {
         true
     }
 
-    /// With cells selected, selects all the text of the anchor cell, which
-    /// text typed then replaces. A held-back cell takes no text.
-    pub(crate) fn type_over_cells(&mut self, cx: &mut Context<Self>) {
-        if self.is_read_only() {
-            return;
+    /// Where platform input goes: the text the head is in, or with cells
+    /// selected the anchor cell, whose text it replaces. The selection is
+    /// left as it is, so the edit's undo step starts from the cells.
+    pub(crate) fn typing_spot(&self) -> Option<Spot> {
+        if let Some((spot, ..)) = self.head_spot() {
+            return Some(spot);
         }
-        let Selection::Cells { table, rows, columns } = &self.selection else { return };
-        let (Some(row), Some(column)) = (rows.first(), columns.first()) else { return };
-        let (table, cell) = (*table, CellKey::new(*row, *column));
-        self.read_cells();
-        let doc = self.snapshot();
-        if cmd::table_of(&doc, table).is_none_or(|found| found.held_back(cell)) {
-            return;
-        }
-        let len = self.cell_text(table, cell).len();
-        self.select(Selection::cell_range(table, cell, 0, len), cx);
+        let Selection::Cells { table, rows, columns } = &self.selection else { return None };
+        Some(Spot::Cell(*table, CellKey::new(*rows.first()?, *columns.first()?)))
     }
 
     /// A press in a cell: the caret there, or with Shift the selection
