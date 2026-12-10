@@ -189,3 +189,88 @@ fn the_arrows_with_cells_selected_step_to_the_cell_beside(cx: &mut TestAppContex
     keys(cx, "enter");
     assert_eq!(selection(&view, cx), caret(key(1, 1), 3), "Enter puts the caret at its end");
 }
+
+/// A store holding only a table of `rows` by two columns, empty, with
+/// `then` after it, or nothing.
+fn alone(rows: u128, then: Option<&'static str>) -> impl FnOnce() -> EditorState {
+    move || {
+        let registry = std::sync::Arc::new(editor_blocks::standard_registry());
+        let mut store = editor_store::Store::new(registry, 1);
+        let columns = (0..2).map(|c| editor_model::Column::new(col(c))).collect();
+        let draft = editor_model::TableDraft::new((0..rows).map(row).collect(), columns);
+        let table = editor_model::BlockDraft::new(TABLE, "table").table(draft);
+        let mut ops = vec![Op::InsertBlock { parent: None, index: 0, block: table }];
+        if let Some(kind) = then {
+            let block = editor_model::BlockDraft::new(AFTER, kind);
+            ops.push(Op::InsertBlock { parent: None, index: 1, block });
+        }
+        store.apply(&tx(ops), None).unwrap();
+        EditorState::over(store)
+    }
+}
+
+#[ui::test]
+fn enter_in_an_empty_only_row_adds_a_row(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, alone(1, None));
+    at(&view, cx, caret(key(0, 1), 0));
+    keys(cx, "enter");
+    let rows = table_of(&view, cx).rows().to_vec();
+    assert_eq!(rows.len(), 2, "the only row is never removed");
+    assert_eq!(selection(&view, cx), caret(CellKey::new(rows[1], col(1)), 0));
+}
+
+#[ui::test]
+fn enter_out_of_a_table_before_a_block_without_text_makes_a_paragraph(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, alone(2, Some(editor_model::kinds::DIVIDER)));
+    at(&view, cx, caret(key(1, 0), 0));
+    keys(cx, "enter");
+    assert_eq!(table_of(&view, cx).rows().len(), 1, "the empty last row went");
+    let doc = view.read_with(cx, |view, cx| view.state().read(cx).snapshot());
+    let Selection::Text { head, .. } = selection(&view, cx) else { panic!() };
+    assert_eq!(doc.root().to_vec(), vec![TABLE, head.block, AFTER], "a new paragraph between");
+    assert!(doc.get(head.block).unwrap().kind.is(editor_model::kinds::PARAGRAPH));
+    // One undo step takes back both.
+    edit(&view, cx, |s, cx| s.undo(cx));
+    let doc = view.read_with(cx, |view, cx| view.state().read(cx).snapshot());
+    assert_eq!(doc.root().to_vec(), vec![TABLE, AFTER]);
+    assert_eq!(table_of(&view, cx).rows().len(), 2);
+}
+
+#[ui::test]
+fn the_arrows_stop_at_the_document_edges(cx: &mut TestAppContext) {
+    // The table is the whole document: nothing before it, nothing after.
+    let (view, cx) = show(cx, alone(2, None));
+    at(&view, cx, caret(key(0, 0), 0));
+    keys(cx, "left");
+    assert_eq!(selection(&view, cx), caret(key(0, 0), 0), "nothing before the first cell");
+    keys(cx, "up");
+    assert_eq!(selection(&view, cx), caret(key(0, 0), 0), "nothing above the first row");
+    at(&view, cx, caret(key(1, 1), 0));
+    keys(cx, "right");
+    assert_eq!(selection(&view, cx), caret(key(1, 1), 0), "nothing after the last cell");
+    keys(cx, "down");
+    assert_eq!(selection(&view, cx), caret(key(1, 1), 0), "nothing below the last row");
+}
+
+#[ui::test]
+fn under_the_submit_policy_enter_in_a_cell_submits(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, || EditorState::over(store_with(2, 2, false)));
+    edit(&view, cx, |s, _| s.set_submit_policy(editor_gpui::SubmitPolicy::Submit));
+    at(&view, cx, caret(key(0, 0), 3));
+    let submitted = std::rc::Rc::new(std::cell::Cell::new(0));
+    let seen = submitted.clone();
+    let state = view.read_with(cx, |view, _| view.state().clone());
+    let _watch = cx.update(|_, cx| {
+        cx.subscribe(&state, move |_, event: &editor_gpui::EditorEvent, _| {
+            if *event == editor_gpui::EditorEvent::Submitted {
+                seen.set(seen.get() + 1);
+            }
+        })
+    });
+    keys(cx, "enter");
+    assert_eq!(submitted.get(), 1);
+    assert_eq!(selection(&view, cx), caret(key(0, 0), 3), "the caret stays");
+    assert_eq!(table_of(&view, cx).rows().len(), 2, "no row added");
+    keys(cx, "shift-enter");
+    assert_eq!(text(&view, cx, key(0, 0)), "0.0\n", "Shift-Enter still breaks the line");
+}
