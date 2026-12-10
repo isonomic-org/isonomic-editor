@@ -189,13 +189,39 @@ fn transaction(eager: &Store, seq: &mut Seq, fresh: &mut u128) -> Vec<Op> {
     }
 }
 
+/// Takes in what `remote` has that the store does not.
+fn take_in(store: &mut Store, remote: &Store) {
+    store.import(&remote.export_since(&store.version()).unwrap()).unwrap();
+}
+
 fn run(seed: u64, steps: usize) -> (usize, usize) {
     let mut seq = Seq(seed);
-    let (mut eager, mut lazy) = twins(&start(), &LIMITS);
+    let base = start();
+    let (mut eager, mut lazy) = twins(&base, &LIMITS);
+    // Another replica, under the default limits, whose edits both take
+    // in; it takes in nothing of theirs.
+    let mut remote = replica_of(&base, 9);
     let (mut fresh, mut refused) = (0, 0);
     for at in 0..steps {
         let place = format!("seed {seed}, step {at}");
-        match seq.below(10) {
+        match seq.below(14) {
+            10 => {
+                let (one, two) = (eager.undo().is_some(), lazy.undo().is_some());
+                assert_eq!(one, two, "{place}: undo");
+                assert_reads_as(&lazy, &eager, &place);
+            }
+            11 => {
+                let (one, two) = (eager.redo().is_some(), lazy.redo().is_some());
+                assert_eq!(one, two, "{place}: redo");
+                assert_reads_as(&lazy, &eager, &place);
+            }
+            12 | 13 => {
+                let ops = transaction(&remote, &mut seq, &mut fresh);
+                let _ = remote.apply(&tx(ops), None);
+                take_in(&mut eager, &remote);
+                take_in(&mut lazy, &remote);
+                assert_reads_as(&lazy, &eager, &place);
+            }
             0 => {
                 lazy.read_more(seq.below(5));
                 assert_reads_as(&lazy, &eager, &place);
@@ -221,10 +247,34 @@ fn run(seed: u64, steps: usize) -> (usize, usize) {
 }
 
 #[test]
+fn a_table_read_to_count_for_a_later_one_is_flagged_as_a_fresh_load_flags_it() {
+    let limits = Limits { document_cells: 4, cell_text_bytes: 6, ..Limits::DEFAULT };
+    let mut store = store_with(1, 1, 3);
+    // Before it, a table with a cell past the limit on a cell's text.
+    let first = BlockId(20);
+    let draft = TableDraft::new(vec![row(60), row(61)], vec![Column::new(col(60))])
+        .cell(CellKey::new(row(60), col(60)), InlineText::plain(&"y".repeat(17)))
+        .cell(CellKey::new(row(61), col(60)), InlineText::plain("x"));
+    let block = BlockDraft::new(first, "table").table(draft);
+    edit(&mut store, Op::InsertBlock { parent: None, index: 0, block });
+    let (eager, mut lazy) = twins(&store, &limits);
+    assert_eq!(eager.snapshot().over_limit(first), Some("table cells"));
+    // Reading the later table's row reads the earlier table to count.
+    lazy.read_rows(TABLE, &[row(0)]);
+    assert!(!lazy.table_pending(first));
+    assert_eq!(lazy.snapshot().over_limit(first), Some("table cells"));
+    assert_reads_as(&lazy, &eager, "");
+}
+
+#[test]
 fn seeded_transactions_are_taken_and_refused_alike() {
     let mut refused = 0;
     for seed in 0..60 {
         refused += run(seed, 60).0;
+    }
+    // Seeds that once found a table flagged unlike a fresh load.
+    for seed in [331, 397] {
+        refused += run(seed, 80).0;
     }
     // The runs reach the limits, so refusals are compared too.
     assert!(refused > 30, "{refused} refused");
