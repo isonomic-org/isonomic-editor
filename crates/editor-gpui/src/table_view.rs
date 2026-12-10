@@ -13,6 +13,7 @@ use editor_model::{
 };
 use ui::base::text::editor_host::{FlowPosition, ParagraphAlign};
 use ui::component::ActiveTheme as _;
+use ui::prelude::FluentBuilder as _;
 use ui::{
     AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement as _, MouseButton,
     ParentElement as _, Styled as _, Window, canvas, div, px,
@@ -24,6 +25,7 @@ use crate::flat::{Flat, drawn_table};
 use crate::projection::CellLook;
 use crate::rows::{INDENT_REMS, Rows};
 use crate::state::EditorState;
+use crate::table_chrome::BAR_REMS;
 use crate::table_scroll::wheel;
 
 /// Whether a switch of the table, such as its header row, is on.
@@ -56,18 +58,34 @@ impl Rows {
         };
         let key = self.keys.borrow_mut().of(id);
         self.drawn.borrow_mut().insert(ix, (key, id));
-        let body = match flat.row.filter(|_| !table.columns().is_empty()) {
+        // Space is kept right of the table and under its last row for
+        // the bars that add a column and a row.
+        let chrome = {
+            let state = self.state.read(cx);
+            state.preset().has_block_menu() && !state.is_read_only()
+        };
+        let bar = if chrome { window.rem_size() * BAR_REMS } else { px(0.) };
+        let mut body = match flat.row.filter(|_| !table.columns().is_empty()) {
             Some(row) => {
                 // The row's width until a frame has measured it.
                 let depth = self.doc.depth(id).saturating_sub(1) as f32;
-                let left = window.rem_size() * (INDENT_REMS * depth + GUTTER_REMS);
+                let left = window.rem_size() * (INDENT_REMS * depth + GUTTER_REMS) + bar;
                 let guess = f32::from(window.viewport_size().width - left).max(0.);
-                self.table_cells(block, table, row, guess, window, cx)
+                let cells = self.table_cells(block, table, row, guess, window, cx);
+                let last = table.rows().last() == Some(&row);
+                let outer = div().w_full().pr(bar).child(cells);
+                outer.when(last, |this| this.pb(bar)).into_any_element()
             }
             None => self.empty_table(id, key, cx),
         };
-        // The table's handle sits beside its first row (B39).
         let first = flat.row.is_none() || table.rows().first() == flat.row.as_ref();
+        if first && table.flag().is_some() {
+            // A table past a limit says so over its first row (B35).
+            let theme = cx.theme();
+            let note = div().text_xs().text_color(theme.muted_foreground).child(TABLE_FLAGGED);
+            body = div().flex().flex_col().child(note).child(body).into_any_element();
+        }
+        // The table's handle sits beside its first row (B39).
         let grip = match first && self.state.read(cx).preset().has_block_menu() {
             true => {
                 let shown = self.menu_for == Some(id);
@@ -172,7 +190,7 @@ impl Rows {
         }
         let tables = self.tables.clone();
         let note = canvas(
-            move |bounds, window, _| tables.borrow_mut().note(id, bounds, viewport, window),
+            move |bounds, window, _| tables.borrow_mut().note((id, row), bounds, viewport, window),
             |_, _, _, _| {},
         );
         let tables = self.tables.clone();
@@ -232,6 +250,11 @@ impl Rows {
             .into_any_element()
     }
 }
+
+/// What a table past a limit says over its first row: rows, columns or
+/// cells another replica holds are not all shown here, or it takes no
+/// further cell (B35).
+pub const TABLE_FLAGGED: &str = "Past a limit: some of this table may not show or take edits";
 
 /// What the row of a table with no rows or no columns says.
 pub const EMPTY_TABLE: &str = "Empty table: click to add a cell";

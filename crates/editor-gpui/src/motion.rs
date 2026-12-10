@@ -208,6 +208,7 @@ impl EditorView {
         {
             return;
         }
+        self.table_hover(event.position, window, cx);
         let over = !self.dragging && self.checkbox_at(event.position, window, cx).is_some();
         if over != self.over_checkbox {
             self.over_checkbox = over;

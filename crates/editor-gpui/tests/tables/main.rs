@@ -10,6 +10,7 @@ extern crate ui as gpui;
 #[path = "../common/mod.rs"]
 mod common;
 mod drawing;
+mod grips;
 mod keys;
 mod reads;
 mod support;

@@ -23,6 +23,9 @@ pub struct BlockMenu {
     pub selected: Option<usize>,
     /// The rows the block's view gave, once asked; `None` before.
     pub items: Option<Vec<crate::extend::MenuItem>>,
+    /// For the menu of a table's selected rows or columns, which shows
+    /// only its `items`; `None` for a block's menu.
+    pub lines: Option<crate::table_menu::TableLines>,
 }
 
 /// What a row of the block menu does.
@@ -49,6 +52,9 @@ pub enum BlockAction {
     /// Runs the command of this row its view gave
     /// ([`crate::extend::MenuItem`]) on the block.
     Custom(usize),
+    /// Turns a table's header row, or its header column, on or off.
+    HeaderRow,
+    HeaderColumn,
 }
 
 /// A link to a block: its ID as a fragment, `#block-` and 32 hex
@@ -140,6 +146,14 @@ fn rows_of(
         ("Copy link", BlockAction::CopyLink),
     ];
     let actions = actions.map(|(title, action)| (SharedString::new_static(title), action));
+    // A table's menu: its header switches, its background, then
+    // duplicate, copy link and delete (B39).
+    if registry.content(kind) == ContentKind::Table {
+        let rows = crate::table_menu::header_rows().chain(custom).chain(tunes);
+        let kept = [BlockAction::Duplicate, BlockAction::CopyLink, BlockAction::Delete];
+        let kept = kept.map(|keep| actions.iter().find(|(_, a)| *a == keep).cloned());
+        return rows.chain(kept.into_iter().flatten()).collect();
+    }
     turn.chain(custom).chain(tunes).chain(actions).collect()
 }
 
@@ -157,6 +171,11 @@ impl EditorState {
     /// The rows of the open block menu.
     pub(crate) fn block_menu_rows(&self) -> Vec<(SharedString, BlockAction)> {
         let Some(menu) = &self.block_menu else { return Vec::new() };
+        if menu.lines.is_some() {
+            // A table's row or column menu shows its rows alone.
+            let items = menu.items.as_deref().unwrap_or_default().iter().enumerate();
+            return items.map(|(at, item)| (item.title.clone(), BlockAction::Custom(at))).collect();
+        }
         let doc = self.snapshot();
         let holds_text = doc.edits_text(menu.block);
         let Some(block) = doc.get(menu.block) else { return Vec::new() };
@@ -195,7 +214,7 @@ impl EditorState {
         }
         self.menu = None;
         self.select(Selection::Blocks(vec![block]), cx);
-        self.block_menu = Some(BlockMenu { block, at, selected: None, items: None });
+        self.block_menu = Some(BlockMenu { block, at, selected: None, items: None, lines: None });
         cx.notify();
     }
 
@@ -215,6 +234,9 @@ impl EditorState {
             let Some(item) = items.get(at).filter(|item| item.enabled) else { return false };
             return self.run_command(&item.command, &item.args, Some(menu.block), cx);
         }
+        if let BlockAction::HeaderRow | BlockAction::HeaderColumn = action {
+            return self.switch_header(menu.block, action, cx);
+        }
         let selection = Selection::Blocks(vec![menu.block]);
         self.select(selection.clone(), cx);
         // A duplicate copies every cell of a table in it.
@@ -232,7 +254,7 @@ impl EditorState {
             BlockAction::Delete => cmd::delete_selection(&doc, &selection),
             // Changes nothing in the document; the view writes the link.
             BlockAction::CopyLink => None,
-            BlockAction::Custom(_) => None,
+            BlockAction::Custom(_) | BlockAction::HeaderRow | BlockAction::HeaderColumn => None,
             BlockAction::Tune(..) => {
                 let Some(block) = doc.get(menu.block) else { return false };
                 let tune = crate::block_tunes::app_tune_value(doc.registry(), block, action);
