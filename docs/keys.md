@@ -100,8 +100,57 @@ With the caret in a cell, every key not listed here works as in a paragraph: typ
 | Shift with Enter | A line break in the cell |
 | Left, Right | At the start or end of the cell's text, to the cell before or after; out of the first or last cell, to the block before or after the table |
 | Up, Down | On the cell's first or last line, to the cell above or below; out of the first or last row, to the block above or below |
+| Home, End | Start or end of the line as it is drawn, in the cell |
 | Backspace at the start, Delete at the end | Nothing: cells never join |
+| Command with A | The cell's text; pressed again, every cell of the table; and then the document |
 | Click in a cell | Place the caret there; in an empty table, add its first row and column |
+
+### Selecting cells
+
+| Key or gesture | Does |
+|---|---|
+| Shift with Left, Right, Up, Down, a word move, Home or End | Grow the selection in the cell's text; where it would leave the cell, select this cell and the next one that way, then grow or shrink the block of cells, up to the table's edge |
+| Shift-click in a cell | Select the cells from the caret to the one clicked |
+| Drag from a cell | Select its text; once the pointer is in another cell, the cells from the first to that one; once it leaves the table, the table and the blocks up to the pointer |
+| Double click, triple click in a cell | Select the word, or the cell's text |
+| Shift with an arrow from outside a table, or a drag from outside onto it | Take the table whole, and end past it |
+| Escape | Lift a cell's text to the cell; then, or from cells, to the table as a block |
+| Arrows, with cells selected | Select the cell beside, instead |
+| Enter, with cells selected | Caret to the end of the last cell selected |
+| Tab, Shift with Tab, with cells selected | Go to the next or the previous cell |
+| Backspace, Delete, with cells selected | Empty them, and keep the rows and columns; one undo step |
+| Typing, with cells selected | Replace the text of the cell the selection started in with what is typed, and put the caret there |
+| A mark key such as Command with B, with cells selected | Mark or unmark all their text, as one undo step |
+
+Keys that act on whole blocks (indent, move, turn into) do nothing while cells are selected; press Escape until the table is selected as a block.
+
+### Copy and paste in a table
+
+| Key | Does |
+|---|---|
+| Command with C | With cells selected, copy them as a table of their own: the selected rows and columns, with their widths and alignment, and the header row or column only when the first one is among them. The text on the clipboard is that table in Markdown |
+| Command with X | The same, then empty the cells; no row or column goes; one undo step |
+| Command with V | Put a table, or text with tabs (lines are rows, tabs go between cells), in cell by cell, right and down from the caret's cell or the top left selected cell, replacing their text and adding rows and columns at the end where it is larger. Other text goes into the cell as text. One undo step; a paste past a limit changes nothing |
+| Command with Shift and V | Put the text into the cell as written |
+
+### Widths, scrolling, grips and drags
+
+A column with a set width is that many rems wide; the others share the rest of the row, six rems at the least. A table wider than its row scrolls sideways.
+
+| Gesture | Does |
+|---|---|
+| Sideways wheel or swipe over the table | Scroll the table sideways. Over a table that fits, the wheel goes on to what holds the editor |
+| Shift with the upright wheel over the table | Scroll the table sideways |
+| Scrollbar along the table's bottom edge | Scroll the table sideways. The caret moving to a cell out of view scrolls to it as well |
+| A grip, left of a row or over a column | Select the row or column; with Shift, extend from the ones selected. Letting go opens its menu |
+| Up, Down, Enter, in a row or column menu | Move through its rows, around the ends, and do the row moved to; with none moved to, close the menu |
+| Drag a grip a quarter of a rem or more | Move the selected rows or columns to where the line shows; past the view's top or bottom, or the table's sides, it scrolls; one undo step |
+| Escape, while dragging rows or columns by a grip | Put them back where they were |
+| Drag the border right of a column | Set the column's width, from 2 to 60 rems; one undo step a drag |
+| Double click on that border | Clear the width |
+| The bars under the last row and right of the last column | Add a row or a column |
+
+Grips, bars and menus show only in an editor where blocks can be edited, not in a read-only or compact one.
 
 ## Find
 
