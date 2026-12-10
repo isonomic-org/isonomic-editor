@@ -14,6 +14,10 @@ Newest first.
 - The 3,000 seeded texts also run around two dates side by side, at most two dates read back and Markdown written twice the same; the test says why text against a date's letters or digits is left out (a documented limit).
 - `docs/integration.md`: with or without a host, `@` opens the menu at once with dates, so Enter before the host answers puts in the first one, today. A comment in the mention search says the menu's own dates take the `date` kind's place, which the standard kinds always hold.
 
+## 2026-12-10: an undo or a redo that never returns, logged
+
+- BUG-20 in `docs/qa/bugs.md`: after seeded runs of table edits, an undo (seed 2949, step 126) or a redo (seed 12972, step 139) on the second replica never returns; the call that spins is the replication library's undo or redo of one commit. `editor-store/tests/tables/history_hang.rs` replays both, ignored (`BUG-20`), each in a thread that fails after 120 s instead of hanging. Not fixed.
+
 ## 2026-12-10: dates, follow-ups
 
 - Two dates side by side round-trip through Markdown: a date right after another one is read as a date, though its `@` follows a digit. The 3,000 seeded texts now also check that Markdown written, read and written again is the same.
