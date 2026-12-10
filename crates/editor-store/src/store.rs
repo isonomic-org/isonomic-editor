@@ -12,6 +12,7 @@ mod repair;
 mod spans;
 mod structure;
 mod tally;
+mod whole;
 #[cfg(test)]
 mod tests;
 
