@@ -165,14 +165,18 @@ impl Tables {
         if head == self.head {
             return;
         }
+        let Some((id, cell)) = head else {
+            self.head = None;
+            return;
+        };
+        // A table not drawn yet is tried again on the next frame, once
+        // its rows' width is known.
+        let Some(scroll) = self.scrolls.get_mut(&id).filter(|scroll| scroll.width > 0.) else {
+            return;
+        };
         self.head = head;
-        let Some((id, cell)) = head else { return };
-        let (Some(table), Some(scroll)) = (drawn_table(doc, id), self.scrolls.get_mut(&id)) else {
-            return;
-        };
-        let Some(ix) = table.column_index(cell.column).filter(|_| scroll.width > 0.) else {
-            return;
-        };
+        let Some(table) = drawn_table(doc, id) else { return };
+        let Some(ix) = table.column_index(cell.column) else { return };
         let laid = Columns::new(table.columns(), scroll.width, rem);
         scroll.offset = laid.reveal(ix, scroll.offset, scroll.width);
     }

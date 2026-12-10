@@ -2,6 +2,17 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Breaking
+
+- A horizontal wheel or swipe over a table wider than its row now scrolls the table sideways and is not passed on to what holds the editor; so is an upright wheel with Shift held. Over a table that fits, and anywhere else, wheels reach the parent as before.
+- A table's columns are laid out anew: a column with a width is that many rems wide and the others share the rest of the row equally, at least six rems each. A table wider than its row scrolls sideways where it used to be cut off at the row's edge.
+
+### Added
+
+- Wide tables: sideways scroll by wheel, swipe or a scrollbar along the bottom of the part of the table in view, and to the caret's cell when the caret moves out of view. Only the cells of the columns in view are built, and each row is as tall as its tallest cell, also one scrolled out of view.
+
 ## 1.0.0-rc.9, 2026-12-10
 
 Ninth release candidate: tables. The standard set holds a `table` type; the insert menu makes one, the view draws it and its cells are typed into, with Tab, Enter and the arrows, and Markdown, HTML, plain text and canonical JSON read and write it. Opening a document reads the rows of a table it shows and the rest in the background, so a table at its cell limit opens within budget. Breaking for apps whose documents or commands meet the changes below (see Breaking); the API an app compiles against only grows.
