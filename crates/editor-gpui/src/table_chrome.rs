@@ -17,8 +17,9 @@ use editor_model::{BlockId, CellKey, ColumnId, PropValue, RowId, Selection};
 use ui::base::PressableExt as _;
 use ui::component::{ActiveTheme as _, Icon, IconName, PressTintExt as _, Sizable as _};
 use ui::{
-    AnyElement, App, Bounds, Context, InteractiveElement as _, IntoElement as _, MouseButton,
-    ParentElement as _, Pixels, Point, Styled as _, Window, div, point, px, size,
+    AnyElement, App, Bounds, Context, DispatchPhase, InteractiveElement as _, IntoElement as _,
+    MouseButton, MouseDownEvent, ParentElement as _, Pixels, Point, Styled as _, Window, canvas,
+    div, point, px, size,
 };
 
 use crate::flat::drawn_table;
@@ -177,7 +178,21 @@ impl EditorView {
             _ => None,
         };
         let hover = self.tables.borrow().hover;
-        let mut out = Vec::new();
+        // Any press forgets the grip pressed before; a press on a grip
+        // then notes itself.
+        let tables = self.tables.clone();
+        let forget = canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                let tables = tables.clone();
+                window.on_mouse_event(move |_: &MouseDownEvent, phase, _, _| {
+                    if phase == DispatchPhase::Capture {
+                        tables.borrow_mut().pressed = None;
+                    }
+                });
+            },
+        );
+        let mut out = vec![forget.absolute().size_0().into_any_element()];
         let drawn = self.tables.borrow().drawn_last();
         for table in drawn {
             if drawn_table(&doc, table).is_none() {
@@ -219,6 +234,7 @@ impl EditorView {
     ) -> AnyElement {
         let theme = cx.theme();
         let (state, focus) = (self.state.clone(), self.focus.clone());
+        let pressed = self.tables.clone();
         let key = self.keys.borrow().get(table).unwrap_or(0);
         let (name, number, icon) = match piece {
             TableChrome::RowGrip(row) => {
@@ -247,10 +263,16 @@ impl EditorView {
                 cx.stop_propagation();
                 window.focus(&focus, cx);
                 let shift = event.modifiers.shift;
+                pressed.borrow_mut().pressed = Some((table, piece));
                 state.update(cx, |state, cx| state.press_table_chrome(table, piece, shift, cx));
             });
-        let state = self.state.clone();
+        let (state, tables) = (self.state.clone(), self.tables.clone());
         let element = element.on_mouse_up(MouseButton::Left, move |event, _, cx| {
+            // Only a press that began on this grip opens its menu: a
+            // drag that ends over it does not.
+            if tables.borrow_mut().pressed.take() != Some((table, piece)) {
+                return;
+            }
             let at = event.position;
             state.update(cx, |state, cx| state.release_table_chrome(table, piece, at, cx));
         });

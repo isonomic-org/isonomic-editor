@@ -3,7 +3,8 @@
 
 //! Commands that meet a table: turning a selection into another type
 //! leaves a table in it as it is, and Backspace or Delete next to a
-//! table selects it rather than removing it.
+//! table selects it rather than removing it. A text selection over a
+//! table ends past it, and cells between two cells form a rectangle.
 
 use std::sync::Arc;
 
@@ -61,4 +62,48 @@ fn backspace_and_delete_next_to_a_table_select_it() {
     assert!(tx.ops.is_empty(), "nothing is removed");
     assert_eq!(tx.selection, Some(Selection::Blocks(vec![TABLE])));
     assert!(doc.contains(TABLE));
+}
+
+#[test]
+fn a_text_selection_over_a_table_ends_past_it() {
+    let doc = doc();
+    let from_before = Position::new(A, 3);
+    let over = editor_commands::text_over_table(&doc, from_before, TABLE);
+    let head = Position::new(B, 0);
+    assert_eq!(over, Some(Selection::Text { anchor: from_before, head }), "down to the next text");
+    let from_after = Position::new(B, 2);
+    let over = editor_commands::text_over_table(&doc, from_after, TABLE);
+    let head = Position::new(A, 6);
+    assert_eq!(over, Some(Selection::Text { anchor: from_after, head }), "up to the end above");
+}
+
+#[test]
+fn a_text_selection_over_a_table_with_no_text_past_it_selects_blocks() {
+    let mut doc = doc();
+    doc.apply(&Op::RemoveBlock { id: B }).unwrap();
+    let over = editor_commands::text_over_table(&doc, Position::new(A, 1), TABLE);
+    assert_eq!(over, Some(Selection::Blocks(vec![A, TABLE])));
+    let order = doc.flat();
+    let between = editor_commands::blocks_between(&doc, &order, TABLE, A);
+    assert_eq!(between, Some(Selection::Blocks(vec![A, TABLE])), "either way round");
+    assert_eq!(editor_commands::blocks_between(&doc, &order, TABLE, B), None, "B is gone");
+}
+
+#[test]
+fn cells_between_two_cells_list_the_anchor_first_and_the_head_last() {
+    let mut doc = doc();
+    let column = Column::new(ColumnId(3));
+    doc.apply(&Op::InsertColumn { table: TABLE, index: 1, column }).unwrap();
+    doc.apply(&Op::InsertRow { table: TABLE, index: 1, row: RowId(4) }).unwrap();
+    let (a, b) = (CellKey::new(RowId(4), ColumnId(3)), CellKey::new(RowId(1), ColumnId(2)));
+    let cells = editor_commands::cells_between(&doc, TABLE, a, b);
+    let want = Selection::Cells {
+        table: TABLE,
+        rows: vec![RowId(4), RowId(1)],
+        columns: vec![ColumnId(3), ColumnId(2)],
+    };
+    assert_eq!(cells, Some(want));
+    let gone = CellKey::new(RowId(9), ColumnId(2));
+    assert_eq!(editor_commands::cells_between(&doc, TABLE, a, gone), None);
+    assert_eq!(editor_commands::cells_between(&doc, A, a, b), None, "not a table");
 }

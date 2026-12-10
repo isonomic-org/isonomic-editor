@@ -304,3 +304,42 @@ fn a_table_past_a_limit_says_so_over_its_first_row(cx: &mut TestAppContext) {
     let line = cx.update(|window, _| window.line_height());
     assert!(first.top() - table.top() > between + line / 2., "a note over the first row");
 }
+
+#[ui::test]
+fn a_drag_that_ends_over_a_grip_opens_no_menu(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, || EditorState::over(store_with(3, 3, false)));
+    caret(&view, cx, 1, 1);
+    let grip = chrome(&view, cx, TableChrome::RowGrip(row(1))).expect("drawn").center();
+    let from = view.read_with(cx, |view, _| view.cell_bounds(TABLE, key(1, 2))).unwrap().center();
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    settle(cx);
+    cx.simulate_mouse_move(grip, Some(MouseButton::Left), Modifiers::none());
+    settle(cx);
+    cx.simulate_mouse_up(grip, MouseButton::Left, Modifiers::none());
+    settle(cx);
+    assert!(view.read_with(cx, |view, cx| view.state().read(cx).block_menu().is_none()));
+    // A press and a release on the grip still opens it.
+    caret(&view, cx, 1, 1);
+    press(&view, cx, TableChrome::RowGrip(row(1)), false);
+    assert!(view.read_with(cx, |view, cx| view.state().read(cx).block_menu().is_some()));
+}
+
+#[ui::test]
+fn a_compact_editor_shows_no_grips_bars_or_menus(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, || EditorState::over(store_with(3, 3, false)));
+    edit(&view, cx, |s, cx| s.set_preset(Preset::Compact, cx));
+    caret(&view, cx, 1, 1);
+    let cell = view.read_with(cx, |view, _| view.cell_bounds(TABLE, key(1, 1))).unwrap();
+    hover(cx, cell.center());
+    for piece in [
+        TableChrome::RowGrip(row(1)),
+        TableChrome::ColumnGrip(col(1)),
+        TableChrome::AddRow,
+        TableChrome::AddColumn,
+    ] {
+        assert!(chrome(&view, cx, piece).is_none(), "{piece:?}");
+    }
+    let lines = editor_gpui::TableLines::Columns;
+    edit(&view, cx, |s, cx| s.open_table_menu(TABLE, lines, cell.center(), cx));
+    assert!(view.read_with(cx, |view, cx| view.state().read(cx).block_menu().is_none()));
+}

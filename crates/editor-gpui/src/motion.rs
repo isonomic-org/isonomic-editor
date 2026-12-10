@@ -24,7 +24,9 @@ impl EditorView {
     /// Moves the head to the start or end of its visual line. Without
     /// geometry for the block it moves to the block's edge.
     pub(crate) fn move_to_line_edge(&mut self, end: bool, extend: bool, cx: &mut Context<Self>) {
-        let Some(head) = self.state.read(cx).head() else { return };
+        let Some(head) = self.state.read(cx).head() else {
+            return self.cell_line_edge(end, extend, cx);
+        };
         let aim = {
             let frame = self.frame.borrow();
             let key = self.keys.borrow().get(head.block);
@@ -83,6 +85,9 @@ impl EditorView {
         }
         // In and into a table, by its cells (B37).
         if !extend && self.vertically_in_table(down, cx) {
+            return;
+        }
+        if extend && self.extend_vertically_in_table(down, cx) {
             return;
         }
         let Some(head) = self.state.read(cx).head() else { return };
@@ -209,6 +214,12 @@ impl EditorView {
             return;
         }
         self.table_hover(event.position, window, cx);
+        // A drag from a cell (B37).
+        if event.pressed_button == Some(MouseButton::Left)
+            && self.drag_from_cell(event.position, window, cx)
+        {
+            return self.note_past_edge(event.position, cx);
+        }
         let over = !self.dragging && self.checkbox_at(event.position, window, cx).is_some();
         if over != self.over_checkbox {
             self.over_checkbox = over;
@@ -217,13 +228,20 @@ impl EditorView {
         if !self.dragging || event.pressed_button != Some(MouseButton::Left) {
             return self.end_drag();
         }
-        if let Some(to) = self.position_at(event.position, cx) {
+        if self.drag_text_over_table(event.position, window, cx) {
+            // A table the text drag reached is taken whole.
+        } else if let Some(to) = self.position_at(event.position, cx) {
             self.state.update(cx, |state, cx| state.move_head(to, true, cx));
         }
+        self.note_past_edge(event.position, cx);
+    }
+
+    /// Notes whether a drag holds the pointer above or below the rows,
+    /// which scrolls each frame.
+    fn note_past_edge(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
         let view = self.list.viewport_bounds();
-        let past =
-            event.position.y < view.origin.y || event.position.y > view.origin.y + view.size.height;
-        self.drag_past = past.then_some(event.position);
+        let past = at.y < view.origin.y || at.y > view.origin.y + view.size.height;
+        self.drag_past = past.then_some(at);
         if past {
             cx.notify();
         }
@@ -232,6 +250,7 @@ impl EditorView {
     pub(crate) fn end_drag(&mut self) {
         self.dragging = false;
         self.drag_past = None;
+        self.frame.borrow_mut().cell_press = None;
     }
 
     /// While a drag holds the pointer above or below the rows, scrolls
@@ -245,7 +264,8 @@ impl EditorView {
         // Nothing to drag or nothing to scroll: a compact editor as tall
         // as its text has no rows past its edges.
         let nothing_hidden = self.list.max_offset_for_scrollbar().y <= ui::px(0.);
-        if (!blocks && !self.dragging) || nothing_hidden {
+        let from_cell = self.frame.borrow().cell_press.is_some();
+        if (!blocks && !self.dragging && !from_cell) || nothing_hidden {
             self.drag_past = None;
             return;
         }
@@ -268,6 +288,10 @@ impl EditorView {
             // Dragged blocks would go where the row now at the edge is.
             let target = self.drop_place_at(edge, window, cx);
             self.state.update(cx, |state, cx| state.drag_blocks_to(target, cx));
+        } else if self.drag_from_cell(edge, window, cx)
+            || self.drag_text_over_table(edge, window, cx)
+        {
+            // The cells, or the table, under the pointer at the edge.
         } else if let Some(to) = self.position_at(edge, cx) {
             self.state.update(cx, |state, cx| state.move_head(to, true, cx));
         }
