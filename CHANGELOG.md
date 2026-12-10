@@ -2,6 +2,19 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Breaking
+
+- Find (Command-F) looks in table cells too, and replace and replace all change them: the match find selects can be a `Selection::CellText`, which an app hears in `Change::Selection`, and one replace-all, in blocks and cells alike, is one undo step.
+
+### Added
+
+- Find and replace in table cells, a table's cells row by row and then column by column. In a document just opened, find reads table rows only as far as it steps, so the match it goes to is the next one in the document; the count in the search bar grows, and says it is searching, until the background read has read every row.
+- Table rows and cells carry roles for assistive technology: a table of the whole table's size and a row with its place for each table row, and for each cell a cell, a column header (header row) or a row header (header column), named by its text.
+- `docs/api-more.md`, the guide's second part, with tables; `docs/keys.md` lists the keys in a table; `docs/integration.md` names what an editor from before tables does with them.
+- In the crates underneath (not the stable surface): `editor_commands::find_all`, `replace_found`, `replaceable_found`, `selection_found`, `Found` and `FoundIn`. The view's `Find::matches` gives `Found` values, and `Find::complete` says whether every cell was searched.
+
 ## 1.0.0-rc.9, 2026-12-10
 
 Ninth release candidate: tables. The standard set holds a `table` type; the insert menu makes one, the view draws it and its cells are typed into, with Tab, Enter and the arrows, and Markdown, HTML, plain text and canonical JSON read and write it. Opening a document reads the rows of a table it shows and the rest in the background, so a table at its cell limit opens within budget. Breaking for apps whose documents or commands meet the changes below (see Breaking); the API an app compiles against only grows.

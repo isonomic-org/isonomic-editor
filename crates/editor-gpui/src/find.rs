@@ -125,7 +125,9 @@ impl EditorState {
         // a few searches; once no row is left between, the match is the
         // one a search of every cell gives.
         let mut budget = IDLE_BUDGET;
-        loop {
+        // The slices double, so this bound is far past any document; it
+        // only keeps a row that would not read from holding find.
+        for _ in 0..64 {
             let doc = self.snapshot();
             let matches = cmd::find_all(&doc, query);
             let mut order = Order::new(&doc);

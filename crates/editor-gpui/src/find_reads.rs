@@ -41,8 +41,11 @@ pub(crate) struct Order<'a> {
     doc: &'a Document,
     flat: Vec<BlockId>,
     places: HashMap<BlockId, usize>,
-    tables: HashMap<BlockId, (HashMap<RowId, usize>, HashMap<ColumnId, usize>)>,
+    tables: HashMap<BlockId, Places>,
 }
+
+/// A table's rows and columns, each with its place.
+type Places = (HashMap<RowId, usize>, HashMap<ColumnId, usize>);
 
 impl<'a> Order<'a> {
     pub fn new(doc: &'a Document) -> Self {
