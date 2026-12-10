@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-10: the table block, step 2c: cold opens checked in CI
+
+- A CI job, `table-open`, runs `cargo run --release -p editor-store --example table_open -- --check` and fails when a cold open misses its budget of B35: one table of 50,000 filled cells to the first screen in 150 ms, four tables of 200,000 in 1 s. Each time is the median of seven opens, made in turn with an open of 10,000 paragraphs, and is scaled by 150 ms over that paragraph open on the same machine, so a slow machine does not fail where a fast one passes (B36). The example prints the times measured and scaled, the budgets, the time reading the rest takes, and checks that the full read ends with every cell.
+- Measured on an 8-core Linux machine: paragraphs 126 ms; 50,000 cells 61 ms (scaled 73 ms), 200,000 cells 241 ms (scaled 287 ms); the rest read in about 0.36 s and 1.8 s.
+- Changed in the specification (B16, B36, B44): B16 names the table opens as the one timing CI checks; B36 says how; B44's step 2c row names the job.
+
 ## 2026-12-10: the table block, step 2c: cells read after opening
 
 - Opening a document reads no table cell's text (B36, a decision now in `docs/spec/tables-read.md`, split out of `tables-view.md`). A table's rows, columns, settings and the keys of its cells are read at open; the cells of a row are read when it is asked for (`Store::read_rows`), when an edit touches it, or slice by slice (`Store::read_more(budget)`, whole rows, in document order), until `Store::pending` is false. `Store::read_table` and `Store::read_all` read one table or everything, for copying, finding and exporting whole tables; `Store::table_pending` and `Store::row_pending` say what is not read. A row not read shows no cells.
