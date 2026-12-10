@@ -18,6 +18,7 @@ use loro::{
 };
 
 use crate::convert;
+use crate::tables::census::{TableCensus, take};
 
 /// Key prefixes in a block's replicated map. Properties and tunes
 /// are plain values under prefixed keys, so a block owns exactly one
@@ -34,7 +35,7 @@ pub struct Handles {
 }
 
 pub fn text_of(text: &LoroText) -> InlineText {
-    convert::inline_from(&text.to_delta())
+    convert::inline_from_value(&text.get_richtext_value())
 }
 
 /// The rich text in a byte range of the replicated text, read without
@@ -92,10 +93,17 @@ pub fn past_ceiling(meta: &LoroMap, registry: &Registry, limits: &Limits) -> boo
     }
     let Some((_, kind, props, tunes)) = fields(meta) else { return false };
     let kind = kind.map_or_else(|| registry.default_kind(), |kind| BlockKind::new(&kind));
-    props.len().max(tunes.len()) > limits.held_props()
+    table_past_ceiling(meta, registry.content(&kind), limits)
+        || props.len().max(tunes.len()) > limits.held_props()
         || props_size(&props).saturating_add(props_size(&tunes)) > limits.held_text_bytes()
         || (registry.content(&kind) == ContentKind::Inline
             && text_of(&text).runs().len() > limits.held_runs())
+}
+
+/// Whether a table's replica holds more cell objects than a table that
+/// is read may (B35).
+pub fn table_past_ceiling(meta: &LoroMap, content: ContentKind, limits: &Limits) -> bool {
+    content == ContentKind::Table && crate::tables::read::objects(meta) > limits.held_cell_objects()
 }
 
 type Fields = (BlockId, Option<String>, Props, Props);
@@ -172,6 +180,8 @@ pub struct Materialized {
     /// depth. An edit to one of them changes nothing a read would make
     /// while the tree keeps its shape.
     pub shut: HashSet<TreeID>,
+    /// What the store keeps of each table beside the snapshot.
+    pub tables: HashMap<BlockId, TableCensus>,
 }
 
 /// Reads the whole tree. Nodes that are malformed, duplicated, past
@@ -225,6 +235,7 @@ pub fn materialize(tree: &LoroTree, registry: &Arc<Registry>, limits: &Limits) -
     // block that was refused takes everything under it with it.
     let mut placed: Vec<Option<BlockId>> = vec![None; nodes.len()];
     let mut shut = HashSet::new();
+    let mut tables = HashMap::new();
     for (place, (parent, node)) in nodes.iter().enumerate() {
         let parent = match parent {
             Some(parent) => match placed[*parent] {
@@ -242,6 +253,9 @@ pub fn materialize(tree: &LoroTree, registry: &Arc<Registry>, limits: &Limits) -
             continue;
         };
         let kind = kind.unwrap_or_else(|| registry.default_kind().to_string());
+        if table_past_ceiling(&meta, registry.content(&BlockKind::new(&kind)), limits) {
+            continue;
+        }
         let draft = BlockDraft::new(id, &kind).props(props).tunes(tunes).text(inline);
         let index = doc.children(parent).len();
         match doc.adopt(&Op::InsertBlock { parent, index, block: draft }) {
@@ -253,19 +267,15 @@ pub fn materialize(tree: &LoroTree, registry: &Arc<Registry>, limits: &Limits) -
             Err(_) => continue,
         }
         placed[place] = Some(id);
-        read_table(&mut doc, id, &meta);
+        if doc.get(id).is_some_and(|block| block.content.table().is_some()) {
+            let census = tables.entry(id).or_default();
+            let read = crate::tables::read::whole(&meta, limits);
+            let _ = take(&mut doc, census, (id, &meta), read, limits);
+        }
         handles.insert(id, Handles { node: *node, meta, text });
     }
     let exact = handles.len() == nodes.len();
-    Materialized { doc, handles, exact, shut }
-}
-
-/// Reads a table block's rows, columns and cells whole, when the block
-/// is a table.
-pub fn read_table(doc: &mut Document, id: BlockId, meta: &LoroMap) {
-    if doc.get(id).is_some_and(|block| block.content.table().is_some()) {
-        let _ = doc.refresh_table(id, crate::tables::read::whole(meta));
-    }
+    Materialized { doc, handles, exact, shut, tables }
 }
 
 /// The places of the items that are there, in the order the library

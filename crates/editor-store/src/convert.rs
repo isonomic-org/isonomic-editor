@@ -81,15 +81,50 @@ fn atom_from(value: &LoroValue) -> Option<Atom> {
 
 /// Rich text from the replicated text's delta.
 pub fn inline_from(delta: &[TextDelta]) -> InlineText {
-    let mut text = String::new();
-    let mut runs = Vec::new();
+    let mut out = Pieces::default();
     for item in delta {
-        let TextDelta::Insert { insert, attributes } = item else {
-            continue;
-        };
+        if let TextDelta::Insert { insert, attributes } = item {
+            let attributes = attributes.iter().flatten().map(|(key, value)| (key.as_str(), value));
+            out.push(insert, attributes);
+        }
+    }
+    out.finish()
+}
+
+/// Rich text from the replicated text's value as the library holds it:
+/// the same pieces as its delta, read without copying them first.
+pub fn inline_from_value(value: &LoroValue) -> InlineText {
+    let mut out = Pieces::default();
+    let LoroValue::List(items) = value else { return out.finish() };
+    for item in items.iter() {
+        let LoroValue::Map(item) = item else { continue };
+        let Some(LoroValue::String(insert)) = item.get("insert") else { continue };
+        match item.get("attributes") {
+            Some(LoroValue::Map(attributes)) => {
+                out.push(insert, attributes.iter().map(|(key, value)| (key.as_str(), value)))
+            }
+            _ => out.push(insert, std::iter::empty()),
+        }
+    }
+    out.finish()
+}
+
+/// Text and runs as they are read, piece by piece.
+#[derive(Default)]
+struct Pieces {
+    text: String,
+    runs: Vec<Run>,
+}
+
+impl Pieces {
+    fn push<'a>(
+        &mut self,
+        insert: &str,
+        attributes: impl Iterator<Item = (&'a str, &'a LoroValue)>,
+    ) {
         let mut marks = Marks::default();
         let mut atom = None;
-        for (key, value) in attributes.iter().flatten() {
+        for (key, value) in attributes {
             if key == ATOM_KEY {
                 atom = atom_from(value);
             } else if let Some(kind) = MarkKind::from_key(key) {
@@ -104,21 +139,28 @@ pub fn inline_from(delta: &[TextDelta]) -> InlineText {
                 }
             }
         }
-        text.push_str(insert);
+        self.text.push_str(insert);
         match atom {
             Some(atom) if !insert.is_empty() && insert.chars().all(|ch| ch == ATOM_CHAR) => {
                 for _ in insert.chars() {
-                    runs.push(Run {
+                    self.runs.push(Run {
                         len: ATOM_CHAR.len_utf8(),
                         marks: marks.clone(),
                         atom: Some(atom.clone()),
                     });
                 }
             }
-            _ => runs.push(Run { len: insert.len(), marks, atom: None }),
+            _ => self.runs.push(Run { len: insert.len(), marks, atom: None }),
         }
     }
-    InlineText::from_runs(text.clone(), runs).unwrap_or_else(|_| InlineText::plain(&text))
+
+    fn finish(self) -> InlineText {
+        let Self { text, runs } = self;
+        match InlineText::from_runs(text.clone(), runs) {
+            Ok(inline) => inline,
+            Err(_) => InlineText::plain(&text),
+        }
+    }
 }
 
 #[cfg(test)]

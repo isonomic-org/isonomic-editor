@@ -161,7 +161,7 @@ impl Document {
             return Err(ModelError::Limit(COLUMNS));
         }
         let filled = draft.filled();
-        if filled > limits.table_cells {
+        if filled > limits.table_cells || filled > limits.table_cell_objects {
             return Err(ModelError::Limit(CELLS));
         }
         if self.filled_cells().saturating_add(filled) > limits.document_cells {
@@ -192,7 +192,7 @@ impl Document {
         } else if table.filled() > limits.table_cells || !table.held.is_empty() {
             Some(CELLS)
         } else {
-            None
+            table.flag
         }
     }
 }

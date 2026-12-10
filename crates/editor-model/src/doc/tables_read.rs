@@ -37,6 +37,10 @@ pub struct TableRead {
     pub cells: Vec<(CellKey, CellRead)>,
     /// Every cell was read: cells not listed are empty.
     pub whole: bool,
+    /// The limit only the store sees that the table is past, as
+    /// [`Document::over_limit`] names it: `Some(None)` for none, `None`
+    /// to leave the flag as it is.
+    pub flag: Option<Option<&'static str>>,
 }
 
 /// `items` with every ID after its first place left out.
@@ -50,6 +54,10 @@ impl Table {
     /// whose text is unchanged keeps its revision.
     fn take(&mut self, read: TableRead, rev: u64) -> bool {
         let mut changed = false;
+        if let Some(flag) = read.flag.filter(|flag| *flag != self.flag) {
+            self.flag = flag;
+            changed = true;
+        }
         if read.whole {
             let rows = read.rows.unwrap_or_default();
             changed |= self.take_lists(rows, read.columns.unwrap_or_default(), rev);
