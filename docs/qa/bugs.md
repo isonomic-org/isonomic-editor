@@ -25,7 +25,7 @@ Entries are sorted by severity; as found: 0 critical, 5 high, 7 medium, 8 low. W
 | BUG-17 | low | The change summary carries no text ranges, which the specification promises (fixed) |
 | BUG-18 | low | `from_markdown` and `from_plain_text` take no limits (fixed) |
 | BUG-19 | low | Every recorded change sums the whole undo history (fixed) |
-| BUG-20 | medium | A redo after a seeded run of table edits never returns |
+| BUG-20 | medium | An undo or a redo after a seeded run of table edits never returns |
 
 ## High
 
@@ -35,13 +35,13 @@ All five, BUG-01 to BUG-05, are fixed; their entries are in [`bugs-fixed-high.md
 
 BUG-11 is fixed too; its entry is in [`bugs-fixed.md`](bugs-fixed.md).
 
-### BUG-20: A redo after a seeded run of table edits never returns
+### BUG-20: An undo or a redo after a seeded run of table edits never returns
 
-- **Crate and place:** `editor-store`, `Store::redo` (`crates/editor-store/src/store.rs`). The store's own loop is bounded by the step's commits, one here; the call that does not return is the replication library's `UndoManager::redo`, for that one commit.
-- **Repro:** `editor-store/tests/tables/redo_hang.rs`, `a_redo_after_seeded_table_edits_returns`, ignored: `cargo test -p editor-store --test tables -- --ignored redo_hang`. It replays seed 12972 of `tables/seeded.rs` (two replicas, two tables, small limits; cell, row, column and block edits, undo, redo and syncs) for 150 steps; the redo at step 139, on the second replica, spins and never returns. The test runs the replay in a thread and fails after 120 s instead of hanging. The store's own code is not on the path while it spins.
-- **Expected:** redo returns, with the step redone or nothing to redo.
+- **Crate and place:** `editor-store`, `Store::undo` and `Store::redo` (`crates/editor-store/src/store.rs`). The store's own loop is bounded by the step's commits; the call that does not return is the replication library's undo or redo of one commit. The store's own code is not on the path while it spins.
+- **Repro:** `editor-store/tests/tables/history_hang.rs`, ignored: `cargo test -p editor-store --test tables -- --ignored history_hang`. Each test replays a seed of `tables/seeded.rs` (two replicas, two tables, small limits; cell, row, column and block edits, undo, redo and syncs) for 150 steps: seed 12972 hangs in the redo at step 139, seed 2949 in the undo at step 126, both on the second replica. The same happens without the table limits of step 2b. Each test runs the replay in a thread and fails after 120 s instead of hanging.
+- **Expected:** undo and redo return, with the step taken back or redone, or nothing to do.
 - **Actual:** the call loops for ever; an editor that met it would stop responding.
-- **Suggested fix:** narrow the replay to the fewest steps that still hang, report it to the library with that sequence, and take its fix; until then, nothing in the store can stop a call that does not return.
+- **Suggested fix:** narrow each replay to the fewest steps that still hang, report them to the library with those sequences, and take its fix; until then, nothing in the store can stop a call that does not return.
 
 ## Low
 

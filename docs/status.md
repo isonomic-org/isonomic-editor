@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-10: an undo or a redo that never returns, logged
+
+- BUG-20 in `docs/qa/bugs.md`: after seeded runs of table edits, an undo (seed 2949, step 126) or a redo (seed 12972, step 139) on the second replica never returns; the call that spins is the replication library's undo or redo of one commit. `editor-store/tests/tables/history_hang.rs` replays both, ignored (`BUG-20`), each in a thread that fails after 120 s instead of hanging. Not fixed.
+
 ## 2026-12-09: dates and page links
 
 - A date is a mention of kind `date` whose ID is an ISO date, `2026-12-09`, or a date and time to the minute, `2026-12-09T14:30`, with no time zone; its saved label is the readable form, `9 Dec 2026`. No new atom shape and no change to canonical JSON, which keeps it exactly. `model::Date` (in `editor-model`, re-exported by `isonomic-editor`) checks, reads, writes and moves dates; `InlineAtom::date` gives an atom's date.
