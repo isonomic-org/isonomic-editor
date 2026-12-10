@@ -149,9 +149,14 @@ impl Rows {
                     .update(cx, |state, cx| state.press_cell((id, cell), index, shift, clicks, cx));
                 frame.borrow_mut().cell_press = press;
             });
-            line = line.child(out.child(content));
+            let role = crate::table_roles::cell_role(header_row, header_column && place == 0);
+            let text = table.cell(cell).map(InlineText::text);
+            let name = crate::table_roles::cell_name(text, !pending && !held);
+            line = line.child(crate::table_roles::cell(out.child(content), role, place, name));
         }
-        line.into_any_element()
+        let key = self.keys.borrow_mut().of(id);
+        let size = (table.rows().len(), table.columns().len());
+        crate::table_roles::row(line, key, (row, at), size)
     }
 
     /// A cell's text as a leaf, its node kept from earlier frames.

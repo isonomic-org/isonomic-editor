@@ -19,7 +19,7 @@ use ui::{
 use crate::actions::*;
 use crate::blink::Blink;
 use crate::colors::Highlights;
-use crate::find::ReplaceDrawn;
+use crate::find_bar::ReplaceDrawn;
 use crate::flat::Flat;
 use crate::projection::{Projection, ProjectionCounts};
 use crate::rows::{Drawn, Rows, SharedKeys};

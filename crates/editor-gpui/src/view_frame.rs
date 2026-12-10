@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::ops::Range;
 use std::rc::Rc;
 
-use editor_commands::selection_ranges;
+use editor_commands::{FoundIn, selection_ranges};
 use editor_model::{BlockId, Document, Selection};
 use ui::{App, Hsla};
 
@@ -87,8 +87,12 @@ impl EditorView {
     ) -> HashMap<u64, Vec<(Range<usize>, Hsla)>> {
         let mut out: HashMap<u64, Vec<(Range<usize>, Hsla)>> = HashMap::new();
         let Some(find) = self.state.read(cx).found() else { return out };
-        for (id, range) in find.matches() {
-            let key = self.keys.borrow_mut().of(*id);
+        let mut keys = self.keys.borrow_mut();
+        for (at, range) in find.matches() {
+            let key = match *at {
+                FoundIn::Block(id) => keys.of(id),
+                FoundIn::Cell { table, cell } => keys.of_cell(table, cell),
+            };
             out.entry(key).or_default().push((range.clone(), color));
         }
         out
