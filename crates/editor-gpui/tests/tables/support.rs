@@ -38,6 +38,15 @@ pub fn tx(ops: Vec<Op>) -> Transaction {
 /// A store holding a table of `rows` by `columns`, every cell holding
 /// "row.column", and a paragraph after it.
 pub fn store_with(rows: u128, columns: u128, header: bool) -> Store {
+    store_of(rows, columns, columns, header)
+}
+
+/// As [`store_with`], with only the first `filled` columns holding text.
+pub fn store_filled(rows: u128, columns: u128, filled: u128) -> Store {
+    store_of(rows, columns, filled, false)
+}
+
+fn store_of(rows: u128, columns: u128, filled: u128, header: bool) -> Store {
     let registry = Arc::new(editor_blocks::standard_registry());
     let mut store = Store::new(registry, 1);
     let mut draft = TableDraft::new(
@@ -45,7 +54,7 @@ pub fn store_with(rows: u128, columns: u128, header: bool) -> Store {
         (0..columns).map(|c| Column::new(col(c))).collect(),
     );
     for r in 0..rows {
-        for c in 0..columns {
+        for c in 0..columns.min(filled) {
             draft = draft.cell(key(r, c), InlineText::plain(&format!("{r}.{c}")));
         }
     }

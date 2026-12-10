@@ -31,6 +31,7 @@ impl EditorView {
             old.iter().rev().zip(order.iter().rev()).take(most).take_while(|(a, b)| a == b).count();
         let added = order.len() - start - end;
         self.list.splice(start..old.len() - end, added);
+        self.tables.borrow_mut().counts.spliced += added;
         if added > ESTIMATE_ABOVE {
             // Estimate again after the next layout.
             self.estimated.take();

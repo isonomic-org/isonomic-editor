@@ -112,6 +112,8 @@ pub struct Rows {
     /// Table rows asked for this frame whose cells are not read yet:
     /// drawn as skeletons, and read before the next frame.
     pub missed: crate::lazy_rows::Missed,
+    /// Tables' sideways offsets and their cells' heights.
+    pub tables: crate::table_scroll::SharedTables,
     /// The cells the selection covers, drawn as selected.
     pub painted: crate::cell_paint::Painted,
 }

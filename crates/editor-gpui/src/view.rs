@@ -70,6 +70,7 @@ pub struct EditorView {
     pub(crate) drawn: Drawn,
     /// Table rows the last frame drew before their cells were read.
     pub(crate) missed: crate::lazy_rows::Missed,
+    pub(crate) tables: crate::table_scroll::SharedTables,
     /// The next slice of the background read of table cells.
     pub(crate) idle: Option<Task<()>>,
     /// Whether the background read is held back, for tests.
@@ -116,6 +117,7 @@ impl EditorView {
             projection: Rc::default(),
             drawn: Drawn::default(),
             missed: Default::default(),
+            tables: Default::default(),
             idle: None,
             reads_held: false,
             reveal_again: Rc::default(),
@@ -246,6 +248,7 @@ impl Render for EditorView {
             // list's view first; the surface then lines up the caret.
             self.list.scroll_to_reveal_item(row);
         }
+        self.table_frame(&doc, &selection, window);
         let mut decorations = self.found_decorations(cx.theme().muted, cx);
         for (key, ranges) in self.decorations(&doc, &selection, selection_color) {
             decorations.entry(key).or_default().extend(ranges);
@@ -274,6 +277,7 @@ impl Render for EditorView {
             numbers: Default::default(),
             projection: self.projection.clone(),
             missed: self.missed.clone(),
+            tables: self.tables.clone(),
             painted,
             menu_for: self.state.read(cx).block_menu().map(|menu| menu.block),
             state: self.state.clone(),
@@ -403,6 +407,7 @@ impl Render for EditorView {
             .children(self.render_menu(window, cx))
             .children(self.render_block_menu(window, cx))
             .children(self.render_drop_line(cx))
+            .children(self.render_table_bars())
             .children(self.render_format_toolbar(window, cx))
             .child(
                 div()

@@ -15,17 +15,16 @@ use ui::base::text::editor_host::{FlowPosition, ParagraphAlign};
 use ui::component::ActiveTheme as _;
 use ui::{
     AnyElement, App, Context, FontWeight, InteractiveElement as _, IntoElement as _, MouseButton,
-    ParentElement as _, Styled as _, Window, div,
+    ParentElement as _, Styled as _, Window, canvas, div, px,
 };
 
-use crate::block_handle::handle;
+use crate::block_handle::{GUTTER_REMS, handle};
+use crate::cell_heights::Built;
 use crate::flat::{Flat, drawn_table};
 use crate::projection::CellLook;
 use crate::rows::{INDENT_REMS, Rows};
 use crate::state::EditorState;
-
-/// The narrowest a column without a width of its own is drawn, in rems.
-pub(crate) const COLUMN_REMS: f32 = 6.;
+use crate::table_scroll::wheel;
 
 /// Whether a switch of the table, such as its header row, is on.
 fn switch(block: &Block, name: &str) -> bool {
@@ -58,7 +57,13 @@ impl Rows {
         let key = self.keys.borrow_mut().of(id);
         self.drawn.borrow_mut().insert(ix, (key, id));
         let body = match flat.row.filter(|_| !table.columns().is_empty()) {
-            Some(row) => self.table_cells(block, table, row, window, cx),
+            Some(row) => {
+                // The row's width until a frame has measured it.
+                let depth = self.doc.depth(id).saturating_sub(1) as f32;
+                let left = window.rem_size() * (INDENT_REMS * depth + GUTTER_REMS);
+                let guess = f32::from(window.viewport_size().width - left).max(0.);
+                self.table_cells(block, table, row, guess, window, cx)
+            }
             None => self.empty_table(id, key, cx),
         };
         // The table's handle sits beside its first row (B39).
@@ -75,12 +80,14 @@ impl Rows {
         self.finish(block, body, grip, indent, window, cx)
     }
 
-    /// One table row: a cell per column, side by side.
+    /// One table row: a cell per column in view, side by side, in a
+    /// strip that scrolls sideways with the table's other rows (B38).
     fn table_cells(
         &self,
         block: &Block,
         table: &Table,
         row: RowId,
+        guess: f32,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
@@ -95,23 +102,37 @@ impl Rows {
             window.refresh();
         }
         let rem = window.rem_size();
-        let mut line = div().flex().flex_row().w_full().overflow_hidden();
-        for (place, column) in table.columns().iter().enumerate() {
+        let (laid, (offset, viewport)) = {
+            let mut tables = self.tables.borrow_mut();
+            let laid = tables.columns(id, table, guess, f32::from(rem));
+            (laid, tables.view_of(id, guess))
+        };
+        let shown = laid.window(offset, viewport);
+        self.tables.borrow_mut().counts.frame_rows += 1;
+        // A cell built earlier that is taller than the rest keeps the
+        // row tall after it scrolls out of view.
+        let tallest = self.tables.borrow().heights.tallest((id, row), |column| {
+            let ix = table.column_index(column)?;
+            Some((table.revision(CellKey::new(row, column)), laid.width(ix)))
+        });
+        let tallest = px(tallest).max(window.line_height());
+        let mut line = div().flex().flex_row().flex_none().relative().left(px(-offset));
+        line = line.w(px(laid.total())).child(div().flex_none().w(px(laid.start(shown.start))));
+        let columns = &table.columns()[shown.clone()];
+        for (place, column) in shown.clone().zip(columns) {
             let cell = CellKey::new(row, column.id);
             let leaf = self.keys.borrow_mut().of_cell(id, cell);
+            let width = laid.width(place);
             let theme = cx.theme();
             let mut out = div()
                 .id(("table-cell", leaf as usize))
-                .min_w(rem * COLUMN_REMS)
+                .flex_none()
+                .w(px(width))
                 .px_2()
                 .py_1()
                 .border_color(theme.table_row_border)
                 .border_b_1()
                 .border_r_1();
-            out = match column.width {
-                Some(width) => out.flex_none().w(rem * width as f32),
-                None => out.flex_1(),
-            };
             if at == 0 {
                 out = out.border_t_1();
             }
@@ -134,9 +155,13 @@ impl Rows {
                     bar.bg(theme.muted).into_any_element()
                 }
                 _ => {
+                    let revision = table.revision(cell);
+                    let built = Built { table: id, row, column: column.id, revision, width, leaf };
+                    self.tables.borrow_mut().heights.built(built);
                     self.cell_leaf((id, cell), table.cell(cell), leaf, align_of(column), window, cx)
                 }
             };
+            self.tables.borrow_mut().counts.built_one();
             let (state, focus, frame) =
                 (self.state.clone(), self.focus.clone(), self.frame.clone());
             out = out.on_mouse_down(MouseButton::Left, move |event, window, cx| {
@@ -152,11 +177,26 @@ impl Rows {
             let role = crate::table_roles::cell_role(header_row, header_column && place == 0);
             let text = table.cell(cell).map(InlineText::text);
             let name = crate::table_roles::cell_name(text, !pending && !held);
-            line = line.child(crate::table_roles::cell(out.child(content), role, place, name));
+            let out = out.child(div().min_h(tallest).child(content));
+            line = line.child(crate::table_roles::cell(out, role, place, name));
         }
         let key = self.keys.borrow_mut().of(id);
         let size = (table.rows().len(), table.columns().len());
-        crate::table_roles::row(line, key, (row, at), size)
+        let line = crate::table_roles::row(line, key, (row, at), size);
+        let tables = self.tables.clone();
+        let note = canvas(
+            move |bounds, window, _| tables.borrow_mut().note(id, bounds, viewport, window),
+            |_, _, _, _| {},
+        );
+        let tables = self.tables.clone();
+        div()
+            .relative()
+            .w_full()
+            .overflow_hidden()
+            .child(note.absolute().top_0().left_0().size_full())
+            .child(line)
+            .on_scroll(move |event, window, cx| wheel(&tables, id, event, window, cx))
+            .into_any_element()
     }
 
     /// A cell's text as a leaf, its node kept from earlier frames.

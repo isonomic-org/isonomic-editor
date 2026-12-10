@@ -10,6 +10,8 @@ use editor_commands as cmd;
 use editor_model::{InlineText, Intent, Mark, MarkKind, Op, Selection, Transaction, kinds};
 use editor_qa::{Session, assert_valid, fingerprint, flat_paragraphs, reopened, sync};
 
+mod tables;
+
 const BLOCKS: usize = 10_000;
 
 fn big_session() -> Session {
