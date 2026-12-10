@@ -45,7 +45,7 @@ fn selected_cells_copy_as_a_table_of_their_own() {
     assert_eq!(table.columns()[1], setting, "with its column settings");
     assert_eq!(table.cell(key(2, 1)).map(InlineText::text), Some("2.1"));
     assert_eq!(table.cell(key(0, 1)), None, "only the selected cells");
-    assert!(block.props.get("header_column").is_none(), "its first column is not copied");
+    assert!(!block.props.contains_key("header_column"), "its first column is not copied");
     // With the first row and column among them, the headers come along.
     let copy = copy_fragment(&doc, &cells(&[0], &[0])).unwrap();
     let block = copy.get(copy.root()[0]).unwrap();
