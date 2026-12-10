@@ -115,7 +115,7 @@ With the caret in a cell, every key not listed here works as in a paragraph: typ
 | Replace, Replace all | The same, or every match at once as one undo step; each replacement keeps the marks of what it replaces |
 | Escape | Close the bar; the last match stays selected |
 
-Every match is shaded while the bar is open, and the bar says which one is selected and how many there are. Matches are looked for again after each edit. In a table, matches are found in its cells, row by row and then column by column; while a table just opened is still being read, the bar says it is searching, and the count grows until every cell is read. The match the keys go to is always the next one in the document.
+Every match is shaded while the bar is open, and the bar says which one is selected and how many there are. Matches are looked for again after each edit. In a table, matches are found in its cells, row by row and then column by column; while a table just opened is still being read, the bar says it is searching, and the count grows until every cell is read. The match the keys go to is always the next one in the document. To be sure of that, a search that finds nothing in the rows read so far reads the rest of the document before it says so, which in a large table just opened takes a moment; an empty search reads nothing.
 
 ## Pointer
 

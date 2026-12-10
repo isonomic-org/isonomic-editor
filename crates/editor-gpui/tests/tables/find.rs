@@ -172,3 +172,118 @@ fn replace_all_reads_every_cell_first(cx: &mut TestAppContext) {
     let any_cell = editor_commands::find_all(&doc, "x");
     assert!(any_cell.iter().all(|(at, _)| matches!(at, FoundIn::Cell { .. })));
 }
+
+const SECOND: editor_model::BlockId = editor_model::BlockId(12);
+
+/// [`store_with`]'s table and paragraph, then a second table of `rows`
+/// by three whose cells hold "t" and their place, "tr.c".
+fn two_tables(rows: u128) -> Vec<u8> {
+    use editor_model::{BlockDraft, Column, ColumnId, InlineText, Op, RowId, TableDraft};
+    let mut store = store_with(rows, 3, false);
+    let (second_row, second_col) = (|r: u128| RowId(500_000 + r), |c: u128| ColumnId(900_000 + c));
+    let mut draft = TableDraft::new(
+        (0..rows).map(second_row).collect(),
+        (0..3).map(|c| Column::new(second_col(c))).collect(),
+    );
+    for r in 0..rows {
+        for c in 0..3 {
+            let text = InlineText::plain(&format!("t{r}.{c}"));
+            draft = draft.cell(CellKey::new(second_row(r), second_col(c)), text);
+        }
+    }
+    let block = BlockDraft::new(SECOND, "table").table(draft);
+    store.apply(&tx(vec![Op::InsertBlock { parent: None, index: 2, block }]), None).unwrap();
+    store.export_snapshot().unwrap()
+}
+
+fn pending_in(
+    view: &Entity<EditorView>,
+    cx: &mut VisualTestContext,
+    table: editor_model::BlockId,
+) -> usize {
+    view.read_with(cx, |view, cx| {
+        let state = view.state().read(cx);
+        let doc = state.snapshot();
+        let rows = doc.get(table).and_then(|b| b.content.table()).unwrap().rows().to_vec();
+        rows.iter().filter(|row| state.store().row_pending(table, **row)).count()
+    })
+}
+
+#[ui::test]
+fn an_empty_query_reads_no_row(cx: &mut TestAppContext) {
+    let bytes = saved(2_000, 3);
+    let (view, cx) = show_held(cx, move || EditorState::open(&bytes, 2).unwrap());
+    let before = pending_rows(&view, cx);
+    assert!(before > 1_000);
+    edit(&view, cx, |s, cx| s.find("", cx));
+    assert_eq!(pending_rows(&view, cx), before);
+    edit(&view, cx, |s, cx| s.find_next(true, cx));
+    edit(&view, cx, |s, cx| s.find_next(false, cx));
+    assert_eq!(pending_rows(&view, cx), before);
+    // Opening the bar with nothing selected looks for nothing yet.
+    crate::common::keys(cx, "secondary-f");
+    assert_eq!(pending_rows(&view, cx), before);
+    assert_eq!(found(&view, cx).0, 0);
+}
+
+#[ui::test]
+fn selected_cells_find_from_their_first_cell_in_table_order(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, || EditorState::over(store_with(3, 3, false)));
+    // The anchor is the bottom right; the first in table order the top left.
+    let cells = Selection::Cells {
+        table: TABLE,
+        rows: vec![row(2), row(1)],
+        columns: vec![col(2), col(1)],
+    };
+    edit(&view, cx, |s, cx| s.select(cells, cx));
+    edit(&view, cx, |s, cx| s.find(".", cx));
+    assert_eq!(selection(&view, cx), range(key(1, 1), 1, 2));
+}
+
+#[ui::test]
+fn finding_into_a_second_table_reads_only_the_rows_on_the_way(cx: &mut TestAppContext) {
+    let bytes = two_tables(2_000);
+    let (view, cx) = show_held(cx, move || EditorState::open(&bytes, 2).unwrap());
+    // The caret in the middle of the first table: rows not read lie
+    // before it and after it, and all of the second table.
+    edit(&view, cx, |s, cx| s.select(Selection::cell_caret(TABLE, key(1_000, 0), 0), cx));
+    let first_before = pending_in(&view, cx, TABLE);
+    assert!(view.read_with(cx, |v, cx| v.state().read(cx).store().row_pending(TABLE, row(500))));
+    edit(&view, cx, |s, cx| s.find("t3.1", cx));
+    let Selection::CellText { table, anchor, head, .. } = selection(&view, cx) else {
+        panic!("in a cell")
+    };
+    assert_eq!((table, anchor, head), (SECOND, 0, 4));
+    // The first table's rows after the caret were read on the way, the
+    // ones before it were not, and the second table only near its top.
+    assert!(view.read_with(cx, |v, cx| v.state().read(cx).store().row_pending(TABLE, row(500))));
+    assert!(pending_in(&view, cx, TABLE) < first_before);
+    let second = pending_in(&view, cx, SECOND);
+    assert!(second > 1_500, "{second} rows of the second table left");
+    assert_eq!(found(&view, cx), (1, false));
+    // Going back from there finds the match in the first table's rows
+    // before the caret, which are read as the step reaches them.
+    edit(&view, cx, |s, cx| s.find("3.1", cx));
+    edit(&view, cx, |s, cx| s.find_next(false, cx));
+    let Selection::CellText { table, cell, .. } = selection(&view, cx) else { panic!("in a cell") };
+    assert_eq!((table, cell), (TABLE, key(1_993, 1)));
+}
+
+#[ui::test]
+fn stepping_back_reads_the_rows_before_as_it_reaches_them(cx: &mut TestAppContext) {
+    let bytes = saved(2_000, 3);
+    let (view, cx) = show_held(cx, move || EditorState::open(&bytes, 2).unwrap());
+    edit(&view, cx, |s, cx| s.select(Selection::cell_caret(TABLE, key(1_500, 0), 0), cx));
+    edit(&view, cx, |s, cx| s.find("00.1", cx));
+    assert_eq!(selection(&view, cx), range(key(1_500, 1), 2, 6));
+    let pending = |view: &Entity<EditorView>, cx: &mut VisualTestContext, r: u128| {
+        view.read_with(cx, |v, cx| v.state().read(cx).store().row_pending(TABLE, row(r)))
+    };
+    assert!(pending(&view, cx, 1_400), "not read yet");
+    edit(&view, cx, |s, cx| s.find_next(false, cx));
+    assert_eq!(selection(&view, cx), range(key(1_400, 1), 2, 6));
+    edit(&view, cx, |s, cx| s.find_next(false, cx));
+    assert_eq!(selection(&view, cx), range(key(1_300, 1), 2, 6));
+    assert!(pending(&view, cx, 100), "rows far before are not read");
+    assert!(!found(&view, cx).1);
+}

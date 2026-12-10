@@ -95,7 +95,8 @@ impl EditorState {
     /// Selects the match after the current one, or the one before it,
     /// going round at the ends.
     pub fn find_next(&mut self, forward: bool, cx: &mut Context<Self>) {
-        let Some(find) = &self.find else { return };
+        // Nothing to look for: nothing to read or select.
+        let Some(find) = self.find.as_ref().filter(|find| !find.query.is_empty()) else { return };
         let query = find.query.clone();
         let doc = self.snapshot();
         let mut order = Order::new(&doc);
@@ -117,6 +118,11 @@ impl EditorState {
     /// before it, reading the table rows between them first; from the
     /// start of the document when `from` is `None`.
     fn seek(&mut self, query: &str, from: Option<Spot>, forward: bool) {
+        if query.is_empty() {
+            // An empty query finds nothing, so no row is read for it.
+            self.find = Some(Find { query: String::new(), ..Find::default() });
+            return;
+        }
         let from = from.unwrap_or(Spot::START);
         // Each round reads rows not read yet between `from` and the match
         // it would go to, the nearest first, and looks again: a match the

@@ -99,8 +99,16 @@ impl<'a> Order<'a> {
                 Some(self.spot(FoundIn::Cell { table: *table, cell: *cell }, *anchor.min(head)))
             }
             Selection::Cells { table, rows, columns } => {
-                let cell = CellKey::new(*rows.first()?, *columns.first()?);
-                Some(self.spot(FoundIn::Cell { table: *table, cell }, 0))
+                // The first selected cell in table order: the lists name
+                // the anchor's row and column first, not the top left.
+                let (any_row, any_column) = (*rows.first()?, *columns.first()?);
+                let row =
+                    rows.iter().map(|row| self.cell(*table, CellKey::new(*row, any_column)).0);
+                let row = row.min()?;
+                let columns =
+                    columns.iter().map(|c| self.cell(*table, CellKey::new(any_row, *c)).1);
+                let column = columns.min()?;
+                Some(Spot { place: self.place(*table), row, column, at: 1 })
             }
             Selection::Blocks(blocks) => {
                 let first = blocks.iter().map(|id| self.place(*id)).min()?;
