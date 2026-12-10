@@ -129,7 +129,10 @@ fn a_table_from_the_menu_is_saved_and_reopened() {
 
     // Saved bytes.
     let bytes = s.store.export_snapshot().unwrap();
-    let reopened = Store::open(Arc::new(standard_registry()), 2, &bytes).unwrap().snapshot();
+    // Opening reads no cell (B36); the cells are read before comparing.
+    let mut reopened = Store::open(Arc::new(standard_registry()), 2, &bytes).unwrap();
+    reopened.read_all();
+    let reopened = reopened.snapshot();
     assert_eq!(reopened.root(), doc.root());
     assert_eq!(reopened.get(id), doc.get(id));
     assert_eq!(table(&reopened, id).cell(first).map(InlineText::text), Some("Name"));
