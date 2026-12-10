@@ -124,6 +124,13 @@ impl Store {
                 .iter()
                 .any(|(id, t)| !t.held.is_empty() || census.most(*id).0 > limits.table_cells);
         let mut out = if moved && past { self.work_out() } else { Vec::new() };
+        // Tables working it out read, rows not read before among them,
+        // are flagged too.
+        for id in std::mem::take(&mut self.census.read) {
+            if !named.contains(&id) && table_of(&self.snapshot, id).is_some() {
+                named.push(id);
+            }
+        }
         for id in named {
             if self.flag(id) && !out.contains(&id) {
                 out.push(id);
