@@ -70,6 +70,7 @@ impl EditorView {
                 state.store.read_rows(table, &rows);
             }
             state.settle();
+            state.refind();
         });
     }
 
@@ -120,6 +121,11 @@ impl EditorState {
         if read {
             // A cell read can turn out held back, which takes no caret.
             self.settle();
+        }
+        if read || self.find.as_ref().is_some_and(|find| !find.complete()) {
+            // What was read is searched too, and the last slice makes
+            // the search complete.
+            self.refind();
         }
         read || self.store.pending()
     }
@@ -179,6 +185,7 @@ impl EditorState {
         if self.store.pending() {
             self.store.read_all();
             self.settle();
+            self.refind();
         }
     }
 }

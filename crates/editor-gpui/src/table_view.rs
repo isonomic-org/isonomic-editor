@@ -192,8 +192,15 @@ impl Rows {
                     .update(cx, |state, cx| state.press_cell((id, cell), index, shift, clicks, cx));
                 frame.borrow_mut().cell_press = press;
             });
-            line = line.child(out.child(div().min_h(tallest).child(content)));
+            let role = crate::table_roles::cell_role(header_row, header_column && place == 0);
+            let text = table.cell(cell).map(InlineText::text);
+            let name = crate::table_roles::cell_name(text, !pending && !held);
+            let out = out.child(div().min_h(tallest).child(content));
+            line = line.child(crate::table_roles::cell(out, role, place, name));
         }
+        let key = self.keys.borrow_mut().of(id);
+        let size = (table.rows().len(), table.columns().len());
+        let line = crate::table_roles::row(line, key, (row, at), size);
         let tables = self.tables.clone();
         let note = canvas(
             move |bounds, window, _| tables.borrow_mut().note((id, row), bounds, viewport, window),
