@@ -13,3 +13,4 @@ mod drawing;
 mod keys;
 mod reads;
 mod support;
+mod widths;
