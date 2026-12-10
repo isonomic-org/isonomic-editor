@@ -12,8 +12,10 @@ mod clipboard;
 #[path = "../common/mod.rs"]
 mod common;
 mod drawing;
+mod find;
 mod keys;
 mod pointer;
 mod reads;
+mod roles;
 mod selection;
 mod support;

@@ -20,6 +20,11 @@ impl EditorState {
         if self.selection.table().is_none() {
             return false;
         }
+        // Past the paste limit nothing is pasted; checked before the
+        // text is split into a grid of cells.
+        if text.len() > self.snapshot().limits().paste_bytes {
+            return true;
+        }
         self.read_selected();
         if let Some(grid) = cmd::tab_grid(text) {
             let doc = self.snapshot();

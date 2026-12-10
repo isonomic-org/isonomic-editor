@@ -20,6 +20,7 @@ mod menu;
 mod normalize;
 mod outline;
 mod paste;
+mod replace;
 mod rules;
 mod structure;
 mod table;
@@ -37,7 +38,7 @@ pub use custom::{
     MOST_COMMANDS, args_fit,
 };
 pub use drop::{DropPlace, can_drop, move_blocks};
-pub use find::{find_text, replace_matches, replaceable_matches};
+pub use find::{Found, FoundIn, find_all, find_text, selection_found};
 pub use marks::{
     selection_has, selection_value, set_color, set_link, toggle_highlight, toggle_mark,
 };
@@ -52,6 +53,7 @@ pub use paste::{
     copy_fragment, duplicate_blocks, insert_block, insert_fragment, paste_as_written,
     pastes_as_written, restrict_fragment,
 };
+pub use replace::{replace_found, replace_matches, replaceable_found, replaceable_matches};
 pub use rules::{InputRule, MOST_PREFIX_BYTES, MOST_RULES, input_rule, input_rule_with};
 pub use structure::{
     convert_block, indent, move_down, move_up, outdent, select_all, set_prop, set_tune,

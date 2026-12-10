@@ -129,3 +129,22 @@ fn a_copy_too_large_to_paste_back_puts_its_text_alone(cx: &mut TestAppContext) {
     let item = cx.read_from_clipboard().unwrap();
     assert!(item.metadata().is_none(), "the text goes alone");
 }
+
+#[ui::test]
+fn text_past_the_paste_limit_changes_nothing_in_a_table(cx: &mut TestAppContext) {
+    let limits = Limits { paste_bytes: 64, ..Limits::default() };
+    let full = store_with(2, 2, false);
+    let bytes = full.export_snapshot().unwrap();
+    let registry: Arc<_> = full.snapshot().registry().clone();
+    let mut store = Store::open_with_limits(registry, 2, &bytes, limits).unwrap();
+    store.read_all();
+    let (view, cx) = show(cx, move || EditorState::over(store));
+    at(&view, cx, Selection::cell_caret(TABLE, key(0, 0), 0));
+    let before = text(&view, cx, key(0, 0));
+    // Tabs and line breaks count: the text is refused before it is split.
+    let grid: String = (0..40).map(|_| "\t\n").collect();
+    edit(&view, cx, |s, cx| s.paste_plain(&grid, cx));
+    edit(&view, cx, |s, cx| s.paste(&grid, cx));
+    assert_eq!(text(&view, cx, key(0, 0)), before);
+    assert_eq!(table_of(&view, cx).rows().len(), 2);
+}

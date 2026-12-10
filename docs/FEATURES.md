@@ -4,7 +4,7 @@ Every feature the specification names, and where it stands. The list follows the
 
 **done**: built and tested. **partial**: built in part, or built and not yet checked where the specification asks (by hand, on macOS). **missing**: not built.
 
-Count: 101 features. 57 done, 24 partial, 20 missing.
+Count: 101 features. 60 done, 25 partial, 16 missing.
 
 ## Document model and store (B4, B5)
 
@@ -29,7 +29,7 @@ Count: 101 features. 57 done, 24 partial, 20 missing.
 | 17 | Version checkpoints, read-only checkout, diff | missing | |
 | 18 | History compaction | missing | |
 | 19 | Chunked updates over SDK frames | missing | Waits on S1 |
-| 20 | Tables: ordered rows, columns, keyed cells | missing | M3 |
+| 20 | Tables: ordered rows, columns, keyed cells | done | Rows and columns are ordered lists and cells are keyed by row and column, so edits made at once on different replicas merge with no repair; cells are read after opening, rows on screen first (B32 to B36) |
 
 ## Commands and normalization (B7, B8)
 
@@ -69,7 +69,7 @@ Count: 101 features. 57 done, 24 partial, 20 missing.
 | 47 | Code block with a language | partial | A button above the code says its language and opens a list of sixteen, plain text first; choosing one is one undo step (`editor_commands::set_prop`). Read-only shows the name only. Tested in headless windows, not yet checked on macOS; the code is not yet colored by it |
 | 48 | Callout | partial | An `icon` prop, a muted background and the icon before the text; tested in headless windows, not yet checked on macOS. The icon cannot be changed from the view, and children are drawn under it, outside its background |
 | 49 | Toggle and toggle heading, collapsing their children | partial | One type with a `level` (0 a toggle list, 1 to 3 a toggle heading). The triangle and Command-Enter collapse it; the caret steps over hidden rows and selecting inside opens it. Collapsing is the view's and is not saved. Tested in headless windows, not yet checked on macOS |
-| 50 | Table | partial | In the standard set: an insert menu row (three by three, a header row), its commands run by name, Markdown, JSON and HTML. The view draws it as rows of cells, each cell a text leaf: a click puts the caret in a cell, and typing and input methods work there; cells are read as rows are drawn and in the background; Tab, Enter and the arrows move through the cells and in and out of the table; cells are selected by a drag, Shift-click and Shift with an arrow (#38). Selected cells copy as a table, cut clears them, and a paste goes in cell by cell, adding rows and columns at the end, or as text in a cell. Column widths, sideways scroll, grips and menus are still to come |
+| 50 | Table | partial | In the standard set: an insert menu row (three by three, a header row), its commands run by name, Markdown, JSON and HTML. The view draws it as rows of cells, each cell a text leaf: a click puts the caret in a cell, and typing and input methods work there; cells are read as rows are drawn and in the background; Tab, Enter and the arrows move through the cells and in and out of the table; cells are selected by a drag, Shift-click and Shift with an arrow (#38). Find and replace reach the cells, and the rows and cells carry the roles table, row, cell and column or row header, with their places, the table's size and each cell's text as its name. Selected cells copy as a table, cut clears them, and a paste goes in cell by cell, adding rows and columns at the end, or as text in a cell. Column widths, sideways scroll, grips and menus are still to come |
 | 51 | Image, file, bookmark | done | Image and file blocks through the app's `Host`: chosen from the insert menu, kept by `store` with progress, Retry and Remove on failure, drawn from `image`, a file opened by `open_file`. Bookmark: an address typed in its row, its preview from `preview_link` asked once and kept |
 | 52 | Columns | missing | |
 | 53 | Equation (block and inline) | missing | |
@@ -121,8 +121,8 @@ Count: 101 features. 57 done, 24 partial, 20 missing.
 | 84 | Format toolbar on selected text | done | |
 | 85 | Link bar | done | |
 | 86 | Placeholder in an empty block | done | While the caret is in it: the paragraph's invitation, and the type's name in headings, lists, to-dos, quotes, callouts and toggles (`hint_for`). Code draws its own leaf and shows none |
-| 87 | Find, with every match shaded | done | |
-| 88 | Replace and replace all, one undo step | partial | Built and tested; find and replace run on the main thread, not off it as B20 asks |
+| 87 | Find, with every match shaded | done | In blocks and in table cells, row by row; table rows not read yet are read as find reaches them, so the match it goes to is always the next one |
+| 88 | Replace and replace all, one undo step | partial | Built and tested, in blocks and table cells alike; find and replace run on the main thread, not off it as B20 asks |
 | 89 | Mention and page-link pickers from `Host` | partial | `@` opens the mention menu with the host's hits, grouped by kind; replaced searches are dropped. No page-link picker |
 | 90 | Table grips | missing | |
 | 91 | Presets: Document, Compact, ReadOnly | partial | `EditorState::set_preset`. Compact: fewer block types (`COMPACT_KINDS`) in the menu, keys and input rules, no handle or block menu, Enter submits. ReadOnly: no edits, undo or redo, no handle, menus, toolbar or language list. Tested in headless windows, not yet checked on macOS. A Compact paste is held to Compact's types: other types with text become paragraphs, those without are left out (`editor_commands::restrict_fragment`). Compact is as tall as its text, growing and shrinking with it (`EditorState::grows`); a host holds it to a height by putting it in a parent that scrolls |
