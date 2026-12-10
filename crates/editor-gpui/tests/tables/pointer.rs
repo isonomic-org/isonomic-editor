@@ -274,3 +274,23 @@ fn a_double_click_selects_a_word_in_a_cell_and_a_triple_click_its_text(cx: &mut 
         );
     }
 }
+
+#[ui::test]
+fn a_caret_whose_row_another_replica_removes_goes_to_the_row_left_in_its_column(
+    cx: &mut TestAppContext,
+) {
+    let store = store_with(3, 3, false);
+    let bytes = store.export_snapshot().unwrap();
+    let registry: Arc<_> = store.snapshot().registry().clone();
+    let mut other = Store::open(registry, 2, &bytes).unwrap();
+    other.read_all();
+    let (view, cx) = show(cx, move || EditorState::over(store));
+    edit(&view, cx, |s, cx| s.select(Selection::cell_caret(TABLE, key(1, 2), 2), cx));
+    from_other(&view, &mut other, vec![Op::RemoveRow { table: TABLE, row: row(1) }], cx);
+    // The nearest row left, in the same column, at the start of its text.
+    assert_eq!(selection(&view, cx), Selection::cell_caret(TABLE, key(2, 2), 0));
+    // Typing goes there, and the view draws it.
+    crate::common::type_text(cx, "!");
+    assert_eq!(text(&view, cx, key(2, 2)), "!2.2");
+    assert!(view.read_with(cx, |view, _| view.cell_bounds(TABLE, key(2, 2))).is_some());
+}

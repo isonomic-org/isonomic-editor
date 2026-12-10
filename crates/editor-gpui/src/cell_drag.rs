@@ -128,7 +128,6 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) -> bool {
         let Some(hit) = self.cell_under(at, window) else { return false };
-        self.state.update(cx, |state, cx| state.extend_over_table(hit.table, cx));
-        true
+        self.state.update(cx, |state, cx| state.extend_over_table(hit.table, cx))
     }
 }
