@@ -78,6 +78,11 @@ pub fn init(cx: &mut ui::App) {
 #[doc = include_str!("../../../docs/api.md")]
 pub struct Guide;
 
+/// The guide's second part, its examples compiled as tests.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/api-more.md")]
+pub struct GuideMore;
+
 /// The guide to adding block types, its examples compiled as tests.
 #[cfg(doctest)]
 #[doc = include_str!("../../../docs/extending.md")]
