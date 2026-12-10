@@ -35,6 +35,9 @@ impl EditorState {
         {
             return;
         }
+        if extend && self.extend_in_table(forward, cx) {
+            return;
+        }
         let doc = self.snapshot();
         let Selection::Text { anchor, head } = self.selection.clone() else { return };
         if !extend && anchor != head {
@@ -87,6 +90,9 @@ impl EditorState {
         if !extend && self.cell_edge(end, cx) {
             return;
         }
+        if extend && self.extend_to_cell_edge(end, cx) {
+            return;
+        }
         let Some(head) = self.head() else { return };
         let offset = if end { self.text_of(head.block).len() } else { 0 };
         self.move_head(Position::new(head.block, offset), extend, cx);
@@ -96,6 +102,9 @@ impl EditorState {
     /// the word after it, crossing into the next block at an edge.
     pub fn move_by_word(&mut self, forward: bool, extend: bool, cx: &mut Context<Self>) {
         if !extend && self.word_in_cell(forward, cx) {
+            return;
+        }
+        if extend && self.extend_word_in_cell(forward, cx) {
             return;
         }
         let Some(head) = self.head() else { return };

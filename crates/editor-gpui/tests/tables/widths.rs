@@ -164,6 +164,10 @@ fn a_row_is_as_tall_as_its_tallest_cell_also_out_of_view(cx: &mut TestAppContext
     assert_eq!(back, after, "nothing measured twice");
 }
 
+/// How far past the window's edges the list lays rows out, in pixels:
+/// the view's overdraw.
+const OVERDRAW: f32 = 600.;
+
 /// 10,000 rows by 200 columns, the first five filled: the table's cell
 /// limit (B35).
 fn widest() -> editor_store::Store {
@@ -184,11 +188,14 @@ fn a_frame_of_a_ten_thousand_by_two_hundred_table_builds_the_cells_in_view(
     let rem = rem(cx);
     let viewport = cx.update(|window, _| window.viewport_size());
     let in_view = (viewport.width / (rem * 6.)).ceil() as usize + 1;
+    let line = cx.update(|window, _| window.line_height());
     let check = |cx: &mut VisualTestContext| {
         view.update(cx, |_, cx| cx.notify());
         settle(cx);
         let counts = view.read_with(cx, |view, _| view.table_counts());
-        assert!(counts.frame_rows > 0 && counts.frame_rows < 200, "{counts:?}");
+        // Rows in view, and those the list lays out past each edge.
+        let most_rows = ((viewport.height + px(2. * OVERDRAW)) / line).ceil() as usize + 2;
+        assert!(counts.frame_rows > 0 && counts.frame_rows <= most_rows, "{counts:?} {most_rows}");
         assert!(counts.frame_built <= counts.frame_rows * (in_view + 2), "{counts:?} {in_view}");
         counts
     };
@@ -218,14 +225,21 @@ fn scrolling_sideways_over_measured_rows_measures_nothing(cx: &mut TestAppContex
 }
 
 #[ui::test]
-fn a_row_inserted_in_a_wide_table_measures_one_row(cx: &mut TestAppContext) {
+fn a_row_inserted_in_a_wide_table_is_one_row_for_the_list_to_lay_out(cx: &mut TestAppContext) {
     let (view, cx) = show(cx, || EditorState::over(widest_but_one()));
     let before = (counts(&view, cx), view.read_with(cx, |view, _| view.table_counts()));
     let insert = Op::InsertRow { table: TABLE, index: 3, row: row(20_000) };
     edit(&view, cx, |s, cx| assert!(s.apply(tx(vec![insert]), cx)));
     let after = (counts(&view, cx), view.read_with(cx, |view, _| view.table_counts()));
     assert_eq!(after.0.rows - before.0.rows, 10_000, "that table's rows, listed again");
-    assert_eq!(after.1.spliced - before.1.spliced, 1, "one row measured");
+    // The list lays out the one new row again (`spliced` counts rows
+    // given to it); of the cells, only the new row's in view are measured.
+    assert_eq!(after.1.spliced - before.1.spliced, 1, "one row for the list");
+    let rem = rem(cx);
+    let viewport = cx.update(|window, _| window.viewport_size());
+    let in_view = (viewport.width / (rem * 6.)).ceil() as usize + 1;
+    let measured = after.1.measured - before.1.measured;
+    assert!(measured <= in_view + 2, "the new row's cells alone: {measured} {in_view}");
     // A keystroke in a cell still projects one leaf and lists no row.
     edit(&view, cx, |s, cx| s.select(Selection::cell_caret(TABLE, key(2, 1), 0), cx));
     let typed = counts(&view, cx);

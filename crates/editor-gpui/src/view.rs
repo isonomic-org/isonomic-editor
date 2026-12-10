@@ -263,6 +263,7 @@ impl Render for EditorView {
             frame.marks.clear();
         }
         let custom = self.custom.frame(&doc, cx.weak_entity());
+        let painted = crate::cell_paint::Painted::new(&doc, &selection);
         let rows = Rows {
             custom,
             frame: self.frame.clone(),
@@ -277,6 +278,7 @@ impl Render for EditorView {
             projection: self.projection.clone(),
             missed: self.missed.clone(),
             tables: self.tables.clone(),
+            painted,
             menu_for: self.state.read(cx).block_menu().map(|menu| menu.block),
             state: self.state.clone(),
             focus: self.focus.clone(),

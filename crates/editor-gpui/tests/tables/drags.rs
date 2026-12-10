@@ -209,3 +209,66 @@ fn a_border_drag_sets_the_width_in_one_step_and_a_double_click_clears_it(cx: &mu
     undo(&view, cx);
     assert_eq!(width(&view, cx, 0), Some(60.));
 }
+
+#[ui::test]
+fn a_read_only_editor_takes_no_border_drag(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, || EditorState::over(store_with(2, 3, false)));
+    // Where the border right of the first column is, while editable.
+    let middle = cell(&view, cx, 1, 1).center();
+    hover(cx, middle);
+    let border = chrome(&view, cx, TableChrome::Border(col(0))).center();
+    edit(&view, cx, |s, cx| s.set_preset(editor_gpui::Preset::ReadOnly, cx));
+    hover(cx, middle);
+    let shown =
+        view.read_with(cx, |view, _| view.table_chrome_bounds(TABLE, TableChrome::Border(col(0))));
+    assert!(shown.is_none(), "no border place");
+    down(cx, border);
+    held(cx, point(border.x + px(80.), border.y));
+    up(cx, point(border.x + px(80.), border.y));
+    assert_eq!(width(&view, cx, 0), None, "no width set");
+}
+
+/// Applies an edit made on another replica, as a merge.
+fn remote(view: &Entity<EditorView>, cx: &mut VisualTestContext, op: editor_model::Op) {
+    let bytes =
+        view.read_with(cx, |view, cx| view.state().read(cx).store().export_snapshot().unwrap());
+    let registry =
+        view.read_with(cx, |view, cx| view.state().read(cx).snapshot().registry().clone());
+    let mut other = editor_store::Store::open(registry, 7, &bytes).unwrap();
+    other.read_all();
+    let version = other.version();
+    other.apply(&tx(vec![op]), None).unwrap();
+    let updates = other.export_since(&version).unwrap();
+    edit(view, cx, |s, cx| {
+        s.merge(&updates, cx).unwrap();
+    });
+}
+
+#[ui::test]
+fn a_row_removed_elsewhere_while_it_is_dragged_lands_nowhere(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, || EditorState::over(store_with(4, 2, false)));
+    edit(&view, cx, |s, cx| s.select(Selection::cell_caret(TABLE, key(1, 0), 0), cx));
+    let grip = chrome(&view, cx, TableChrome::RowGrip(row(1))).center();
+    down(cx, grip);
+    let below = cell(&view, cx, 3, 0).bottom() + px(2.);
+    held(cx, point(grip.x, below));
+    remote(&view, cx, editor_model::Op::RemoveRow { table: TABLE, row: row(1) });
+    held(cx, point(grip.x, below + px(1.)));
+    up(cx, point(grip.x, below + px(1.)));
+    assert_eq!(rows(&view, cx), vec![0, 2, 3], "the others stay where they were");
+}
+
+#[ui::test]
+fn a_table_removed_elsewhere_while_its_row_is_dragged(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, || EditorState::over(store_with(3, 2, false)));
+    edit(&view, cx, |s, cx| s.select(Selection::cell_caret(TABLE, key(0, 0), 0), cx));
+    let grip = chrome(&view, cx, TableChrome::RowGrip(row(0))).center();
+    down(cx, grip);
+    let below = cell(&view, cx, 2, 0).bottom() + px(2.);
+    held(cx, point(grip.x, below));
+    remote(&view, cx, editor_model::Op::RemoveBlock { id: TABLE });
+    held(cx, point(grip.x, below + px(1.)));
+    up(cx, point(grip.x, below + px(1.)));
+    let gone = view.read_with(cx, |view, cx| view.state().read(cx).snapshot().get(TABLE).is_none());
+    assert!(gone, "the table stays removed, and nothing panicked");
+}

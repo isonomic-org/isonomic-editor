@@ -90,9 +90,17 @@ fn drop_line(drawn: &Drawn, drag: &TableDrag, rem: Pixels) -> Option<Bounds<Pixe
     let area = drawn.bounds;
     match lines {
         TableLines::Rows => {
-            let y = match others.get(*to) {
-                Some(next) => drawn.rows.iter().find(|(id, _)| id.0 == *next)?.1.top(),
-                None => drawn.rows.last()?.1.bottom(),
+            // Before the next of the others, or after the one before it
+            // when the next is not drawn: the same place, as the drop is.
+            let drawn_row = |id: Option<&u128>| {
+                let id = id?;
+                drawn.rows.iter().find(|(row, _)| row.0 == *id).map(|(_, bounds)| *bounds)
+            };
+            let before = to.checked_sub(1).and_then(|at| others.get(at));
+            let y = match (drawn_row(others.get(*to)), drawn_row(before)) {
+                (Some(next), _) => next.top(),
+                (None, Some(last)) => last.bottom(),
+                (None, None) => return None,
             };
             Some(Bounds::new(point(area.left(), y - thick / 2.), size(area.size.width, thick)))
         }
@@ -270,7 +278,7 @@ impl EditorView {
             return;
         };
         let step = rem * EDGE_STEP_REMS;
-        match lines {
+        let moved = match lines {
             TableLines::Rows => {
                 let view = self.list.viewport_bounds();
                 let by = if at.y < view.top() {
@@ -280,7 +288,9 @@ impl EditorView {
                 } else {
                     return;
                 };
+                let before = self.list.logical_scroll_top();
                 self.list.scroll_by(by);
+                self.list.logical_scroll_top() != before
             }
             TableLines::Columns => {
                 let Some(drawn) = self.tables.borrow().drawn(table) else { return };
@@ -291,10 +301,22 @@ impl EditorView {
                 } else {
                     return;
                 };
-                self.tables.borrow_mut().scroll_by(table, by);
+                let before = drawn.offset;
+                let mut tables = self.tables.borrow_mut();
+                tables.scroll_by(table, by);
+                tables.drawn(table).is_some_and(|now| now.offset != before)
             }
+        };
+        // The lines now at the edge are where they would land; at the
+        // scroll's end nothing moves, and nothing is drawn again.
+        let mut tables = self.tables.borrow_mut();
+        let drawn = tables.drawn(table);
+        if let Some(TableDrag::Lines { others, to, .. }) = tables.drag.as_mut() {
+            *to = drawn.and_then(|drawn| target(&drawn, lines, others, at)).or(*to);
         }
-        window.refresh();
+        if moved {
+            window.refresh();
+        }
     }
 
     /// Where the line that shows where dragged lines would land was
@@ -311,6 +333,11 @@ impl EditorView {
     /// drag is held, what hears the pointer let go anywhere.
     pub(crate) fn render_table_drags(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut out = Vec::new();
+        // Read-only, compact and preview editors take no table drags.
+        if !self.shows_table_chrome(cx) {
+            self.tables.borrow_mut().drag = None;
+            return out;
+        }
         let drag = self.tables.borrow().drag.clone();
         if drag.is_some() {
             let view = cx.entity();
