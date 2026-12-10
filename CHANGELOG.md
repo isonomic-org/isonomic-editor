@@ -2,7 +2,9 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
-## Unreleased
+## 1.0.0-rc.10, 2026-12-10
+
+Tenth release candidate: tables are complete in the view. Cells are selected by drag, Shift-click and Shift with the arrows; selected cells copy, cut and paste as a table; columns take widths, a wide table scrolls sideways, and only the columns in view are built; grips and menus insert, move, duplicate, clear and delete rows and columns, and rows, columns and column borders are dragged; find and replace reach the cells; rows and cells carry roles for assistive technology. Breaking for apps whose users meet tables (see Breaking); the API an app compiles against only grows.
 
 ### Breaking
 
@@ -27,8 +29,8 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - `docs/api-more.md`, the guide's second part, with tables; `docs/keys.md` lists the keys in a table; `docs/integration.md` names what an editor from before tables does with them.
 - In the crates underneath (not the stable surface): `editor_commands::find_all`, `replace_found`, `replaceable_found`, `selection_found`, `Found` and `FoundIn`. The view's `Find::matches` gives `Found` values, and `Find::complete` says whether every cell was searched.
 - Selecting cells with the pointer: a drag from a cell selects its text, then the cells from there to the one under the pointer, and the table and the blocks up to the pointer once it leaves the table; a Shift-click grows the selection to the cell clicked; a double click in a cell selects a word, a triple click the cell's text. Selected cells, and every cell of a table a text or block selection takes whole, are drawn on the selection fill; `EditorView::cell_shown_selected` says whether a cell is. New in `editor_commands`: `cells_between`, `text_over_table` and `blocks_between`.
-
 - Copy, cut and paste of cells. Selected cells copy as a table of their own, with their column settings, and the header row and column only when the first row or column is among them; the clipboard text is that table in Markdown. Cut clears the cells in one undo step and removes no row or column. A paste with the caret or cells selected in a table goes in cell by cell from the caret's cell or the top-left selected cell, right and down, replacing their text and adding rows and columns at the end where the pasted table is larger: one table (typed payload or Markdown) or text holding a tab, lines as rows and tabs between cells. One text block goes in at the caret, or in place of the anchor cell's text; anything else as the text of its blocks joined by line breaks. Paste as plain text puts the text in the cell as written. A paste past a limit changes nothing, and each paste is one undo step. New in `editor_commands`: `table_paste`, `table_paste_grid`, `table_paste_plain`, `tab_grid` and `Grid`.
+- Selected cells keep their place through another replica's row and column moves; a removed row or column leaves the selection, and with none left the table is selected as a block (heard as `Change::Selection`).
 
 ## 1.0.0-rc.9, 2026-12-10
 
@@ -67,24 +69,6 @@ Ninth release candidate: tables. The standard set holds a `table` type; the inse
 - `Commands::get` also finds the standard table commands by their dotless names, in every command set; `Commands::is_empty` still counts only an app's commands, so it is true for a set with no app command although the standard ones run.
 - The mention menu shows its own dates at once, before the host answers, and shows a host's date with the same ID once. Two dates side by side are read back from Markdown as two.
 
-## 1.0.0-rc.8, 2026-12-09
-
-Eighth release candidate: the extension API is stable and always built. Breaking for apps that turned on the `extend-preview` feature, which is gone, and for apps that build or match on the types now `#[non_exhaustive]` (see Breaking). Documents keep tables in their saved bytes and updates; no standard block type holds a table yet. Mentions, bookmarks, image and file blocks work through an app's host.
-
-### Breaking
-
-- The `extend-preview` cargo feature is gone: remove it from an app's manifest, where an unknown feature fails the build. What it enabled is now always there.
-- For apps that used the preview: `MenuEntry`, `BlockSchema`, `PropDef`, `TuneDef`, `TuneChoice`, `InputRule` and `Fault` are `#[non_exhaustive]`; build them with their constructors and setters (`MenuEntry::new(title, keywords, kind).props(..)` is new). `PropValue`, `ContentKind`, `ChildPolicy`, `PropRule`, `PropType` and `Preset` are `#[non_exhaustive]`; a `match` on one needs a wildcard arm.
-- `model::Block`, `model::Position` and `model::CellKey` are `#[non_exhaustive]`: build a position with `Position::new(block, offset)` and the new `with_affinity`, a cell key with `CellKey::new(row, column)`, and read a block's fields. Internal methods of the `model` types (`Document::new`, `apply`, `InlineText::runs`, `spans`, the table's revisions, ...) are `#[doc(hidden)]` and outside the stable surface. New: `model::TextMark` and `model::MarkKind`, both `#[non_exhaustive]`; `host::Hosted`; `CommandCx::is_known` and `schema`; `BlockSchema::version`.
-
-### Added
-
-- The extension API is stable: `isonomic_editor::extend` and `isonomic_editor::host`, `Options::extensions`, `Command::Custom` and `Change::Faulted` are part of the stable surface from this release and change only by addition (traits gain only methods with defaults; structs and enums grow only through constructors, setters and new cases). The guide is `docs/extending.md` with `docs/extending-more.md`; `docs/api.md` lists the stable names. Step 14 of the extension API.
-- Documents keep tables in their saved bytes and updates, and merge, undo and redo table edits; a store of 1.0.0-rc.1 keeps them whole. No standard block type holds a table yet.
-- Mentions and bookmarks through an app's host: typing `@` opens a menu of what `Host::search_mentions` finds for each kind (`user`, `page`, `date` and the app's, from `ExtensionsBuilder::mention_kind`), a newer query dropping the searches before it; a choice is saved as an inline atom with its label, drawn and exported as `@label` with or without a host, and a click on it calls `Host::open_mention`. The new `bookmark` block takes an address and keeps the preview `Host::preview_link` gives, asked for once. Step 12 of the extension API.
-- Image and file blocks through an app's host: the insert menu offers Image and File when the editor has a host, which chooses the files (`Host::pick`) and keeps them (`Host::store`, with progress); the reference and facts it gives back are settled into the block with no undo step of their own, and a failed upload offers Retry and Remove. Image blocks are drawn from `Host::image`; a click on a file block calls `Host::open_file`. The host's calls that act at once now take the app context, its futures are polled behind a guard, and its panics are reported as `FaultKind::Host` by `Editor::faults` and `Change::Faulted`. `BlockCx::host` gives a view the host. Step 11 of the extension API.
-- `isonomic_editor::model` names `Table`, `Column`, `Align`, `CellKey`, `RowId` and `ColumnId`, and `Content` has a `Table` case: a table's rows, columns and cell texts. A table has no text of its own (`Content::text` is empty, `has_text` false). No standard block type holds a table yet.
-
 ## Earlier
 
-1.0.0-rc.7 is in [`CHANGELOG-rc7.md`](CHANGELOG-rc7.md); 1.0.0-rc.6 is in [`CHANGELOG-rc6.md`](CHANGELOG-rc6.md); 1.0.0-rc.5 is in [`CHANGELOG-rc5.md`](CHANGELOG-rc5.md); 1.0.0-rc.4 is in [`CHANGELOG-rc4.md`](CHANGELOG-rc4.md); 1.0.0-rc.1 to 1.0.0-rc.3 are in [`CHANGELOG-rc1-rc3.md`](CHANGELOG-rc1-rc3.md).
+1.0.0-rc.8 is in [`CHANGELOG-rc8.md`](CHANGELOG-rc8.md); 1.0.0-rc.7 is in [`CHANGELOG-rc7.md`](CHANGELOG-rc7.md); 1.0.0-rc.6 is in [`CHANGELOG-rc6.md`](CHANGELOG-rc6.md); 1.0.0-rc.5 is in [`CHANGELOG-rc5.md`](CHANGELOG-rc5.md); 1.0.0-rc.4 is in [`CHANGELOG-rc4.md`](CHANGELOG-rc4.md); 1.0.0-rc.1 to 1.0.0-rc.3 are in [`CHANGELOG-rc1-rc3.md`](CHANGELOG-rc1-rc3.md).

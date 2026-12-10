@@ -1610,40 +1610,40 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "editor-blocks"
-version = "1.0.0-rc.9"
+version = "1.0.0-rc.10"
 dependencies = [
  "editor-commands",
  "editor-formats",
- "editor-model 1.0.0-rc.9",
- "editor-store 1.0.0-rc.9",
+ "editor-model 1.0.0-rc.10",
+ "editor-store 1.0.0-rc.10",
  "serde_json",
 ]
 
 [[package]]
 name = "editor-commands"
-version = "1.0.0-rc.9"
+version = "1.0.0-rc.10"
 dependencies = [
- "editor-model 1.0.0-rc.9",
- "editor-store 1.0.0-rc.9",
+ "editor-model 1.0.0-rc.10",
+ "editor-store 1.0.0-rc.10",
 ]
 
 [[package]]
 name = "editor-formats"
-version = "1.0.0-rc.9"
+version = "1.0.0-rc.10"
 dependencies = [
- "editor-model 1.0.0-rc.9",
+ "editor-model 1.0.0-rc.10",
  "serde_json",
 ]
 
 [[package]]
 name = "editor-gpui"
-version = "1.0.0-rc.9"
+version = "1.0.0-rc.10"
 dependencies = [
  "editor-blocks",
  "editor-commands",
  "editor-formats",
- "editor-model 1.0.0-rc.9",
- "editor-store 1.0.0-rc.9",
+ "editor-model 1.0.0-rc.10",
+ "editor-store 1.0.0-rc.10",
  "ui",
 ]
 
@@ -1658,7 +1658,7 @@ dependencies = [
 
 [[package]]
 name = "editor-model"
-version = "1.0.0-rc.9"
+version = "1.0.0-rc.10"
 dependencies = [
  "serde",
  "serde_json",
@@ -1667,15 +1667,15 @@ dependencies = [
 
 [[package]]
 name = "editor-qa"
-version = "1.0.0-rc.9"
+version = "1.0.0-rc.10"
 dependencies = [
  "editor-blocks",
  "editor-commands",
  "editor-formats",
  "editor-model 1.0.0-rc.1",
- "editor-model 1.0.0-rc.9",
+ "editor-model 1.0.0-rc.10",
  "editor-store 1.0.0-rc.1",
- "editor-store 1.0.0-rc.9",
+ "editor-store 1.0.0-rc.10",
 ]
 
 [[package]]
@@ -1689,9 +1689,9 @@ dependencies = [
 
 [[package]]
 name = "editor-store"
-version = "1.0.0-rc.9"
+version = "1.0.0-rc.10"
 dependencies = [
- "editor-model 1.0.0-rc.9",
+ "editor-model 1.0.0-rc.10",
  "loro",
  "loro-common",
  "loro-delta",
@@ -1707,7 +1707,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "embed"
-version = "1.0.0-rc.9"
+version = "1.0.0-rc.10"
 dependencies = [
  "isonomic-editor",
 ]
@@ -3954,13 +3954,13 @@ dependencies = [
 
 [[package]]
 name = "isonomic-editor"
-version = "1.0.0-rc.9"
+version = "1.0.0-rc.10"
 dependencies = [
  "editor-blocks",
  "editor-commands",
  "editor-formats",
  "editor-gpui",
- "editor-model 1.0.0-rc.9",
+ "editor-model 1.0.0-rc.10",
  "ui",
 ]
 
@@ -8002,7 +8002,7 @@ dependencies = [
 
 [[package]]
 name = "ui"
-version = "1.0.0-rc.9"
+version = "1.0.0-rc.10"
 dependencies = [
  "isonomic-ui",
 ]
@@ -9520,7 +9520,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "1.0.0-rc.9"
+version = "1.0.0-rc.10"
 dependencies = [
  "serde_json",
 ]
