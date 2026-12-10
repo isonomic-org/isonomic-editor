@@ -98,6 +98,9 @@ impl EditorState {
     /// With cells selected, selects all the text of the anchor cell, which
     /// text typed then replaces. A held-back cell takes no text.
     pub(crate) fn type_over_cells(&mut self, cx: &mut Context<Self>) {
+        if self.is_read_only() {
+            return;
+        }
         let Selection::Cells { table, rows, columns } = &self.selection else { return };
         let (Some(row), Some(column)) = (rows.first(), columns.first()) else { return };
         let (table, cell) = (*table, CellKey::new(*row, *column));
