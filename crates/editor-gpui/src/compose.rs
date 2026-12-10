@@ -6,11 +6,22 @@
 use std::ops::Range;
 
 use editor_commands as cmd;
-use editor_model::{BlockId, Position, is_grapheme_boundary, next_grapheme, prev_grapheme};
+use editor_model::{
+    Affinity, BlockId, CellKey, InlineText, Position, Selection, is_grapheme_boundary,
+    next_grapheme, prev_grapheme,
+};
 use editor_store::Anchor;
 use ui::Context;
 
 use crate::state::EditorState;
+
+/// The text the platform's input goes to: a block's, or a table
+/// cell's (B38). A composition is confined to one of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Spot {
+    Block(BlockId),
+    Cell(BlockId, CellKey),
+}
 
 /// Marked text: where it starts, held as an anchor so that edits from
 /// elsewhere before it move it along, and the text itself. Marked text
@@ -24,36 +35,89 @@ pub(crate) struct Composing {
 }
 
 impl EditorState {
-    /// The block and byte range of the marked text, or `None` when
-    /// nothing is composed or the marked text is no longer there as it
-    /// was put in (another replica changed it, or its block went).
-    pub(crate) fn composing(&self) -> Option<(BlockId, Range<usize>)> {
+    /// The text the head is in, the head's offset in it, and the
+    /// anchor's when it is in the same text.
+    pub(crate) fn head_spot(&self) -> Option<(Spot, usize, usize)> {
+        match &self.selection {
+            Selection::Text { anchor, head } => {
+                let from = if anchor.block == head.block { anchor.offset } else { head.offset };
+                Some((Spot::Block(head.block), head.offset, from))
+            }
+            Selection::CellText { table, cell, anchor, head, .. } => {
+                Some((Spot::Cell(*table, *cell), *head, *anchor))
+            }
+            _ => None,
+        }
+    }
+
+    /// The text of a block or of a cell; empty when it is gone.
+    pub(crate) fn spot_text(&self, spot: Spot) -> String {
+        match spot {
+            Spot::Block(id) => self.text_of(id),
+            Spot::Cell(table, cell) => {
+                let doc = self.snapshot();
+                let found = doc.get(table).and_then(|block| block.content.table());
+                found.and_then(|found| found.cell(cell)).map_or("", InlineText::text).to_owned()
+            }
+        }
+    }
+
+    /// Selects `start..end` of the text of `spot`.
+    pub(crate) fn select_in(
+        &mut self,
+        spot: Spot,
+        start: usize,
+        end: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let selection = match spot {
+            Spot::Block(id) => Selection::range(id, start, end),
+            Spot::Cell(table, cell) => Selection::cell_range(table, cell, start, end),
+        };
+        self.select(selection, cx);
+    }
+
+    /// Where the marked text is, and its byte range there, or `None`
+    /// when nothing is composed or the marked text is no longer there as
+    /// it was put in (another replica changed it, or its block or cell
+    /// went).
+    pub(crate) fn composing(&self) -> Option<(Spot, Range<usize>)> {
         let composing = self.composing.as_ref()?;
-        let start = self.store.resolve(&composing.start)?;
-        let doc = self.store.snapshot();
-        let whole = doc.get(start.block)?.content.text();
+        let (spot, start) = match composing.start.cell() {
+            Some(_) => {
+                let at = self.store.resolve_cell(&composing.start)?;
+                (Spot::Cell(at.table, at.cell), at.offset)
+            }
+            None => {
+                let at = self.store.resolve(&composing.start)?;
+                (Spot::Block(at.block), at.offset)
+            }
+        };
+        let whole = self.spot_text(spot);
         // An edit that joins the start into the grapheme before it moves
         // the resolved start back to that grapheme's start; the marked
         // text is then further on, still inside that grapheme.
-        let last = next_grapheme(whole, start.offset);
-        (start.offset..=last).filter(|at| whole.is_char_boundary(*at)).find_map(|at| {
+        let last = next_grapheme(&whole, start);
+        (start..=last).filter(|at| whole.is_char_boundary(*at)).find_map(|at| {
             let from = at.checked_add(composing.lead)?;
             let end = from.checked_add(composing.text.len())?;
-            (whole.get(from..end) == Some(composing.text.as_str()))
-                .then_some((start.block, from..end))
+            (whole.get(from..end) == Some(composing.text.as_str())).then_some((spot, from..end))
         })
     }
 
-    /// Marks `text` at `start` of `block` as being composed, if it is
-    /// there.
-    pub(crate) fn mark(&mut self, block: BlockId, start: usize, text: &str) {
-        let doc = self.store.snapshot();
-        let whole = doc.get(block).map(|b| b.content.text()).unwrap_or_default();
+    /// Marks `text` at `start` of the text of `spot` as being composed,
+    /// if it is there.
+    pub(crate) fn mark(&mut self, spot: Spot, start: usize, text: &str) {
+        let whole = self.spot_text(spot);
         let there = whole.get(start..start + text.len());
         let at =
-            if is_grapheme_boundary(whole, start) { start } else { prev_grapheme(whole, start) };
+            if is_grapheme_boundary(&whole, start) { start } else { prev_grapheme(&whole, start) };
+        let anchor = match spot {
+            Spot::Block(block) => self.store.anchor(Position::new(block, at)),
+            Spot::Cell(table, cell) => self.store.cell_anchor(table, cell, at, Affinity::After),
+        };
         self.composing = (!text.is_empty() && there == Some(text))
-            .then(|| self.store.anchor(Position::new(block, at)))
+            .then_some(anchor)
             .flatten()
             .map(|anchor| Composing { start: anchor, lead: start - at, text: text.to_owned() });
     }

@@ -73,6 +73,8 @@ impl EditorState {
     /// at or after the selection. An empty query finds nothing and
     /// keeps the search open.
     pub fn find(&mut self, query: &str, cx: &mut Context<Self>) {
+        // A search goes through the whole document: every cell is read.
+        self.read_every_cell();
         let doc = self.snapshot();
         let matches = cmd::find_text(&doc, query);
         // The first match that does not start before the selection.

@@ -2,27 +2,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
-use std::ops::Range;
 use std::rc::Rc;
 
-use editor_commands::selection_ranges;
-use editor_model::{BlockId, Document, Position, Selection};
+use editor_model::{BlockId, CellKey, Position, Selection};
 use ui::base::Scrollbar;
 use ui::base::input::InputState;
 use ui::base::text::editor_host::Caret;
 use ui::component::ActiveTheme as _;
 use ui::prelude::FluentBuilder as _;
 use ui::{
-    App, Bounds, Context, Entity, FocusHandle, Focusable, Hsla, InteractiveElement as _,
-    IntoElement, ListAlignment, ListSizingBehavior, ListState, MouseButton, ParentElement as _,
-    Pixels, Point, Render, Styled as _, Subscription, Window, div, list, px,
+    App, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
+    ListAlignment, ListSizingBehavior, ListState, MouseButton, ParentElement as _, Pixels, Point,
+    Render, Styled as _, Subscription, Task, Window, div, list, px,
 };
 
 use crate::actions::*;
 use crate::blink::Blink;
 use crate::colors::Highlights;
 use crate::find::ReplaceDrawn;
+use crate::flat::Flat;
 use crate::projection::{Projection, ProjectionCounts};
 use crate::rows::{Drawn, Rows, SharedKeys};
 use crate::state::EditorState;
@@ -34,7 +32,7 @@ const OVERDRAW: f32 = 600.;
 /// Above this many new rows at once, every row not yet measured is
 /// given an estimated height again, so the scrollbar is about right
 /// before they are seen.
-const ESTIMATE_ABOVE: usize = 64;
+pub(crate) const ESTIMATE_ABOVE: usize = 64;
 
 /// Draws an [`EditorState`] and routes input to it.
 pub struct EditorView {
@@ -66,17 +64,24 @@ pub struct EditorView {
     /// The rows: every block in document order, of which the list
     /// draws the ones in view.
     pub(crate) list: ListState,
-    listed: Rc<Vec<BlockId>>,
+    pub(crate) listed: Rc<Vec<Flat>>,
     /// The rows and nodes kept between frames.
     pub(crate) projection: Rc<RefCell<Projection>>,
-    drawn: Drawn,
+    pub(crate) drawn: Drawn,
+    /// Table rows the last frame drew before their cells were read.
+    pub(crate) missed: crate::lazy_rows::Missed,
+    /// The next slice of the background read of table cells.
+    pub(crate) idle: Option<Task<()>>,
+    /// Whether the background read is held back, for tests.
+    pub(crate) reads_held: bool,
     /// Set by the surface when the head's row turned out not to be
     /// drawn after all, to try once more on the next frame.
     reveal_again: Rc<Cell<bool>>,
     /// The list width that row heights were last estimated for.
-    estimated: Rc<Cell<Pixels>>,
-    /// The head as of the last frame; a change scrolls it into view.
-    last_head: Option<Position>,
+    pub(crate) estimated: Rc<Cell<Pixels>>,
+    /// The head's leaf and offset as of the last frame; a change scrolls
+    /// it into view.
+    last_head: Option<(u64, usize)>,
     /// A selection whose head sits at the end of the line above a wrap,
     /// where End put it. Any other selection drops it.
     pub(crate) upstream: Option<Selection>,
@@ -110,6 +115,9 @@ impl EditorView {
             listed: Rc::default(),
             projection: Rc::default(),
             drawn: Drawn::default(),
+            missed: Default::default(),
+            idle: None,
+            reads_held: false,
             reveal_again: Rc::default(),
             estimated: Rc::default(),
             last_head: None,
@@ -135,16 +143,35 @@ impl EditorView {
         self.projection.borrow().counts()
     }
 
-    /// The blocks the last frame listed as rows, in order. For tests.
+    /// The blocks the last frame listed as rows, in order, a table once
+    /// however many rows it has. For tests.
     #[doc(hidden)]
     pub fn listed_rows(&self) -> Vec<BlockId> {
-        self.listed.to_vec()
+        let mut out: Vec<BlockId> = Vec::with_capacity(self.listed.len());
+        for flat in self.listed.iter() {
+            if flat.row.is_none() || out.last() != Some(&flat.block) {
+                out.push(flat.block);
+            }
+        }
+        out
+    }
+
+    /// How many rows the last frame listed, each table row one. For tests.
+    #[doc(hidden)]
+    pub fn listed_count(&self) -> usize {
+        self.listed.len()
     }
 
     /// Where a block's text was drawn in the last frame.
     pub fn leaf_bounds(&self, id: BlockId) -> Option<Bounds<Pixels>> {
         let frame = self.frame.borrow();
         Some(frame.leaves.get(&self.keys.borrow().get(id)?)?.bounds())
+    }
+
+    /// Where a table cell's text was drawn in the last frame.
+    pub fn cell_bounds(&self, table: BlockId, cell: CellKey) -> Option<Bounds<Pixels>> {
+        let frame = self.frame.borrow();
+        Some(frame.leaves.get(&self.keys.borrow().get_cell(table, cell)?)?.bounds())
     }
 
     /// Where a caret at this position was, or would be, drawn.
@@ -182,71 +209,6 @@ impl EditorView {
         }
         Some(Position::new(id, offset))
     }
-
-    /// Tells the list which rows changed since the last frame: the
-    /// blocks between the longest unchanged start and end.
-    fn list_rows(&mut self, order: &Rc<Vec<BlockId>>) {
-        let old = &self.listed;
-        if Rc::ptr_eq(old, order) || **old == **order {
-            return;
-        }
-        let start = old.iter().zip(order.iter()).take_while(|(a, b)| a == b).count();
-        let most = old.len().min(order.len()) - start;
-        let end =
-            old.iter().rev().zip(order.iter().rev()).take(most).take_while(|(a, b)| a == b).count();
-        let added = order.len() - start - end;
-        self.list.splice(start..old.len() - end, added);
-        if added > ESTIMATE_ABOVE {
-            // Estimate again after the next layout.
-            self.estimated.take();
-        }
-        self.listed = order.clone();
-    }
-
-    /// Selection highlights for the frame, by leaf key.
-    fn decorations(
-        &self,
-        doc: &Document,
-        selection: &Selection,
-        color: Hsla,
-    ) -> HashMap<u64, Vec<(Range<usize>, Hsla)>> {
-        let mut out: HashMap<u64, Vec<(Range<usize>, Hsla)>> = HashMap::new();
-        let mut add = |id: BlockId, range: Range<usize>| {
-            if range.start < range.end {
-                let key = self.keys.borrow_mut().of(id);
-                out.entry(key).or_default().push((range, color));
-            }
-        };
-        match selection {
-            Selection::Text { .. } => {
-                for (id, range) in selection_ranges(doc, selection) {
-                    add(id, range);
-                }
-            }
-            Selection::Blocks(blocks) => {
-                for id in blocks.iter().flat_map(|id| doc.subtree(*id)) {
-                    let len = doc.get(id).map_or(0, |block| block.content.len());
-                    add(id, 0..len);
-                }
-            }
-            _ => {}
-        }
-        out
-    }
-}
-
-impl EditorView {
-    /// A highlight under every match of the open search, by leaf key.
-    /// The selection is drawn over the one it is on.
-    fn found_decorations(&self, color: Hsla, cx: &App) -> HashMap<u64, Vec<(Range<usize>, Hsla)>> {
-        let mut out: HashMap<u64, Vec<(Range<usize>, Hsla)>> = HashMap::new();
-        let Some(find) = self.state.read(cx).found() else { return out };
-        for (id, range) in find.matches() {
-            let key = self.keys.borrow_mut().of(*id);
-            out.entry(key).or_default().push((range.clone(), color));
-        }
-        out
-    }
 }
 
 impl Focusable for EditorView {
@@ -259,25 +221,23 @@ impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.drag_past_edge(window, cx);
         self.ask_block_menu_items(window, cx);
+        let doc = self.state.read(cx).snapshot();
+        let (selection_color, caret_color) = (cx.theme().selection, cx.theme().caret);
+        let order = self.projection.borrow_mut().order(&doc, self.state.read(cx));
+        self.list_rows(&order);
+        // The table rows about to be drawn are read first (B36).
+        self.read_ahead(&order, window, cx);
+        self.read_idle(cx);
         let (doc, selection) = {
             let state = self.state.read(cx);
             (state.snapshot(), state.selection().clone())
         };
-        let (selection_color, caret_color) = (cx.theme().selection, cx.theme().caret);
-        let order = self.projection.borrow_mut().order(&doc, self.state.read(cx));
-        self.list_rows(&order);
         // The head is where the caret goes and what scrolling follows.
-        let head = selection.head();
         let retry = self.reveal_again.take();
-        let reveal = head != self.last_head || retry;
-        self.last_head = head;
-        let head = head.map(|head| Head {
-            key: self.keys.borrow_mut().of(head.block),
-            offset: head.offset,
-            row: if reveal { order.iter().position(|id| *id == head.block) } else { None },
-            caret: selection.is_caret(),
-            upstream: self.upstream.as_ref() == Some(&selection),
-        });
+        let now = self.head_of(&selection, &order, false).map(|head| (head.key, head.offset));
+        let reveal = now != self.last_head || retry;
+        self.last_head = now;
+        let head = self.head_of(&selection, &order, reveal);
         if let Some(Head { key, row: Some(row), .. }) = head
             && !retry
             && !self.frame.borrow().leaves.contains_key(&key)
@@ -312,6 +272,7 @@ impl Render for EditorView {
             drawn: self.drawn.clone(),
             numbers: Default::default(),
             projection: self.projection.clone(),
+            missed: self.missed.clone(),
             menu_for: self.state.read(cx).block_menu().map(|menu| menu.block),
             state: self.state.clone(),
             focus: self.focus.clone(),

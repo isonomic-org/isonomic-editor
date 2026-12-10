@@ -15,13 +15,14 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use editor_model::{Block, BlockId, Document, kinds};
+use editor_model::{Block, BlockId, CellKey, Document, InlineText, kinds};
 use ui::SharedString;
-use ui::base::text::editor_host::BlockNode;
+use ui::base::text::editor_host::{BlockNode, ParagraphAlign};
 
 use crate::colors::Highlights;
-use crate::labels::{Labels, MentionKey, mentions_in};
-use crate::nodes::node_for;
+use crate::flat::{Flat, TableRows, drawn_table};
+use crate::labels::{Labels, MentionKey, mentions_in, mentions_in_text};
+use crate::nodes::{node_for, paragraph};
 use crate::state::EditorState;
 
 /// How much work the projection has done since the view was made.
@@ -34,6 +35,11 @@ pub struct ProjectionCounts {
     pub subtrees: usize,
     /// Times the rows were listed again.
     pub orders: usize,
+    /// Table rows listed again: a table's rows are listed only when its
+    /// list of rows changed, or it is new to the view.
+    pub rows: usize,
+    /// Table cells turned into nodes.
+    pub cells: usize,
 }
 
 /// What a node was made from.
@@ -76,11 +82,14 @@ pub(crate) struct Projection {
     /// The state's count of changes made from outside it, as of then.
     outside: u64,
     collapsed: HashSet<BlockId>,
-    order: Option<Rc<Vec<BlockId>>>,
+    order: Option<Rc<Vec<Flat>>>,
     /// The rows under a block with children, itself first, and the
     /// block's revision when they were listed.
-    subtrees: HashMap<BlockId, (u64, Rc<[BlockId]>)>,
+    subtrees: HashMap<BlockId, (u64, Rc<[Flat]>)>,
+    tables: TableRows,
     nodes: HashMap<BlockId, Kept>,
+    /// Each drawn cell's node, by table and cell (B38).
+    cells: HashMap<(BlockId, CellKey), Kept>,
     counts: ProjectionCounts,
 }
 
@@ -92,7 +101,7 @@ impl Projection {
     /// The blocks drawn as rows, in document order: all but those
     /// inside a collapsed toggle. The same as
     /// [`EditorState::visible_order`].
-    pub(crate) fn order(&mut self, doc: &Document, state: &EditorState) -> Rc<Vec<BlockId>> {
+    pub(crate) fn order(&mut self, doc: &Document, state: &EditorState) -> Rc<Vec<Flat>> {
         let generation = state.store.generation();
         if self.generation != Some(generation) || doc.revision() < self.revision {
             *self = Self { generation: Some(generation), counts: self.counts, ..Self::default() };
@@ -115,11 +124,12 @@ impl Projection {
     }
 
     /// Lists the rows again, reusing those under unchanged blocks.
-    fn list(&mut self, doc: &Document) -> Vec<BlockId> {
+    fn list(&mut self, doc: &Document) -> Vec<Flat> {
         self.counts.orders += 1;
         if self.subtrees.len() > doc.len() {
             self.subtrees.retain(|id, _| doc.contains(*id));
         }
+        self.tables.prune(doc);
         let mut out = Vec::with_capacity(doc.len());
         // Each open block: the parent, its next child, and where its
         // own rows start.
@@ -136,7 +146,12 @@ impl Projection {
                 top.1 += 1;
             }
             if doc.children(Some(id)).is_empty() {
-                out.push(id);
+                match drawn_table(doc, id) {
+                    Some(table) => {
+                        out.extend_from_slice(&self.tables.of(id, table, &mut self.counts.rows))
+                    }
+                    None => out.push(Flat::block(id)),
+                }
                 continue;
             }
             let rev = doc.rev(id);
@@ -146,10 +161,10 @@ impl Projection {
                 out.extend_from_slice(rows);
                 continue;
             }
-            out.push(id);
+            out.push(Flat::block(id));
             if self.collapsed.contains(&id) && doc.get(id).is_some_and(|b| b.kind.is(kinds::TOGGLE))
             {
-                self.subtrees.insert(id, (rev, Rc::from([id])));
+                self.subtrees.insert(id, (rev, Rc::from([Flat::block(id)])));
                 continue;
             }
             self.counts.subtrees += 1;
@@ -191,5 +206,61 @@ impl Projection {
         let kept = Kept { made, mentions: mentions.clone(), stamps, node: node.clone() };
         self.nodes.insert(block.id, kept);
         (node, mentions)
+    }
+}
+
+/// What a cell's node is drawn with, besides its text.
+pub(crate) struct CellLook {
+    pub key: u64,
+    pub highlight: Highlights,
+    pub align: Option<ParagraphAlign>,
+}
+
+impl Projection {
+    /// The node that draws a table cell, made again only when the
+    /// cell's text, its leaf key, its alignment or the labels of its
+    /// mentions changed. A keystroke in a cell so projects that cell
+    /// alone, whatever the table's size (B38).
+    pub(crate) fn cell(
+        &mut self,
+        doc: &Document,
+        (table, cell): (BlockId, CellKey),
+        text: Option<&InlineText>,
+        look: CellLook,
+        labels: &Labels,
+    ) -> Rc<BlockNode> {
+        let rev = drawn_table(doc, table).map_or(0, |found| found.revision(cell));
+        let hint = look.align.map(|align| SharedString::new_static(align_name(align)));
+        let made = Made { rev, key: look.key, number: 0, highlight: look.highlight, hint };
+        if let Some(kept) = self.cells.get(&(table, cell))
+            && kept.fresh(&made, labels)
+        {
+            return kept.node.clone();
+        }
+        self.counts.cells += 1;
+        if self.cells.len() > 4096 {
+            self.cells.retain(|(id, cell), _| {
+                drawn_table(doc, *id).is_some_and(|found| found.has_cell(*cell))
+            });
+        }
+        let empty = InlineText::new();
+        let text = text.unwrap_or(&empty);
+        let leaf = paragraph(text, look.key, look.highlight, None, look.align, labels);
+        let node = Rc::new(BlockNode::Paragraph(leaf));
+        let mentions: Rc<[MentionKey]> = mentions_in_text(text).into();
+        let stamps = mentions.iter().map(|key| labels.stamp(key)).collect();
+        self.cells.insert((table, cell), Kept { made, mentions, stamps, node: node.clone() });
+        node
+    }
+}
+
+/// A name for an alignment, so a cell whose column's alignment changed
+/// is made again.
+fn align_name(align: ParagraphAlign) -> &'static str {
+    match align {
+        ParagraphAlign::Center => "center",
+        ParagraphAlign::End => "end",
+        ParagraphAlign::Justify => "justify",
+        _ => "start",
     }
 }

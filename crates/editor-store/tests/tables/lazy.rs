@@ -254,3 +254,37 @@ fn a_table_removed_and_brought_back_by_undo_is_read_whole() {
     assert!(!b.pending());
     assert_eq!(table(&b), table(&a));
 }
+
+#[test]
+fn the_whole_document_reads_every_cell_and_leaves_the_store_as_it_was() {
+    let a = store_with(1, 300, 4);
+    let mut b = replica_lazy(&a);
+    b.read_rows(TABLE, &[row(0), row(1)]);
+    let start = cells_read();
+    let whole = b.whole();
+    assert!(cells_read() - start >= 300 * 4 - 8, "the copy reads the rest");
+    let found = whole.get(TABLE).and_then(|block| block.content.table()).unwrap();
+    assert_eq!(*found, table(&a));
+    assert_eq!(whole.flat(), a.snapshot().flat());
+    // The store itself read nothing more.
+    assert!(b.pending() && !b.row_pending(TABLE, row(1)) && b.row_pending(TABLE, row(2)));
+    assert_eq!(table(&b).filled(), 8);
+    // With nothing pending it is the snapshot itself.
+    b.read_all();
+    let start = cells_read();
+    assert_eq!(b.whole().get(TABLE), b.snapshot().get(TABLE));
+    assert_eq!(cells_read() - start, 0);
+}
+
+#[test]
+fn the_whole_document_holds_back_what_a_fresh_load_does() {
+    let limits = Limits { table_cells: 50, ..Limits::default() };
+    let a = store_with(1, 40, 3);
+    let b = open_under(&a, 2, &limits);
+    assert!(b.pending());
+    let fresh = open_read(&a, 3, &limits);
+    let whole = b.whole();
+    let (ours, theirs) = (whole.get(TABLE).unwrap(), fresh.snapshot());
+    assert_eq!(ours, theirs.get(TABLE).unwrap());
+    assert_eq!(whole.over_limit(TABLE), theirs.over_limit(TABLE));
+}

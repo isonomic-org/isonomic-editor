@@ -130,6 +130,11 @@ fn settle(media: &Rc<RefCell<Media>>, key: MentionKey, label: Option<String>) ->
 /// is drawn from its date and not asked about.
 pub(crate) fn mentions_in(block: &Block) -> Vec<MentionKey> {
     let Content::Inline(text) = &block.content else { return Vec::new() };
+    mentions_in_text(text)
+}
+
+/// The mentions in a text, a block's or a cell's, each once.
+pub(crate) fn mentions_in_text(text: &editor_model::InlineText) -> Vec<MentionKey> {
     let mut seen = HashSet::new();
     let atoms = text.spans().filter_map(|(_, run)| run.atom.as_ref());
     let mentions = atoms.filter(|atom| editor_model::date_of(atom).is_none());

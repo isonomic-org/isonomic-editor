@@ -326,9 +326,10 @@ impl Editor {
         });
     }
 
-    /// The document as it is now.
+    /// The document as it is now, every table cell in it, also while
+    /// the editor is still reading the cells of a document it opened.
     pub fn document(&self, cx: &App) -> Document {
-        self.read(cx, |state| state.snapshot())
+        self.read(cx, |state| state.document())
     }
 
     pub fn markdown(&self, cx: &App) -> String {

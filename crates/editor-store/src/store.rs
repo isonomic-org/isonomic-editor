@@ -14,6 +14,7 @@ mod structure;
 mod tally;
 #[cfg(test)]
 mod tests;
+mod whole;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;

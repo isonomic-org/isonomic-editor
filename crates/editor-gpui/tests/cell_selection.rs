@@ -148,7 +148,9 @@ fn a_held_back_cell_comes_in_under_a_selection_elsewhere(cx: &mut TestAppContext
     let bytes = full.export_snapshot().unwrap();
     let limits = editor_model::Limits { table_cells: 4, ..editor_model::Limits::DEFAULT };
     let registry = full.snapshot().registry().clone();
-    let held = Store::open_with_limits(registry.clone(), 2, &bytes, limits).unwrap();
+    let mut held = Store::open_with_limits(registry.clone(), 2, &bytes, limits).unwrap();
+    // Opened, a store reads no cell until its rows are asked for.
+    held.read_all();
     let mut other = Store::open(registry, 3, &bytes).unwrap();
     let state = cx.new(|_| EditorState::over(held));
     let is_held = |state: &Entity<EditorState>, cx: &mut TestAppContext| {
