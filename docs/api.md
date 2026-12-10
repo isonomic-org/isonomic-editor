@@ -16,8 +16,10 @@ This guide covers version 1.0.0-rc.9. Every code block in it is compiled as a te
 - [Modes and read-only](#modes-and-read-only)
 - [Reading the document](#reading-the-document)
 - [Theme](#theme)
-- [Errors and limits](#errors-and-limits)
-- [What is stable](#what-is-stable)
+- [Tables](api-more.md#tables), in the guide's [second part](api-more.md)
+- [Errors and limits](api-more.md#errors-and-limits)
+- [An app's own block types](api-more.md#an-apps-own-block-types)
+- [What is stable](api-more.md#what-is-stable)
 
 ## Adding the dependency
 
@@ -330,18 +332,4 @@ fn rounder_corners(cx: &mut App) {
 
 `theme::current` reads the theme in use, for an app that draws around the editor in the same tokens.
 
-## Errors and limits
-
-Every fallible call returns `Result<_, isonomic_editor::Error>`, and nothing changes when it fails: `Error::Open` for bytes that are not a saved document, `Error::Save` when the document cannot be written out, and `Error::Update` for bytes that are not updates or a version. No input panics: documents, pastes and updates from other people are held to the editor's limits (blocks per document, text per block, nesting depth and others), and one that goes past a limit is cut down or refused rather than crashing the app.
-
-## An app's own block types
-
-An app adds block types of its own, and gives the editor a host for what needs the outside, through `isonomic_editor::extend` and `isonomic_editor::host`. The guide, with compiled examples, is [`extending.md`](extending.md) and [its second part](extending-more.md). In short: implement `extend::BlockSpec` for each type (a name `namespace.name`, a schema, insert menu rows), and `extend::BlockView` to draw it; register commands, keys, typed prefixes, tunes and declared blocks; check the set once with `Extensions::new()...build()`, which names the first fault; give it to every editor with `Options::extensions`. A view never changes the document itself: its event handlers keep a `BlockHandle` and edit through it, one undo step per edit (or grouped, or settled with no step). Every call into app code is guarded: a panic or a slow view costs the view, never the data, and is reported by `Editor::faults` and `Change::Faulted`. With `ExtensionsBuilder::host`, links, images, files, mentions and link previews go through the app's `host::Host`, whose every method denies by default.
-
-## What is stable
-
-From 1.0, everything this crate names keeps working across minor versions: `Editor` and its methods, `Options`, `Mode`, `Change`, `Command`, `Mark`, `Version`, `Error`, the `theme` module, the `model` types, `init`, and the `extend` and `host` modules. Enums, `Options` and the structs of `extend` and `host` are `#[non_exhaustive]`: new cases and fields may come in a minor version, so match with a wildcard arm and build values with their constructors and setters (`Options::new`, `BlockSchema::new`, `PropDef::new`, `MenuEntry::new`, `TuneDef::new`, `Stored::new`, `MentionHit::new`, ...). Traits (`BlockSpec`, `BlockView`, `BlockCommand`, `Forms`, `Host`) gain only methods with defaults. `BlockCx`, `CommandCx` and `BlockRef` are opaque and read through their methods. Saved bytes and updates from 1.0 stay readable by later 1.x versions.
-
-The stable names of `extend`: `Extensions`, `ExtensionsBuilder`, `ExtendError`, `RegisterError`, `CommandError`, `KeyError`, `ManifestError`, `BlockSpec`, `BlockSchema`, `BlockKind`, `ContentKind`, `ChildPolicy`, `TunePolicy`, `Enter`, `PropDef`, `PropType`, `PropRule`, `PropValue`, `Props`, `TuneDef`, `TuneChoice`, `MenuEntry`, `InputRule`, `Forms`, `sanitize_html`, `BlockRef`, `BlockView`, `BlockCx`, `BlockSelection`, `BlockHandle`, `MenuItem`, `Frame`, `Preset`, `BlockCommand`, `CommandCx`, `CommandArgs`, `Edit`, `Fault`, `FaultKind`, `Clock`, `SystemClock`, `ManualClock`, `Calendar`, `SystemCalendar`, `FixedCalendar`, `DeclaredSpec`, `read_manifest`, `API_LEVEL`, `MANIFEST_FORMAT`, and the limits named `MOST_*`, `RENDER_BUDGET`, `RENDER_STRIKE` and `STRIKES_TO_SUSPEND`. Of `host`: `Host`, `Hosted` (the editor's opaque handle on the host, as `BlockCx::host` gives it), `HostFuture`, `deny`, `none`, `HostError`, `ImageLoad`, `Incoming`, `Source`, `Stored`, `Progress`, `Pick`, `LinkPreview`, `MentionHit`. With them, `Command::Custom`, `Change::Faulted`, the marks an `Edit` adds or removes, `model::TextMark` and `model::MarkKind`, what its table methods take, `model::TableDraft` and `model::ColumnSetting`, and the reader of rich text, `model::RichText`, `model::Span` and `model::InlineAtom`, and `model::Date`. Items marked `#[doc(hidden)]` are not covered: they are the crates' own plumbing (such as `Document::apply`, `InlineText::from_runs`, `CommandCx::new`, `BlockRef::new`) and may change in any release. A test names each one (`crates/isonomic-editor/tests/stable_names.rs`).
-
-Not in 1.0, and planned: opening a long document in the background without holding up the first frame, which the crates underneath already do and this crate does not yet offer; presence and remote carets; and the agent tools. The view crate's other public items (its state, its view and their methods) are not covered and may change.
+The guide goes on in [its second part](api-more.md): tables, errors and limits, an app's own block types, and what is stable.

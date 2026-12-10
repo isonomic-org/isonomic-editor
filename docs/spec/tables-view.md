@@ -59,7 +59,7 @@ Commands that act on whole blocks (turn into, indent, move, tunes) do nothing wh
 - **Held-back and flagged cells** (B35) are drawn with a muted mark; a held-back cell takes no caret.
 - **Borders, padding, fills, grip sizes and the durations of their fades** are tokens (rule 7).
 - **Read-only and preview** editors draw tables, select text and cells, copy, and show no grips, bars or menus.
-- **Accessibility.** The table's rows carry the roles table, row and cell, with the row and column numbers, the table's size, and header cells named as such; a cell's name is its text. Moves of rows and columns are announced like block moves (B15).
+- **Accessibility.** The table's rows carry the roles table, row and cell, with the row and column numbers, the table's size, and header cells named as such; a cell's name is its text. Since each table row is a row of the index, each is drawn as a table of the whole table's size holding one row with its place, and each cell is a cell, a column header in the header row or a row header in the header column; places count from zero, as the accessibility tree does, and a cell in a row not read yet, or held back, has no name. Moves of rows and columns are announced like block moves (B15); neither is announced yet.
 
 **Budgets** (B16), enforced as counters:
 

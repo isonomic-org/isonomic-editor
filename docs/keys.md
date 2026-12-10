@@ -88,11 +88,26 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 | Escape, in the bar | Close the bar and change nothing |
 | Command-click on a link | Go to the block, if it is a link to a block of this document; otherwise open it, if it is a web or mail address. A plain click only places the caret |
 
+## Tables
+
+With the caret in a cell, every key not listed here works as in a paragraph: typing, marks, word and line motion, deletion inside the text, links and find.
+
+| Key | Does |
+|---|---|
+| Tab | Caret to the end of the next cell, row by row; in the last cell, add a row and go to its first cell |
+| Shift with Tab | Caret to the end of the cell before; in the first cell, nothing |
+| Enter | Caret to the end of the cell below. In the last row: add a row, unless the last row is empty and not the only one; then remove it and go to the block after the table |
+| Shift with Enter | A line break in the cell |
+| Left, Right | At the start or end of the cell's text, to the cell before or after; out of the first or last cell, to the block before or after the table |
+| Up, Down | On the cell's first or last line, to the cell above or below; out of the first or last row, to the block above or below |
+| Backspace at the start, Delete at the end | Nothing: cells never join |
+| Click in a cell | Place the caret there; in an empty table, add its first row and column |
+
 ## Find
 
 | Key | What it does |
 |---|---|
-| Command-F (Control-F off macOS) | Open the search bar, looking for the selected text if the selection is inside one block |
+| Command-F (Control-F off macOS) | Open the search bar, looking for the selected text if the selection is inside one block or one table cell |
 | Typing in the bar | Look for the text, ignoring case, and select the first match at or after the selection |
 | Enter, Command-G | Go to the next match, round to the first after the last |
 | Shift-Enter, Command-Shift-G | Go to the match before |
@@ -100,7 +115,7 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 | Replace, Replace all | The same, or every match at once as one undo step; each replacement keeps the marks of what it replaces |
 | Escape | Close the bar; the last match stays selected |
 
-Every match is shaded while the bar is open, and the bar says which one is selected and how many there are. Matches are looked for again after each edit.
+Every match is shaded while the bar is open, and the bar says which one is selected and how many there are. Matches are looked for again after each edit. In a table, matches are found in its cells, row by row and then column by column; while a table just opened is still being read, the bar says it is searching, and the count grows until every cell is read. The match the keys go to is always the next one in the document.
 
 ## Pointer
 
