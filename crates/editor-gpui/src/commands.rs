@@ -23,10 +23,12 @@ impl EditorState {
     }
 
     /// Runs command `name` with `args`, on `target` when it was run
-    /// from that block's menu or handle. One undo step. `false`, with
-    /// nothing changed, when the editor is read-only, no command has
-    /// the name, the target is gone, the arguments are past the limits,
-    /// the command makes no edit or panics, or the store refuses it.
+    /// from that block's menu or handle. One undo step. A command whose
+    /// edit only selects moves the selection, changes nothing and makes
+    /// no undo step. `false`, with nothing changed, when the editor is
+    /// read-only, no command has the name, the target is gone, the
+    /// arguments are past the limits, the command makes no edit or
+    /// panics, or the store refuses it.
     pub fn run_command(
         &mut self,
         name: &str,
@@ -42,6 +44,11 @@ impl EditorState {
         let commands = self.commands.clone();
         let mut command_cx = CommandCx::new(&doc, &selection, target, self.store.ids());
         let tx = commands.run(name, &mut command_cx, args);
+        if let Some(tx) = tx.as_ref().filter(|tx| tx.ops.is_empty()) {
+            let Some(selection) = tx.selection.clone() else { return false };
+            self.select(selection, cx);
+            return true;
+        }
         self.run(tx, cx)
     }
 

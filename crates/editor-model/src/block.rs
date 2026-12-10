@@ -24,6 +24,7 @@ pub mod kinds {
     pub const IMAGE: &str = "image";
     pub const FILE: &str = "file";
     pub const BOOKMARK: &str = "bookmark";
+    pub const TABLE: &str = "table";
 }
 
 /// A block type's name, such as `paragraph` or `acme.kanban`.

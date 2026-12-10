@@ -34,15 +34,15 @@ fn the_tour_matches_its_golden_outputs() {
     golden("tour.txt", &to_plain_text(&doc));
 }
 
-/// The standard set with a `table` type of its own: the standard set
-/// takes one in a later step.
+/// The standard set, which has the `table` type.
 fn with_tables() -> Arc<Registry> {
-    let mut registry = standard_registry();
-    let table = BlockSchema::new("table", ContentKind::Table, ChildPolicy::None)
-        .prop(PropDef::new("header_row", PropType::Bool, PropValue::Bool(true)))
-        .prop(PropDef::new("header_column", PropType::Bool, PropValue::Bool(false)));
-    registry.register(table).unwrap();
-    Arc::new(registry)
+    Arc::new(standard_registry())
+}
+
+/// The standard set without its `table` type, as an earlier reader.
+fn without_tables() -> Arc<Registry> {
+    let specs = editor_blocks::standard().into_iter().filter(|spec| spec.name() != "table");
+    Arc::new(editor_blocks::registry_of(&specs.collect::<Vec<_>>()))
 }
 
 fn insert(doc: &mut Document, parent: Option<BlockId>, block: BlockDraft) {
@@ -133,7 +133,7 @@ fn tables_match_their_golden_canonical_json() {
 #[test]
 fn a_reader_that_knows_no_tables_writes_the_fixture_back_byte_for_byte() {
     let text = std::fs::read_to_string(corpus("tables.json")).unwrap();
-    let registry = Arc::new(standard_registry());
+    let registry = without_tables();
     assert!(!registry.is_known(&BlockKind::new("table")));
     let doc = from_json(&text, registry, Limits::default()).unwrap();
     assert_eq!(doc.len(), 5);

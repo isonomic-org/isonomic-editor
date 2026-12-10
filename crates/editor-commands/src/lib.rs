@@ -43,7 +43,7 @@ pub use mention::{
     MENTION_ATOM, MENTION_TRIGGER, MOST_LABEL_BYTES, cut_to, insert_mention, mention_atom,
     mention_of, mention_query, mention_trigger,
 };
-pub use menu::{MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
+pub use menu::{MENU_TABLE, MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
 pub use normalize::normalize;
 pub use outline::{OutlineEntry, outline};
 pub use paste::{

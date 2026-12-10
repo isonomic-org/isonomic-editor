@@ -17,15 +17,15 @@ use editor_model::*;
 use editor_store::Store;
 use replay::{open, outline, replay, sections};
 
-/// The standard set with a `table` type of its own, which the standard
-/// set takes in a later step.
+/// The standard set, which has the `table` type.
 fn registry() -> Arc<Registry> {
-    let mut registry = standard_registry();
-    let table = BlockSchema::new("table", ContentKind::Table, ChildPolicy::None)
-        .prop(PropDef::new("header_row", PropType::Bool, PropValue::Bool(true)))
-        .prop(PropDef::new("header_column", PropType::Bool, PropValue::Bool(false)));
-    registry.register(table).expect("the table type registers");
-    Arc::new(registry)
+    Arc::new(standard_registry())
+}
+
+/// The standard set without its `table` type.
+fn without_tables() -> Arc<Registry> {
+    let specs = editor_blocks::standard().into_iter().filter(|spec| spec.name() != "table");
+    Arc::new(editor_blocks::registry_of(&specs.collect::<Vec<_>>()))
 }
 
 fn read(ext: &str, source: &str) -> Document {
@@ -56,7 +56,7 @@ fn markdown_in_without_a_table_type() {
             continue;
         };
         let source = std::fs::read_to_string(&path).unwrap();
-        let doc = from_markdown(&source, Arc::new(standard_registry()), &mut SeqIds::new(1));
+        let doc = from_markdown(&source, without_tables(), &mut SeqIds::new(1));
         let expected = std::fs::read_to_string(dir.join(format!("{case}.tree"))).unwrap();
         assert_eq!(outline(&doc, None), expected, "{case}");
         read += 1;

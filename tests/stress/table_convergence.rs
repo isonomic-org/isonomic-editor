@@ -8,9 +8,8 @@
 use std::sync::Arc;
 
 use editor_model::{
-    BlockDraft, BlockId, BlockSchema, CellKey, ChildPolicy, Column, ColumnSetting, ContentKind,
-    IdSource as _, InlineText, Intent, Mark, MarkKind, Op, Registry, Table, TableDraft,
-    Transaction,
+    BlockDraft, BlockId, CellKey, Column, ColumnSetting, IdSource as _, InlineText, Intent, Mark,
+    MarkKind, Op, Registry, Table, TableDraft, Transaction,
 };
 use editor_qa::{PIECES, Rng, fingerprint, table_problems};
 use editor_store::Store;
@@ -18,9 +17,7 @@ use editor_store::Store;
 const TABLE: BlockId = BlockId(7);
 
 fn registry() -> Arc<Registry> {
-    let mut registry = editor_blocks::standard_registry();
-    registry.register(BlockSchema::new("table", ContentKind::Table, ChildPolicy::None)).unwrap();
-    Arc::new(registry)
+    Arc::new(editor_blocks::standard_registry())
 }
 
 fn first() -> Store {
