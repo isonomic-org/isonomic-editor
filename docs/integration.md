@@ -100,7 +100,7 @@ Fixed since 1.0.0-rc.6: Up and Down in the block menu scroll the row they move t
 
 Since 1.0.0-rc.8 the extension API (custom block types, an app's commands, keys and tunes, and the host interface for images, files, mentions and links) is part of the stable surface, without a cargo feature; see [`extending.md`](extending.md).
 
-Changed since 1.0.0-rc.8: without a host, typing `@` opens the mention menu with dates, so `@` then Enter puts in today's date instead of a new line; Escape closes the menu first.
+Changed since 1.0.0-rc.8: typing `@` opens the mention menu at once with dates, with or without a host, so `@` then Enter puts in a date instead of a new line: without a host, today's; with one, the first hit, which before the host answers is today. Escape closes the menu first.
 
 Not in 1.0: opening a long document in the background through this crate, tables, presence and remote carets, and configurable limits.
 
