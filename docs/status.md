@@ -6,7 +6,7 @@ Earlier entries: [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`statu
 
 ## 2026-12-10: Tables, selecting cells (step 9)
 
-- A drag from a cell selects its text while it stays in the cell, the cells from there to the one under the pointer once it reaches another, and the table and the blocks up to the pointer once it leaves the table; back in the first cell it is a text selection again. A Shift-click grows the selection to the cell clicked.
+- A drag from a cell selects its text while it stays in the cell, the cells from there to the one under the pointer once it reaches another, and the table and the blocks up to the pointer once it leaves the table; back in the first cell it is a text selection again. A Shift-click grows the selection to the cell clicked; a double click in a cell selects the word there, a triple click the cell's text.
 - Shift with an arrow, a word move, Home and End grow a cell's text; where the caret would leave the cell they select this cell and the next one that way, and then grow and shrink the rectangle, stopping at the table's edge. Home and End go to the edges of the caret's line in a cell, where before they did nothing.
 - A text selection that starts outside a table, by Shift with an arrow or a drag onto a cell, ends past the table and takes it whole (`editor_commands::text_over_table`); deleting it removes the table with the text around it.
 - With cells selected, typing through the platform's input replaces the anchor cell's text, as typed keys did. Escape, clearing, marks, Tab and Enter over selected cells are tested in the view, each one undo step where it edits.

@@ -11,7 +11,7 @@ use editor_commands as cmd;
 use editor_commands::Toward;
 use editor_model::{
     BlockId, CellKey, Selection, is_grapheme_boundary, next_grapheme, next_word, prev_grapheme,
-    prev_word,
+    prev_word, word_range,
 };
 use ui::Context;
 
@@ -114,14 +114,16 @@ impl EditorState {
     }
 
     /// A press in a cell: the caret there, or with Shift the selection
-    /// grown to it. The press a drag goes on from, when it put a caret
-    /// in the cell.
+    /// grown to it; a second click selects the word there, or the space
+    /// between words, and a third the cell's text, as in a paragraph. The
+    /// press a drag goes on from, when a single click put a caret in the
+    /// cell.
     pub(crate) fn press_cell(
         &mut self,
-        table: BlockId,
-        cell: CellKey,
+        (table, cell): (BlockId, CellKey),
         index: Option<usize>,
         shift: bool,
+        clicks: usize,
         cx: &mut Context<Self>,
     ) -> Option<CellPress> {
         if shift {
@@ -129,14 +131,20 @@ impl EditorState {
             return None;
         }
         self.click_cell(table, cell, index, cx);
-        match self.selection {
-            Selection::CellText { table: at, cell: put, head, .. }
-                if (at, put) == (table, cell) =>
-            {
-                Some(CellPress { table, cell, offset: head })
-            }
-            _ => None,
+        let Selection::CellText { table: at, cell: put, head, .. } = self.selection else {
+            return None;
+        };
+        if (at, put) != (table, cell) {
+            return None;
         }
+        let text = self.cell_text(table, cell);
+        let range = match clicks {
+            1 => return Some(CellPress { table, cell, offset: head }),
+            2 => word_range(&text, head),
+            _ => 0..text.len(),
+        };
+        self.select(Selection::cell_range(table, cell, range.start, range.end), cx);
+        None
     }
 
     /// The head moved to `index` of a cell's text, as a Shift-click or a

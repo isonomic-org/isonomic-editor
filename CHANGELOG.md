@@ -12,7 +12,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
-- Selecting cells with the pointer: a drag from a cell selects its text, then the cells from there to the one under the pointer, and the table and the blocks up to the pointer once it leaves the table; a Shift-click grows the selection to the cell clicked. Selected cells, and every cell of a table a text or block selection takes whole, are drawn on the selection fill; `EditorView::cell_shown_selected` says whether a cell is. New in `editor_commands`: `cells_between`, `text_over_table` and `blocks_between`.
+- Selecting cells with the pointer: a drag from a cell selects its text, then the cells from there to the one under the pointer, and the table and the blocks up to the pointer once it leaves the table; a Shift-click grows the selection to the cell clicked; a double click in a cell selects a word, a triple click the cell's text. Selected cells, and every cell of a table a text or block selection takes whole, are drawn on the selection fill; `EditorView::cell_shown_selected` says whether a cell is. New in `editor_commands`: `cells_between`, `text_over_table` and `blocks_between`.
 
 ## 1.0.0-rc.9, 2026-12-10
 

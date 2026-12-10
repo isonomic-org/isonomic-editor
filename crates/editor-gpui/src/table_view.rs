@@ -144,9 +144,9 @@ impl Rows {
                 window.focus(&focus, cx);
                 let index =
                     frame.borrow().leaves.get(&leaf).map(|g| g.index_for_position(event.position));
-                let shift = event.modifiers.shift;
-                let press =
-                    state.update(cx, |state, cx| state.press_cell(id, cell, index, shift, cx));
+                let (shift, clicks) = (event.modifiers.shift, event.click_count);
+                let press = state
+                    .update(cx, |state, cx| state.press_cell((id, cell), index, shift, clicks, cx));
                 frame.borrow_mut().cell_press = press;
             });
             line = line.child(out.child(content));

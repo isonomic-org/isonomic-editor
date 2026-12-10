@@ -240,3 +240,37 @@ fn selected_cells_survive_a_remote_row_move_and_row_removal(cx: &mut TestAppCont
     from_other(&view, &mut other, gone, cx);
     assert_eq!(selection(&view, cx), Selection::Blocks(vec![TABLE]));
 }
+
+#[ui::test]
+fn a_double_click_selects_a_word_in_a_cell_and_a_triple_click_its_text(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, || EditorState::over(store_with(2, 2, false)));
+    let with = InlineText::plain("two words");
+    let op = Op::ReplaceCellText { table: TABLE, cell: key(1, 0), range: 0..3, with };
+    edit(&view, cx, |s, cx| {
+        s.apply(tx(vec![op]), cx);
+    });
+    let cell = bounds(&view, cx, 1, 0);
+    let at = point(cell.origin.x + cell.size.width - px(2.), cell.origin.y + px(4.));
+    for (count, want) in [(2, (4, 9)), (3, (0, 9))] {
+        let button = MouseButton::Left;
+        cx.simulate_event(MouseDownEvent {
+            position: at,
+            button,
+            click_count: count,
+            ..Default::default()
+        });
+        cx.simulate_event(MouseUpEvent {
+            position: at,
+            button,
+            click_count: count,
+            ..Default::default()
+        });
+        settle(cx);
+        let Selection::CellText { cell, anchor, head, .. } = selection(&view, cx) else { panic!() };
+        assert_eq!(
+            (cell, anchor.min(head), anchor.max(head)),
+            (key(1, 0), want.0, want.1),
+            "{count}"
+        );
+    }
+}
