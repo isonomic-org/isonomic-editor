@@ -1,7 +1,9 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use editor_model::{Affinity, BlockId, Document, Position, is_grapheme_boundary, prev_grapheme};
+use editor_model::{
+    Affinity, BlockId, CellKey, Document, Position, is_grapheme_boundary, prev_grapheme,
+};
 use loro::cursor::{Cursor, Side};
 
 use crate::Store;
@@ -13,9 +15,17 @@ use crate::Store;
 /// An anchor also keeps its block's text and the block after it as
 /// they were when it was taken, so that it can follow its text when a
 /// split moves that text into new blocks.
+///
+/// An anchor may also be in a table cell's text (a cell anchor, taken
+/// with [`Store::cell_anchor`] and resolved with
+/// [`Store::resolve_cell`]): its block is the table and it names the
+/// cell by its key, so it follows edits in that cell and moves of the
+/// cell's row and column.
 #[derive(Clone, Debug)]
 pub struct Anchor {
     pub(crate) block: BlockId,
+    /// The cell, for a cell anchor.
+    pub(crate) cell: Option<CellKey>,
     pub(crate) cursor: Option<Cursor>,
     pub(crate) affinity: Affinity,
     pub(crate) offset: usize,
@@ -24,8 +34,15 @@ pub struct Anchor {
 }
 
 impl Anchor {
+    /// The block, or the table of a cell anchor.
     pub fn block(&self) -> BlockId {
         self.block
+    }
+
+    /// The cell of a cell anchor; `None` for an anchor in a block's
+    /// own text.
+    pub fn cell(&self) -> Option<CellKey> {
+        self.cell
     }
 }
 
@@ -42,6 +59,7 @@ impl Store {
         let cursor = self.handles.get(&at.block)?.text.get_cursor(chars, Side::Middle);
         Some(Anchor {
             block: at.block,
+            cell: None,
             cursor,
             affinity: at.affinity,
             offset: at.offset,
@@ -58,18 +76,29 @@ impl Store {
     /// joined the text around the anchor into one grapheme (a letter
     /// and an accent brought together by removing what was between
     /// them), it moves back to the start of that grapheme.
+    ///
+    /// `None` for a cell anchor, which has no [`Position`]:
+    /// [`Store::resolve_cell`] resolves it.
     pub fn resolve(&self, anchor: &Anchor) -> Option<Position> {
+        if anchor.cell.is_some() {
+            return None;
+        }
         let block = self.snapshot.get(anchor.block)?;
         let text = block.content.text();
         let chars = match &anchor.cursor {
             Some(cursor) => self.doc.get_cursor_pos(cursor).ok()?.current.pos,
             None => 0,
         };
-        let offset = text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte);
+        let offset = byte_of(text, chars);
         let here = Position::new(anchor.block, offset).with_affinity(anchor.affinity);
         let at = split_off(&self.snapshot, anchor, here).unwrap_or(here);
         on_grapheme(&self.snapshot, at)
     }
+}
+
+/// The byte offset of the `chars`th character of `text`, or its end.
+pub(crate) fn byte_of(text: &str, chars: usize) -> usize {
+    text.char_indices().nth(chars).map_or(text.len(), |(byte, _)| byte)
 }
 
 /// The position, moved back to the start of its grapheme when it is
