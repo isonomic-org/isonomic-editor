@@ -2,6 +2,11 @@
 
 Newest first.
 
+## 2026-12-10: cell anchors, follow-ups
+
+- View tests for a selection in a table cell: a local edit that says nothing of the selection carries it along (typing before it or right at its end, edits in another cell, a row put in above, text taken out before it); undo puts back the selection from before the step and redo keeps it in its cell; a held-back cell coming in after another replica makes room leaves a selection in another cell where it was (`editor-gpui/tests/cell_selection.rs`).
+- `docs/spec/model.md` describes anchor bytes version 2 next to version 1, and names the versions a decoder reads. The capacity of an encoded anchor is named after the longest header instead of a bare number.
+
 ## 2026-12-10: the table block, step 3: cell anchors
 
 - An anchor may be in a table cell's text: `Store::cell_anchor(table, cell, offset, affinity)` takes one and `Store::resolve_cell` gives where it is now as a `CellPosition` (new in `editor-store`), always on a grapheme boundary of the cell's text. It follows edits in its cell, local and remote, and moves of its row and column; while its row or column is out of its list, or the cell is held back, it resolves to `None`, and again once the row is back (undo, or a merge). `Anchor::cell` tells a cell anchor from one in a block's text; `Store::resolve` gives `None` for a cell anchor.
