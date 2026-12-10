@@ -40,6 +40,7 @@ pub(crate) struct Tables {
 }
 
 /// The work frames have done drawing tables. For tests.
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct TableCounts {
     /// Cells built, in every frame so far.
@@ -51,7 +52,8 @@ pub struct TableCounts {
     /// Cells whose height was measured, at their revision and width.
     pub measured: usize,
     /// Rows of the index given to the list to measure again, any
-    /// block's as well as table rows, in every frame so far.
+    /// block's as well as table rows, in every frame so far: the rows
+    /// the list lays out anew. Cells are counted in `measured`.
     pub spliced: usize,
 }
 
@@ -257,6 +259,8 @@ impl EditorView {
         let leaves = &self.frame.borrow().leaves;
         let mut tables = self.tables.borrow_mut();
         tables.begin_frame(leaves);
+        let (rem, line) = (f32::from(window.rem_size()), f32::from(window.line_height()));
+        tables.heights.set_metrics(rem, line);
         tables.follow(doc, selection, f32::from(window.rem_size()));
         tables.prune(doc);
     }
@@ -290,6 +294,17 @@ impl EditorView {
     #[doc(hidden)]
     pub fn table_counts(&self) -> TableCounts {
         self.tables.borrow().counts
+    }
+
+    /// The scrollbar of a table wider than its rows, drawn in the last
+    /// frame; `None` for any other table. For tests.
+    #[doc(hidden)]
+    pub fn table_scrollbar(&self, table: BlockId) -> Option<impl ScrollbarHandle + use<>> {
+        self.tables.borrow().scrolling().contains(&table).then(|| TableBar {
+            id: table,
+            tables: self.tables.clone(),
+            list: self.list.clone(),
+        })
     }
 
     /// How far a table is scrolled sideways, in pixels. For tests.

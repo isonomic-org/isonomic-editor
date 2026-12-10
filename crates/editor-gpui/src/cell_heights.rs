@@ -44,9 +44,26 @@ pub(crate) struct Heights {
     rows: HashMap<RowKey, HashMap<ColumnId, Measured>>,
     kept: usize,
     built: Vec<Built>,
+    /// The rem size and the line height, as bits, the kept heights were
+    /// measured at.
+    metrics: (u32, u32),
 }
 
 impl Heights {
+    /// The rem size and line height of the frame to come. When either
+    /// differs from what the kept heights were measured at, text wraps
+    /// and stands differently: they are all let go, and every cell is
+    /// measured again as it is built.
+    pub fn set_metrics(&mut self, rem: f32, line: f32) {
+        let metrics = (rem.to_bits(), line.to_bits());
+        if metrics != self.metrics {
+            self.metrics = metrics;
+            self.rows.clear();
+            self.built.clear();
+            self.kept = 0;
+        }
+    }
+
     /// A cell this frame built.
     pub fn built(&mut self, built: Built) {
         self.built.push(built);
@@ -93,5 +110,28 @@ impl Heights {
             }
         }
         tallest
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_rem_size_or_line_height_lets_every_height_go() {
+        let mut heights = Heights::default();
+        heights.set_metrics(16., 24.);
+        let row = (BlockId(1), RowId(2));
+        let measured = Measured { revision: 3, width: 100f32.to_bits(), height: 90. };
+        heights.rows.entry(row).or_default().insert(ColumnId(4), measured);
+        let current = |_| Some((3, 100.));
+        assert_eq!(heights.tallest(row, current), 90.);
+        heights.set_metrics(16., 24.);
+        assert_eq!(heights.tallest(row, current), 90., "the same metrics keep it");
+        heights.set_metrics(12., 24.);
+        assert_eq!(heights.tallest(row, current), 0., "a new rem size lets it go");
+        heights.rows.entry(row).or_default().insert(ColumnId(4), measured);
+        heights.set_metrics(12., 18.);
+        assert_eq!(heights.tallest(row, current), 0., "so does a new line height");
     }
 }

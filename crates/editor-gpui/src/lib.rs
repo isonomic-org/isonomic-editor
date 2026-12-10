@@ -101,6 +101,7 @@ pub use nodes::{PLACEHOLDER, atom_label, hint_for};
 pub use preset::{COMPACT_KINDS, Preset};
 pub use projection::ProjectionCounts;
 pub use state::{EditorEvent, EditorState};
+#[doc(hidden)]
 pub use table_scroll::TableCounts;
 pub use table_view::EMPTY_TABLE;
 pub use toolbar::{FORMAT_BUTTONS, FormatButton};
