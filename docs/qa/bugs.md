@@ -17,6 +17,7 @@ Entries are sorted by severity; as found: 0 critical, 5 high, 7 medium, 8 low. W
 | BUG-09 | medium | Property values have no size limit; `Limits::props` counts keys (fixed) |
 | BUG-10 | medium | Markdown and plain-text import drop an over-long paragraph without a trace (fixed) |
 | BUG-11 | medium | `Store::open` always uses the default limits (fixed) |
+| BUG-20 | medium | An undo or a redo after a seeded run of table edits never returns |
 | BUG-12 | low | Building or pasting many blocks in one transaction grows faster than linear |
 | BUG-13 | low | Anchors cannot be serialized, so they cannot travel as presence (fixed) |
 | BUG-14 | low | Copying or duplicating a block selection that names a block and its child does nothing (fixed) |
@@ -25,7 +26,6 @@ Entries are sorted by severity; as found: 0 critical, 5 high, 7 medium, 8 low. W
 | BUG-17 | low | The change summary carries no text ranges, which the specification promises (fixed) |
 | BUG-18 | low | `from_markdown` and `from_plain_text` take no limits (fixed) |
 | BUG-19 | low | Every recorded change sums the whole undo history (fixed) |
-| BUG-20 | medium | An undo or a redo after a seeded run of table edits never returns |
 
 ## High
 
