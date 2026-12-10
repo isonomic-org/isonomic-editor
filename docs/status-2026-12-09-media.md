@@ -1,6 +1,6 @@
-# Status, 9 December 2026 (late entries)
+# Status, 9 December 2026: dates, page links, images and files, table limits, mention labels, rich text
 
-The last entries of that day, from reading rich text to dates and page links, newest first. Later entries are in `status.md`; earlier ones in [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md).
+Newest first. Later entries are in [`status.md`](status.md).
 
 ## 2026-12-09: dates and page links
 

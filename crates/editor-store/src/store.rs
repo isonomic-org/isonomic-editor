@@ -6,6 +6,7 @@ mod census;
 mod entries;
 #[cfg(test)]
 mod entry_tests;
+mod lazy;
 mod refresh;
 mod repair;
 mod spans;
@@ -168,7 +169,10 @@ impl Store {
     }
 
     /// Opens a document from bytes written by [`Store::export_snapshot`]
-    /// or [`Store::export_since`], under the default limits.
+    /// or [`Store::export_since`], under the default limits. Table cells
+    /// are not read yet (B36): rows show no cells until they are read,
+    /// so a caller that writes the snapshot out, or reads whole tables
+    /// from it, calls [`Store::read_all`] first.
     pub fn open(registry: Arc<Registry>, replica: u64, bytes: &[u8]) -> Result<Self, StoreError> {
         Self::open_with_limits(registry, replica, bytes, Limits::default())
     }
@@ -186,7 +190,8 @@ impl Store {
         let doc = Self::blank(replica);
         doc.import(bytes).map_err(replication)?;
         let mut store = Self::assemble(doc, registry, limits);
-        store.rebuild();
+        // Table cells are read later (B36).
+        store.read_tree(true);
         store.observe_every_id();
         Ok(store)
     }
@@ -260,7 +265,8 @@ impl Store {
         record: bool,
     ) -> Result<Changes, StoreError> {
         let old = self.snapshot.clone();
-        let changes = self.apply_steps(tx, before, record)?;
+        let read = self.read_for(tx);
+        let changes = lazy::changed_too(self.apply_steps(tx, before, record)?, read);
         Ok(self.with_text(&old, changes))
     }
 

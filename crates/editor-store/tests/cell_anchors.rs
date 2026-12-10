@@ -158,6 +158,12 @@ fn a_held_back_cell_takes_no_anchor_and_resolves_none_until_released() {
     let bytes = held.encode();
     edit(&mut one, write(key(0, 1), 0..0, "much longer than sixteen"));
     let mut two = open_under(&one, 2, &limits);
+    // Before its row is read the cell is known to be held back for
+    // what it holds, and its neighbour's text is read from the replica.
+    assert!(two.row_pending(TABLE, row(0)));
+    assert!(two.cell_anchor(TABLE, key(0, 1), 0, Affinity::After).is_none());
+    assert!(two.cell_anchor(TABLE, key(0, 0), 1, Affinity::After).is_some());
+    two.read_rows(TABLE, &[row(0)]);
     assert!(table(&two).held_back(key(0, 1)));
     assert!(two.cell_anchor(TABLE, key(0, 1), 0, Affinity::After).is_none());
     assert!(two.decode_anchor(&bytes).is_none());

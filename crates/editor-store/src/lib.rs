@@ -31,3 +31,5 @@ pub use cell_anchor::CellPosition;
 pub use editor_model::Normalizer;
 pub use error::StoreError;
 pub use store::{Store, Undone};
+#[doc(hidden)]
+pub use tables::lazy::cells_read;

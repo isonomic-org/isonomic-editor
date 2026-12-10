@@ -8,6 +8,8 @@
 //! cell. While the row or the column is out of its list the anchor
 //! resolves to `None`; when it comes back, the anchor resolves again.
 
+use std::borrow::Cow;
+
 use editor_model::{Affinity, BlockId, CellKey, InlineText, is_grapheme_boundary, prev_grapheme};
 use loro::cursor::Side;
 use loro::{ContainerID, ContainerTrait as _, ContainerType};
@@ -40,6 +42,7 @@ impl Store {
         affinity: Affinity,
     ) -> Option<Anchor> {
         let text = self.cell_text(table, cell)?;
+        let text = text.as_ref();
         if !is_grapheme_boundary(text, offset) {
             return None;
         }
@@ -71,6 +74,7 @@ impl Store {
     pub fn resolve_cell(&self, anchor: &Anchor) -> Option<CellPosition> {
         let cell = anchor.cell?;
         let text = self.cell_text(anchor.block, cell)?;
+        let text = text.as_ref();
         let chars = match &anchor.cursor {
             Some(cursor) => self.doc.get_cursor_pos(cursor).ok()?.current.pos,
             None => 0,
@@ -85,13 +89,18 @@ impl Store {
 
     /// A cell's text as the document reads it: empty for an empty cell;
     /// `None` when the table or the cell is not in the document, or the
-    /// cell is held back.
-    pub(crate) fn cell_text(&self, table: BlockId, cell: CellKey) -> Option<&str> {
-        let table = self.snapshot.get(table)?.content.table()?;
+    /// cell is held back. A cell whose row is not read yet (B36) is read
+    /// from the replica when no count can hold it back, and is `None`
+    /// until its row is read otherwise.
+    pub(crate) fn cell_text(&self, id: BlockId, cell: CellKey) -> Option<Cow<'_, str>> {
+        let table = self.snapshot.get(id)?.content.table()?;
         if !table.has_cell(cell) || table.held_back(cell) {
             return None;
         }
-        Some(table.cell(cell).map_or("", InlineText::text))
+        if !self.row_pending(id, cell.row) {
+            return Some(Cow::Borrowed(table.cell(cell).map_or("", InlineText::text)));
+        }
+        self.unread_text(id, cell).map(Cow::Owned)
     }
 
     /// The ID of the text object of `cell` of the table `table`, which

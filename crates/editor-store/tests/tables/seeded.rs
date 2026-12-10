@@ -154,21 +154,33 @@ fn send(from: &Store, to: &mut Store) {
     to.import(&from.export_since(&to.version()).unwrap()).unwrap();
 }
 
-/// What a fresh load of the replica's bytes gives, counts included.
+/// What a fresh load of the replica's bytes gives once every cell is
+/// read, in the rows the replica has read, counts included once it has
+/// read them all.
 #[track_caller]
 fn check(store: &Store, seed: u64, at: usize) {
-    let fresh = open_under(store, 97, &LIMITS);
-    let (ours, theirs) = (store.snapshot(), fresh.snapshot());
+    let fresh = open_read(store, 97, &LIMITS);
     let place = format!("seed {seed}, step {at}");
-    assert_eq!(ours.flat(), theirs.flat(), "{place}");
-    for id in ours.flat() {
-        assert_eq!(ours.get(id), theirs.get(id), "{place}, block {id}");
-        assert_eq!(ours.over_limit(id), theirs.over_limit(id), "{place}, block {id}");
+    assert_reads_as(store, &fresh, &place);
+    if !store.pending() {
+        let (tables, total) = store.cell_counts();
+        assert_eq!((&tables, total), (&fresh.cell_counts().0, fresh.cell_counts().1), "{place}");
+        assert_eq!(tables.values().sum::<usize>(), total, "{place}");
     }
-    let (tables, total) = store.cell_counts();
-    assert_eq!((&tables, total), (&fresh.cell_counts().0, fresh.cell_counts().1), "{place}");
-    assert_eq!(tables.values().sum::<usize>(), total, "{place}");
-    assert!(ours.filled_cells() <= LIMITS.document_cells, "{place}");
+    assert!(store.snapshot().filled_cells() <= LIMITS.document_cells, "{place}");
+}
+
+/// Reads one row of a table, or a slice of what is left.
+fn read_some(store: &mut Store, seq: &mut Seq) {
+    let tables = [TABLE, SECOND];
+    let Some(id) = seq.pick(&tables) else { return };
+    if seq.below(2) == 0 {
+        if let Some(row) = table_in(store, id).and_then(|t| seq.pick(t.rows())) {
+            store.read_rows(id, &[row]);
+        }
+    } else {
+        store.read_more(seq.below(4));
+    }
 }
 
 pub fn run(seed: u64, steps: usize, fill: &str) {
@@ -176,7 +188,15 @@ pub fn run(seed: u64, steps: usize, fill: &str) {
     let (mut a, mut b) = replicas();
     let mut fresh = 0;
     for at in 0..steps {
-        match seq.below(10) {
+        match seq.below(12) {
+            10 => {
+                read_some(&mut a, &mut seq);
+                check(&a, seed, at);
+            }
+            11 => {
+                read_some(&mut b, &mut seq);
+                check(&b, seed, at);
+            }
             0..=3 => {
                 step(&mut a, &mut seq, &mut fresh, fill);
                 check(&a, seed, at);
@@ -203,6 +223,10 @@ pub fn run(seed: u64, steps: usize, fill: &str) {
     }
     sync(&mut a, &mut b);
     sync(&mut a, &mut b);
+    a.read_all();
+    b.read_all();
+    check(&a, seed, steps);
+    check(&b, seed, steps);
     let (one, two) = (a.snapshot(), b.snapshot());
     assert_eq!(one.flat(), two.flat(), "seed {seed}: the replicas end alike");
     for id in one.flat() {

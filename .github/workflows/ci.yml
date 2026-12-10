@@ -29,6 +29,20 @@ jobs:
       - run: cargo xtask deps
       - run: cargo xtask sizes
 
+  # Cold opens of documents full of table cells against their budgets
+  # (B35, B36), scaled by the open of 10,000 paragraphs on the same
+  # machine. Fails when a scaled time misses its budget.
+  table-open:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+      - run: cargo run --release --locked -p editor-store --example table_open -- --check
+
   # The shared Rust checks the organization requires on every repository.
   rust:
     # A full commit of isonomic-sdk main. Move it by hand after reading what

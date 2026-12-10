@@ -12,8 +12,7 @@ use editor_store::Store;
 use crate::support::*;
 
 fn open(store: &Store, replica: u64, limits: &Limits) -> Store {
-    let bytes = store.export_snapshot().unwrap();
-    Store::open_with_limits(registry(), replica, &bytes, limits.clone()).unwrap()
+    open_read(store, replica, limits)
 }
 
 #[track_caller]

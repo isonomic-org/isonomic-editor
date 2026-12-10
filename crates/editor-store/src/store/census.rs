@@ -55,7 +55,8 @@ impl Store {
             return Some(false);
         }
         let named = Named { lists: true, cells: Vec::new() };
-        let read = tables::read::named(&handles.meta, table, &named, &self.limits);
+        let table = table.clone();
+        let read = self.read_named(id, &table, &named);
         let keys: Vec<CellKey> = read.cells.iter().map(|(key, _)| *key).collect();
         self.touched.extend(keys.into_iter().map(|key| (id, key)));
         self.take_table(id, read)
@@ -106,8 +107,44 @@ impl Store {
                 census.total = census.total.saturating_sub(left.counted);
                 moved |= left.counted > 0;
             }
+            census.unread.remove(&id);
         }
-        for id in &named {
+        census.unread.retain(|id, _| table_of(&self.snapshot, *id).is_some());
+        // Cell objects named in rows not read yet raise what those rows
+        // can hold.
+        moved |= std::mem::take(&mut census.grew);
+        moved |= self.recount(&named);
+        // Cells could be held back when the most the cells read and the
+        // rows not read can hold passes a limit.
+        let census = &self.census;
+        let limits = &self.limits;
+        let past = census.total.saturating_add(census.unread_keys()) > limits.document_cells
+            || census
+                .tables
+                .iter()
+                .any(|(id, t)| !t.held.is_empty() || census.most(*id).0 > limits.table_cells);
+        let mut out = if moved && past { self.work_out() } else { Vec::new() };
+        // Tables working it out read, rows not read before among them,
+        // are flagged too.
+        for id in std::mem::take(&mut self.census.read) {
+            if !named.contains(&id) && table_of(&self.snapshot, id).is_some() {
+                named.push(id);
+            }
+        }
+        for id in named {
+            if self.flag(id) && !out.contains(&id) {
+                out.push(id);
+            }
+        }
+        out
+    }
+
+    /// Brings the filled cells counted for `ids` up to date; whether a
+    /// count changed.
+    fn recount(&mut self, ids: &[BlockId]) -> bool {
+        let census = &mut self.census;
+        let mut moved = false;
+        for id in ids {
             let Some(table) = table_of(&self.snapshot, *id) else { continue };
             let entry = census.tables.entry(*id).or_default();
             let now = entry.filled(table);
@@ -117,25 +154,29 @@ impl Store {
                 moved = true;
             }
         }
-        let limits = &self.limits;
-        let past = census.total > limits.document_cells
-            || census.tables.values().any(|t| t.counted > limits.table_cells || !t.held.is_empty());
-        let mut out = if moved && past { self.work_out() } else { Vec::new() };
-        for id in named {
-            if self.flag(id) && !out.contains(&id) {
-                out.push(id);
-            }
-        }
-        out
+        moved
     }
 
     /// Works out anew which filled cells are held back, over every
     /// table in document order, and reads again the cells that change.
+    /// Rows not read yet that could change it for a cell read are read
+    /// first, so it is exact for every cell read.
     fn work_out(&mut self) -> Vec<BlockId> {
+        let mut out = Vec::new();
+        let needed = self.needed();
+        if !needed.is_empty() {
+            let mut read = Vec::new();
+            for (id, rows) in needed {
+                if self.read_unread(id, rows) {
+                    out.push(id);
+                }
+                read.push(id);
+            }
+            self.recount(&read);
+        }
         self.census.passes += 1;
         let (most_table, most_document) = (self.limits.table_cells, self.limits.document_cells);
         let mut taken_document = 0usize;
-        let mut out = Vec::new();
         for id in self.snapshot.flat() {
             let Some(table) = table_of(&self.snapshot, id).cloned() else { continue };
             let census = self.census.tables.entry(id).or_default();
@@ -169,7 +210,7 @@ impl Store {
                 cells: tables::read::cells(&handles.meta, flips.iter().copied(), &self.limits),
                 ..TableRead::default()
             };
-            if self.take_table(id, read).unwrap_or(false) {
+            if self.take_table(id, read).unwrap_or(false) && !out.contains(&id) {
                 out.push(id);
             }
             self.touched.extend(flips.into_iter().map(|key| (id, key)));

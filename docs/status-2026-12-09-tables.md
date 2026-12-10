@@ -1,6 +1,6 @@
 # Status, 9 December 2026 (tables and declared tunes, after 1.0.0-rc.8)
 
-The entries of that day after 1.0.0-rc.8, from the table steps to the table commands, newest first. Later entries are in [`status-2026-12-09-late.md`](status-2026-12-09-late.md); earlier ones in [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md).
+The entries of that day after 1.0.0-rc.8, from the table steps to the table commands, newest first. Later entries are in [`status-2026-12-09-media.md`](status-2026-12-09-media.md); earlier ones in [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md).
 
 ## 2026-12-09: the table block, step 5: commands
 

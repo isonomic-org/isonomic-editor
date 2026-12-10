@@ -14,6 +14,7 @@ use editor_model::{
 };
 use loro::{ContainerTrait as _, LoroMap, LoroMovableList, LoroValue, ValueOrContainer};
 
+use super::lazy::Unread;
 use super::{
     Slot, align_of, cell_key, cells_of, columns_of, decode, parse_cell_key, rows_of, setting_key,
     slot, slot_of,
@@ -96,6 +97,7 @@ pub fn columns(meta: &LoroMap, limits: &Limits) -> Vec<Column> {
 /// What one cell key holds, as the model reads it. Text past four
 /// times a cell's limit on text is not decoded.
 fn cell(held: Slot, limits: &Limits) -> Option<CellRead> {
+    super::lazy::looked_at();
     let ceiling = limits.ceiling.max(1);
     match held {
         Slot::Empty => None,
@@ -111,6 +113,16 @@ fn cell(held: Slot, limits: &Limits) -> Option<CellRead> {
             }
         }
         Slot::Other => Some(CellRead::Held),
+    }
+}
+
+/// The rows, columns and settings alone, as opening a document reads
+/// them (B36): the cells are read later.
+pub fn lists(meta: &LoroMap, limits: &Limits) -> TableRead {
+    TableRead {
+        rows: Some(rows(meta, limits)),
+        columns: Some(columns(meta, limits)),
+        ..TableRead::default()
     }
 }
 
@@ -164,8 +176,7 @@ pub fn cells(
 /// in the keys of its cells, those of removed rows and columns too, so
 /// that an ID source can skip them all.
 pub fn every_id(meta: &LoroMap) -> Vec<u128> {
-    let mut out = ids(rows_of(meta));
-    out.extend(ids(columns_of(meta)));
+    let mut out = listed_ids(meta);
     if let Some(cells) = cells_of(meta) {
         for key in cells.keys() {
             if let Some(at) = parse_cell_key(&key) {
@@ -173,6 +184,14 @@ pub fn every_id(meta: &LoroMap) -> Vec<u128> {
             }
         }
     }
+    out
+}
+
+/// Every row and column ID in the table's lists, those past a limit
+/// included.
+pub fn listed_ids(meta: &LoroMap) -> Vec<u128> {
+    let mut out = ids(rows_of(meta));
+    out.extend(ids(columns_of(meta)));
     out
 }
 
@@ -187,8 +206,15 @@ pub struct Named {
 
 /// What changed of `old`, read again: the lists and settings when a
 /// change named them, then with the cells of rows and columns that are
-/// new in them, and the cells named.
-pub fn named(meta: &LoroMap, old: &Table, named: &Named, limits: &Limits) -> TableRead {
+/// new in them, and the cells named. The cells of a new column in a row
+/// not read yet are left for that row's read.
+pub fn named(
+    meta: &LoroMap,
+    old: &Table,
+    named: &Named,
+    limits: &Limits,
+    unread: Option<&Unread>,
+) -> TableRead {
     let mut read = TableRead::default();
     let mut keys: Vec<CellKey> = named.cells.iter().filter_map(|key| parse_cell_key(key)).collect();
     if named.lists {
@@ -200,8 +226,9 @@ pub fn named(meta: &LoroMap, old: &Table, named: &Named, limits: &Limits) -> Tab
         for row in &new_rows {
             keys.extend(columns.iter().map(|column| CellKey::new(*row, column.id)));
         }
+        let is_read = |row: &&RowId| unread.is_none_or(|unread| !unread.has(**row));
         for column in &new_columns {
-            keys.extend(rows.iter().map(|row| CellKey::new(*row, *column)));
+            keys.extend(rows.iter().filter(is_read).map(|row| CellKey::new(*row, *column)));
         }
         read.rows = Some(rows);
         read.columns = Some(columns);

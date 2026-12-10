@@ -180,7 +180,8 @@ pub struct Materialized {
     /// depth. An edit to one of them changes nothing a read would make
     /// while the tree keeps its shape.
     pub shut: HashSet<TreeID>,
-    /// What the store keeps of each table beside the snapshot.
+    /// What the store keeps of each table beside the snapshot. Tables
+    /// hold their rows, columns and settings, and no cell yet.
     pub tables: HashMap<BlockId, TableCensus>,
 }
 
@@ -268,8 +269,9 @@ pub fn materialize(tree: &LoroTree, registry: &Arc<Registry>, limits: &Limits) -
         }
         placed[place] = Some(id);
         if doc.get(id).is_some_and(|block| block.content.table().is_some()) {
+            // The cells are read afterwards, all or some (B36).
             let census = tables.entry(id).or_default();
-            let read = crate::tables::read::whole(&meta, limits);
+            let read = crate::tables::read::lists(&meta, limits);
             let _ = take(&mut doc, census, (id, &meta), read, limits);
         }
         handles.insert(id, Handles { node: *node, meta, text });

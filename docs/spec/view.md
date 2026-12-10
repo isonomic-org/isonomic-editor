@@ -73,4 +73,4 @@ Budgets are for the Intel test Mac, release build. The "measured" column is the 
 | Memory, 10,000 blocks, no images | under 90 MB | 21 MB after a cold open |
 | Background snapshot of 10,000 blocks | under 150 ms, never on the main thread | 62 ms |
 
-CI enforces deterministic counters (blocks projected, leaves laid out, rows measured), not timings. Timings are recorded by `cargo xtask report` and written in `docs/status.md`.
+CI enforces deterministic counters (blocks projected, leaves laid out, rows measured), not timings, with one exception: the cold opens of tables (B35) are timed and scaled by the open of 10,000 paragraphs on the same machine (B36). Timings are recorded by `cargo xtask report` and written in `docs/status.md`.

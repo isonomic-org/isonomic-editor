@@ -14,7 +14,7 @@ use crate::support::*;
 fn a_column_removed_here_lets_go_of_its_held_back_cells() {
     let limits = Limits { table_cells: 6, ..Limits::DEFAULT };
     let a = store_with(1, 3, 3);
-    let mut b = open_under(&a, 2, &limits);
+    let mut b = open_read(&a, 2, &limits);
     assert!(table(&b).held_back(key(2, 2)));
     edit(&mut b, Op::RemoveColumn { table: TABLE, column: col(0) });
     let t = table(&b);

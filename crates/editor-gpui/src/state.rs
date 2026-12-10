@@ -150,7 +150,10 @@ impl EditorState {
     /// A state over `store`, whose registry `specs` gave, that offers
     /// the types of `specs` in its menus. A store made with another registry
     /// offers types it may not know.
-    pub fn over_with(store: Store, specs: Specs) -> Self {
+    pub fn over_with(mut store: Store, specs: Specs) -> Self {
+        // The view draws every cell as read: a store opened elsewhere
+        // reads the rest of its cells now.
+        store.read_all();
         let mut state = Self {
             store,
             specs,
