@@ -24,6 +24,7 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.8. The calls 
 4. Build needs the framework's system packages: on Linux the windowing, font and Vulkan development packages; on macOS, Xcode (its Metal shader compiler is used). The toolchain is the one `rust-toolchain.toml` names.
 5. Call `isonomic_editor::init(cx)` once, before the first editor is made. It registers the key bindings and sets up the component library unless the app already did.
 6. Make an `Editor` (`new`, `from_markdown` or `open`), put `editor.element(cx)` in a view inside a container that scrolls, and `focus` it.
+7. Give the person's calendar with `ExtensionsBuilder::calendar`. The mention menu's Today, Tomorrow and Yesterday come from it, and the default, `SystemCalendar`, gives the day in UTC, which is not the person's day near midnight in most time zones.
 
 ## 2. Loading and saving
 
@@ -98,6 +99,8 @@ Fixed since 1.0.0-rc.5: List items indented with tabs nest in Markdown as items 
 Fixed since 1.0.0-rc.6: Up and Down in the block menu scroll the row they move to into view when the menu is shorter than its rows, so Enter never acts on a row that does not show (#197). Marks and tunes set over a selection that holds a block from a newer version of its type skip that block and change the rest instead of refusing the whole selection (#217).
 
 Since 1.0.0-rc.8 the extension API (custom block types, an app's commands, keys and tunes, and the host interface for images, files, mentions and links) is part of the stable surface, without a cargo feature; see [`extending.md`](extending.md).
+
+Changed since 1.0.0-rc.8: typing `@` opens the mention menu at once with dates, with or without a host, so `@` then Enter puts in a date instead of a new line: without a host, today's; with one, the first hit, which before the host answers is today. Escape closes the menu first.
 
 Not in 1.0: opening a long document in the background through this crate, tables, presence and remote carets, and configurable limits.
 

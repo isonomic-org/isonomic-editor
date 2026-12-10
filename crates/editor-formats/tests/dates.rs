@@ -133,7 +133,11 @@ fn a_damaged_date_is_written_as_a_mention() {
 
 #[test]
 fn typed_text_never_reads_back_as_a_date() {
-    // 3,000 seeded texts of date-like pieces, written and read again.
+    // 3,000 seeded texts of date-like pieces, written and read again,
+    // around one date and around two side by side. The text next to a
+    // date is held off by a space or a bracket: a date against a letter
+    // or a digit reads back as text, a documented limit, and is left
+    // out here on purpose.
     let pieces = ["@", "2026-12-09", "T10:00", "x", " ", "*", "_", "\\", "-", "(", "`", "é"];
     let mut seed: u64 = 0x2026_1209;
     let mut next = |n: usize| {
@@ -142,10 +146,38 @@ fn typed_text_never_reads_back_as_a_date() {
     };
     for _ in 0..3_000 {
         let len = 1 + next(8);
-        let typed: String = (0..len).map(|_| pieces[next(pieces.len())]).collect();
+        // Held between brackets: a paragraph's text is read without
+        // the spaces at its ends, which has nothing to do with dates.
+        let inner: String = (0..len).map(|_| pieces[next(pieces.len())]).collect();
+        let typed = format!("({inner})");
         let doc = paragraph(&[text(&typed), date(day()), text(&typed)]);
-        let back = read_md(&to_markdown(&doc));
+        let written = to_markdown(&doc);
+        let back = read_md(&written);
         assert!(dates(&back).len() <= 1, "{typed:?} gained a date");
-        assert!(dates(&read_md(&to_markdown(&paragraph(&[text(&typed)])))).is_empty(), "{typed:?}");
+        assert_eq!(to_markdown(&back), written, "{typed:?}: written twice the same");
+        let (open, close) = (text(&format!("({inner} ")), text(&format!("@{inner})")));
+        let two = paragraph(&[open, date(day()), date(day()), close]);
+        let written = to_markdown(&two);
+        let back = read_md(&written);
+        assert!(dates(&back).len() <= 2, "{inner:?} beside two dates gained a date");
+        assert_eq!(to_markdown(&back), written, "{inner:?}: two dates written twice the same");
+        let alone = to_markdown(&paragraph(&[text(&typed)]));
+        let back = read_md(&alone);
+        assert!(dates(&back).is_empty(), "{typed:?}");
+        assert_eq!(to_markdown(&back), alone, "{typed:?}: written twice the same");
     }
+}
+
+#[test]
+fn dates_side_by_side_stay_apart() {
+    let timed = day().at(7, 0).unwrap();
+    let next = day().add_days(1).unwrap();
+    let doc = paragraph(&[date(day()), date(timed), date(next), text("@2026-12-09")]);
+    let written = to_markdown(&doc);
+    assert_eq!(written, "@2026-12-09@2026-12-09T07:00@2026-12-10\\@2026-12-09\n");
+    let back = read_md(&written);
+    assert_eq!(dates(&back), [day(), timed, next], "three dates, then text");
+    assert_eq!(to_markdown(&back), written, "written twice the same");
+    // Not after a date, an `@` after a digit is text.
+    assert!(dates(&read_md("9@2026-12-09")).is_empty());
 }

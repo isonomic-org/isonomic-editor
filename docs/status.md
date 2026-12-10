@@ -9,6 +9,18 @@ Newest first.
 - The view holds a text selection in a cell by two cell anchors, so another replica's typing in the cell and moves of its row carry it along; when its row goes, it moves to a cell that is left, as before.
 - Tests: `editor-store/tests/cell_anchors.rs` (edits in the cell and elsewhere, row and column moves, removal and undo of a row, a column and the table, text typed elsewhere in a removed row, grapheme joins, where an anchor can be taken, held-back cells), `cell_anchor_bytes.rs` (the layout of version 2, two replicas exchanging an anchor, a marker not yet received, foreign, damaged and unknown bytes), `anchor_bytes.rs` (version 1 golden bytes) and `editor-gpui/tests/cell_selection.rs` (a selection in a cell through a merge).
 
+## 2026-12-10: dates, notes
+
+- The 3,000 seeded texts also run around two dates side by side, at most two dates read back and Markdown written twice the same; the test says why text against a date's letters or digits is left out (a documented limit).
+- `docs/integration.md`: with or without a host, `@` opens the menu at once with dates, so Enter before the host answers puts in the first one, today. A comment in the mention search says the menu's own dates take the `date` kind's place, which the standard kinds always hold.
+
+## 2026-12-10: dates, follow-ups
+
+- Two dates side by side round-trip through Markdown: a date right after another one is read as a date, though its `@` follows a digit. The 3,000 seeded texts now also check that Markdown written, read and written again is the same.
+- The mention menu's own dates are shown at once, before the host answers: a host whose searches never end still offers Today, Tomorrow and Yesterday. A host's date with the ID of one of the menu's own is shown once, and a hit the person moved to stays chosen when the host's hits come in.
+- `docs/integration.md`: give the person's calendar (the default is the UTC day), and without a host `@` then Enter now puts in today's date.
+- Tests: `editor-formats/tests/dates.rs` (dates side by side; written twice the same), `editor-gpui/tests/date_page_links.rs` (dates before the host answers, a host that never answers, the host's same day shown once, a moved selection kept), `mentions.rs` updated for the dates shown at once.
+
 ## 2026-12-09: dates and page links
 
 - A date is a mention of kind `date` whose ID is an ISO date, `2026-12-09`, or a date and time to the minute, `2026-12-09T14:30`, with no time zone; its saved label is the readable form, `9 Dec 2026`. No new atom shape and no change to canonical JSON, which keeps it exactly. `model::Date` (in `editor-model`, re-exported by `isonomic-editor`) checks, reads, writes and moves dates; `InlineAtom::date` gives an atom's date.
