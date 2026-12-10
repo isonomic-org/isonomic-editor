@@ -16,11 +16,13 @@ pub(crate) fn markdown_atom(atom: &Atom) -> Option<String> {
 }
 
 /// A date at `at` in `source`: `@`, not after a letter or digit, then
-/// a date that is not followed by one. Gives it with the bytes it
-/// takes, the `@` included.
-pub(crate) fn date_at(source: &str, at: usize) -> Option<(Date, usize)> {
+/// a date that is not followed by one. Right after another date
+/// (`after_date`), as two dates side by side are written, the `@` may
+/// follow its digit. Gives it with the bytes it takes, the `@`
+/// included.
+pub(crate) fn date_at(source: &str, at: usize, after_date: bool) -> Option<(Date, usize)> {
     let rest = source.get(at..)?.strip_prefix('@')?;
-    if source[..at].ends_with(char::is_alphanumeric) {
+    if !after_date && source[..at].ends_with(char::is_alphanumeric) {
         return None;
     }
     let (date, len) = Date::parse_prefix(rest)?;

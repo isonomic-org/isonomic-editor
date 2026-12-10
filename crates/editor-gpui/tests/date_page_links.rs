@@ -39,6 +39,8 @@ impl Host for Shared {
             "user" => vec![MentionHit::new("user", "u1", "Ada")],
             "page" => vec![MentionHit::new("page", "p1", "Roadmap")],
             "date" => vec![
+                // The same day as the menu's own Today: shown once.
+                MentionHit::new("date", "2026-12-09", "Today, from the host"),
                 MentionHit::new("date", "2026-12-24", "Christmas Eve"),
                 MentionHit::new("date", "q3", "Q3"),
             ],
@@ -175,4 +177,91 @@ fn damaged_dates_draw_as_mentions_without_a_panic(cx: &mut TestAppContext) {
     let html =
         view.read_with(cx, |view, cx| editor_formats::to_html(&view.state().read(cx).snapshot()));
     assert!(html.contains("<time datetime=\"2026-01-02\">2 Jan 2026</time>"), "{html}");
+}
+
+/// Searches the test answers when it likes, or never.
+type Held = Rc<RefCell<(Option<Vec<MentionHit>>, Option<std::task::Waker>)>>;
+
+#[derive(Default)]
+struct Slow(RefCell<Vec<(String, Held)>>);
+
+struct SlowHost(Rc<Slow>);
+
+impl Host for SlowHost {
+    fn search_mentions(&self, kind: &str, _: &str) -> HostFuture<Vec<MentionHit>> {
+        let held: Held = Rc::default();
+        self.0.0.borrow_mut().push((kind.to_owned(), held.clone()));
+        Box::pin(std::future::poll_fn(move |task| {
+            let mut held = held.borrow_mut();
+            match held.0.take() {
+                Some(hits) => std::task::Poll::Ready(hits),
+                None => {
+                    held.1 = Some(task.waker().clone());
+                    std::task::Poll::Pending
+                }
+            }
+        }))
+    }
+}
+
+fn slow(view: &Entity<EditorView>, cx: &mut VisualTestContext) -> Rc<Slow> {
+    let slow = Rc::new(Slow::default());
+    let calendar = FixedCalendar::new(Date::day(2026, 12, 9).unwrap());
+    let views = BlockViews::default().with_calendar(Rc::new(calendar));
+    view.update(cx, |view, cx| {
+        view.set_views(views, cx);
+        view.set_host(Some(Hosted::new(SlowHost(slow.clone()))), cx);
+    });
+    settle(cx);
+    slow
+}
+
+fn answer(slow: &Slow, cx: &mut VisualTestContext) {
+    let held: Vec<(String, Held)> = slow.0.borrow().clone();
+    for (kind, held) in held {
+        let hits = match kind.as_str() {
+            "user" => vec![MentionHit::new("user", "u1", "Ada")],
+            "date" => vec![MentionHit::new("date", "2026-12-10", "Tomorrow, again")],
+            _ => vec![],
+        };
+        let waker = {
+            let mut held = held.borrow_mut();
+            held.0 = Some(hits);
+            held.1.take()
+        };
+        if let Some(waker) = waker {
+            waker.wake();
+        }
+    }
+    settle(cx);
+}
+
+#[ui::test]
+fn the_menus_dates_do_not_wait_for_the_host(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "x\n");
+    let slow = slow(&view, cx);
+    keys(cx, "document-end");
+    type_text(cx, " @");
+    let labels = |cx: &mut VisualTestContext| -> Vec<String> {
+        menu(&view, cx).into_iter().map(|(_, label)| label).collect()
+    };
+    assert_eq!(labels(cx), ["9 Dec 2026", "10 Dec 2026", "8 Dec 2026"], "at once");
+    // The person moves to Tomorrow; the host's answer keeps it chosen
+    // and shows the host's Tomorrow only as the menu's.
+    keys(cx, "down");
+    answer(&slow, cx);
+    assert_eq!(labels(cx), ["Ada", "9 Dec 2026", "10 Dec 2026", "8 Dec 2026"]);
+    keys(cx, "enter");
+    assert_eq!(drawn(&view, cx), "x 10 Dec 2026 ");
+}
+
+#[ui::test]
+fn a_host_that_never_answers_still_offers_today(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "x\n");
+    let _slow = slow(&view, cx);
+    keys(cx, "document-end");
+    type_text(cx, " @");
+    keys(cx, "enter");
+    assert_eq!(drawn(&view, cx), "x 9 Dec 2026 ");
+    assert_eq!(markdown(&view, cx), "x @2026-12-09\n");
 }

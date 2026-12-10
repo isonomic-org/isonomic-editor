@@ -18,6 +18,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Changed
 
+- The mention menu shows its own dates at once, before the host answers, and shows a host's date with the same ID once. Two dates side by side are read back from Markdown as two.
 - Without a host, typing `@` now opens the mention menu with dates only. Markdown escapes a typed `@` before an ISO date, `\@2026-12-09`, and reads an unescaped `@2026-12-09` as a date.
 - Markdown: a fenced block, code or tagged, indented under a list item is now read as the item's child, with any registry, instead of at the top level; a document that holds such Markdown now puts the block under the item, as the writer wrote it.
 
