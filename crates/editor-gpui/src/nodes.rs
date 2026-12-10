@@ -183,8 +183,9 @@ pub fn node_for(
         start: ordered.then_some(number),
         span: None,
     };
-    // A table, and a table block read as unknown, is drawn as an
-    // unknown block, with no text leaf.
+    // A table is drawn by the view as rows of cells, each cell a leaf of
+    // its own, and a table block read as unknown as an unknown block:
+    // neither has a text leaf here.
     let table = doc.registry().content(&block.kind) == editor_model::ContentKind::Table;
     if !doc.registry().is_known(&block.kind) || table {
         // Drawn by the view as the unknown block, with no text leaf.
