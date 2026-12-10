@@ -108,8 +108,9 @@ impl<'a> Order<'a> {
     }
 
     /// The table rows from `from` to `to`, both included, that are not
-    /// read yet, by table.
-    fn pending(&self, state: &EditorState, from: Spot, to: Spot) -> Vec<(BlockId, Vec<RowId>)> {
+    /// read yet, in document order, each with what reading it costs:
+    /// about one cell object per column.
+    fn pending(&self, state: &EditorState, from: Spot, to: Spot) -> Vec<(BlockId, RowId, usize)> {
         let store = state.store();
         let mut out = Vec::new();
         if from > to || from.place >= self.flat.len() {
@@ -127,45 +128,63 @@ impl<'a> Order<'a> {
                 true => to.row.saturating_add(1).min(rows.len()),
                 false => rows.len(),
             };
-            let wanted: Vec<RowId> = rows[start..end.max(start)]
-                .iter()
-                .copied()
-                .filter(|row| store.row_pending(*id, *row))
-                .collect();
-            if !wanted.is_empty() {
-                out.push((*id, wanted));
-            }
+            let cost = table.columns().len().max(1);
+            let wanted =
+                rows[start..end.max(start)].iter().filter(|row| store.row_pending(*id, **row));
+            out.extend(wanted.map(|row| (*id, *row, cost)));
         }
         out
     }
 }
 
 impl EditorState {
-    /// Reads the table rows not read yet that find steps over going from
+    /// Reads table rows not read yet that find steps over going from
     /// `from` to the match at `to`, forward or back, round the end of
-    /// the document when the match lies the other way or there is none.
-    /// Whether anything was read.
+    /// the document when the match lies the other way or there is none:
+    /// the nearest first, about `budget` cell objects of them, at least
+    /// one row. Whether anything was read; once nothing is, no row
+    /// between them is left to read.
     pub(crate) fn read_toward(
         &mut self,
         order: &mut Order,
-        from: Spot,
-        to: Option<Spot>,
+        (from, to): (Spot, Option<Spot>),
         forward: bool,
+        budget: usize,
     ) -> bool {
         if !self.store.pending() {
             return false;
         }
+        // The stretches find walks over, in the order it walks them.
         let spans = match (to, forward) {
             (Some(to), true) if to > from => vec![(from, to)],
             (Some(to), false) if to < from => vec![(to, from)],
-            (to, true) => vec![(from, Spot::END), (Spot::START, to.unwrap_or(Spot::END))],
-            (to, false) => vec![(Spot::START, from), (to.unwrap_or(Spot::START), Spot::END)],
+            (to, true) => vec![(from, Spot::END), (Spot::START, to.unwrap_or(from))],
+            (to, false) => vec![(Spot::START, from), (to.unwrap_or(from), Spot::END)],
         };
-        let wanted: Vec<_> = spans.into_iter().flat_map(|(a, b)| order.pending(self, a, b)).collect();
-        if wanted.is_empty() {
+        let mut wanted: Vec<(BlockId, RowId, usize)> = Vec::new();
+        for (a, b) in spans {
+            let mut rows = order.pending(self, a, b);
+            if !forward {
+                rows.reverse();
+            }
+            wanted.extend(rows);
+        }
+        let mut spent = 0usize;
+        let mut slice: Vec<(BlockId, Vec<RowId>)> = Vec::new();
+        for (table, row, cost) in wanted {
+            if spent > 0 && spent.saturating_add(cost) > budget {
+                break;
+            }
+            spent = spent.saturating_add(cost);
+            match slice.last_mut() {
+                Some((at, rows)) if *at == table => rows.push(row),
+                _ => slice.push((table, vec![row])),
+            }
+        }
+        if slice.is_empty() {
             return false;
         }
-        for (table, rows) in wanted {
+        for (table, rows) in slice {
             self.store.read_rows(table, &rows);
         }
         self.settle();

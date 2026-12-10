@@ -120,7 +120,7 @@ fn duplicating_a_table_not_read_yet_copies_every_cell(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
-fn finding_reads_every_cell_first(cx: &mut TestAppContext) {
+fn finding_past_a_table_reads_the_rows_it_steps_over(cx: &mut TestAppContext) {
     let bytes = saved(ROWS, 3);
     let (view, cx) = show_held(cx, move || EditorState::open(&bytes, 2).unwrap());
     assert!(pending_rows(&view, cx) > 0);

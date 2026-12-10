@@ -39,7 +39,8 @@ pub type Found = (FoundIn, Range<usize>);
 /// searched, nor are table cells: [`find_all`] searches those too.
 pub fn find_text(doc: &Document, query: &str) -> Vec<(BlockId, Range<usize>)> {
     let found = find_all(doc, query).into_iter();
-    found.filter_map(|(at, range)| matches!(at, FoundIn::Block(_)).then(|| (at.block(), range)))
+    found
+        .filter_map(|(at, range)| matches!(at, FoundIn::Block(_)).then(|| (at.block(), range)))
         .collect()
 }
 
@@ -87,9 +88,10 @@ pub fn selection_found(doc: &Document, selection: &Selection) -> Option<Found> {
             [(id, range)] => Some((FoundIn::Block(*id), range.clone())),
             _ => None,
         },
-        Selection::CellText { table, cell, anchor, head, .. } => {
-            Some((FoundIn::Cell { table: *table, cell: *cell }, *anchor.min(head)..*anchor.max(head)))
-        }
+        Selection::CellText { table, cell, anchor, head, .. } => Some((
+            FoundIn::Cell { table: *table, cell: *cell },
+            *anchor.min(head)..*anchor.max(head),
+        )),
         _ => None,
     }
 }
@@ -126,4 +128,3 @@ fn match_at(text: &str, start: usize, needle: &[char]) -> Option<usize> {
 fn fold(character: char) -> impl Iterator<Item = char> {
     character.to_lowercase().map(|lower| if lower == 'ς' { 'σ' } else { lower })
 }
-

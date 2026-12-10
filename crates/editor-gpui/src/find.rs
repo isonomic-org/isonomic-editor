@@ -20,6 +20,7 @@ use ui::Context;
 
 use crate::EditorState;
 use crate::find_reads::{Order, Spot};
+use crate::lazy_rows::IDLE_BUDGET;
 
 /// What is being looked for and where it was found.
 #[derive(Clone, Debug, PartialEq)]
@@ -117,22 +118,26 @@ impl EditorState {
     /// start of the document when `from` is `None`.
     fn seek(&mut self, query: &str, from: Option<Spot>, forward: bool) {
         let from = from.unwrap_or(Spot::START);
-        // Each round reads every row between `from` and the match it
-        // would go to; a match the reading turns up lies in what was
-        // read, so the next round reads nothing more. Two rounds read
-        // both ways round the end; the bound is only a guard.
-        for _ in 0..4 {
+        // Each round reads rows not read yet between `from` and the match
+        // it would go to, the nearest first, and looks again: a match the
+        // reading turns up lies nearer, so the rows still to read only
+        // get fewer. The slices grow, so a match far off, or none, costs
+        // a few searches; once no row is left between, the match is the
+        // one a search of every cell gives.
+        let mut budget = IDLE_BUDGET;
+        loop {
             let doc = self.snapshot();
             let matches = cmd::find_all(&doc, query);
             let mut order = Order::new(&doc);
             let current = next_from(&mut order, &matches, from, forward);
             let to = current.and_then(|at| matches.get(at)).map(|found| order.of_found(found));
-            let read = self.read_toward(&mut order, from, to, forward);
+            let read = self.read_toward(&mut order, (from, to), forward, budget);
             let complete = !self.store.pending();
             self.find = Some(Find { query: query.to_owned(), matches, current, complete });
             if !read {
                 break;
             }
+            budget = budget.saturating_mul(2);
         }
     }
 
