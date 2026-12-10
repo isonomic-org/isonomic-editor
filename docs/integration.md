@@ -102,7 +102,9 @@ Since 1.0.0-rc.8 the extension API (custom block types, an app's commands, keys 
 
 Changed since 1.0.0-rc.8: typing `@` opens the mention menu at once with dates, with or without a host, so `@` then Enter puts in a date instead of a new line: without a host, today's; with one, the first hit, which before the host answers is today. Escape closes the menu first.
 
-Not in 1.0: opening a long document in the background through this crate, tables, presence and remote carets, and configurable limits.
+Changed since 1.0.0-rc.8: the standard set holds a `table` type. The insert menu offers a table, and a pipe table in loaded or pasted Markdown becomes a table block; until the editor's view draws tables, a table is drawn as an unknown block. The table's commands run by name with `Command::Custom`.
+
+Not in 1.0: opening a long document in the background through this crate, the view of tables, presence and remote carets, and configurable limits.
 
 ## 9. Checking an integration
 
