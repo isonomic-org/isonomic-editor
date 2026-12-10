@@ -7,10 +7,13 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Breaking
 
 - A horizontal wheel or swipe over a table wider than its row now scrolls the table sideways and is not passed on to what holds the editor; so is an upright wheel with Shift held. Over a table that fits, and anywhere else, wheels reach the parent as before.
+- A table's block menu now starts with the Header row and Header column switches and has no Move up or Move down rows; it ends with Duplicate, Copy link and Delete. In an editor that shows block menus, space is kept right of each table and under its last row for the bars that add a column and a row.
 - A table's columns are laid out anew: a column with a width is that many rems wide and the others share the rest of the row equally, at least six rems each. A table wider than its row scrolls sideways where it used to be cut off at the row's edge.
 
 ### Added
 
+- Table grips and menus: a grip on the row and the column under the pointer, and on those of the caret's cell, selects the row or column (Shift extends) and opens its menu: insert, move, duplicate, clear and delete, and a column's alignment, each one undo step. Bars under the last row and right of the last column add one. `editor_gpui::ROW_MENU`, `COLUMN_MENU`, `HEADER_SWITCHES`, `TABLE_FLAGGED`, `TableLines`, `EditorState::open_table_menu`.
+- A table past a limit says so over its first row.
 - Wide tables: sideways scroll by wheel, swipe or a scrollbar along the bottom of the part of the table in view, and to the caret's cell when the caret moves out of view. Only the cells of the columns in view are built, and each row is as tall as its tallest cell, also one scrolled out of view.
 
 ## 1.0.0-rc.9, 2026-12-10

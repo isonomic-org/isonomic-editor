@@ -153,12 +153,12 @@ impl EditorView {
         &self,
         table: BlockId,
         piece: TableChrome,
-        window: &Window,
     ) -> Option<Bounds<Pixels>> {
-        let drawn = self.tables.borrow().drawn(table)?;
-        let shown = self.tables.borrow().chrome_drawn.contains(&(table, piece));
+        let tables = self.tables.borrow();
+        let drawn = tables.drawn(table)?;
+        let shown = tables.chrome_drawn.contains(&(table, piece));
         let top = self.list.viewport_bounds().origin.y;
-        place(&drawn, piece, top, window.rem_size()).filter(|_| shown)
+        place(&drawn, piece, top, tables.rem).filter(|_| shown)
     }
 
     /// The grips and bars of the tables in view.

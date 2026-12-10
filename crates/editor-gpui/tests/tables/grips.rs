@@ -17,7 +17,7 @@ fn chrome(
     cx: &mut VisualTestContext,
     piece: TableChrome,
 ) -> Option<ui::Bounds<Pixels>> {
-    view.update_in(cx, |view, window, _| view.table_chrome_bounds(TABLE, piece, window))
+    view.read_with(cx, |view, _| view.table_chrome_bounds(TABLE, piece))
 }
 
 fn caret(view: &Entity<EditorView>, cx: &mut VisualTestContext, r: u128, c: u128) {
@@ -280,4 +280,27 @@ fn a_read_only_editor_shows_no_grips_bars_or_menus(cx: &mut TestAppContext) {
         s.open_table_menu(TABLE, editor_gpui::TableLines::Rows, cell.center(), cx)
     });
     assert!(view.read_with(cx, |view, cx| view.state().read(cx).block_menu().is_none()));
+}
+
+#[ui::test]
+fn a_table_past_a_limit_says_so_over_its_first_row(cx: &mut TestAppContext) {
+    let make = || {
+        let full = store_with(3, 2, false);
+        let bytes = full.export_snapshot().unwrap();
+        let limits = editor_model::Limits { table_rows: 2, ..editor_model::Limits::DEFAULT };
+        let registry = full.snapshot().registry().clone();
+        let mut store = editor_store::Store::open_with_limits(registry, 2, &bytes, limits).unwrap();
+        store.read_all();
+        EditorState::over(store)
+    };
+    let (view, cx) = show(cx, make);
+    assert!(table_of(&view, cx).flag().is_some(), "the table is flagged");
+    let cell = |cx: &mut VisualTestContext, r| {
+        view.read_with(cx, |view, _| view.cell_bounds(TABLE, key(r, 0))).unwrap()
+    };
+    let (first, second) = (cell(cx, 0), cell(cx, 1));
+    let table = view.read_with(cx, |view, _| view.row_bounds(TABLE)).unwrap();
+    let between = second.top() - first.bottom();
+    let line = cx.update(|window, _| window.line_height());
+    assert!(first.top() - table.top() > between + line / 2., "a note over the first row");
 }

@@ -232,12 +232,9 @@ fn a_held_back_cell_takes_no_caret(cx: &mut TestAppContext) {
     let (view, cx) = show(cx, make);
     assert!(table_of(&view, cx).held_back(key(2, 0)));
     assert!(view.read_with(cx, |view, _| view.cell_bounds(TABLE, key(2, 0))).is_none());
-    let row = view.read_with(cx, |view, _| view.row_bounds(TABLE)).unwrap();
-    // The held-back cells are in the last row, at the bottom of the table.
-    cx.simulate_click(
-        point(row.origin.x + px(40.), row.origin.y + row.size.height - px(4.)),
-        Modifiers::none(),
-    );
+    // The held-back cells are in the last row, under the row above.
+    let above = view.read_with(cx, |view, _| view.cell_bounds(TABLE, key(1, 0))).unwrap();
+    cx.simulate_click(point(above.origin.x + px(4.), above.bottom() + px(12.)), Modifiers::none());
     settle(cx);
     assert_eq!(selection(&view, cx), Selection::cell(TABLE, key(2, 0)));
     // A caret put there by hand is taken out too.

@@ -12,6 +12,7 @@ mod input;
 mod marks;
 mod model;
 mod sync;
+mod tables;
 
 use super::script::Scenario;
 
@@ -31,6 +32,7 @@ pub fn catalogue() -> Vec<Scenario> {
     all.extend(input::scenarios());
     all.extend(chrome::scenarios());
     all.extend(sync::scenarios());
+    all.extend(tables::scenarios());
     all.extend(edges::scenarios());
     all
 }
@@ -52,7 +54,6 @@ pub const UNCOVERED: &[Entry] = &[
     Entry { feature: 20, reason: "not built: tables" },
     Entry { feature: 38, reason: "not built: cell selection" },
     Entry { feature: 39, reason: "not built: islands" },
-    Entry { feature: 50, reason: "not built: table block" },
     Entry { feature: 51, reason: "not built: image, file, bookmark" },
     Entry { feature: 52, reason: "not built: columns" },
     Entry { feature: 53, reason: "not built: equations" },
@@ -63,7 +64,6 @@ pub const UNCOVERED: &[Entry] = &[
     Entry { feature: 76, reason: "not built: pasting images" },
     Entry { feature: 77, reason: "not built: HTML on the clipboard" },
     Entry { feature: 89, reason: "not built: mention and page-link pickers" },
-    Entry { feature: 90, reason: "not built: table grips" },
     Entry { feature: 94, reason: "a host call, no input: tests/preview.rs covers it" },
     Entry { feature: 95, reason: "a time budget: examples/frames.rs measures it" },
     Entry { feature: 98, reason: "export only, nothing to do in the window" },
