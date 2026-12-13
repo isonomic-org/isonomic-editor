@@ -23,7 +23,11 @@
   - Whitespace is collapsed as a browser shows it, except in a code block; `<br>` is a line break, and one at the end of a block is dropped. Paragraphs in a quote are lines of the quote's text. The first text of a list item or quote is its own, and blocks after it go under it, at most as deep as the depth limit allows; deeper ones go in at the deepest level allowed.
   - A table becomes a table block, its header row and column from `th` cells; blocks inside a cell are words of its text, and a table inside a cell is read as its text. A table past a table limit, or read where the registry has no table type, becomes a paragraph per row with its cells between tabs. Text outside any cell, such as a caption, goes after the table.
   - Controls other than tab and line feed and the atom placeholder are removed; an entity that names no character reads as U+FFFD. Reading is deterministic and takes time about linear in the input; input longer than the paste limit is refused, text past the text limit is cut and named, and blocks past the block limit are left out.
-- **Importers**: a JSON block format at M4, so existing content moves over.
+- **Importers**: other apps' exports come in through `editor_formats::import` (and `Editor::import` in the editor crate), as canonical JSON, Markdown, HTML or plain text, chosen by the file name (`Format::from_name`) or the content (`Format::sniff`). Every path is held to the caller's limits: input past the paste limit is refused, text past the text limit is cut and the block named, blocks past the block or depth limit are placed as each reader places them. What the editor does not have is never lost silently; the result lists it (`Unknown`: what, how many times, and whether it was kept):
+  - HTML: an element the allow-list does not know keeps its text and is listed by name; scripts, styles and the like, images, and links of other schemes (whose text is kept) are listed.
+  - Markdown: front matter, a block of `---` lines at the very start, is kept as a code block with the language `yaml`; lines of HTML, images, wiki links (`[[...]]`) and footnotes (`[^...]`) are kept as text and listed.
+  - Canonical JSON: a block of a type the registry does not know is kept as an unknown block (rule 6 of the extension API) and listed as `type <name>`.
+  - `Editor::import` gives every block a fresh ID, also those read from canonical JSON, and makes no undo step.
 
 ## B13. Host
 

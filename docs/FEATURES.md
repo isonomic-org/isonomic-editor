@@ -144,6 +144,7 @@ Count: 101 features. 65 done, 27 partial, 9 missing.
 | 97 | Markdown in and out, fenced fallback for other types | done | |
 | 98 | HTML export and import | done | Import reads through the allow-list (`from_html`, `from_html_with_limits`), held to the limits |
 | 99 | Limits on load, paste, import and remote update | done | |
+| 100a | Importer for other apps' exports | done | `editor_formats::import` and `Editor::import`: canonical JSON, Markdown (front matter kept as a code block), HTML and plain text, held to the limits, with a list of what the editor does not have, kept or left out |
 | 100 | `Host` trait (images, files, links, mentions) | done | `Host` (`editor_gpui::host`): images, picking and storing files, opening files and links, bookmark previews and mentions, each call guarded against panics; no call for embeds |
 
 ## Later milestones (B6, B14, B15, B20)
