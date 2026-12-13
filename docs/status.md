@@ -4,6 +4,11 @@ Newest first.
 
 Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-13: fuzz targets
+
+- Seven fuzz targets in `tests/support/fuzz.rs` (`load`, `update`, `markdown`, `html`, `json`, `import`, `paste`). `cargo test -p editor-qa --test fuzz` runs each on its seeds (the corpus, the fixture folders, saved bytes and updates), on `fuzz/regressions/<target>/` and on 300 seeded mutations; a local run of 6,000 mutations a target found nothing. `fuzz/` is a crate outside the workspace for coverage-guided runs (`fuzz/README.md`). Spec: `docs/spec/integration.md`, B17.
+- What a reader returns is checked as a fragment: an empty input reads as nothing, and the empty paragraph a whole document ends with is added on paste or open, not by the reader.
+
 ## 2026-12-13: importer
 
 - `editor_formats::import` reads another app's export as canonical JSON, Markdown, HTML or plain text (`Format`, from a file name or sniffed from the content) under the caller's limits, and lists what the editor does not have (`Unknown`). Markdown front matter is kept as a code block. `Editor::import` makes a new editor from it, every block with a fresh ID and no undo step. Spec: `docs/spec/formats.md`, Importers.
