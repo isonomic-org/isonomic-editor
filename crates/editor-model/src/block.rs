@@ -25,6 +25,10 @@ pub mod kinds {
     pub const FILE: &str = "file";
     pub const BOOKMARK: &str = "bookmark";
     pub const TABLE: &str = "table";
+    /// Columns side by side: holds `column` blocks only.
+    pub const COLUMN_LIST: &str = "column_list";
+    /// One column of a column list: holds any blocks.
+    pub const COLUMN: &str = "column";
 }
 
 /// A block type's name, such as `paragraph` or `acme.kanban`.

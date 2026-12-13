@@ -11,6 +11,7 @@ mod dates;
 mod fit;
 mod forms;
 mod html;
+mod html_columns;
 mod html_in;
 mod html_in_table;
 mod html_lex;

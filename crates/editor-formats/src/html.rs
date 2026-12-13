@@ -114,6 +114,12 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], forms: &FormSet, out: &
                 blocks(doc, &block.children, forms, out);
                 continue;
             }
+            kinds::COLUMN_LIST | kinds::COLUMN => {
+                crate::html_columns::columns(doc, block, out);
+                blocks(doc, &block.children, forms, out);
+                out.push_str("</div>\n");
+                continue;
+            }
             _ if block.kind.as_str().contains('.') => {
                 custom(doc, block, forms, out);
                 continue;
