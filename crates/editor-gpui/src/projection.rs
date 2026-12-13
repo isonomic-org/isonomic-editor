@@ -145,7 +145,10 @@ impl Projection {
             if let Some(top) = stack.last_mut() {
                 top.1 += 1;
             }
-            if doc.children(Some(id)).is_empty() {
+            // A list of columns is one row, which draws its columns'
+            // blocks side by side.
+            let columns = crate::columns_view::is_column_list(doc, id);
+            if doc.children(Some(id)).is_empty() || columns {
                 match drawn_table(doc, id) {
                     Some(table) => {
                         out.extend_from_slice(&self.tables.of(id, table, &mut self.counts.rows))

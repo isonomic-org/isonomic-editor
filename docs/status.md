@@ -8,6 +8,15 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 
 - `editor_store::Suggestions` (B14): a transaction is recorded as a suggestion instead of applied, kept beside the document as a replicated record of its own, and accepted (applied where its text is now, as one undo step) or rejected, one suggestion at a time. The spec said suggestion marks and pending blocks in the document; it now says beside the document, which is what was built, so that nothing pending ever reaches the document, its formats or other apps. Tests: `crates/editor-store/tests/suggestions.rs`.
 
+## 2026-12-13: Columns in the view
+
+- A list of columns is one row of the index and draws its columns side by side, each as wide as its share, with each column's blocks one under another and each block with its own handle (`crates/editor-gpui/src/columns_view.rs`). Rows drawn inside a row are noted after it in the drawn order, so motion, hit-testing and the caret reach them.
+- A block dragged by its handle to the right edge of another block's row (the last 15% of its width, at least three rems) shows an upright line there, and let go makes or joins a list (`move_beside`); anywhere else a drag works as before. The innermost row under the pointer is the drop target, so a drop beside or between blocks in a column lands there.
+- The bar between two columns drags their widths, trading width between those two only, none under the least share, one undo step a drag. Read-only editors show no bar.
+- A click picks the nearest text by height, then by width, so a click in a column reaches that column; Up and Down skip a leaf beside the caret's, so Down from a column goes below the list and Up from below goes back into the column under the caret.
+- A table is not put in a column, nor wrapped in one (`can_place_beside`).
+- Tests: `crates/editor-gpui/tests/columns.rs` (the drag, side-by-side rows, typing in a column, undo, the width bar, Up and Down) and the share arithmetic in `columns_view.rs`.
+
 ## 2026-12-13: fuzz targets
 
 - Seven fuzz targets in `tests/support/fuzz.rs` (`load`, `update`, `markdown`, `html`, `json`, `import`, `paste`). `cargo test -p editor-qa --test fuzz` runs each on its seeds (the corpus, the fixture folders, saved bytes and updates), on `fuzz/regressions/<target>/` and on 300 seeded mutations; a local run of 6,000 mutations a target found nothing. `fuzz/` is a crate outside the workspace for coverage-guided runs (`fuzz/README.md`). Spec: `docs/spec/integration.md`, B17.
@@ -78,7 +87,7 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 - `set_column_widths` stores each column's share, scaled to add up to 1, none under `LEAST_SHARE`, rounded so two machines store the same; `column_shares` reads them, an even share where a column has none. One undo step each.
 - A column a move or drop leaves empty is removed, and a list left with one column gives its blocks back to where the list was (`move_beside` and `move_blocks`). Normalization lifts the blocks out of a column outside a list and removes it.
 - Lossless Markdown and JSON keep columns and widths (a tagged fence in Markdown). Readable Markdown and plain text write the columns' blocks one column after another, with no indent for the columns; HTML writes a flex row of `div`s as wide as the shares.
-- Tests: `crates/editor-blocks/tests/columns.rs`. The view still draws a list's blocks one under another; drawing them side by side and dragging widths is the next change.
+- Tests: `crates/editor-blocks/tests/columns.rs`. The view draws them in the next change.
 
 ## 2026-12-13: code colored by its language
 
