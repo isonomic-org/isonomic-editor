@@ -325,3 +325,28 @@ fn theme_hooks_switch_appearance(cx: &mut TestAppContext) {
     cx.update(|cx| theme::set_appearance(Appearance::Light, cx));
     assert!(!cx.read(theme::appearance).is_dark());
 }
+
+#[ui::test]
+fn import_reads_another_apps_export_and_lists_what_it_does_not_have(cx: &mut TestAppContext) {
+    use isonomic_editor::import::Format;
+    setup(cx);
+    let html = "<h1>Notes</h1><p>Some <b>bold</b><blink>!</blink></p><script>x()</script>";
+    let (a, unknown) =
+        cx.update(|cx| Editor::import(html, Format::Html, Options::new(1), cx)).expect("reads");
+    assert_eq!(md(&a, cx), "# Notes\n\nSome **bold**!\n");
+    let named: Vec<(&str, bool)> = unknown.iter().map(|u| (u.what.as_str(), u.kept)).collect();
+    assert_eq!(named, [("<blink>", true), ("script", false)]);
+    // Typing goes into the imported text, and nothing imported is undone.
+    cx.update(|cx| a.run(Command::InsertText("Big ".into()), cx));
+    assert_eq!(md(&a, cx), "# Big Notes\n\nSome **bold**!\n");
+    assert!(cx.update(|cx| a.run(Command::Undo, cx)));
+    assert_eq!(md(&a, cx), "# Notes\n\nSome **bold**!\n");
+    assert!(!cx.read(|cx| a.can_undo(cx)), "the import is no undo step");
+
+    // Canonical JSON takes fresh IDs; JSON that cannot be read is refused.
+    let json = r#"{"format":"isonomic.doc/1","blocks":[{"id":"7","type":"paragraph"}]}"#;
+    let (b, _) = cx.update(|cx| Editor::import(json, Format::Json, Options::new(2), cx)).unwrap();
+    assert!(!cx.read(|cx| b.document(cx)).contains(isonomic_editor::model::BlockId(7)));
+    let bad = cx.update(|cx| Editor::import("{", Format::Json, Options::new(3), cx));
+    assert!(matches!(bad, Err(Error::Open(_))));
+}

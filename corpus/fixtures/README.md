@@ -8,6 +8,7 @@ Small input files with the output each is expected to give, replayed by
 | `markdown-in` | `.md` | `.tree` | The block tree the Markdown reader makes |
 | `markdown-out` | `.md`, `.json` | `.out.md` | The Markdown the writer makes; when reading it back does not give the same tree, or writing that again not the same text, the expected file ends with what it gives |
 | `html-out` | `.md`, `.json` | `.html` | The HTML export |
+| `html-in` | `.html` | `.tree` | The block tree the HTML reader makes |
 | `paste` | `.paste` | `.tree` | The tree and selection after pasting Markdown or plain text |
 | `input-rules` | `.keys` | `.tree` | The tree and selection after typing, with the input rules |
 | `manifests` | `.json` | `.out` | What the manifest reader makes of a declared block, or the fault it names (`crates/editor-blocks/tests/manifests.rs`) |

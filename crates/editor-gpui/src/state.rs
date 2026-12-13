@@ -105,6 +105,8 @@ pub struct EditorState {
     /// in a table whose row or column has gone moves to the nearest
     /// cell of the table it was in.
     pub(crate) settled: Option<Document>,
+    /// Where other replicas' people are (see `peers.rs`).
+    pub(crate) presence: editor_store::Presence,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -196,6 +198,7 @@ impl EditorState {
             shape_at: 0,
             outside: 0,
             settled: None,
+            presence: Default::default(),
         };
         state.settle();
         state

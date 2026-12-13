@@ -16,7 +16,7 @@ The editor draws every block through the text seam (`base::text::editor_host`) a
 
 **Need.** To write and read an HTML flavor, and a custom flavor for a typed payload.
 
-**Today.** The clipboard carries text with metadata, images and file paths. The editor copies Markdown and pastes it back, so structure and marks survive inside the editor and in anything that takes Markdown, and nothing richer reaches or comes from other apps.
+**Today.** The clipboard carries text with metadata, images and file paths. The editor copies Markdown and pastes it back, so structure and marks survive inside the editor and in anything that takes Markdown, and nothing richer reaches or comes from other apps. The editor side is ready: a copy gives the selection as HTML (`Editor::selection_html`) and HTML pastes through the allow-list (`Command::PasteHtml`); once the clipboard carries an HTML flavor, the copy and paste keys use them.
 
 **Shared with** Isonomic Grid's request G1.
 

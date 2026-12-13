@@ -1,0 +1,34 @@
+paragraph
+  | "b" bold
+  | " "
+  | "i" italic
+  | " "
+  | "u" underline
+  | " "
+  | "s" strike
+  | " "
+  | "del" strike
+  | " "
+  | "mark" highlight="default"
+  | " "
+  | "code" code
+paragraph
+  | "safe" link="https://example.com/?a=1&b=2"
+  | " "
+  | "mail" link="MAILTO:x@example.com"
+  | " unsafe file no href"
+paragraph
+  | "heavy" bold
+  | " "
+  | "slanted" italic
+  | " "
+  | "both lines" underline strike
+paragraph
+  | "Bold in a wrapper" bold
+  | " plain in a wrapper"
+paragraph
+  | "A date "
+  | @mention {id="2026-12-09" kind="date" label="9 Dec 2026"}
+  | " and a bad soon."
+paragraph
+  | "Entities: © — 😀 \u{a0}&<> &unknown; &"

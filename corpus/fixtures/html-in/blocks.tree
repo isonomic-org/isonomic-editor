@@ -1,0 +1,24 @@
+heading level=1
+  | "Title"
+heading level=2
+  | "Second"
+heading level=3
+  | "Small heading"
+paragraph
+  | "A "
+  | "bold" bold
+  | " and "
+  | "italic" italic
+  | " line\nwith a break."
+paragraph
+  | "Spaces are collapsed"
+divider
+paragraph
+  | "Loose text"
+paragraph
+  | "in a paragraph"
+paragraph
+  | "after it"
+paragraph
+paragraph
+  | "Trailing break"
