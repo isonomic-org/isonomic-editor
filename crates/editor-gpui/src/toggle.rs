@@ -125,7 +125,9 @@ impl EditorState {
             self.set_collapsed(id, false, cx);
         }
         for id in wanted {
-            self.set_collapsed(id, true, cx);
+            if !self.collapsed.contains(&id) {
+                self.set_collapsed(id, true, cx);
+            }
         }
     }
 

@@ -180,7 +180,7 @@ fn send_on_enter(composer: &Editor, cx: &mut App) -> Subscription {
 
 ### Keeping collapsed toggles
 
-Whether a toggle is collapsed belongs to the view: it is not in `save`, not sent to other replicas, and every toggle starts open. An app that wants a user's toggles to stay as they were left keeps them itself: `collapsed_toggles` lists them in document order after each `Change::Folded`, and `set_collapsed_toggles` puts them back after `open` or `load`. A block ID is written as text with `to_string` and read back with `parse`; IDs of blocks that are gone or no longer toggles are passed over.
+Whether a toggle is collapsed belongs to the view: it is not in `save`, not sent to other replicas, and every toggle starts open. An app that wants a user's toggles to stay as they were left keeps them itself: `collapsed_toggles` lists them in document order after each `Change::Folded`, and `set_collapsed_toggles` puts them back after `open` or `load`. A block ID is written as text with `to_string` and read back with `parse`; IDs of blocks that are gone or no longer toggles are passed over. Putting them back sends `Folded` too when it changed anything, and moves the caret out of a toggle it collapses, to the end of the toggle's text.
 
 ```rust
 use isonomic_editor::model::BlockId;
