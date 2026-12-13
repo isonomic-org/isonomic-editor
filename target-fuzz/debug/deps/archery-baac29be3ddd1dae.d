@@ -1,0 +1,10 @@
+/home/claude/isonomic-editor/target-fuzz/debug/deps/archery-baac29be3ddd1dae.d: /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/lib.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/arc/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/erased_ptr.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/rc/mod.rs
+
+/home/claude/isonomic-editor/target-fuzz/debug/deps/libarchery-baac29be3ddd1dae.rmeta: /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/lib.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/arc/mod.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/erased_ptr.rs /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/rc/mod.rs
+
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/lib.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/mod.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/mod.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/arc/mod.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/erased_ptr.rs:
+/root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/archery-1.2.3/src/shared_pointer/kind/rc/mod.rs:

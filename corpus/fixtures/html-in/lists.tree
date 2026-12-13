@@ -1,0 +1,20 @@
+bulleted_list
+  | "One"
+  bulleted_list
+    | "One point one"
+  bulleted_list
+    | "One point two"
+bulleted_list
+  | "Two in a paragraph"
+  paragraph
+    | "and a second one"
+numbered_list
+  | "First"
+numbered_list
+  | "Second"
+todo checked=true
+  | "Done"
+todo checked=false
+  | "Not done"
+bulleted_list
+  | "An item with no list"

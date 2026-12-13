@@ -31,8 +31,9 @@ fn column_of(doc: &Document, id: BlockId) -> Option<BlockId> {
 }
 
 /// Whether the blocks a command acts on can be put in a new column
-/// beside `anchor`: none of them is the anchor, holds it or is a
-/// column, the list would have no more than [`MOST_COLUMNS`], and the
+/// beside `anchor`: none of them is the anchor, holds it, is a
+/// column or holds a table (nor is the anchor a table a new list
+/// would take), the list would have no more than [`MOST_COLUMNS`], and the
 /// place a new list would go takes one.
 pub fn can_place_beside(doc: &Document, selection: &Selection, anchor: BlockId) -> bool {
     let blocks = targets(doc, selection);
@@ -41,6 +42,13 @@ pub fn can_place_beside(doc: &Document, selection: &Selection, anchor: BlockId) 
     }
     let inside = |id: &BlockId| *id == anchor || doc.is_ancestor(*id, anchor);
     if blocks.iter().any(|id| inside(id) || is(doc, *id, kinds::COLUMN)) {
+        return false;
+    }
+    // A table is many rows of its own and is not put in a column.
+    let table = |id: &BlockId| {
+        doc.subtree(*id).iter().any(|id| doc.get(*id).is_some_and(|b| b.content.table().is_some()))
+    };
+    if blocks.iter().any(table) || (column_of(doc, anchor).is_none() && table(&anchor)) {
         return false;
     }
     match column_of(doc, anchor) {

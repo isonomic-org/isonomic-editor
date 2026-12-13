@@ -195,7 +195,12 @@ pub fn from_markdown_with_limits(
     Ok(read(text, registry, ids, limits))
 }
 
-fn read(text: &str, registry: Arc<Registry>, ids: &mut dyn IdSource, limits: Limits) -> Imported {
+pub(crate) fn read(
+    text: &str,
+    registry: Arc<Registry>,
+    ids: &mut dyn IdSource,
+    limits: Limits,
+) -> Imported {
     let doc = Document::with_limits(registry, limits);
     let mut reader = Reader { doc, ids, lists: Vec::new(), cut: Vec::new() };
     let mut paragraph: Vec<&str> = Vec::new();
