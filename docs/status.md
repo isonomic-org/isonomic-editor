@@ -12,6 +12,39 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 - New: `cargo run --release -p editor-store --example block_open`, run by CI's `table-open` job, prints the two opens beside their budgets and checks nothing. The cell opens of B35 are a little faster too (on this machine, one table of 50,000 cells to its first screen in 49 ms).
 - B16 in `docs/spec/view.md` has the new times and says where the rest goes.
 
+## 2026-12-13: fuzz targets
+
+- Seven fuzz targets in `tests/support/fuzz.rs` (`load`, `update`, `markdown`, `html`, `json`, `import`, `paste`). `cargo test -p editor-qa --test fuzz` runs each on its seeds (the corpus, the fixture folders, saved bytes and updates), on `fuzz/regressions/<target>/` and on 300 seeded mutations; a local run of 6,000 mutations a target found nothing. `fuzz/` is a crate outside the workspace for coverage-guided runs (`fuzz/README.md`). Spec: `docs/spec/integration.md`, B17.
+- What a reader returns is checked as a fragment: an empty input reads as nothing, and the empty paragraph a whole document ends with is added on paste or open, not by the reader.
+
+## 2026-12-13: importer
+
+- `editor_formats::import` reads another app's export as canonical JSON, Markdown, HTML or plain text (`Format`, from a file name or sniffed from the content) under the caller's limits, and lists what the editor does not have (`Unknown`). Markdown front matter is kept as a code block. `Editor::import` makes a new editor from it, every block with a fresh ID and no undo step. Spec: `docs/spec/formats.md`, Importers.
+- Tests: `crates/editor-blocks/tests/import.rs` (formats by name and content, the report for HTML, Markdown and JSON, limits on every path) and `import_reads_another_apps_export_and_lists_what_it_does_not_have` in `crates/isonomic-editor/tests/api.rs`.
+
+## 2026-12-13: HTML import
+
+- `editor-formats` reads HTML through the allow-list (`from_html`, `from_html_with_limits`; `docs/spec/formats.md`, HTML). The reader is a pure function, linear in its input, and held to the limits: past the paste limit it refuses, text past the text limit is cut and named, lists past the depth limit go in at the deepest level, and a table past a limit is kept as text.
+- Tests: `crates/editor-blocks/tests/html_import.rs` (the export reads back to the same export for the tour and the tables corpus, limits, seeded mixes of hostile markup, inputs shaped to be slow) and a new fixture folder `corpus/fixtures/html-in` (6 cases).
+- HTML for the clipboard: a copy gives the selection as HTML as well (`Copied::html`, `EditorState::copy_html`, `Editor::selection_html`), and `EditorState::paste_html` and `Command::PasteHtml` paste HTML through the allow-list: as blocks, as text when it is one line, cell by cell over selected cells, and as its text in a code block. Tests: `crates/isonomic-editor/tests/clipboard_html.rs`.
+- Not yet: the editor's own copy and paste keys reading and writing an HTML flavor, which the platform clipboard does not carry yet (R5). An app that reaches one uses the two calls above.
+
+## 2026-12-13: presence
+
+- Presence: `editor_store::Presence` keeps other replicas' names and selections as anchors from versioned bytes (stale, own and damaged updates are dropped; peers expire by the caller's clock). The view draws each peer's selection and caret in a color of its own. `Editor::presence_update`, `receive_presence`, `expire_presence`, `remove_peer` and `peers`, and the type `Peer`, are added to the stable surface. Nothing of it is written to the document: tests check that the version, the saved bytes and undo stay as they were. Tests: `crates/editor-store/tests/presence.rs`, `crates/isonomic-editor/tests/presence.rs`.
+
+## 2026-12-13: change feed
+
+- `Store::subscribe` (B20): a feed of change summaries in commit order, each numbered and tagged with its origin (`Origin::Local(intent)`, `Unrecorded`, `Undo`, `Redo`, `Remote`) and the replicas whose edits it holds. A feed past its capacity gets one `FeedItem::Resync` in place of what it missed. Tests: `crates/editor-store/tests/feed.rs`.
+
+## 2026-12-13: agent sessions
+
+- `editor_store::AgentSession` (B14): an agent edits through a replica of its own made with `Store::fork`, so its edits are attributed to it and undone apart from the person's. Its typed tools are one transaction each with the `Agent` intent; a stream of text goes in piece by piece from an anchor and is one undo step. `Store::author_at`, `Store::text_authors` and `Store::block_author` name the replica that wrote a character or made a block. Tests: `crates/editor-store/tests/agents.rs`.
+
+## 2026-12-13: comments
+
+- `editor_store::Comments` (B20): comment threads stored beside the document as their own replicated record. A thread is on a range, held as anchors, or on a block; it is answered, resolved, reopened and deleted without touching the document, syncs between replicas, and resolves to where its text is now. Tests: `crates/editor-store/tests/comments.rs`.
+
 ## 2026-12-13: end-to-end suite passes on macOS
 
 - Run by hand on GitHub's macOS machines after the suite moved to the main thread: 121 of 121 scenarios pass headless, with 169 screenshots from the Metal renderer. Windows and Linux pass in the same run. `docs/integration.md` and `docs/PROGRESS.md` say so.
@@ -41,6 +74,15 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 - The insert menu shows its rows under group headers: Basic blocks, Advanced blocks and Media for the standard blocks, an app's own groups (`MenuEntry::group`), and Other for an app row that names none. A query keeps rows together under their headers, the groups in the order of their best row; Up and Down step over the headers. `InsertMenu::groups` names the headers shown.
 - Manifests: a menu row may give `group`, at API level 3 (`API_LEVEL` is now 3). A manifest below level 3 that gives it is refused.
 - Tests: `crates/editor-blocks/tests/menu_groups.rs`, `crates/editor-gpui/tests/insert_menu_groups.rs`, manifest fixtures `good-menu-group` and `bad-group-level`.
+
+## 2026-12-13: Columns, headless half
+
+- Two standard types, `column_list` (columns only) and `column` (any blocks, a `width` share from 0 to 1). Neither has text, and neither is in the insert menu: a list is made by dragging.
+- `editor_commands::move_beside` puts the selected blocks in a new column on either side of a block, one transaction: beside a block in a column, or beside a column, the new column joins that list (at most `MOST_COLUMNS`, six); beside any other block, both become a new list in its place. Columns take even shares again. `can_place_beside` says whether it would apply.
+- `set_column_widths` stores each column's share, scaled to add up to 1, none under `LEAST_SHARE`, rounded so two machines store the same; `column_shares` reads them, an even share where a column has none. One undo step each.
+- A column a move or drop leaves empty is removed, and a list left with one column gives its blocks back to where the list was (`move_beside` and `move_blocks`). Normalization lifts the blocks out of a column outside a list and removes it.
+- Lossless Markdown and JSON keep columns and widths (a tagged fence in Markdown). Readable Markdown and plain text write the columns' blocks one column after another, with no indent for the columns; HTML writes a flex row of `div`s as wide as the shares.
+- Tests: `crates/editor-blocks/tests/columns.rs`. The view still draws a list's blocks one under another; drawing them side by side and dragging widths is the next change.
 
 ## 2026-12-13: code colored by its language
 

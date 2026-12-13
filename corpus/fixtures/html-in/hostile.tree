@@ -1,0 +1,16 @@
+paragraph
+  | "Kept text"
+paragraph
+  | "Unknown element keeps its text A custom element Prefixed element"
+paragraph
+  | "Unclosed "
+  | "bold " bold
+  | "both" bold italic
+paragraph
+  | "Next paragraph" bold italic
+paragraph
+  | "after a stray close"
+paragraph
+  | "1 < 2 and 3 > 2"
+paragraph
+  | "Controlcharsgone"

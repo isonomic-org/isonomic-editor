@@ -69,6 +69,13 @@ pub enum Command {
     Undo,
     Redo,
     SelectAll,
+    /// Pastes HTML from elsewhere at the selection, as a paste would:
+    /// read through the allow-list, so the structure and marks the
+    /// model has are kept and everything else is left out with its text
+    /// kept; cell by cell over selected cells, and as written in a code
+    /// block. HTML past the paste limit, or holding nothing, does
+    /// nothing.
+    PasteHtml(String),
     /// Runs an app's command (`extend::BlockCommand`) by name, on the
     /// selection. Nothing happens when the editor is read-only, no
     /// command has the name, the arguments are past the limits, the

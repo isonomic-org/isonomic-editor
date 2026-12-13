@@ -6,6 +6,7 @@ mod census;
 mod entries;
 #[cfg(test)]
 mod entry_tests;
+mod fork;
 mod lazy;
 mod refresh;
 mod repair;
@@ -32,6 +33,7 @@ use loro::{
 use self::refresh::Watch;
 use crate::convert::{ATOM_KEY, MOST_VALUE_LEVELS};
 use crate::error::{StoreError, replication};
+use crate::feed::{Feed, Origin};
 use crate::read::{self, Handles};
 
 const TREE: &str = "blocks";
@@ -96,6 +98,7 @@ pub struct Store {
     all_cells: bool,
     /// The tables' filled cells, and those held back past a cell limit.
     census: crate::tables::census::Census,
+    feeds: crate::feed::Feeds,
 }
 
 impl Store {
@@ -168,6 +171,7 @@ impl Store {
             touched: Vec::new(),
             all_cells: false,
             census: Default::default(),
+            feeds: Default::default(),
         }
     }
 
@@ -197,6 +201,12 @@ impl Store {
         store.read_tree(true);
         store.observe_every_id();
         Ok(store)
+    }
+
+    /// A feed of every change summary from now on (B20), holding at
+    /// most `capacity` items before it is told to read again.
+    pub fn subscribe(&mut self, capacity: usize) -> Feed {
+        self.feeds.subscribe(capacity)
     }
 
     pub fn set_normalizer(&mut self, normalizer: Normalizer) {
@@ -270,7 +280,10 @@ impl Store {
         let old = self.snapshot.clone();
         let read = self.read_for(tx);
         let changes = lazy::changed_too(self.apply_steps(tx, before, record)?, read);
-        Ok(self.with_text(&old, changes))
+        let changes = self.with_text(&old, changes);
+        let origin = if record { Origin::Local(tx.intent) } else { Origin::Unrecorded };
+        self.feeds.publish(origin, vec![self.replica()], &changes);
+        Ok(changes)
     }
 
     fn apply_steps(
@@ -373,6 +386,7 @@ impl Store {
         });
         let changes = self.repair(changes);
         let changes = self.with_text(&old, changes);
+        self.feeds.publish(Origin::Undo, vec![self.replica()], &changes);
         let selection = step.before.clone();
         self.undone.push(step);
         Some(Undone { changes, selection })
@@ -386,6 +400,7 @@ impl Store {
         });
         let changes = self.repair(changes);
         let changes = self.with_text(&old, changes);
+        self.feeds.publish(Origin::Redo, vec![self.replica()], &changes);
         let selection = step.after.clone();
         self.step_commits += step.commits;
         self.steps.push_back(step);
@@ -412,7 +427,8 @@ impl Store {
     pub fn import(&mut self, bytes: &[u8]) -> Result<Changes, StoreError> {
         let mut imported = Ok(());
         let replica = self.doc.peer_id();
-        let ours = self.doc.oplog_vv().get(&replica).copied();
+        let known = self.doc.oplog_vv();
+        let ours = known.get(&replica).copied();
         let old = self.snapshot.clone();
         let changes = self.observe(|store| {
             let before = store.doc.oplog_frontiers();
@@ -426,7 +442,14 @@ impl Store {
         }
         imported?;
         let changes = self.repair(changes);
-        Ok(self.with_text(&old, changes))
+        let changes = self.with_text(&old, changes);
+        let mut senders: Vec<u64> = (self.doc.oplog_vv().iter())
+            .filter(|(peer, counter)| known.get(peer) != Some(counter))
+            .map(|(peer, _)| *peer)
+            .collect();
+        senders.sort_unstable();
+        self.feeds.publish(Origin::Remote, senders, &changes);
+        Ok(changes)
     }
 
     /// Makes sure no new ID repeats one the tree ever held, a deleted

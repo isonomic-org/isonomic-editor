@@ -21,7 +21,7 @@ pub fn to_plain_text_with(doc: &Document, forms: &crate::FormSet) -> String {
     let mut out = String::new();
     for id in doc.flat() {
         let Some(block) = doc.get(id) else { continue };
-        let indent = "  ".repeat(doc.depth(id).saturating_sub(1));
+        let indent = "  ".repeat(level(doc, id));
         if let Some(form) = forms.give(doc, id, crate::forms::Form::Plain) {
             for line in form.lines() {
                 out.push_str(&indent);
@@ -42,6 +42,21 @@ pub fn to_plain_text_with(doc: &Document, forms: &crate::FormSet) -> String {
         out.push('\n');
     }
     out
+}
+
+/// How deep a block is written: its depth, less the column lists and
+/// columns around it, which add no indent.
+fn level(doc: &Document, id: editor_model::BlockId) -> usize {
+    let mut level = doc.depth(id).saturating_sub(1);
+    let mut at = doc.parent(id);
+    while let Some(parent) = at {
+        let kind = doc.get(parent).map(|block| block.kind.as_str());
+        if matches!(kind, Some(editor_model::kinds::COLUMN_LIST | editor_model::kinds::COLUMN)) {
+            level = level.saturating_sub(1);
+        }
+        at = doc.parent(parent);
+    }
+    level
 }
 
 /// A table, one line per row, cells joined by tabs; a tab or line
