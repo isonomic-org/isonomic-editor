@@ -69,6 +69,8 @@ pub struct EditorState {
     /// The toggles whose children are hidden: this view's, not the
     /// document's.
     pub(crate) collapsed: HashSet<BlockId>,
+    /// How many times the collapsed toggles changed.
+    pub(crate) folds: u64,
     pub(crate) submit: SubmitPolicy,
     /// Where the arrows last left a block selection; used only while
     /// it still gives the selection.
@@ -89,6 +91,8 @@ pub struct EditorState {
     pub(crate) has_host: bool,
     /// The code block whose list of languages is open.
     pub(crate) language_picker: Option<BlockId>,
+    /// The callout whose list of icons is open.
+    pub(crate) icon_picker: Option<BlockId>,
     /// Blocks picked up by a handle, while its button is held.
     pub(crate) block_drag: Option<crate::drag::BlockDrag>,
     /// The document's revision after the last change made here that
@@ -180,12 +184,14 @@ impl EditorState {
             announced: None,
             read_only: false,
             collapsed: HashSet::new(),
+            folds: 0,
             submit: SubmitPolicy::Newline,
             block_range: None,
             preset: Preset::Document,
             grows: false,
             has_host: false,
             language_picker: None,
+            icon_picker: None,
             block_drag: None,
             shape_at: 0,
             outside: 0,

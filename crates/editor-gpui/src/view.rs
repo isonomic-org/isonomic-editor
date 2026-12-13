@@ -259,6 +259,8 @@ impl Render for EditorView {
             frame.contents.clear();
             frame.language_buttons.clear();
             frame.language_choices.clear();
+            frame.icon_buttons.clear();
+            frame.icon_choices.clear();
             frame.rows.clear();
             frame.marks.clear();
         }

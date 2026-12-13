@@ -12,9 +12,52 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 - Tests: `editor-gpui/tests/screen_reader.rs`, and unit tests in `row_roles` and `announce`. Not yet checked with a screen reader on macOS.
 - B15 in `docs/spec/view.md` and `docs/FEATURES.md` row 101 say what is built.
 
+## 2026-12-13: end-to-end suite passes on macOS
+
+- Run by hand on GitHub's macOS machines after the suite moved to the main thread: 121 of 121 scenarios pass headless, with 169 screenshots from the Metal renderer. Windows and Linux pass in the same run. `docs/integration.md` and `docs/PROGRESS.md` say so.
+
+## 2026-12-13: end-to-end suite on the main thread
+
+- On macOS every scenario but the catalogue check failed at once: the platform is made only on the main thread, and the standard test runner plays each test on a thread of its own. The suite now has its own runner (`crates/editor-gpui/tests/e2e_harness/`) that plays the scenarios in turn on the main thread, with the standard runner's filters, flags and output, so `qa/e2e/run.sh` reads it as before. All 121 pass on Linux with it.
+
+## 2026-12-13: colors kept in Markdown
+
+- Markdown keeps text colors and named highlights: `<span data-color="red">text</span>` and `<mark data-color="blue">text</mark>`, read back as the same marks; a highlight in the default color stays `==text==`. Names of 1 to 32 lowercase letters, digits and `-` are written; others are dropped. The mapping is in `docs/spec/integration.md`.
+- Tests: `crates/editor-formats/tests/markdown_colors.rs`, and the reader's once-only search for a tag with no closer.
+## 2026-12-13: end-to-end runner shows its failures
+
+- `qa/e2e/run.sh` prints the first failures of a failed step into the job's output, so a run can be read without its saved logs.
+
+## 2026-12-13: collapsed toggles kept by the app
+
+- An app can keep which toggles a user collapsed: `Editor::collapsed_toggles` lists them, `Change::Folded` says they changed (by a click, a key, the selection opening one, or an edit turning one into another kind), and `Editor::set_collapsed_toggles` puts them back after opening. Folding stays out of the document. `docs/api.md` has an example.
+- Tests: `crates/isonomic-editor/src/folds_tests.rs`, `crates/editor-gpui/tests/tier_two.rs`.
+## 2026-12-13: end-to-end runner on macOS
+
+- `qa/e2e/run.sh` stopped after the suite on macOS: its older shell calls an empty array unbound, and no logged UI bug is open, so the bug table was empty. The script now writes an empty table there.
+
+## 2026-12-13: insert menu groups
+
+- The insert menu shows its rows under group headers: Basic blocks, Advanced blocks and Media for the standard blocks, an app's own groups (`MenuEntry::group`), and Other for an app row that names none. A query keeps rows together under their headers, the groups in the order of their best row; Up and Down step over the headers. `InsertMenu::groups` names the headers shown.
+- Manifests: a menu row may give `group`, at API level 3 (`API_LEVEL` is now 3). A manifest below level 3 that gives it is refused.
+- Tests: `crates/editor-blocks/tests/menu_groups.rs`, `crates/editor-gpui/tests/insert_menu_groups.rs`, manifest fixtures `good-menu-group` and `bad-group-level`.
+
 ## 2026-12-13: code colored by its language
 
 - A code block's code is colored by the language it keeps. The `ui` crate turns on the component library's light highlighter (no syntax tree, pure Rust), which installs itself for every text view; every language in the list is one it knows. Test: `a_code_highlighter_is_installed` in `crates/editor-gpui/tests/code_language.rs` and `a_code_block_hands_on_its_language_and_plain_text_none` in `crates/editor-gpui/src/nodes.rs`.
+
+## 2026-12-13: component library at its current address
+
+- `crates/ui` names the component library by its current address, `https://github.com/isonomic-org/isonomic-ui-kit`, at the same commit as before (`ef4cf32`). `docs/integration.md` gives the patch stanza for the new address and says to patch the former one too where an app still names it.
+## 2026-12-13: callout icons and children
+
+- Pressing a callout's icon opens a list of sixteen icons (`CALLOUT_ICONS`); choosing one is one undo step, and Escape or a second press closes the list. A read-only editor shows the icon with nothing to press. `EditorState::icon_picker`, `toggle_icon_picker`, `set_callout_icon`; `EditorView::icon_button_bounds`, `icon_choice_bounds`.
+- A callout's children are drawn inside its background: each row inside one is filled from the callout's left edge, and the callout's own corners at the bottom are square while it has children. The drawing moved from `contents.rs` to `callout.rs`.
+- Tests: `crates/editor-gpui/tests/callout.rs`.
+## 2026-12-13: page-link picker
+
+- `[[` opens the page-link picker: the mention menu held to pages, asking the host for kind `page` only and offering no dates. `]]` at the end of the query is not part of it. A choice is a page mention, as one undo step. `editor_commands::page_link_trigger`, `page_link_query`, `insert_page_link`, `PAGE_LINK_TRIGGER`; `MentionMenu::is_page_links`.
+- Tests: `crates/editor-gpui/tests/page_link_picker.rs`, `crates/editor-blocks/tests/page_links.rs` (the commands, and the `@` trigger they share their reading with).
 
 ## 2026-12-13: 1.0.0
 

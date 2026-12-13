@@ -44,19 +44,27 @@ pub(super) struct MenuRow {
     title: String,
     keywords: Vec<String>,
     props: Props,
+    group: Option<String>,
 }
 
 impl MenuRow {
     pub(super) fn entry(self, kind: &'static str) -> MenuEntry {
         let keywords: Vec<&'static str> = self.keywords.iter().map(|word| keep(word)).collect();
         let keywords = keep_list(&keywords);
-        MenuEntry { title: keep(&self.title), keywords, kind, props: self.props }
+        let group = self.group.as_deref().map_or("", keep);
+        MenuEntry::new(keep(&self.title), keywords, kind).props(self.props).group(group)
     }
 }
 
-pub(super) fn menu_row(row: &Value, schema: &BlockSchema) -> Result<MenuRow, ManifestError> {
+/// One menu row. `groups` is whether the manifest's level lets a row
+/// name its group.
+pub(super) fn menu_row(
+    row: &Value,
+    schema: &BlockSchema,
+    groups: bool,
+) -> Result<MenuRow, ManifestError> {
     let field = |name: &str| ManifestError::Field(format!("menu.{name}"));
-    if let Some(key) = unknown(row, &["title", "keywords", "props"]) {
+    if let Some(key) = unknown(row, &["title", "keywords", "props", "group"]) {
         return Err(field(key));
     }
     let title = row.get("title").and_then(Value::as_str).ok_or_else(|| field("title"))?;
@@ -73,6 +81,17 @@ pub(super) fn menu_row(row: &Value, schema: &BlockSchema) -> Result<MenuRow, Man
     {
         return Err(ManifestError::Limit("menu keywords".into()));
     }
+    let group = match row.get("group") {
+        None => None,
+        Some(_) if !groups => return Err(field("group")),
+        Some(Value::String(group))
+            if !group.is_empty() && group.len() <= crate::MOST_TITLE_BYTES =>
+        {
+            Some(group.clone())
+        }
+        Some(Value::String(_)) => return Err(ManifestError::Limit("menu group".into())),
+        Some(_) => return Err(field("group")),
+    };
     let props: Props = match row.get("props") {
         None => Props::new(),
         Some(props) => serde_json::from_value(props.clone()).map_err(|_| field("props"))?,
@@ -93,5 +112,5 @@ pub(super) fn menu_row(row: &Value, schema: &BlockSchema) -> Result<MenuRow, Man
     if !props.iter().all(fits) {
         return Err(field("props"));
     }
-    Ok(MenuRow { title: title.to_owned(), keywords, props })
+    Ok(MenuRow { title: title.to_owned(), keywords, props, group })
 }
