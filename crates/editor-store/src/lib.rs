@@ -30,6 +30,6 @@ pub use anchor::Anchor;
 pub use cell_anchor::CellPosition;
 pub use editor_model::Normalizer;
 pub use error::StoreError;
-pub use store::{Store, Undone};
+pub use store::{Checkpoint, Store, Undone, diff};
 #[doc(hidden)]
 pub use tables::lazy::cells_read;

@@ -6,6 +6,7 @@ mod census;
 mod entries;
 #[cfg(test)]
 mod entry_tests;
+mod history;
 mod lazy;
 mod refresh;
 mod repair;
@@ -29,6 +30,7 @@ use loro::{
     UndoManager, VersionVector,
 };
 
+pub use self::history::{Checkpoint, diff};
 use self::refresh::Watch;
 use crate::convert::{ATOM_KEY, MOST_VALUE_LEVELS};
 use crate::error::{StoreError, replication};
