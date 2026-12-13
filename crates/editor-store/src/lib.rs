@@ -20,6 +20,7 @@ mod agent;
 mod anchor;
 mod anchor_bytes;
 mod cell_anchor;
+mod comments;
 mod convert;
 mod error;
 mod read;
@@ -30,6 +31,10 @@ mod write;
 pub use agent::AgentSession;
 pub use anchor::Anchor;
 pub use cell_anchor::CellPosition;
+pub use comments::{
+    Comments, MOST_AUTHOR_BYTES, MOST_COMMENT_BYTES, MOST_MESSAGES, Message, Target, Thread,
+    ThreadId,
+};
 pub use editor_model::Normalizer;
 pub use error::StoreError;
 pub use store::{Store, Undone};

@@ -41,9 +41,9 @@ fn copy_attaches_the_typed_payload_and_paste_reads_it(cx: &mut TestAppContext) {
     settle(cx);
     keys(cx, "secondary-c");
 
-    // The text is Markdown, which has no color; the payload keeps it.
+    // The text is Markdown, which keeps the color as a tag; so does the payload.
     let item = cx.read_from_clipboard().expect("copied");
-    assert_eq!(item.text().as_deref(), Some("alpha\n"));
+    assert_eq!(item.text().as_deref(), Some("<span data-color=\"green\">alpha</span>\n"));
     let payload = item.metadata().expect("a payload").clone();
     assert!(payload.contains("isonomic.doc/1") && payload.contains("green"), "{payload}");
 
