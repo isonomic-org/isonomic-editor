@@ -216,3 +216,12 @@ impl EditorView {
             .into_any_element()
     }
 }
+
+#[cfg(test)]
+impl Highlights {
+    /// Highlights in plain black, for tests that build nodes with no app.
+    pub(crate) fn plain() -> Self {
+        let black = ui::Hsla::default();
+        Self { default: black, named: [black; TEXT_COLORS.len()] }
+    }
+}

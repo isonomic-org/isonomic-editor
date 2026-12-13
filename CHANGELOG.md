@@ -2,6 +2,12 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Added
+
+- Code blocks color their code by the language they keep.
+
 ## 1.0.0, 2026-12-13
 
 The first stable release. It is 1.0.0-rc.10 with nothing changed in the code: the editor, the document format, the saved bytes and the API an app compiles against are those of 1.0.0-rc.10, and from here they follow semantic versioning. The stable surface is what the `isonomic-editor` crate names (`docs/api.md`) and the extension API (`docs/extending.md`). `docs/integration.md` lists the issues known at release, among them one new entry: an undo or redo after some long runs of table edits on two replicas can fail to return (BUG-20 in `docs/qa/bugs.md`).

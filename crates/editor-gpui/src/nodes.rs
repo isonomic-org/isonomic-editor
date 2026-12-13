@@ -229,3 +229,33 @@ pub fn node_for(
         _ => leaf(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use editor_model::SeqIds;
+
+    /// The language each code block of `markdown` hands the component
+    /// library, which colors the code by it.
+    fn languages(markdown: &str) -> Vec<Option<String>> {
+        let registry = editor_blocks::Specs::standard().registry();
+        let doc = editor_formats::from_markdown(markdown, registry, &mut SeqIds::new(1));
+        let labels = Labels::default();
+        doc.root()
+            .iter()
+            .filter_map(|id| {
+                let block = doc.get(*id)?;
+                match node_for(&doc, block, 1, 1, Highlights::plain(), None, &labels) {
+                    BlockNode::CodeBlock(code) => Some(code.lang().map(|lang| lang.to_string())),
+                    _ => None,
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_code_block_hands_on_its_language_and_plain_text_none() {
+        let read = languages("```rust\nfn main() {}\n```\n\n```\nplain\n```\n\nText\n");
+        assert_eq!(read, vec![Some("rust".to_owned()), None]);
+    }
+}
