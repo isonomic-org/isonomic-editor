@@ -21,6 +21,11 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 ## 2026-12-13: component library at its current address
 
 - `crates/ui` names the component library by its current address, `https://github.com/isonomic-org/isonomic-ui-kit`, at the same commit as before (`ef4cf32`). `docs/integration.md` gives the patch stanza for the new address and says to patch the former one too where an app still names it.
+## 2026-12-13: callout icons and children
+
+- Pressing a callout's icon opens a list of sixteen icons (`CALLOUT_ICONS`); choosing one is one undo step, and Escape or a second press closes the list. A read-only editor shows the icon with nothing to press. `EditorState::icon_picker`, `toggle_icon_picker`, `set_callout_icon`; `EditorView::icon_button_bounds`, `icon_choice_bounds`.
+- A callout's children are drawn inside its background: each row inside one is filled from the callout's left edge, and the callout's own corners at the bottom are square while it has children. The drawing moved from `contents.rs` to `callout.rs`.
+- Tests: `crates/editor-gpui/tests/callout.rs`.
 ## 2026-12-13: page-link picker
 
 - `[[` opens the page-link picker: the mention menu held to pages, asking the host for kind `page` only and offering no dates. `]]` at the end of the query is not part of it. A choice is a page mention, as one undo step. `editor_commands::page_link_trigger`, `page_link_query`, `insert_page_link`, `PAGE_LINK_TRIGGER`; `MentionMenu::is_page_links`.
