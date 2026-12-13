@@ -11,7 +11,7 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 ## 2026-12-13: page-link picker
 
 - `[[` opens the page-link picker: the mention menu held to pages, asking the host for kind `page` only and offering no dates. `]]` at the end of the query is not part of it. A choice is a page mention, as one undo step. `editor_commands::page_link_trigger`, `page_link_query`, `insert_page_link`, `PAGE_LINK_TRIGGER`; `MentionMenu::is_page_links`.
-- Tests: `crates/editor-gpui/tests/page_link_picker.rs`.
+- Tests: `crates/editor-gpui/tests/page_link_picker.rs`, `crates/editor-blocks/tests/page_links.rs` (the commands, and the `@` trigger they share their reading with).
 
 ## 2026-12-13: 1.0.0
 

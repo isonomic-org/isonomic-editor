@@ -88,7 +88,7 @@ impl EditorState {
     }
 
     /// After text is typed: opens the menu when it was `@` in a place
-    /// that takes it.
+    /// that takes it, or the page-link picker when it ended `[[`.
     pub(crate) fn open_mention_if_triggered(&mut self, typed: &str, cx: &mut Context<Self>) {
         if self.mention.is_some() || self.menu.is_some() {
             return;
@@ -119,8 +119,8 @@ impl EditorState {
         }
     }
 
-    /// After any change: follows what is typed after the `@`, asking
-    /// again when it changed, or closes the menu.
+    /// After any change: follows what is typed after the `@` (or the
+    /// `[[`), asking again when it changed, or closes the menu.
     pub(crate) fn follow_mention(&mut self, cx: &mut Context<Self>) {
         let Some((from, pages)) = self.mention.as_ref().map(|menu| (menu.from, menu.pages)) else {
             return;
@@ -201,7 +201,7 @@ impl EditorState {
     }
 
     /// Puts hit `index`, the selected one by default, in place of the
-    /// `@` and the query, as one undo step.
+    /// `@` (or the `[[`) and the query, as one undo step.
     pub fn choose_mention(&mut self, index: Option<usize>, cx: &mut Context<Self>) -> bool {
         let Some(menu) = self.mention.take() else { return false };
         let Some(hit) = menu.hits.get(index.unwrap_or(menu.selected)) else { return false };
@@ -223,9 +223,10 @@ impl EditorView {
         standard.chain(app).collect()
     }
 
-    /// Asks the host for `query` in every kind; the searches before it
-    /// are dropped, and with them their futures. The menu's own dates
-    /// come first among the dates; with no host they are all it offers.
+    /// Asks the host for `query` in every kind, or only for pages in the
+    /// page-link picker; the searches before it are dropped, and with
+    /// them their futures. The menu's own dates come first among the
+    /// dates (the picker has none); with no host they are all it offers.
     pub(crate) fn search_mentions(&mut self, query: &str, asked: u64, cx: &mut Context<Self>) {
         let state = self.state.read(cx).mention_menu();
         let pages = state.is_some_and(|menu| menu.asked == asked && menu.pages);

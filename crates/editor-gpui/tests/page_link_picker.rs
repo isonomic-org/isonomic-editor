@@ -112,6 +112,8 @@ fn brackets_after_a_letter_or_without_a_host_offer_nothing(cx: &mut TestAppConte
     let (view, cx) = open(cx, "\n");
     type_text(cx, "[[");
     settle(cx);
+    // Open, with nothing to offer and so not drawn: no dates of its own.
+    assert_eq!(menu(&view, cx), Some((true, Vec::new())));
     let shown = view.read_with(cx, |view, cx| view.state().read(cx).mention_shown());
     assert!(!shown, "without a host there are no pages to offer");
 
