@@ -1,0 +1,26 @@
+table header_column=false header_row=true
+  columns -@12 center right
+  row 0
+    0 | "Name"
+    1 | "Count"
+    2 | "Price"
+  row 1
+    0 | "Apples" bold
+    1 | "3"
+    2 | "1.20"
+  row 2
+    0 | "Pears"
+    1 | "4"
+    2 | "two lines"
+  row 3
+    0 | "Short"
+paragraph
+  | "A caption"
+table header_column=true header_row=false
+  columns - -
+  row 0
+    0 | "Side"
+    1 | "a"
+  row 1
+    0 | "Other"
+    1 | "b inner"
