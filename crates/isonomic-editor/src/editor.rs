@@ -3,7 +3,7 @@
 
 use editor_blocks::Specs;
 use editor_gpui::EditorState;
-use editor_model::{Document, Selection};
+use editor_model::{BlockId, Document, Selection};
 use ui::{AnyView, App, AppContext as _, Entity, Focusable as _, Subscription, Window};
 
 use crate::change::Change;
@@ -168,11 +168,11 @@ impl Editor {
         Self { inner }
     }
 
-    fn state(&self, cx: &App) -> Entity<EditorState> {
+    pub(crate) fn state(&self, cx: &App) -> Entity<EditorState> {
         self.inner.read(cx).state.clone()
     }
 
-    fn read<R>(&self, cx: &App, read: impl FnOnce(&EditorState) -> R) -> R {
+    pub(crate) fn read<R>(&self, cx: &App, read: impl FnOnce(&EditorState) -> R) -> R {
         read(self.inner.read(cx).state.read(cx))
     }
 
@@ -235,6 +235,23 @@ impl Editor {
             .update(cx, |state, cx| state.merge(updates, cx))
             .map(|_| ())
             .map_err(|error| Error::Update(error.to_string()))
+    }
+
+    /// The collapsed toggles, in document order. Folding belongs to
+    /// the view, not the document: it is not saved with
+    /// [`Editor::save`] or sent to other replicas, and every toggle
+    /// starts open. An app that keeps it for its user saves these after
+    /// each [`Change::Folded`] and gives them back with
+    /// [`Editor::set_collapsed_toggles`].
+    pub fn collapsed_toggles(&self, cx: &App) -> Vec<BlockId> {
+        self.state(cx).read(cx).collapsed_toggles()
+    }
+
+    /// Collapses the given toggles and opens every other one. A block
+    /// that is gone or is not a toggle is passed over.
+    pub fn set_collapsed_toggles(&self, ids: impl IntoIterator<Item = BlockId>, cx: &mut App) {
+        let state = self.state(cx);
+        state.update(cx, |state, cx| state.set_collapsed_toggles(ids, cx));
     }
 
     /// Calls `on_change` after each [`Change`], until the returned
@@ -413,3 +430,7 @@ mod grows {
         assert!(!cx.read(|cx| grows(&document, cx)), "a document fills its parent");
     }
 }
+
+#[cfg(test)]
+#[path = "folds_tests.rs"]
+mod folds_tests;

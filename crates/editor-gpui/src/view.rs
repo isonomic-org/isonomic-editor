@@ -250,6 +250,10 @@ impl Render for EditorView {
         }
         self.table_frame(&doc, &selection, window);
         let mut decorations = self.found_decorations(cx.theme().muted, cx);
+        let (peer_ranges, peers) = self.peer_marks(&doc, &self.state.read(cx).peers(), cx);
+        for (key, ranges) in peer_ranges {
+            decorations.entry(key).or_default().extend(ranges);
+        }
         for (key, ranges) in self.decorations(&doc, &selection, selection_color) {
             decorations.entry(key).or_default().extend(ranges);
         }
@@ -259,6 +263,8 @@ impl Render for EditorView {
             frame.contents.clear();
             frame.language_buttons.clear();
             frame.language_choices.clear();
+            frame.icon_buttons.clear();
+            frame.icon_choices.clear();
             frame.rows.clear();
             frame.marks.clear();
         }
@@ -293,6 +299,8 @@ impl Render for EditorView {
         };
         let surface = Surface {
             child: Some(rows.into_any_element()),
+            peers,
+            peer_bars: Vec::new(),
             decorations,
             frame: self.frame.clone(),
             drawn: self.drawn.clone(),
