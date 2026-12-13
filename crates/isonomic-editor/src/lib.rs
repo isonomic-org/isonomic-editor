@@ -38,6 +38,7 @@ mod error;
 pub mod extend;
 pub mod host;
 mod inner;
+mod presence;
 mod rich;
 pub mod theme;
 
@@ -45,6 +46,7 @@ pub use change::Change;
 pub use command::{Command, Mark};
 pub use editor::{Editor, Mode, Options, Version};
 pub use error::Error;
+pub use presence::Peer;
 
 /// The UI framework the editor is built with, so an app links the
 /// same version.
