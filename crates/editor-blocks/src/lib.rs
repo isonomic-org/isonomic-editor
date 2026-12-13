@@ -152,9 +152,12 @@ fn entry(title: &'static str, keywords: &'static [&'static str], kind: &'static 
 fn group_of(kind: &str) -> &'static str {
     match kind {
         kinds::IMAGE | kinds::FILE | kinds::BOOKMARK => MEDIA_GROUP,
-        kinds::CODE | kinds::CALLOUT | kinds::TOGGLE | kinds::TABLE | kinds::TABLE_OF_CONTENTS => {
-            ADVANCED_GROUP
-        }
+        kinds::CODE
+        | kinds::CALLOUT
+        | kinds::TOGGLE
+        | kinds::TABLE
+        | kinds::TABLE_OF_CONTENTS
+        | kinds::EQUATION => ADVANCED_GROUP,
         _ => BASIC_GROUP,
     }
 }
@@ -223,6 +226,12 @@ fn tier_two() -> Vec<Standard> {
         NoChildren,
         vec![entry("Table of contents", &["toc", "contents", "outline"], kinds::TABLE_OF_CONTENTS)],
     );
+    let equation = spec(
+        kinds::EQUATION,
+        ContentKind::Plain,
+        ChildPolicy::None,
+        vec![entry("Equation", &["equation", "math", "formula", "tex", "latex"], kinds::EQUATION)],
+    );
     let [list, column] = columns_specs();
     vec![
         callout,
@@ -231,6 +240,7 @@ fn tier_two() -> Vec<Standard> {
         media(kinds::IMAGE),
         media(kinds::FILE),
         bookmark(),
+        equation,
         list,
         column,
     ]

@@ -34,6 +34,7 @@ mod cell_paste;
 mod clipboard;
 mod code;
 mod colors;
+mod columns_view;
 mod commands;
 mod compose;
 mod contents;

@@ -57,7 +57,7 @@ impl Rows {
             return div().into_any_element();
         };
         let key = self.keys.borrow_mut().of(id);
-        self.drawn.borrow_mut().insert(ix, (key, id));
+        self.drawn.borrow_mut().insert((ix, 0), (key, id));
         // Space is kept right of the table and under its last row for
         // the bars that add a column and a row.
         let chrome = {

@@ -12,6 +12,38 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 - New: `editor_commands::Needle` (a folded query searched block by block) and, for tests, `Find::blocks_searched`. Tests: `editor-gpui/tests/find_large.rs`.
 - B20 (`docs/spec/integration.md`) and `docs/FEATURES.md` row 88 say what is done.
 
+## 2026-12-13: opening large documents
+
+- A cold open of 50,000 paragraphs, the store alone, takes 564 ms on a 4-core Linux machine, from 973 ms; 10,000 paragraphs take 79 ms, from 116 ms. B16's budget for 50,000 blocks is 1 s behind a skeleton; the Intel test Mac has not been measured.
+- The tree's ordering setting is now set on the empty replica before the saved bytes are imported. Set after, it made the replication library decode the whole tree and build its value, then drop it.
+- The scan that keeps deleted blocks' IDs from being reused reads only the maps of nodes the open did not read already, in the order the replica stores them, instead of every node's map in tree order.
+- New: `cargo run --release -p editor-store --example block_open`, run by CI's `table-open` job, prints the two opens beside their budgets and checks nothing. The cell opens of B35 are a little faster too (on this machine, one table of 50,000 cells to its first screen in 49 ms).
+- B16 in `docs/spec/view.md` has the new times and says where the rest goes.
+
+## 2026-12-13: Equations
+
+- A standard `equation` type: its text is the TeX source, kept as plain text, edited as code, with the result drawn under it set as Unicode text (`editor_formats::typeset_tex`: Greek letters, operators, relations, arrows, superscripts and subscripts, fractions, roots, `\mathbb`, upright function names; what it does not know it keeps as written; any input gives text). Two dollar signs at the start of a paragraph make one, and the insert menu has it.
+- Inline equations: an atom (`editor_model::equation_atom`, `equation_of`) holding its source, drawn set as text. `editor_commands::inline_equation` turns the selected text into one, or puts an empty one at the caret; `set_equation` changes or removes one; `toggle_inline_equation`, on Command-Shift-E, does the first, or puts an equation beside the caret back into its source, selected, to edit and turn back. One undo step each.
+- Markdown writes a block as a fence in the language `math` and an inline equation as a code span between dollar signs (`` $`x^2`$ ``), and reads both back; a code block in the language `math` goes into a tagged fence so it stays code, and a dollar sign at either end of written text is escaped. HTML writes `\[…\]` and `\(…\)` for a page's own maths script; plain text the source.
+- Tests: `crates/editor-blocks/tests/equations.rs`, `crates/editor-gpui/tests/equations.rs`, and the typesetter's own in `crates/editor-formats/src/tex.rs`. The result is set as text on one line, not laid out as two-dimensional maths.
+
+## 2026-12-13: version history
+
+- `Store::checkpoint`, `checkout`, `restore` and `compact`, and `editor_store::diff`: a version is named by a small `Checkpoint`, opened read-only, compared with another, made current again as one undo step, and the history before it trimmed once every known replica is past it (the saved bytes of a document edited 1,000 times shrink by more than four times in the test). Tests: `crates/editor-store/tests/history.rs`.
+
+## 2026-12-13: suggestion mode
+
+- `editor_store::Suggestions` (B14): a transaction is recorded as a suggestion instead of applied, kept beside the document as a replicated record of its own, and accepted (applied where its text is now, as one undo step) or rejected, one suggestion at a time. The spec said suggestion marks and pending blocks in the document; it now says beside the document, which is what was built, so that nothing pending ever reaches the document, its formats or other apps. Tests: `crates/editor-store/tests/suggestions.rs`.
+
+## 2026-12-13: Columns in the view
+
+- A list of columns is one row of the index and draws its columns side by side, each as wide as its share, with each column's blocks one under another and each block with its own handle (`crates/editor-gpui/src/columns_view.rs`). Rows drawn inside a row are noted after it in the drawn order, so motion, hit-testing and the caret reach them.
+- A block dragged by its handle to the right edge of another block's row (the last 15% of its width, at least three rems) shows an upright line there, and let go makes or joins a list (`move_beside`); anywhere else a drag works as before. The innermost row under the pointer is the drop target, so a drop beside or between blocks in a column lands there.
+- The bar between two columns drags their widths, trading width between those two only, none under the least share, one undo step a drag. Read-only editors show no bar.
+- A click picks the nearest text by height, then by width, so a click in a column reaches that column; Up and Down skip a leaf beside the caret's, so Down from a column goes below the list and Up from below goes back into the column under the caret.
+- A table is not put in a column, nor wrapped in one (`can_place_beside`).
+- Tests: `crates/editor-gpui/tests/columns.rs` (the drag, side-by-side rows, typing in a column, undo, the width bar, Up and Down) and the share arithmetic in `columns_view.rs`.
+
 ## 2026-12-13: fuzz targets
 
 - Seven fuzz targets in `tests/support/fuzz.rs` (`load`, `update`, `markdown`, `html`, `json`, `import`, `paste`). `cargo test -p editor-qa --test fuzz` runs each on its seeds (the corpus, the fixture folders, saved bytes and updates), on `fuzz/regressions/<target>/` and on 300 seeded mutations; a local run of 6,000 mutations a target found nothing. `fuzz/` is a crate outside the workspace for coverage-guided runs (`fuzz/README.md`). Spec: `docs/spec/integration.md`, B17.
@@ -82,7 +114,7 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 - `set_column_widths` stores each column's share, scaled to add up to 1, none under `LEAST_SHARE`, rounded so two machines store the same; `column_shares` reads them, an even share where a column has none. One undo step each.
 - A column a move or drop leaves empty is removed, and a list left with one column gives its blocks back to where the list was (`move_beside` and `move_blocks`). Normalization lifts the blocks out of a column outside a list and removes it.
 - Lossless Markdown and JSON keep columns and widths (a tagged fence in Markdown). Readable Markdown and plain text write the columns' blocks one column after another, with no indent for the columns; HTML writes a flex row of `div`s as wide as the shares.
-- Tests: `crates/editor-blocks/tests/columns.rs`. The view still draws a list's blocks one under another; drawing them side by side and dragging widths is the next change.
+- Tests: `crates/editor-blocks/tests/columns.rs`. The view draws them in the next change.
 
 ## 2026-12-13: code colored by its language
 

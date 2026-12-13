@@ -7,6 +7,7 @@ mod entries;
 #[cfg(test)]
 mod entry_tests;
 mod fork;
+mod history;
 mod lazy;
 mod refresh;
 mod repair;
@@ -30,6 +31,7 @@ use loro::{
     UndoManager, VersionVector,
 };
 
+pub use self::history::{Checkpoint, diff};
 use self::refresh::Watch;
 use crate::convert::{ATOM_KEY, MOST_VALUE_LEVELS};
 use crate::error::{StoreError, replication};
@@ -124,6 +126,9 @@ impl Store {
         }
         styles.insert(ATOM_KEY.into(), StyleConfig { expand: ExpandType::None });
         doc.config_text_style(styles);
+        // Set before anything is imported: set on a tree already read,
+        // it decodes the whole tree once more.
+        doc.get_tree(TREE).enable_fractional_index(0);
         doc
     }
 
@@ -134,7 +139,6 @@ impl Store {
         let value_depth = limits.value_depth.min(MOST_VALUE_LEVELS - 1);
         let limits = Limits { value_depth, ..limits };
         let tree = doc.get_tree(TREE);
-        tree.enable_fractional_index(0);
         let mut undo = UndoManager::new(&doc);
         undo.set_merge_interval(0);
         undo.set_max_undo_steps(MAX_UNDO_COMMITS);
@@ -453,7 +457,7 @@ impl Store {
     /// Makes sure no new ID repeats one the tree ever held, a deleted
     /// block's included: IDs are never reused.
     fn observe_every_id(&mut self) {
-        for id in read::every_id(&self.tree) {
+        for id in read::every_id(&self.tree, &self.by_node) {
             self.ids.observe(id);
         }
     }

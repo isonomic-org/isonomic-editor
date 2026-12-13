@@ -131,16 +131,27 @@ fn fields(meta: &LoroMap) -> Option<Fields> {
 }
 
 /// The IDs of every block the tree has held, deleted ones included,
-/// so that an ID source can skip them all.
-pub fn every_id(tree: &LoroTree) -> Vec<BlockId> {
-    let id_of = |node| {
-        let LoroValue::String(text) = tree.get_meta(node).ok()?.get("id")?.into_value().ok()?
-        else {
-            return None;
-        };
-        text.parse::<BlockId>().ok()
-    };
-    tree.nodes().into_iter().filter_map(id_of).collect()
+/// so that an ID source can skip them all. `known` gives the ID of
+/// nodes read already, whose maps are not read again; the others are
+/// read in the order the replica stores them, which decodes each of its
+/// pieces once.
+pub fn every_id(tree: &LoroTree, known: &HashMap<TreeID, BlockId>) -> Vec<BlockId> {
+    let mut ids: Vec<BlockId> = known.values().copied().collect();
+    let metas: Vec<Option<LoroMap>> = tree
+        .nodes()
+        .into_iter()
+        .filter(|node| !known.contains_key(node))
+        .map(|node| tree.get_meta(node).ok())
+        .collect();
+    for place in in_store_order(&metas, |meta| meta.id().to_bytes()) {
+        let Some(meta) = &metas[place] else { continue };
+        if let Some(LoroValue::String(text)) = meta.get("id").and_then(|id| id.into_value().ok())
+            && let Ok(id) = text.parse::<BlockId>()
+        {
+            ids.push(id);
+        }
+    }
+    ids
 }
 
 /// One block's current type, properties, tunes and text. `None` when
