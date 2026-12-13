@@ -7,13 +7,14 @@
 use editor_blocks::MenuEntry;
 use editor_commands as cmd;
 use editor_model::{Position, kinds};
-use ui::base::PressableExt as _;
 use ui::base::text::editor_host::Caret;
+use ui::base::{PressableExt as _, TestSupportExt as _};
 use ui::component::{ActiveTheme as _, PressTintExt as _, ThemeStyled as _};
 use ui::prelude::FluentBuilder as _;
 use ui::{
     Anchor, AnyElement, Bounds, Context, InteractiveElement as _, IntoElement as _, MouseButton,
-    ParentElement as _, Pixels, Styled as _, Window, anchored, canvas, deferred, div, point, rems,
+    ParentElement as _, Pixels, Role, StatefulInteractiveElement as _, Styled as _, Window,
+    anchored, canvas, deferred, div, point, rems,
 };
 
 use crate::host::Pick;
@@ -64,6 +65,7 @@ impl EditorState {
         }
         if let Some(from) = cmd::menu_trigger(&self.snapshot(), self.selection()) {
             let entries = self.offered(self.specs.search(""));
+            self.announce(format!("Insert menu, {} choices", entries.len()));
             self.menu = Some(InsertMenu { from, entries, selected: 0 });
             cx.notify();
         }
@@ -188,8 +190,15 @@ impl EditorView {
             if index == 0 || menu.entries[index - 1].header() != entry.header() {
                 rows.push(header(entry.header()));
             }
+            let on = index == menu.selected;
             let row = div()
                 .id(("insert-menu-entry", index))
+                // A menu item; the selected one is what assistive
+                // technology follows while the text keeps the keyboard.
+                .role(Role::MenuItem)
+                .aria_label(entry.title)
+                .aria_selected(on)
+                .when(on, |row| row.aria_active_descendant())
                 .px_3()
                 .py_1()
                 .when_selected(index == menu.selected, active)
@@ -204,11 +213,14 @@ impl EditorView {
                         cx.stop_propagation();
                         this.state.update(cx, |state, cx| state.choose_menu_entry(Some(index), cx));
                     }),
-                );
+                )
+                .test_support();
             rows.push(row.into_any_element());
         }
         let list = div()
             .id("insert-menu")
+            .role(Role::Menu)
+            .aria_label("Insert")
             .occlude()
             .cursor_default()
             .popover_style(cx)
@@ -222,7 +234,8 @@ impl EditorView {
                 canvas(move |bounds, _, _| drawn.set(Some(bounds)), |_, _, _, _| {})
                     .absolute()
                     .size_full(),
-            );
+            )
+            .test_support();
         let floating = anchored().anchor(corner).position(at).snap_to_window().child(list);
         Some(deferred(floating).into_any_element())
     }

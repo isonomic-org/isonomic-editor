@@ -118,12 +118,18 @@ impl EditorState {
             return true;
         }
         let doc = self.snapshot();
+        let count = crate::announce::blocks(drag.blocks.len());
         let selection = Selection::Blocks(drag.blocks);
-        if let Some((anchor, side)) = drag.beside {
+        let moved = if let Some((anchor, side)) = drag.beside {
             let tx = cmd::move_beside(&doc, &selection, anchor, side, self.store.ids());
-            self.run(tx, cx);
+            self.run(tx, cx)
         } else if let Some(place) = drag.target {
-            self.run(cmd::move_blocks(&doc, &selection, place), cx);
+            self.run(cmd::move_blocks(&doc, &selection, place), cx)
+        } else {
+            false
+        };
+        if moved {
+            self.announce(format!("Moved {count}"));
         }
         true
     }

@@ -4,14 +4,14 @@
 //! The block menu as it is drawn: its rows, headings and strips of
 //! tunes, held to the space below where it opens, and a press on a row.
 
-use ui::base::PressableExt as _;
+use ui::base::{PressableExt as _, TestSupportExt as _};
 use ui::component::scroll::ScrollableElement as _;
 use ui::component::{ActiveTheme as _, PressTintExt as _, ThemeStyled as _};
 use ui::prelude::FluentBuilder as _;
 use ui::{
     AnyElement, Bounds, ClipboardItem, Context, InteractiveElement as _, IntoElement as _,
-    MouseButton, ParentElement as _, Pixels, Point, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, anchored, canvas, deferred, div, rems,
+    MouseButton, ParentElement as _, Pixels, Point, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, anchored, canvas, deferred, div, rems,
 };
 
 use crate::block_menu::{BlockAction, block_link};
@@ -83,10 +83,17 @@ impl EditorView {
             let checked = item.is_some_and(|item| item.checked)
                 || crate::block_tunes::app_tune_on(snapshot.registry(), block, action)
                 || crate::table_menu::switch_on(block, action);
+            let name = title.clone();
             let title =
                 if checked { SharedString::from(format!("\u{2713} {title}")) } else { title };
+            let role = if checked { Role::MenuItemCheckBox } else { Role::MenuItem };
             div()
                 .id(("block-menu-row", index))
+                .role(role)
+                .aria_label(name)
+                .aria_selected(on)
+                .when(on, |row| row.aria_active_descendant())
+                .when(checked, |row| row.aria_toggled(ui::accesskit::Toggled::True))
                 .debug_selector(move || format!("block-menu-row-{index}"))
                 .px_3()
                 .py_1()
@@ -107,6 +114,8 @@ impl EditorView {
             |title: &'static str| div().px_3().py_1().text_xs().text_color(muted).child(title);
         let mut list = div()
             .id("block-menu")
+            .role(Role::Menu)
+            .aria_label("Block menu")
             .occlude()
             .popover_style(cx)
             .min_w(rems(MENU_REMS))
@@ -161,7 +170,7 @@ impl EditorView {
             }
             // The first row shows with what is above it.
             chosen = if on { Some(if index == 0 { 0 } else { children }) } else { chosen };
-            list = list.child(row(index, title, action, cx));
+            list = list.child(row(index, title, action, cx).test_support());
             children += 1;
         }
         // A key moved to another row: scroll it into view, once, so the

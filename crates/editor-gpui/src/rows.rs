@@ -10,11 +10,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use editor_model::{Block, BlockId, CellKey, Document, kinds};
+use ui::base::TestSupportExt as _;
 use ui::base::text::editor_host::{BlockNode, FlowPosition, RenderContext};
 use ui::component::ActiveTheme as _;
 use ui::{
-    AnyElement, App, Entity, FocusHandle, Hsla, IntoElement as _, ParentElement as _, SharedString,
-    Styled as _, Window, div,
+    AnyElement, App, Entity, FocusHandle, Hsla, InteractiveElement as _, IntoElement as _,
+    ParentElement as _, SharedString, Styled as _, Window, div,
 };
 
 use crate::block_handle::{GUTTER_REMS, handle, row_with_handle};
@@ -99,7 +100,7 @@ pub struct Rows {
     pub caret_in: Option<BlockId>,
     pub drawn: Drawn,
     /// Places in runs of numbered items, worked out once per frame.
-    pub numbers: RefCell<HashMap<BlockId, u32>>,
+    pub numbers: RefCell<HashMap<String, HashMap<BlockId, u32>>>,
     /// Whose handles open the block menu.
     pub state: Entity<EditorState>,
     /// What the frame noted, for a table of contents' entries.
@@ -129,20 +130,27 @@ impl Rows {
     /// A numbered item's place in its run of numbered siblings, from
     /// one. Anything else is zero.
     fn number(&self, id: BlockId) -> u32 {
-        if !self.numbered(id) {
-            return 0;
+        match self.numbered(id) {
+            true => self.place_in_run(id, kinds::NUMBERED),
+            false => 0,
         }
-        if let Some(number) = self.numbers.borrow().get(&id) {
+    }
+
+    /// A block's place in its run of siblings of type `kind`, from one.
+    fn place_in_run(&self, id: BlockId, kind: &str) -> u32 {
+        let of_kind = |id: BlockId| self.doc.get(id).is_some_and(|block| block.kind.is(kind));
+        let mut numbers = self.numbers.borrow_mut();
+        let numbers = numbers.entry(kind.to_owned()).or_default();
+        if let Some(number) = numbers.get(&id) {
             return *number;
         }
         let siblings = self.doc.children(self.doc.parent(id));
         let at = self.doc.index_in_parent(id).unwrap_or(0).min(siblings.len());
         // Walk back to the start of the run, or to a sibling already
         // numbered this frame, then number forward from there.
-        let mut numbers = self.numbers.borrow_mut();
         let mut start = at;
         let mut before = 0;
-        while start > 0 && self.numbered(siblings[start - 1]) {
+        while start > 0 && of_kind(siblings[start - 1]) {
             if let Some(known) = numbers.get(&siblings[start - 1]) {
                 before = *known;
                 break;
@@ -153,6 +161,16 @@ impl Rows {
             numbers.insert(*sibling, before + offset as u32 + 1);
         }
         numbers.get(&id).copied().unwrap_or(1)
+    }
+
+    /// What the row of `block` is to assistive technology (B15).
+    fn row_role(&self, block: &editor_model::Block, cx: &App) -> Option<crate::row_roles::RowRole> {
+        let kind = block.kind.as_str();
+        let list = matches!(kind, kinds::BULLETED | kinds::NUMBERED);
+        let place = if list { self.place_in_run(block.id, kind) as usize } else { 0 };
+        let collapsed = self.state.read(cx).is_collapsed(block.id);
+        let text = block.content.text();
+        crate::row_roles::row_role(kind, &block.props, text, place, collapsed)
     }
 
     /// The node for a block, from earlier frames when nothing it is
@@ -309,7 +327,16 @@ impl Rows {
         let mut marks = inside_callouts(&self.doc, id, &collapsed, gutter, step, cx);
         marks.extend(crate::custom::frame_marks(&frames, gutter, step, cx));
         self.frame.borrow_mut().marks.insert(id, marks.len());
-        row_with_handle(id, node, grip, indent, marks, &self.frame, window)
+        let role = self.row_role(block, cx);
+        let key = self.keys.borrow_mut().of(id);
+        let row = row_with_handle(id, node, grip, indent, marks, &self.frame, window);
+        match role {
+            Some(role) => {
+                let out = div().id(("editor-row", key as usize)).w_full().child(row);
+                crate::row_roles::with_role(out, &role).test_support().into_any_element()
+            }
+            None => row,
+        }
     }
 
     /// How text in a row is drawn. Left alone, a click on a link would
