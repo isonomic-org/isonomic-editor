@@ -25,6 +25,7 @@ const RULES: &[Rule] = &[
     ("> ", kinds::QUOTE, None),
     ("```", kinds::CODE, None),
     ("---", kinds::DIVIDER, None),
+    ("$$", kinds::EQUATION, None),
 ];
 
 /// The most input rules a type has (B27).
@@ -131,6 +132,10 @@ pub fn input_rule(
     let lists = [kinds::BULLETED, kinds::NUMBERED, kinds::TODO];
     let relist = lists.iter().any(|list| block.kind.is(list)) && lists.contains(kind);
     if !(block.kind.is(kinds::PARAGRAPH) || relist) || block.kind.is(kind) {
+        return None;
+    }
+    // An equation only where the document knows the type.
+    if *kind == kinds::EQUATION && !doc.registry().is_known(&editor_model::BlockKind::new(kind)) {
         return None;
     }
     let id = at.block;

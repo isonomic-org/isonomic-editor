@@ -55,11 +55,12 @@ pub(crate) fn html_atom(atom: &Atom) -> Option<String> {
     Some(format!("<time datetime=\"{}\">{}</time>", date.iso(), date.readable()))
 }
 
-/// Text as plain text: dates in their readable form, other atoms left
-/// out, and each character passed through `each`.
+/// Text as plain text: dates in their readable form, equations as
+/// their source, other atoms left out, and each character passed through `each`.
 pub(crate) fn plain_inline(text: &InlineText, out: &mut String, each: impl Fn(char) -> char) {
     for (range, run) in text.spans() {
         match &run.atom {
+            Some(atom) if let Some(tex) = editor_model::equation_of(atom) => out.push_str(tex),
             Some(atom) => out.extend(date_of(atom).map(|date| date.readable())),
             None => {
                 let part = text.text().get(range).unwrap_or_default();

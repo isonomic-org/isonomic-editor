@@ -29,6 +29,7 @@ Add Shift to any of these to select as it moves.
 | Command with Shift and X | Strike |
 | Command with E | Code |
 | Command with Shift and H | Highlight |
+| Command with Shift and E | Turn the selected text into an inline equation, or an equation beside the caret back into its source |
 | Command with C, X, V | Copy, cut and paste; what is copied is Markdown, with the blocks themselves attached, so a paste in this editor keeps everything (text color too), with new IDs |
 | Command with Shift and V | Paste as plain text: no Markdown is read, each line is a paragraph |
 | Command with Z, Shift with Command and Z | Undo and redo |
