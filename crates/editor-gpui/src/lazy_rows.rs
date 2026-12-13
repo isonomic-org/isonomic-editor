@@ -43,8 +43,8 @@ impl EditorView {
         let screen = (window.viewport_size().height / window.line_height()).ceil() as usize;
         let (first, last) = {
             let drawn = self.drawn.borrow();
-            let first = drawn.keys().next().copied().unwrap_or(top).min(top);
-            let last = drawn.keys().next_back().copied().unwrap_or(top).max(top + screen);
+            let first = drawn.keys().next().map_or(top, |(ix, _)| *ix).min(top);
+            let last = drawn.keys().next_back().map_or(top, |(ix, _)| *ix).max(top + screen);
             (first, last)
         };
         let from = first.saturating_sub(OVERSCAN_ROWS).min(order.len());

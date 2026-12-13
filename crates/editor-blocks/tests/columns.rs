@@ -143,6 +143,11 @@ fn what_cannot_go_beside_is_refused() {
     }
     assert_eq!(doc.children(Some(doc.root()[0])).len(), 6);
     assert!(!cmd::can_place_beside(&doc, &blocks(&[all[6]]), all[5]));
+    // A table goes in no column, and is not wrapped in one.
+    let tables = read("| a |\n|---|\n| b |\n\nnext\n");
+    let [table, next] = tables.root()[..] else { panic!("a table and a paragraph") };
+    assert!(!cmd::can_place_beside(&tables, &blocks(&[table]), next));
+    assert!(!cmd::can_place_beside(&tables, &blocks(&[next]), table));
     // A column cannot itself be dragged beside a block.
     let column = doc.children(Some(doc.root()[0]))[0];
     assert!(!cmd::can_place_beside(&doc, &blocks(&[column]), all[6]));
