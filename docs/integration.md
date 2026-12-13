@@ -1,14 +1,14 @@
 # Integrating the editor
 
-How an app takes the editor in, end to end, as of version 1.0.0-rc.10. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
+How an app takes the editor in, end to end, as of version 1.0.0. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
 
 ## 1. Setup
 
-1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0-rc.10` tag:
+1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0` tag:
 
    ```toml
    [dependencies]
-   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0-rc.10" }
+   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0" }
    ```
 
    The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
@@ -60,7 +60,7 @@ How an app takes the editor in, end to end, as of version 1.0.0-rc.10. The calls
 
 ## 7. Limits
 
-Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0-rc.10 the limits are the defaults below and an app cannot change them through this crate.
+Documents, pastes and updates may come from other people, so the editor holds them to limits. Going past one degrades (the excess is cut off, left out or refused) and never panics. In 1.0.0 the limits are the defaults below and an app cannot change them through this crate.
 
 | Limit | Default |
 |---|---|
@@ -87,7 +87,8 @@ Found by the stress, integration and end-to-end tests. None of them panics in a 
 | Sync | When two replicas add the trailing empty paragraph at the same moment, the document ends with two empty paragraphs. Removing one could lose text typed into it, so both are kept in 1.0; a fix needs a mark on the repair-made paragraph in the saved document and is planned with the next change to the saved format. | #134 |
 | Sync | *data*: Undoing the removal of a block brings it back as it was removed: text another replica typed into it that arrived between the removal and the undo is taken back with it, on every replica (text that arrives after the undo is kept). Replicas end the same. Kept in 1.x until sync between replicas is designed. | spec B5 |
 | Compatibility | An editor from before tables (1.0.0-rc.8 and earlier) keeps a table whole in saved bytes and updates, with no bound, and shows it as an unknown block named `table` (the earliest releases as an empty line of text); a duplicate or paste of it made there has no rows. Reading canonical JSON, it holds a block's properties to 1 MiB, so it leaves out a table whose JSON is larger, as it leaves out any block past a limit: about 10,000 filled cells of a few words. It reads a Markdown pipe table as paragraphs of text. A table it read from canonical JSON into a live document reaches this version as an unknown block, kept whole and not editable; written out as canonical JSON and read here, it is a table again. | spec B42 |
-| Platforms | The crate and the demo are tested on Linux, headless and in a virtual display; the view underneath also renders on macOS. The crate has not been checked on macOS or Windows, and input methods have been tested only with simulated compositions. | #98 |
+| Sync | An undo or a redo can fail to return after some long runs of table edits, undos, redos and syncs on two replicas (two seeded runs of 150 steps show it); the editor then stops responding. The loop is inside the replication library, not in the editor, and no ordinary editing has been seen to reach it. | BUG-20 |
+| Platforms | The end-to-end suite runs headless every night on Linux and Windows and passes there; on Linux it also runs in a virtual display. It has not yet been run on macOS, where the view underneath renders. Input methods have been tested only with simulated compositions. | #98 |
 
 Fixed since 1.0.0-rc.1: a transaction applied by the app that changes nothing no longer records an undo step, a refused transaction no longer takes back part of the edit before it, and a replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86, #87, #88). Replace-all, bulk marks and commands on large block selections now grow about linearly (#84, #85). The format toolbar no longer opens over the search field for the match the search selected (#95). Blocks pasted with the caret at the start of a block go in before it (#97). When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96). Undo and redo of a structural change, and imports, follow the changes block by block instead of reading the whole document again (#89). A block's properties and tunes have a byte limit (#91).
 
