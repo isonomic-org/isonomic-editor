@@ -10,7 +10,7 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 
 ## 2026-12-13: component library at its current address
 
-- `crates/ui` names the component library by its current address, `https://github.com/isonomic-org/isonomic-ui-kit`, at the same commit as before (`ef4cf32`, the one Chat builds with). `docs/integration.md` gives the patch stanza for the new address and says to patch the former one too where an app still names it.
+- `crates/ui` names the component library by its current address, `https://github.com/isonomic-org/isonomic-ui-kit`, at the same commit as before (`ef4cf32`). `docs/integration.md` gives the patch stanza for the new address and says to patch the former one too where an app still names it.
 
 ## 2026-12-13: 1.0.0
 
