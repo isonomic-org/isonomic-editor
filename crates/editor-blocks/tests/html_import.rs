@@ -228,6 +228,8 @@ fn no_input_is_slow() {
         "<p>a</p>".repeat(n),
         "&amp".repeat(n),
         "<script>".repeat(n) + &"</scrip".repeat(n),
+        "<b>a</b> <i>b</i> ".repeat(n),
+        "<table><tr>".to_owned() + &"<td><b>a</b> b<br>c</td>".repeat(n),
     ];
     for html in cases {
         let start = Instant::now();
