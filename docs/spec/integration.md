@@ -38,7 +38,7 @@ Agent edits carry the agent's actor identity, so they are attributed and undone 
 - **Fixture replay** for the Markdown reader and writer, paste, input rules and HTML export: small input files with expected outputs under `corpus/fixtures/<area>/`, one test per area. `UPDATE_GOLDEN=1` writes the expected outputs anew; every changed output is read and either intended or fixed. A case that shows an open defect is listed in the folder's `known.txt` with its issue and keeps the correct output, written by hand; it fails once it starts to match. The format is in `corpus/fixtures/README.md`.
 - **Headless view tests** for selection, IME and keyboard using the UI framework's test context.
 - **Screenshots** of the corpus, light and dark, via `cargo xtask screenshots`. Every shipped screenshot is looked at.
-- **Fuzz targets** for every parser and for `import`.
+- **Fuzz targets** for every parser and for `import`: loading saved bytes, updates from another replica, the Markdown, HTML and JSON readers, the importer and paste. Each is a function in `tests/support/fuzz.rs`; every test pass runs it on its seeds, on the inputs saved under `fuzz/regressions/<target>/` and on seeded mutations, and `fuzz/` runs the same functions coverage-guided (`fuzz/README.md`).
 
 ## B18. Integration
 
