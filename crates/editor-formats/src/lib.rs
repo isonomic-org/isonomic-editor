@@ -23,6 +23,7 @@ mod markdown_inline;
 mod markdown_lines;
 mod markdown_table;
 mod markdown_table_in;
+mod markdown_wrap;
 mod pipe;
 mod plain;
 mod sanitize;

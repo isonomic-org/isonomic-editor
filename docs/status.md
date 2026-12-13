@@ -4,6 +4,22 @@ Newest first.
 
 Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-13: end-to-end suite passes on macOS
+
+- Run by hand on GitHub's macOS machines after the suite moved to the main thread: 121 of 121 scenarios pass headless, with 169 screenshots from the Metal renderer. Windows and Linux pass in the same run. `docs/integration.md` and `docs/PROGRESS.md` say so.
+
+## 2026-12-13: end-to-end suite on the main thread
+
+- On macOS every scenario but the catalogue check failed at once: the platform is made only on the main thread, and the standard test runner plays each test on a thread of its own. The suite now has its own runner (`crates/editor-gpui/tests/e2e_harness/`) that plays the scenarios in turn on the main thread, with the standard runner's filters, flags and output, so `qa/e2e/run.sh` reads it as before. All 121 pass on Linux with it.
+
+## 2026-12-13: colors kept in Markdown
+
+- Markdown keeps text colors and named highlights: `<span data-color="red">text</span>` and `<mark data-color="blue">text</mark>`, read back as the same marks; a highlight in the default color stays `==text==`. Names of 1 to 32 lowercase letters, digits and `-` are written; others are dropped. The mapping is in `docs/spec/integration.md`.
+- Tests: `crates/editor-formats/tests/markdown_colors.rs`, and the reader's once-only search for a tag with no closer.
+## 2026-12-13: end-to-end runner shows its failures
+
+- `qa/e2e/run.sh` prints the first failures of a failed step into the job's output, so a run can be read without its saved logs.
+
 ## 2026-12-13: collapsed toggles kept by the app
 
 - An app can keep which toggles a user collapsed: `Editor::collapsed_toggles` lists them, `Change::Folded` says they changed (by a click, a key, the selection opening one, or an edit turning one into another kind), and `Editor::set_collapsed_toggles` puts them back after opening. Folding stays out of the document. `docs/api.md` has an example.
