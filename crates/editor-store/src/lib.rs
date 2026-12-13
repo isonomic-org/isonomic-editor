@@ -23,6 +23,7 @@ mod cell_anchor;
 mod comments;
 mod convert;
 mod error;
+mod feed;
 mod read;
 mod store;
 mod tables;
@@ -37,6 +38,7 @@ pub use comments::{
 };
 pub use editor_model::Normalizer;
 pub use error::StoreError;
+pub use feed::{ChangeEvent, DEFAULT_CAPACITY, Feed, FeedItem, Origin};
 pub use store::{Store, Undone};
 #[doc(hidden)]
 pub use tables::lazy::cells_read;
