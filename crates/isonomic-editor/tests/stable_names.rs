@@ -24,6 +24,7 @@ use isonomic_editor::host::{
     Host, HostError, HostFuture, Hosted, ImageLoad, Incoming, LinkPreview, MentionHit, Pick,
     Progress, Source, Stored, deny, none,
 };
+use isonomic_editor::import::{Format, Unknown};
 use isonomic_editor::model::{
     Align, CellKey, Column, ColumnSetting, Date, Document, InlineAtom, MarkKind, RichText,
     Selection, Span, TableDraft, TextMark,
@@ -82,6 +83,12 @@ fn entry_points(editor: &Editor, cx: &mut isonomic_editor::ui::App) {
     let _ = |change: &Change| matches!(change, Change::Faulted(_) | Change::Folded);
     let folded: Vec<isonomic_editor::model::BlockId> = editor.collapsed_toggles(cx);
     editor.set_collapsed_toggles(folded, cx);
+    let _ = Command::PasteHtml(String::new());
+    let _: Option<String> = editor.selection_html(cx);
+    let _: Option<Format> = Format::from_name("notes.md");
+    let _: Format = Format::sniff("# Notes");
+    let imported = Editor::import("# Notes", Format::Markdown, Options::new(1), cx);
+    let _ = imported.map(|(_, unknown): (Editor, Vec<Unknown>)| unknown.first().map(|u| u.count));
     let _: bool = editor.is_suspended("acme.names", cx);
     let _ = BlockSchema::new("acme.names", ContentKind::None, ChildPolicy::None).version(2);
 }

@@ -106,7 +106,7 @@ Count: 101 features. 65 done, 27 partial, 9 missing.
 | 74 | Paste as plain text | partial | Command-Shift-V, one paragraph per line, one undo step; tested in headless windows, not yet checked on macOS |
 | 75 | Typed payload attached to copied text | partial | Copy and cut attach the fragment as canonical JSON to the Markdown text; paste reads it, with fresh IDs, and falls back to Markdown. Tested in headless windows, not yet checked with the macOS clipboard |
 | 76 | Paste images through `Host` | done | With a host, an image on the clipboard makes an image block, kept through `Host::store`; an image of more than 32 MiB is left out |
-| 77 | HTML on the clipboard | missing | Waits on R5 |
+| 77 | HTML on the clipboard | partial | A copy gives the selection as HTML too (`Editor::selection_html`), and `Command::PasteHtml` pastes HTML through the allow-list, keeping the structure and marks the model has. The platform clipboard carries no HTML flavor yet, so the editor's own copy and paste keys still use Markdown and the typed payload; wiring them to an HTML flavor waits on R5 |
 | 78 | Submit policy for compact editors | partial | `SubmitPolicy::Submit`: Enter sends `EditorEvent::Submitted`, Shift-Enter splits; the Compact preset sets it. Tested in headless windows, not yet checked on macOS |
 
 ## Chrome (B11)
@@ -142,8 +142,9 @@ Count: 101 features. 65 done, 27 partial, 9 missing.
 |---|---|---|---|
 | 96 | Canonical JSON, round-trip and golden files | done | |
 | 97 | Markdown in and out, fenced fallback for other types | done | |
-| 98 | HTML export | partial | Export only; import through an allow-list missing |
+| 98 | HTML export and import | done | Import reads through the allow-list (`from_html`, `from_html_with_limits`), held to the limits |
 | 99 | Limits on load, paste, import and remote update | done | |
+| 100a | Importer for other apps' exports | done | `editor_formats::import` and `Editor::import`: canonical JSON, Markdown (front matter kept as a code block), HTML and plain text, held to the limits, with a list of what the editor does not have, kept or left out |
 | 100 | `Host` trait (images, files, links, mentions) | done | `Host` (`editor_gpui::host`): images, picking and storing files, opening files and links, bookmark previews and mentions, each call guarded against panics; no call for embeds |
 
 ## Later milestones (B6, B14, B15, B20)

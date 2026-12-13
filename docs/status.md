@@ -8,6 +8,23 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 
 - `editor_store::Suggestions` (B14): a transaction is recorded as a suggestion instead of applied, kept beside the document as a replicated record of its own, and accepted (applied where its text is now, as one undo step) or rejected, one suggestion at a time. The spec said suggestion marks and pending blocks in the document; it now says beside the document, which is what was built, so that nothing pending ever reaches the document, its formats or other apps. Tests: `crates/editor-store/tests/suggestions.rs`.
 
+## 2026-12-13: fuzz targets
+
+- Seven fuzz targets in `tests/support/fuzz.rs` (`load`, `update`, `markdown`, `html`, `json`, `import`, `paste`). `cargo test -p editor-qa --test fuzz` runs each on its seeds (the corpus, the fixture folders, saved bytes and updates), on `fuzz/regressions/<target>/` and on 300 seeded mutations; a local run of 6,000 mutations a target found nothing. `fuzz/` is a crate outside the workspace for coverage-guided runs (`fuzz/README.md`). Spec: `docs/spec/integration.md`, B17.
+- What a reader returns is checked as a fragment: an empty input reads as nothing, and the empty paragraph a whole document ends with is added on paste or open, not by the reader.
+
+## 2026-12-13: importer
+
+- `editor_formats::import` reads another app's export as canonical JSON, Markdown, HTML or plain text (`Format`, from a file name or sniffed from the content) under the caller's limits, and lists what the editor does not have (`Unknown`). Markdown front matter is kept as a code block. `Editor::import` makes a new editor from it, every block with a fresh ID and no undo step. Spec: `docs/spec/formats.md`, Importers.
+- Tests: `crates/editor-blocks/tests/import.rs` (formats by name and content, the report for HTML, Markdown and JSON, limits on every path) and `import_reads_another_apps_export_and_lists_what_it_does_not_have` in `crates/isonomic-editor/tests/api.rs`.
+
+## 2026-12-13: HTML import
+
+- `editor-formats` reads HTML through the allow-list (`from_html`, `from_html_with_limits`; `docs/spec/formats.md`, HTML). The reader is a pure function, linear in its input, and held to the limits: past the paste limit it refuses, text past the text limit is cut and named, lists past the depth limit go in at the deepest level, and a table past a limit is kept as text.
+- Tests: `crates/editor-blocks/tests/html_import.rs` (the export reads back to the same export for the tour and the tables corpus, limits, seeded mixes of hostile markup, inputs shaped to be slow) and a new fixture folder `corpus/fixtures/html-in` (6 cases).
+- HTML for the clipboard: a copy gives the selection as HTML as well (`Copied::html`, `EditorState::copy_html`, `Editor::selection_html`), and `EditorState::paste_html` and `Command::PasteHtml` paste HTML through the allow-list: as blocks, as text when it is one line, cell by cell over selected cells, and as its text in a code block. Tests: `crates/isonomic-editor/tests/clipboard_html.rs`.
+- Not yet: the editor's own copy and paste keys reading and writing an HTML flavor, which the platform clipboard does not carry yet (R5). An app that reaches one uses the two calls above.
+
 ## 2026-12-13: presence
 
 - Presence: `editor_store::Presence` keeps other replicas' names and selections as anchors from versioned bytes (stale, own and damaged updates are dropped; peers expire by the caller's clock). The view draws each peer's selection and caret in a color of its own. `Editor::presence_update`, `receive_presence`, `expire_presence`, `remove_peer` and `peers`, and the type `Peer`, are added to the stable surface. Nothing of it is written to the document: tests check that the version, the saved bytes and undo stay as they were. Tests: `crates/editor-store/tests/presence.rs`, `crates/isonomic-editor/tests/presence.rs`.
