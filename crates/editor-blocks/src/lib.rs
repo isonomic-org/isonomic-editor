@@ -191,7 +191,13 @@ fn tier_two() -> Vec<Standard> {
         NoChildren,
         vec![entry("Table of contents", &["toc", "contents", "outline"], kinds::TABLE_OF_CONTENTS)],
     );
-    vec![callout, toggles, contents, media(kinds::IMAGE), media(kinds::FILE), bookmark()]
+    let equation = spec(
+        kinds::EQUATION,
+        ContentKind::Plain,
+        ChildPolicy::None,
+        vec![entry("Equation", &["equation", "math", "formula", "tex", "latex"], kinds::EQUATION)],
+    );
+    vec![callout, toggles, contents, media(kinds::IMAGE), media(kinds::FILE), bookmark(), equation]
 }
 
 /// The properties of an image or file block (B29). A block without a

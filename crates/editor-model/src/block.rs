@@ -25,6 +25,8 @@ pub mod kinds {
     pub const FILE: &str = "file";
     pub const BOOKMARK: &str = "bookmark";
     pub const TABLE: &str = "table";
+    /// An equation on its own lines: its text is the TeX source.
+    pub const EQUATION: &str = "equation";
 }
 
 /// A block type's name, such as `paragraph` or `acme.kanban`.

@@ -15,6 +15,7 @@ mod checked;
 mod date;
 mod doc;
 mod duplicate;
+mod equation;
 mod error;
 mod ids;
 mod inline;
@@ -38,6 +39,7 @@ pub use checked::VERSION_KEY;
 pub use date::{DATE_KIND, Date, date_atom, date_of};
 pub use doc::{CellRead, Document, TABLE_KEY, TableRead};
 pub use duplicate::{Duplicate, DuplicateFn};
+pub use equation::{EQUATION_ATOM, MOST_TEX_BYTES, TEX_KEY, equation_atom, equation_of};
 pub use error::ModelError;
 pub use ids::{BlockId, ColumnId, IdSource, RowId, SeqIds};
 pub use inline::{

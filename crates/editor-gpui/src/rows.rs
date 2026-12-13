@@ -344,6 +344,7 @@ impl Rows {
                     node.render_with_id(("editor-block", key as usize), flow, rcx, window, cx);
                 match kind {
                     kinds::CALLOUT => callout(block, node, cx),
+                    kinds::EQUATION => crate::contents::equation(block, node, cx),
                     kinds::CODE => code_block(block, key, node, state, &self.frame, cx),
                     kinds::TOGGLE => {
                         let collapsed = state.read(cx).is_collapsed(id);

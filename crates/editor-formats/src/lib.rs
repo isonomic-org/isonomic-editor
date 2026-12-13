@@ -20,11 +20,13 @@ mod markdown_flank;
 mod markdown_in;
 mod markdown_inline;
 mod markdown_lines;
+mod markdown_math;
 mod markdown_table;
 mod markdown_table_in;
 mod pipe;
 mod plain;
 mod sanitize;
+mod tex;
 mod value;
 
 use std::fmt;
@@ -37,6 +39,7 @@ pub use markdown::{to_markdown, to_markdown_with};
 pub use markdown_in::{from_markdown, from_markdown_with_limits};
 pub use plain::{from_plain_text, from_plain_text_with_limits, to_plain_text, to_plain_text_with};
 pub use sanitize::sanitize_html;
+pub use tex::typeset_tex;
 pub use value::{MOST_TEXT_VALUE_LEVELS, value_from_json, value_to_json};
 
 /// Why input could not be read as a document.

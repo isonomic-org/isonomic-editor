@@ -285,6 +285,29 @@ fn emphasis_end(closers: &Closers, open: &str, inner: usize, end: usize) -> Opti
 }
 
 /// Parses inline Markdown. A delimiter with no partner is literal.
+/// An inline equation at `at`: a dollar sign, a code span, and a dollar
+/// sign right after it. Gives its source and where it ends.
+fn equation_span<'s>(
+    closers: &mut Closers,
+    source: &'s str,
+    at: usize,
+) -> Option<(&'s str, usize)> {
+    let open = at + 1;
+    let len = source[open..].bytes().take_while(|b| *b == b'`').count();
+    let end = closers.ticks(len, open)?;
+    let after = end + len;
+    if !source[after..].starts_with('$') {
+        return None;
+    }
+    let code = &source[open + len..end];
+    let padded = code.len() >= 2
+        && code.starts_with(' ')
+        && code.ends_with(' ')
+        && !code.bytes().all(|b| b == b' ');
+    let code = if padded { &code[1..code.len() - 1] } else { code };
+    Some((code, after + 1))
+}
+
 pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
     let mut plain = String::new();
     let mut closers = Closers::new(source);
@@ -306,6 +329,15 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
                 None => plain.push('\\'),
             }
             rest = chars.as_str();
+            continue;
+        }
+        if ch == '$'
+            && rest[1..].starts_with('`')
+            && let Some((tex, end)) = equation_span(&mut closers, source, at)
+        {
+            flush(&mut plain, out);
+            out.append(&InlineText::atom(editor_model::equation_atom(tex), marks.clone()));
+            rest = &source[end..];
             continue;
         }
         if ch == '`' {

@@ -231,8 +231,9 @@ fn the_insert_menu_finds_and_inserts_blocks() {
     assert_eq!(titles("task"), ["To-do"]);
     assert_eq!(titles("toc"), ["Table of contents"]);
     assert_eq!(titles("note"), ["Callout"]);
-    // Image, File and Bookmark among them; a view offers those only with a host.
-    assert_eq!(titles("").len(), 20);
+    // Image, File and Bookmark among them; a view offers those only with
+    // a host. Equation too.
+    assert_eq!(titles("").len(), 21);
     assert_eq!(titles("table"), ["Table", "Table of contents"]);
     assert_eq!(titles("pict"), ["Image"]);
     let mut s = Session::new(1);

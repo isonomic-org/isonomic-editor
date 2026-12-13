@@ -126,13 +126,22 @@ pub fn atom_label(atom: &editor_model::Atom) -> String {
     atom_shown(atom, &Labels::default())
 }
 
-/// What an inline atom is drawn as: a date in its readable form; a
+/// What an empty inline equation shows.
+pub(crate) const EMPTY_EQUATION: &str = "equation";
+
+/// What an inline atom is drawn as: a date in its readable form; an
+/// equation set as text; a
 /// mention's current label from `labels` when the host gave one, else
 /// its saved label, after `@`; or the atom's kind.
 pub(crate) fn atom_shown(atom: &editor_model::Atom, labels: &Labels) -> String {
     // A date is drawn from its date, readable, with no `@`.
     if let Some(date) = editor_model::date_of(atom) {
         return date.readable();
+    }
+    // An equation is drawn set as text; an empty one says what it is.
+    if let Some(tex) = editor_model::equation_of(atom) {
+        let set = editor_formats::typeset_tex(tex);
+        return if set.is_empty() { EMPTY_EQUATION.to_owned() } else { set };
     }
     let Some((kind, id, saved)) = editor_commands::mention_of(atom) else {
         return atom.kind.clone();
@@ -217,6 +226,10 @@ pub fn node_for(
         }
         kinds::QUOTE => BlockNode::Blockquote { children: vec![leaf()], span: None },
         kinds::DIVIDER => BlockNode::HorizontalRule { span: None },
+        // The source, edited as code; the view draws the result under it.
+        kinds::EQUATION => BlockNode::CodeBlock(
+            CodeBlock::new(text.text().to_owned().into(), None, None::<Span>).with_leaf_key(key),
+        ),
         kinds::CODE => {
             let language = block.props.get("language").and_then(PropValue::as_text);
             let language =

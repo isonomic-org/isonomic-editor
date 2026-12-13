@@ -151,7 +151,7 @@ pub(crate) enum Token {
 /// with a space inside each end when `code` starts or ends with a
 /// backtick, or starts and ends with a space, since the reader takes
 /// one space off each end of such a span.
-fn code_span(code: &str, out: &mut String) {
+pub(crate) fn code_span(code: &str, out: &mut String) {
     let longest = code.split(|ch| ch != '`').map(str::len).max().unwrap_or(0);
     let fence = "`".repeat(longest + 1);
     let spaced = code.starts_with(' ') && code.ends_with(' ') && code.bytes().any(|b| b != b' ');
@@ -167,6 +167,9 @@ fn is_bold(token: Option<&Token>) -> bool {
 fn run_text(text: &InlineText, span: Range<usize>, run: &Run) -> Token {
     let mut out = String::new();
     match (&run.atom, run.marks.code) {
+        (Some(atom), _) if let Some(tex) = editor_model::equation_of(atom) => {
+            crate::markdown_math::inline_equation(tex, &mut out)
+        }
         (Some(atom), _) => match crate::dates::markdown_atom(atom) {
             Some(date) => out = date,
             None => {
@@ -178,6 +181,7 @@ fn run_text(text: &InlineText, span: Range<usize>, run: &Run) -> Token {
         (None, false) => {
             escape(&text.text()[span], &mut out);
             out = crate::dates::escape_markdown_dates(&out);
+            crate::markdown_math::escape_dollars(&mut out);
         }
     }
     Token::Text(out)
@@ -319,7 +323,7 @@ pub(crate) fn inline(text: &InlineText) -> String {
     out
 }
 
-fn fence_for(body: &str) -> String {
+pub(crate) fn fence_for(body: &str) -> String {
     let longest = body.split(|ch| ch != '`').map(str::len).max().unwrap_or(0);
     "`".repeat(longest.max(2) + 1)
 }
@@ -399,7 +403,12 @@ fn write_block(
             out.push('\n');
         }
         kinds::DIVIDER if known => out.push_str(&format!("{pad}---\n\n")),
-        kinds::CODE if known => {
+        kinds::EQUATION if known => crate::markdown_math::equation_block(&text, &pad, out),
+        // A code block in the language `math` would read back as an
+        // equation, so it goes into a tagged fence.
+        kinds::CODE
+            if known && block.props.get("language").map(prop_text).as_deref() != Some("math") =>
+        {
             let fence = fence_for(&text);
             let language = block.props.get("language").map(prop_text).unwrap_or_default();
             out.push_str(&format!("{pad}{fence}{language}\n"));
