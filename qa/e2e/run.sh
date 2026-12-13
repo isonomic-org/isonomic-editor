@@ -120,7 +120,8 @@ fi
   echo
   echo "| Bug | Scenario | Now |"
   echo "| --- | --- | --- |"
-  printf '%s\n' "${bugs[@]}"
+  # The older bash of macOS calls an empty array unbound under set -u.
+  printf '%s\n' ${bugs[@]+"${bugs[@]}"}
 } > "$out/status.md"
 cat "$out/status.md"
 exit "$status"
