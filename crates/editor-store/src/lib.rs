@@ -16,6 +16,7 @@ use loro_delta as _;
 use loro_internal as _;
 use loro_kv_store as _;
 
+mod agent;
 mod anchor;
 mod anchor_bytes;
 mod cell_anchor;
@@ -27,6 +28,7 @@ mod store;
 mod tables;
 mod write;
 
+pub use agent::AgentSession;
 pub use anchor::Anchor;
 pub use cell_anchor::CellPosition;
 pub use comments::{
