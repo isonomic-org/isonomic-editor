@@ -1,0 +1,16 @@
+quote
+  | "Quoted once\nand again"
+quote
+  | "Holds a list"
+  bulleted_list
+    | "inside"
+code language="rust"
+  | "fn main() {\n    let a = 1 < 2 && true;\n}"
+code
+  | "plain  code\nnext"
+paragraph
+  | "Inline "
+  | "code" code
+  | " and "
+  | "keys" code
+  | "."
