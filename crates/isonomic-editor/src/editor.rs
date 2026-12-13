@@ -293,6 +293,7 @@ impl Editor {
             Command::Undo => state.undo(cx),
             Command::Redo => state.redo(cx),
             Command::SelectAll => state.select_all(cx),
+            Command::PasteHtml(html) => state.paste_html(&html, cx),
             Command::Custom { name, args } => {
                 if let Some(args) = args.value() {
                     state.run_command(&name, &args, None, cx);
@@ -365,6 +366,13 @@ impl Editor {
     pub fn html(&self, cx: &App) -> String {
         let forms = self.inner.read(cx).specs.forms().clone();
         editor_formats::to_html_with(&self.document(cx), &forms)
+    }
+
+    /// The selection as HTML, as a copy gives it to other apps, an
+    /// app's blocks through their type's HTML form; `None` when nothing
+    /// is selected that copies.
+    pub fn selection_html(&self, cx: &mut App) -> Option<String> {
+        self.state(cx).update(cx, |state, _| state.copy_html())
     }
 
     /// Markdown for people: an app's blocks through their type's form

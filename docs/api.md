@@ -247,7 +247,7 @@ fn prefix_first_block(editor: &Editor, prefix: &str, cx: &mut App) {
 # fn main() {}
 ```
 
-The commands are `InsertText`, `Newline`, `Backspace`, `Delete`, `Indent`, `Outdent`, `ToggleMark` (bold, italic, underline, strike, code, highlight), `ToggleTodo`, `ReplaceText`, `Undo`, `Redo` and `SelectAll`. A mark toggled at a caret applies to the next characters typed. Keys, typing shortcuts and pointer gestures are in `docs/keys.md`.
+The commands are `InsertText`, `Newline`, `Backspace`, `Delete`, `Indent`, `Outdent`, `ToggleMark` (bold, italic, underline, strike, code, highlight), `ToggleTodo`, `ReplaceText`, `Undo`, `Redo`, `SelectAll` and `PasteHtml`. A mark toggled at a caret applies to the next characters typed. Keys, typing shortcuts and pointer gestures are in `docs/keys.md`.
 
 ## Selection
 
@@ -303,7 +303,9 @@ fn toggle_editing(editor: &Editor, cx: &mut App) {
 
 ## Reading the document
 
-`markdown`, `plain_text`, `html` and `json` (the canonical JSON form) give the document as text, for export, previews, search indexes or the clipboard of the app's own menus. `document` gives the block tree itself (`isonomic_editor::model::Document`), to walk blocks by ID.
+`markdown`, `plain_text`, `html` and `json` (the canonical JSON form) give the document as text, for export, previews, search indexes or the clipboard of the app's own menus. `selection_html` gives the selection as HTML, as a copy gives it to other apps.
+
+The platform clipboard the editor uses carries text, with the editor's own payload attached, but no HTML flavor yet. An app that reaches the HTML of a copy made elsewhere pastes it with `Command::PasteHtml`, which reads it through the allow-list (`docs/spec/integration.md`, HTML), and can put `selection_html` on its clipboard beside the text when its own menus copy. `document` gives the block tree itself (`isonomic_editor::model::Document`), to walk blocks by ID.
 
 ```rust
 use isonomic_editor::ui::App;
