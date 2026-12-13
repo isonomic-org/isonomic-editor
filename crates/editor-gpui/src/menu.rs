@@ -38,6 +38,19 @@ pub struct InsertMenu {
     pub selected: usize,
 }
 
+impl InsertMenu {
+    /// The headers the menu shows, in order: one per group of rows.
+    pub fn groups(&self) -> Vec<&'static str> {
+        let mut groups: Vec<&'static str> = Vec::new();
+        for entry in &self.entries {
+            if groups.last() != Some(&entry.header()) {
+                groups.push(entry.header());
+            }
+        }
+        groups
+    }
+}
+
 impl EditorState {
     pub fn insert_menu(&self) -> Option<&InsertMenu> {
         self.menu.as_ref()
@@ -157,7 +170,7 @@ impl EditorView {
             (at, at + point(ui::px(0.), leaf.caret_height()))
         };
         // Under the caret when it fits there, above it when it does not.
-        let rows = (menu.entries.len() + 1) as f32;
+        let rows = (menu.entries.len() + menu.groups().len()) as f32;
         let tall = (window.line_height() + window.rem_size() * ROW_PADDING_REMS) * rows
             + window.rem_size() * ROW_PADDING_REMS * 2.;
         let below = under.y + tall <= window.viewport_size().height;
@@ -166,8 +179,16 @@ impl EditorView {
             if below { (Anchor::TopLeft, under + gap) } else { (Anchor::BottomLeft, over - gap) };
         let theme = cx.theme();
         let (active, muted) = (theme.list_active, theme.muted_foreground);
-        let rows = menu.entries.iter().enumerate().map(|(index, entry)| {
-            div()
+        let header = |group: &'static str| {
+            div().px_3().py_1().text_xs().text_color(muted).child(group).into_any_element()
+        };
+        let mut rows = Vec::with_capacity(menu.entries.len() * 2);
+        for (index, entry) in menu.entries.iter().enumerate() {
+            // A header before the first row of each group.
+            if index == 0 || menu.entries[index - 1].header() != entry.header() {
+                rows.push(header(entry.header()));
+            }
+            let row = div()
                 .id(("insert-menu-entry", index))
                 .px_3()
                 .py_1()
@@ -183,8 +204,9 @@ impl EditorView {
                         cx.stop_propagation();
                         this.state.update(cx, |state, cx| state.choose_menu_entry(Some(index), cx));
                     }),
-                )
-        });
+                );
+            rows.push(row.into_any_element());
+        }
         let list = div()
             .id("insert-menu")
             .occlude()
@@ -194,7 +216,6 @@ impl EditorView {
             .py_1()
             .flex()
             .flex_col()
-            .child(div().px_3().py_1().text_xs().text_color(muted).child("Insert"))
             .children(rows)
             .child(
                 // Notes where the menu ended up, for tests and for hosts.
