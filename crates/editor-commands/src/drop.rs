@@ -59,12 +59,18 @@ pub fn can_drop(doc: &Document, selection: &Selection, place: DropPlace) -> bool
 /// Moves the blocks a command acts on, with what is nested in them and
 /// in their order, to `place`, as one transaction. They come out
 /// selected. `None` when they cannot go there (see [`can_drop`]) or
-/// would end up where they are.
+/// would end up where they are. A column the blocks leave empty is
+/// removed, and a list left with one column gives its blocks back.
 pub fn move_blocks(doc: &Document, selection: &Selection, place: DropPlace) -> Option<Transaction> {
     if !can_drop(doc, selection, place) {
         return None;
     }
     let blocks = targets(doc, selection);
+    let columns: Vec<BlockId> = blocks
+        .iter()
+        .filter_map(|id| doc.parent(*id))
+        .filter(|parent| doc.get(*parent).is_some_and(|b| b.kind.is(editor_model::kinds::COLUMN)))
+        .collect();
     let mut build = Builder::new(doc);
     let (first, rest) = blocks.split_first()?;
     match place {
@@ -87,6 +93,9 @@ pub fn move_blocks(doc: &Document, selection: &Selection, place: DropPlace) -> O
         build.move_after(*id, last)?;
         last = *id;
     }
+    // A column the blocks left empty goes, and so does a list left
+    // with one column.
+    crate::columns::tidy(&mut build, &columns);
     let moved = build.doc.flat() != doc.flat()
         || blocks.iter().any(|id| build.doc.parent(*id) != doc.parent(*id));
     moved.then_some(Transaction {
