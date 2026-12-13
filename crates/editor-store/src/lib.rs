@@ -27,6 +27,7 @@ mod feed;
 mod presence;
 mod read;
 mod store;
+mod suggestions;
 mod tables;
 mod write;
 
@@ -42,5 +43,8 @@ pub use error::StoreError;
 pub use feed::{ChangeEvent, DEFAULT_CAPACITY, Feed, FeedItem, Origin};
 pub use presence::{Peer, Presence};
 pub use store::{Store, Undone};
+pub use suggestions::{
+    MOST_SUGGESTED_EDITS, Status, Suggested, Suggestion, SuggestionId, Suggestions,
+};
 #[doc(hidden)]
 pub use tables::lazy::cells_read;
