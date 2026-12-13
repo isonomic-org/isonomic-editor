@@ -8,6 +8,9 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 
 - Markdown keeps text colors and named highlights: `<span data-color="red">text</span>` and `<mark data-color="blue">text</mark>`, read back as the same marks; a highlight in the default color stays `==text==`. Names of 1 to 32 lowercase letters, digits and `-` are written; others are dropped. The mapping is in `docs/spec/integration.md`.
 - Tests: `crates/editor-formats/tests/markdown_colors.rs`, and the reader's once-only search for a tag with no closer.
+## 2026-12-13: end-to-end runner shows its failures
+
+- `qa/e2e/run.sh` prints the first failures of a failed step into the job's output, so a run can be read without its saved logs.
 
 ## 2026-12-13: collapsed toggles kept by the app
 
