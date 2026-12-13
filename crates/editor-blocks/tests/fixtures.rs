@@ -89,6 +89,14 @@ fn html_out() {
     replay("html-out", &["md", "json"], "html", |ext, source| to_html(&read(ext, source)));
 }
 
+/// HTML in: the tree the HTML reader makes.
+#[test]
+fn html_in() {
+    replay("html-in", &["html"], "tree", |_, source| {
+        outline(&editor_formats::from_html(source, registry(), &mut SeqIds::new(1)), None)
+    });
+}
+
 /// Applies a command's transaction and moves the selection with it.
 fn run(store: &mut Store, selection: &mut Selection, tx: Option<Transaction>) -> bool {
     let Some(tx) = tx else { return false };

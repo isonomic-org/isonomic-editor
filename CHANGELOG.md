@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
+- HTML import through the allow-list: `editor_formats::from_html` and `from_html_with_limits` read paragraphs, headings, lists and to-dos, quotes, code, dividers, tables, marks, links of safe schemes and dates, and leave out everything else, keeping the text of elements they do not know. Held to the limits as the Markdown reader is.
 - Code blocks color their code by the language they keep.
 
 ## 1.0.0, 2026-12-13

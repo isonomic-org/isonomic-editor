@@ -26,7 +26,7 @@ pub(crate) fn indent_of(line: &str) -> usize {
 }
 
 /// `text` cut to `bytes` on a grapheme boundary; whether it was.
-fn cut(text: InlineText, bytes: usize) -> (InlineText, bool) {
+pub(crate) fn cut(text: InlineText, bytes: usize) -> (InlineText, bool) {
     let source = text.text();
     if source.len() <= bytes {
         return (text, false);
