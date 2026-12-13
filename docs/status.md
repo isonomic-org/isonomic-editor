@@ -4,6 +4,15 @@ Newest first.
 
 Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-13: Columns, headless half
+
+- Two standard types, `column_list` (columns only) and `column` (any blocks, a `width` share from 0 to 1). Neither has text, and neither is in the insert menu: a list is made by dragging.
+- `editor_commands::move_beside` puts the selected blocks in a new column on either side of a block, one transaction: beside a block in a column, or beside a column, the new column joins that list (at most `MOST_COLUMNS`, six); beside any other block, both become a new list in its place. Columns take even shares again. `can_place_beside` says whether it would apply.
+- `set_column_widths` stores each column's share, scaled to add up to 1, none under `LEAST_SHARE`, rounded so two machines store the same; `column_shares` reads them, an even share where a column has none. One undo step each.
+- A column a move or drop leaves empty is removed, and a list left with one column gives its blocks back to where the list was (`move_beside` and `move_blocks`). Normalization lifts the blocks out of a column outside a list and removes it.
+- Lossless Markdown and JSON keep columns and widths (a tagged fence in Markdown). Readable Markdown and plain text write the columns' blocks one column after another, with no indent for the columns; HTML writes a flex row of `div`s as wide as the shares.
+- Tests: `crates/editor-blocks/tests/columns.rs`. The view still draws a list's blocks one under another; drawing them side by side and dragging widths is the next change.
+
 ## 2026-12-13: code colored by its language
 
 - A code block's code is colored by the language it keeps. The `ui` crate turns on the component library's light highlighter (no syntax tree, pure Rust), which installs itself for every text view; every language in the list is one it knows. Test: `a_code_highlighter_is_installed` in `crates/editor-gpui/tests/code_language.rs` and `a_code_block_hands_on_its_language_and_plain_text_none` in `crates/editor-gpui/src/nodes.rs`.

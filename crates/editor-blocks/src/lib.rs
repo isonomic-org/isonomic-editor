@@ -191,7 +191,43 @@ fn tier_two() -> Vec<Standard> {
         NoChildren,
         vec![entry("Table of contents", &["toc", "contents", "outline"], kinds::TABLE_OF_CONTENTS)],
     );
-    vec![callout, toggles, contents, media(kinds::IMAGE), media(kinds::FILE), bookmark()]
+    let [list, column] = columns_specs();
+    vec![
+        callout,
+        toggles,
+        contents,
+        media(kinds::IMAGE),
+        media(kinds::FILE),
+        bookmark(),
+        list,
+        column,
+    ]
+}
+
+/// The properties of a column block.
+pub mod columns {
+    /// The column's share of the list's width, from 0 to 1. Zero, or
+    /// none, takes an even share; the view scales the shares to fill
+    /// the width.
+    pub const WIDTH: &str = "width";
+    /// The most columns side by side in one list.
+    pub const MOST_COLUMNS: usize = 6;
+    /// The narrowest share a column is given when widths are set.
+    pub const LEAST_SHARE: f64 = 0.1;
+}
+
+/// A column list, which holds columns only, and a column, which holds
+/// any blocks. Neither has text. A list is made by dragging a block
+/// beside another (`editor_commands::move_beside`), not from the menu.
+fn columns_specs() -> [Standard; 2] {
+    use editor_model::PropRule;
+    let only = ChildPolicy::Only(vec![editor_model::BlockKind::new(kinds::COLUMN)]);
+    let list = spec(kinds::COLUMN_LIST, ContentKind::None, only, Vec::new());
+    let width = PropDef::new(columns::WIDTH, PropType::Float, PropValue::Float(0.0))
+        .rule(PropRule::Range { min: 0.0, max: 1.0 });
+    let mut column = spec(kinds::COLUMN, ContentKind::None, ChildPolicy::Any, Vec::new());
+    column.props = vec![width];
+    [list, column]
 }
 
 /// The properties of an image or file block (B29). A block without a

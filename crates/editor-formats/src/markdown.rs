@@ -408,6 +408,11 @@ fn write_block(
             }
             out.push_str(&format!("{pad}{fence}\n\n"));
         }
+        // For people, columns read as their blocks, one column after
+        // another: Markdown has no columns.
+        kinds::COLUMN_LIST | kinds::COLUMN if known && forms.is_some() => {
+            return write_blocks(doc, &block.children, (indent, forms), out);
+        }
         _ if let Some(form) =
             forms.and_then(|forms| forms.give(doc, block.id, crate::forms::Form::Markdown)) =>
         {
