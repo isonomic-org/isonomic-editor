@@ -16,11 +16,11 @@ How an app takes the editor in, end to end, as of version 1.0.0. The calls thems
 3. An app that takes the component library `isonomic-ui` from a local copy by path, rather than from git, makes the editor use that copy too, so one copy is linked (two copies refuse to resolve). Name the git source exactly as `crates/ui/Cargo.toml` writes it, in the app's workspace manifest:
 
    ```toml
-   [patch."https://github.com/isonomic-org/isonomic-ui"]
+   [patch."https://github.com/isonomic-org/isonomic-ui-kit"]
    isonomic-ui = { path = "../isonomic-ui/crates/ui" }
    ```
 
-   The local copy must be at the editor's pinned commit (`ef4cf32`) or a later one that keeps the parts the editor uses, which were added there. The replication crates the editor builds with are pinned by `editor-store`, so a host needs no lock pins of its own for them.
+   The editor names the component library by its current address, `isonomic-ui-kit`. An app that still names the former address, `https://github.com/isonomic-org/isonomic-ui` (which redirects), patches that one too, with the same path: each address is its own source to cargo, and one left unpatched links a second copy. The local copy must be at the editor's pinned commit (`ef4cf32`, the one Chat builds with) or a later one that keeps the parts the editor uses, which were added there. The replication crates the editor builds with are pinned by `editor-store`, so a host needs no lock pins of its own for them.
 4. Build needs the framework's system packages: on Linux the windowing, font and Vulkan development packages; on macOS, Xcode (its Metal shader compiler is used). The toolchain is the one `rust-toolchain.toml` names.
 5. Call `isonomic_editor::init(cx)` once, before the first editor is made. It registers the key bindings and sets up the component library unless the app already did.
 6. Make an `Editor` (`new`, `from_markdown` or `open`), put `editor.element(cx)` in a view inside a container that scrolls, and `focus` it.
