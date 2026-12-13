@@ -18,7 +18,8 @@ fn misplaced(doc: &Document, id: BlockId) -> bool {
 /// Rules: a document has at least one block; its last block carries
 /// text the editor edits (a block of an unknown type does not count);
 /// a block its parent does not accept is lifted out, never deleted.
-/// Blocks of unknown types are left alone.
+/// A column outside a column list gives its blocks to where it is
+/// and goes. Blocks of unknown types are left alone.
 pub fn normalize(doc: &Document, changes: &Changes, ids: &mut dyn IdSource) -> Vec<Op> {
     let mut suspects: Vec<BlockId> = Vec::new();
     for id in changes.touched() {
@@ -29,6 +30,8 @@ pub fn normalize(doc: &Document, changes: &Changes, ids: &mut dyn IdSource) -> V
     suspects.sort_by_key(|id| doc.path(*id));
     suspects.dedup();
     let mut build = Builder::new(doc);
+    let touched: Vec<BlockId> = changes.touched().collect();
+    crate::columns::stray_columns(&mut build, &touched);
     for id in suspects.into_iter().rev() {
         let mut guard = doc.limits().depth;
         while misplaced(&build.doc, id) && guard > 0 {

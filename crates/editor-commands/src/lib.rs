@@ -11,6 +11,7 @@ mod blocks;
 mod build;
 mod cell;
 mod cell_paste;
+mod columns;
 mod custom;
 mod drop;
 mod find;
@@ -33,6 +34,9 @@ pub use blocks::{BlockRange, blocks_between, lift_selection, step_blocks};
 pub use build::block_ranges as selection_ranges;
 pub use cell::table_of;
 pub use cell_paste::{Grid, tab_grid, table_paste, table_paste_grid, table_paste_plain};
+pub use columns::{
+    LEAST_SHARE, MOST_COLUMNS, can_place_beside, column_shares, move_beside, set_column_widths,
+};
 pub use custom::{
     BlockCommand, CommandCx, CommandError, Commands, Edit, MOST_ARGS_BYTES, MOST_ARGS_DEPTH,
     MOST_COMMANDS, args_fit,
@@ -43,8 +47,9 @@ pub use marks::{
     selection_has, selection_value, set_color, set_link, toggle_highlight, toggle_mark,
 };
 pub use mention::{
-    MENTION_ATOM, MENTION_TRIGGER, MOST_LABEL_BYTES, cut_to, insert_mention, mention_atom,
-    mention_of, mention_query, mention_trigger,
+    MENTION_ATOM, MENTION_TRIGGER, MOST_LABEL_BYTES, PAGE_LINK_TRIGGER, cut_to, insert_mention,
+    insert_page_link, mention_atom, mention_of, mention_query, mention_trigger, page_link_query,
+    page_link_trigger,
 };
 pub use menu::{MENU_TABLE, MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
 pub use normalize::normalize;

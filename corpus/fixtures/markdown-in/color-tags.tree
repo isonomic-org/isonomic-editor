@@ -1,0 +1,8 @@
+paragraph
+  | "a "
+  | "b" color="red"
+  | " "
+  | "c" highlight="blue"
+  | " "
+  | "d" highlight="default"
+  | " <span data-color=\"Red\">e</span>"
