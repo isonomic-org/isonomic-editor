@@ -23,6 +23,12 @@ pub enum Change {
     /// An app's block view faulted in a way it had not yet: once per
     /// type and kind of fault. [`crate::Editor::faults`] has the counts.
     Faulted(crate::extend::Fault),
+    /// Which toggles are collapsed changed: by a click, a key, the
+    /// selection opening one, an edit turning one into another kind, or
+    /// [`crate::Editor::set_collapsed_toggles`] when it changed any.
+    /// Not an edit; for an app that keeps
+    /// [`crate::Editor::collapsed_toggles`] for its user.
+    Folded,
 }
 
 impl Change {
