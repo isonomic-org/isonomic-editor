@@ -201,11 +201,14 @@ pub(crate) fn callout(
 
 /// The fills that draw a row inside the callouts around it: one per
 /// callout ancestor, from that callout's left edge to the row's right
-/// edge, behind the row's content. The last row inside a callout has
-/// its bottom corners rounded.
+/// edge, behind the row's content. The last row drawn inside a callout
+/// has its bottom corners rounded, unless it is a table, whose block
+/// is drawn as many rows. `collapsed` says which toggles hide their
+/// children.
 pub(crate) fn inside_callouts(
     doc: &Document,
     id: BlockId,
+    collapsed: &dyn Fn(BlockId) -> bool,
     gutter: Pixels,
     step: Pixels,
     cx: &App,
@@ -219,7 +222,8 @@ pub(crate) fn inside_callouts(
             let left = gutter + step * depth as f32;
             let fill =
                 div().absolute().top_0().bottom_0().left(left).right_0().bg(cx.theme().muted);
-            let fill = match last_inside(doc, ancestor, id) {
+            let table = doc.get(id).is_some_and(|block| block.kind.is(kinds::TABLE));
+            let fill = match !table && last_inside(doc, ancestor, id, collapsed) {
                 true => fill.rounded_b(radius),
                 false => fill,
             };
@@ -231,11 +235,20 @@ pub(crate) fn inside_callouts(
     fills
 }
 
-/// Whether `id` is the last block, in reading order, inside `callout`.
-fn last_inside(doc: &Document, callout: BlockId, id: BlockId) -> bool {
+/// Whether `id` is the last block drawn, in reading order, inside
+/// `callout`: a collapsed toggle's children are not drawn.
+fn last_inside(
+    doc: &Document,
+    callout: BlockId,
+    id: BlockId,
+    collapsed: &dyn Fn(BlockId) -> bool,
+) -> bool {
     let mut last = callout;
     while let Some(child) = doc.children(Some(last)).last() {
         last = *child;
+        if collapsed(last) {
+            break;
+        }
     }
     last == id
 }

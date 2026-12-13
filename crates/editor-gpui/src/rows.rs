@@ -285,7 +285,9 @@ impl Rows {
         };
         let frames = self.custom.frames(&self.doc, block, &self.state, &self.focus, window, cx);
         let (gutter, step) = (window.rem_size() * GUTTER_REMS, window.rem_size() * INDENT_REMS);
-        let mut marks = inside_callouts(&self.doc, id, gutter, step, cx);
+        let state = self.state.read(cx);
+        let collapsed = |toggle| state.is_collapsed(toggle);
+        let mut marks = inside_callouts(&self.doc, id, &collapsed, gutter, step, cx);
         marks.extend(crate::custom::frame_marks(&frames, gutter, step, cx));
         self.frame.borrow_mut().marks.insert(id, marks.len());
         row_with_handle(id, node, grip, indent, marks, &self.frame, window)
