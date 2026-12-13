@@ -8,6 +8,10 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 
 - `qa/e2e/run.sh` prints the first failures of a failed step into the job's output, so a run can be read without its saved logs.
 
+## 2026-12-13: collapsed toggles kept by the app
+
+- An app can keep which toggles a user collapsed: `Editor::collapsed_toggles` lists them, `Change::Folded` says they changed (by a click, a key, the selection opening one, or an edit turning one into another kind), and `Editor::set_collapsed_toggles` puts them back after opening. Folding stays out of the document. `docs/api.md` has an example.
+- Tests: `crates/isonomic-editor/src/folds_tests.rs`, `crates/editor-gpui/tests/tier_two.rs`.
 ## 2026-12-13: end-to-end runner on macOS
 
 - `qa/e2e/run.sh` stopped after the suite on macOS: its older shell calls an empty array unbound, and no logged UI bug is open, so the bug table was empty. The script now writes an empty table there.
