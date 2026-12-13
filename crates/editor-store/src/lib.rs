@@ -16,21 +16,30 @@ use loro_delta as _;
 use loro_internal as _;
 use loro_kv_store as _;
 
+mod agent;
 mod anchor;
 mod anchor_bytes;
 mod cell_anchor;
+mod comments;
 mod convert;
 mod error;
+mod feed;
 mod presence;
 mod read;
 mod store;
 mod tables;
 mod write;
 
+pub use agent::AgentSession;
 pub use anchor::Anchor;
 pub use cell_anchor::CellPosition;
+pub use comments::{
+    Comments, MOST_AUTHOR_BYTES, MOST_COMMENT_BYTES, MOST_MESSAGES, Message, Target, Thread,
+    ThreadId,
+};
 pub use editor_model::Normalizer;
 pub use error::StoreError;
+pub use feed::{ChangeEvent, DEFAULT_CAPACITY, Feed, FeedItem, Origin};
 pub use presence::{Peer, Presence};
 pub use store::{Store, Undone};
 #[doc(hidden)]

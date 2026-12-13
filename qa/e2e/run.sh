@@ -48,6 +48,10 @@ step() { # name, log file, command...
     rows+=("| $name | pass | ${took}s |")
   else
     rows+=("| $name | **fail** (exit $rc) | ${took}s |")
+    # The first failures in the job's own output, for a runner whose
+    # saved logs cannot be fetched.
+    echo "-- $name: first failures"
+    grep -m 3 -A 12 -E 'panicked at|^error' "$out/$log" || tail -n 40 "$out/$log"
   fi
   return "$rc"
 }
@@ -120,7 +124,8 @@ fi
   echo
   echo "| Bug | Scenario | Now |"
   echo "| --- | --- | --- |"
-  printf '%s\n' "${bugs[@]}"
+  # The older bash of macOS calls an empty array unbound under set -u.
+  printf '%s\n' ${bugs[@]+"${bugs[@]}"}
 } > "$out/status.md"
 cat "$out/status.md"
 exit "$status"

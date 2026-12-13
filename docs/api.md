@@ -149,6 +149,7 @@ Other people's carets and selections travel beside the document. After the selec
 | `Loaded` | `load` put another document in place. |
 | `Selection` | Only the selection moved. |
 | `Submitted` | Enter in a `Mode::Compact` editor; the document did not change. |
+| `Folded` | Which toggles are collapsed changed. Not an edit (see below). |
 
 `Change::is_document` is true for the first three. The enum may gain cases, so match with a wildcard arm.
 
@@ -175,6 +176,33 @@ fn send_on_enter(composer: &Editor, cx: &mut App) -> Subscription {
         }
         _ => {}
     })
+}
+# fn main() {}
+```
+
+### Keeping collapsed toggles
+
+Whether a toggle is collapsed belongs to the view: it is not in `save`, not sent to other replicas, and every toggle starts open. An app that wants a user's toggles to stay as they were left keeps them itself: `collapsed_toggles` lists them in document order after each `Change::Folded`, and `set_collapsed_toggles` puts them back after `open` or `load`. A block ID is written as text with `to_string` and read back with `parse`; IDs of blocks that are gone or no longer toggles are passed over. Putting them back sends `Folded` too when it changed anything, and moves the caret out of a toggle it collapses, to the end of the toggle's text.
+
+```rust
+use isonomic_editor::model::BlockId;
+use isonomic_editor::ui::{App, Subscription};
+use isonomic_editor::{Change, Editor};
+
+fn keep_folds(editor: &Editor, cx: &mut App) -> Subscription {
+    editor.subscribe(cx, |editor, change, cx| {
+        if *change == Change::Folded {
+            let ids: Vec<String> =
+                editor.collapsed_toggles(cx).iter().map(|id| id.to_string()).collect();
+            // Hand the IDs to the app's per-user storage.
+            let _ = ids;
+        }
+    })
+}
+
+fn put_folds_back(editor: &Editor, saved: &[String], cx: &mut App) {
+    let ids = saved.iter().filter_map(|id| id.parse::<BlockId>().ok());
+    editor.set_collapsed_toggles(ids, cx);
 }
 # fn main() {}
 ```
