@@ -42,13 +42,36 @@ pub struct MenuEntry {
     pub keywords: &'static [&'static str],
     pub kind: &'static str,
     pub props: Props,
+    /// The group the menu shows the row under, by its header. Empty
+    /// for none: such a row is shown under [`OTHER_GROUP`].
+    pub group: &'static str,
 }
+
+/// The insert menu's groups for the standard blocks, in the order an
+/// empty query shows them.
+pub const BASIC_GROUP: &str = "Basic blocks";
+pub const ADVANCED_GROUP: &str = "Advanced blocks";
+pub const MEDIA_GROUP: &str = "Media";
+/// The group of a row that names none.
+pub const OTHER_GROUP: &str = "Other";
 
 impl MenuEntry {
     /// A row titled `title`, found also by `keywords`, that inserts a
     /// block of `kind` with no properties.
     pub fn new(title: &'static str, keywords: &'static [&'static str], kind: &'static str) -> Self {
-        Self { title, keywords, kind, props: Props::new() }
+        Self { title, keywords, kind, props: Props::new(), group: "" }
+    }
+
+    /// Shows the row under the header `group`.
+    pub fn group(mut self, group: &'static str) -> Self {
+        self.group = group;
+        self
+    }
+
+    /// The header the menu shows the row under: its group, or
+    /// [`OTHER_GROUP`] when it names none.
+    pub fn header(&self) -> &'static str {
+        if self.group.is_empty() { OTHER_GROUP } else { self.group }
     }
 
     /// The properties the inserted block starts with.
@@ -122,7 +145,18 @@ impl BlockSpec for Standard {
 }
 
 fn entry(title: &'static str, keywords: &'static [&'static str], kind: &'static str) -> MenuEntry {
-    MenuEntry { title, keywords, kind, props: Props::new() }
+    MenuEntry::new(title, keywords, kind).group(group_of(kind))
+}
+
+/// The group a standard block's rows are shown under.
+fn group_of(kind: &str) -> &'static str {
+    match kind {
+        kinds::IMAGE | kinds::FILE | kinds::BOOKMARK => MEDIA_GROUP,
+        kinds::CODE | kinds::CALLOUT | kinds::TOGGLE | kinds::TABLE | kinds::TABLE_OF_CONTENTS => {
+            ADVANCED_GROUP
+        }
+        _ => BASIC_GROUP,
+    }
 }
 
 fn spec(
@@ -167,11 +201,9 @@ fn tier_two() -> Vec<Standard> {
     );
     callout.props =
         vec![PropDef::new("icon", PropType::Text, PropValue::Text(CALLOUT_ICON.to_owned()))];
-    let toggle = |level: i64, title: &'static str| MenuEntry {
-        title,
-        keywords: &["toggle", "collapse", "fold", "details"],
-        kind: kinds::TOGGLE,
-        props: Props::from([("level".to_owned(), PropValue::Int(level))]),
+    let toggle = |level: i64, title: &'static str| {
+        entry(title, &["toggle", "collapse", "fold", "details"], kinds::TOGGLE)
+            .props(Props::from([("level".to_owned(), PropValue::Int(level))]))
     };
     let mut toggles = spec(
         kinds::TOGGLE,
@@ -277,11 +309,9 @@ fn media(kind: &'static str) -> Standard {
 pub fn standard() -> Vec<Box<dyn BlockSpec>> {
     use ChildPolicy::{Any, None as NoChildren};
     use ContentKind::{Inline, Plain};
-    let heading = |level: i64, title: &'static str| MenuEntry {
-        title,
-        keywords: &["heading", "title", "h"],
-        kind: kinds::HEADING,
-        props: Props::from([("level".to_owned(), PropValue::Int(level))]),
+    let heading = |level: i64, title: &'static str| {
+        entry(title, &["heading", "title", "h"], kinds::HEADING)
+            .props(Props::from([("level".to_owned(), PropValue::Int(level))]))
     };
     let mut headings = spec(
         kinds::HEADING,
@@ -393,6 +423,15 @@ pub fn search_menu(specs: &[Box<dyn BlockSpec>], query: &str) -> Vec<MenuEntry> 
         ranked.push((rank, order, entry));
     }
     ranked.sort_by_key(|(rank, order, _)| (*rank, *order));
+    // Rows stay together under their headers: groups in the order of
+    // their best row, rows in a group best first.
+    let mut groups: Vec<&'static str> = Vec::new();
+    for (_, _, entry) in &ranked {
+        if !groups.contains(&entry.header()) {
+            groups.push(entry.header());
+        }
+    }
+    ranked.sort_by_key(|(_, _, entry)| groups.iter().position(|group| *group == entry.header()));
     ranked.into_iter().map(|(_, _, entry)| entry).collect()
 }
 

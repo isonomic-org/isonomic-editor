@@ -34,7 +34,8 @@
 //! `{ "items": { "type": t, "max": n } }`; `markdown` is `fence`, the
 //! lossless form, or `text`, which writes the block's text in readable
 //! Markdown; `tunes` is `all`, `none` or a list of tune names, and
-//! needs API level 2. `version`, `enter`, `props`, `menu`, `markdown`
+//! needs API level 2; a menu row's `group`, the header it is shown
+//! under, needs API level 3. `version`, `enter`, `props`, `menu`, `markdown`
 //! and `tunes` may be left out. Unknown fields are refused at every level, so a manifest
 //! for a later reader is not read wrongly; a key given twice counts
 //! with its last value, as JSON readers commonly take it.
@@ -56,11 +57,14 @@ use menu::{keep, menu_row};
 
 /// The level of what a declared block can use. It goes up with each
 /// addition; a manifest that needs more is refused. Level 2 adds
-/// `tunes`.
-pub const API_LEVEL: u32 = 2;
+/// `tunes`, level 3 a menu row's `group`.
+pub const API_LEVEL: u32 = 3;
 
 /// The level a manifest names to use `tunes`.
 const TUNES_LEVEL: u64 = 2;
+
+/// The level a manifest names to give a menu row a `group`.
+const GROUP_LEVEL: u64 = 3;
 
 /// The manifest format this reader reads.
 pub const MANIFEST_FORMAT: u64 = 1;
@@ -265,7 +269,9 @@ pub fn read_manifest(text: &str) -> Result<DeclaredSpec, ManifestError> {
             if rows.len() > crate::MOST_MENU_ROWS {
                 return Err(ManifestError::Limit("menu".into()));
             }
-            rows.iter().map(|row| menu_row(row, &schema)).collect::<Result<_, _>>()?
+            rows.iter()
+                .map(|row| menu_row(row, &schema, level >= GROUP_LEVEL))
+                .collect::<Result<_, _>>()?
         }
         Some(_) => return Err(field("menu")),
     };
