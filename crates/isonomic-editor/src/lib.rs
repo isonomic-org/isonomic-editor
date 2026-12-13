@@ -65,6 +65,12 @@ pub mod model {
     pub use crate::rich::{InlineAtom, RichText, Span};
 }
 
+/// Importing other apps' exports with [`Editor::import`]: the formats
+/// read, and what the editor met that it does not have.
+pub mod import {
+    pub use editor_formats::{Format, Unknown};
+}
+
 /// Sets up the editor. Call once at start-up, before any other call
 /// of this crate. It initializes the component library too, unless the app
 /// already has.

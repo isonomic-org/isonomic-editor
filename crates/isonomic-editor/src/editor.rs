@@ -147,6 +147,36 @@ impl Editor {
         })
     }
 
+    /// A new document imported from another app's export: `text` read
+    /// as `format` (`import::Format::from_name` or `sniff` tell which),
+    /// with what the editor does not have, kept as text or as unknown
+    /// blocks or left out, listed. Every block takes a fresh ID. Text
+    /// past the paste limit, and canonical JSON that cannot be read,
+    /// are refused with [`Error::Open`].
+    pub fn import(
+        text: &str,
+        format: crate::import::Format,
+        options: Options,
+        cx: &mut App,
+    ) -> Result<(Self, Vec<crate::import::Unknown>), Error> {
+        let (replica, specs) = (options.replica, options.specs());
+        let mut outcome = Err(Error::Open(String::new()));
+        let state = cx.new(|cx| {
+            match EditorState::imported_with(specs.clone(), text, format, replica, cx) {
+                Ok((state, unknown)) => {
+                    outcome = Ok(unknown);
+                    state
+                }
+                Err(why) => {
+                    outcome = Err(Error::Open(why.to_string()));
+                    EditorState::new_with(specs, replica, cx)
+                }
+            }
+        });
+        let unknown = outcome?;
+        Ok((Self::make(options, cx, move |_| state), unknown))
+    }
+
     /// A document saved by [`Editor::save`], read on the calling
     /// thread.
     pub fn open(bytes: &[u8], options: Options, cx: &mut App) -> Result<Self, Error> {
