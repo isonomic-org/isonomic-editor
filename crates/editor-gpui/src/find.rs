@@ -20,20 +20,28 @@ use ui::Context;
 
 use crate::EditorState;
 use crate::find_reads::{Order, Spot};
+use crate::find_search::Searched;
 use crate::lazy_rows::IDLE_BUDGET;
 
 /// What is being looked for and where it was found.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Find {
-    query: String,
-    matches: Vec<Found>,
-    current: Option<usize>,
-    complete: bool,
+    pub(crate) query: String,
+    pub(crate) matches: Vec<Found>,
+    pub(crate) current: Option<usize>,
+    pub(crate) complete: bool,
+    pub(crate) searched: Searched,
 }
 
 impl Default for Find {
     fn default() -> Self {
-        Self { query: String::new(), matches: Vec::new(), current: None, complete: true }
+        Self {
+            query: String::new(),
+            matches: Vec::new(),
+            current: None,
+            complete: true,
+            searched: Searched::default(),
+        }
     }
 }
 
@@ -59,10 +67,22 @@ impl Find {
     pub fn complete(&self) -> bool {
         self.complete
     }
+
+    /// How many times a block has been searched since the search
+    /// opened. For tests.
+    #[doc(hidden)]
+    pub fn blocks_searched(&self) -> usize {
+        self.searched.count
+    }
 }
 
 /// The match after `from`, or before it, going round at the ends.
-fn next_from(order: &mut Order, matches: &[Found], from: Spot, forward: bool) -> Option<usize> {
+pub(crate) fn next_from(
+    order: &mut Order,
+    matches: &[Found],
+    from: Spot,
+    forward: bool,
+) -> Option<usize> {
     let after = matches.partition_point(|found| order.of_found(found) <= from);
     match forward {
         true => (after < matches.len()).then_some(after).or((!matches.is_empty()).then_some(0)),
@@ -84,10 +104,23 @@ impl EditorState {
     /// query finds nothing and keeps the search open.
     pub fn find(&mut self, query: &str, cx: &mut Context<Self>) {
         let doc = self.snapshot();
-        let start = Order::new(&doc).of_selection(&self.selection);
+        let mut order = Order::new(&doc);
         // The first match that does not start before the selection: one
         // at the selection counts, so `from` is just before it.
-        self.seek(query, start.map(Spot::before), true);
+        let start = order.of_selection(&self.selection).map(Spot::before);
+        match self.search_near(query, cx) {
+            // A large document: only the blocks from the selection's on
+            // are searched yet, so a match before the selection, which
+            // going round would give, may not be the right one.
+            Some((searched, matches)) => {
+                let from = start.unwrap_or(Spot::START);
+                let current = next_from(&mut order, &matches, from, true)
+                    .filter(|at| order.of_found(&matches[*at]) > from);
+                let query = query.to_owned();
+                self.find = Some(Find { query, matches, current, complete: false, searched });
+            }
+            None => self.seek(query, start, true),
+        }
         self.select_found(cx);
         cx.notify();
     }
@@ -120,7 +153,7 @@ impl EditorState {
     fn seek(&mut self, query: &str, from: Option<Spot>, forward: bool) {
         if query.is_empty() {
             // An empty query finds nothing, so no row is read for it.
-            self.find = Some(Find { query: String::new(), ..Find::default() });
+            self.install(String::new(), Vec::new(), None);
             return;
         }
         let from = from.unwrap_or(Spot::START);
@@ -134,14 +167,13 @@ impl EditorState {
         // The slices double, so this bound is far past any document; it
         // only keeps a row that would not read from holding find.
         for _ in 0..64 {
+            let matches = self.search(query);
             let doc = self.snapshot();
-            let matches = cmd::find_all(&doc, query);
             let mut order = Order::new(&doc);
             let current = next_from(&mut order, &matches, from, forward);
             let to = current.and_then(|at| matches.get(at)).map(|found| order.of_found(found));
             let read = self.read_toward(&mut order, (from, to), forward, budget);
-            let complete = !self.store.pending();
-            self.find = Some(Find { query: query.to_owned(), matches, current, complete });
+            self.install(query.to_owned(), matches, current);
             if !read {
                 break;
             }
@@ -214,12 +246,21 @@ impl EditorState {
     /// there is one.
     pub(crate) fn refind(&mut self) {
         let Some(find) = &self.find else { return };
+        let query = find.query.clone();
+        let matches = self.search(&query);
         let doc = self.snapshot();
-        let matches = cmd::find_all(&doc, &find.query);
         let selected = cmd::selection_found(&doc, &self.selection);
         let current = selected.and_then(|one| matches.iter().position(|found| *found == one));
-        let complete = !self.store.pending();
-        self.find = Some(Find { query: find.query.clone(), matches, current, complete });
+        self.install(query, matches, current);
+    }
+
+    /// Sets what is found, keeping what was searched. The search is
+    /// complete when every block was searched and every row read.
+    fn install(&mut self, query: String, matches: Vec<Found>, current: Option<usize>) {
+        let find = self.find.get_or_insert_with(Find::default);
+        let complete = find.searched.whole() && !self.store.pending();
+        let searched = std::mem::take(&mut find.searched);
+        self.find = Some(Find { query, matches, current, complete, searched });
     }
 
     /// The selected text, when the selection is a range inside one
@@ -242,7 +283,7 @@ impl EditorState {
         }
     }
 
-    fn select_found(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn select_found(&mut self, cx: &mut Context<Self>) {
         let found = self.find.as_ref().and_then(|find| find.matches.get(find.current?)).cloned();
         match found {
             Some((FoundIn::Block(id), range)) => {

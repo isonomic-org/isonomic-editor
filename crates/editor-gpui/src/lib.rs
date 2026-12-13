@@ -47,6 +47,7 @@ mod files_in;
 mod find;
 mod find_bar;
 mod find_reads;
+mod find_search;
 mod flat;
 mod floating;
 mod guard;
@@ -104,6 +105,8 @@ pub use drag::BlockDrag;
 pub use files_in::{MOST_FILES_IN, MOST_PASTED_BYTES, clipboard_files, path_file};
 pub use find::Find;
 pub use find_bar::{REPLACE_BUTTONS, ReplaceButton};
+#[doc(hidden)]
+pub use find_search::NEAR as FIND_NEAR;
 pub use keys::SubmitPolicy;
 pub use labels::MOST_LIVE_LABELS;
 pub use link::openable;

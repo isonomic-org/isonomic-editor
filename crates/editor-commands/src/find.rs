@@ -53,19 +53,43 @@ pub fn find_text(doc: &Document, query: &str) -> Vec<(BlockId, Range<usize>)> {
 /// yet reads as empty, so whoever finds in a store with rows not read
 /// reads them first (B36).
 pub fn find_all(doc: &Document, query: &str) -> Vec<Found> {
-    let needle: Vec<char> = query.chars().flat_map(fold).collect();
-    let mut found = Vec::new();
-    if needle.is_empty() {
-        return found;
+    let needle = Needle::new(query);
+    match needle.is_empty() {
+        true => Vec::new(),
+        false => doc.flat().into_iter().flat_map(|id| needle.find_in(doc, id)).collect(),
     }
-    let mut search = |at: FoundIn, text: &str| {
-        let mut from = 0;
-        while let Some(range) = next_match(text, from, &needle) {
-            from = range.end;
-            found.push((at, range));
+}
+
+/// A query as find compares it, folded once, to look for in one block
+/// after another: what an incremental or background search reuses.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Needle(Vec<char>);
+
+impl Needle {
+    pub fn new(query: &str) -> Self {
+        Self(query.chars().flat_map(fold).collect())
+    }
+
+    /// Whether it finds nothing anywhere.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The matches in one block, as [`find_all`] lists them there: in
+    /// its text, or in a table's cells row by row. Its children are not
+    /// searched. Nothing for a block that is not there.
+    pub fn find_in(&self, doc: &Document, id: BlockId) -> Vec<Found> {
+        let mut found = Vec::new();
+        if self.is_empty() {
+            return found;
         }
-    };
-    for id in doc.flat() {
+        let mut search = |at: FoundIn, text: &str| {
+            let mut from = 0;
+            while let Some(range) = next_match(text, from, &self.0) {
+                from = range.end;
+                found.push((at, range));
+            }
+        };
         if let Some(block) = doc.get(id).filter(|_| doc.edits_text(id)) {
             search(FoundIn::Block(id), block.content.text());
         } else if let Some(table) = table_of(doc, id) {
@@ -75,8 +99,8 @@ pub fn find_all(doc: &Document, query: &str) -> Vec<Found> {
                 }
             }
         }
+        found
     }
-    found
 }
 
 /// The one range of text a selection covers, as a match would: a range
@@ -97,7 +121,14 @@ pub fn selection_found(doc: &Document, selection: &Selection) -> Option<Found> {
 }
 
 fn next_match(text: &str, from: usize, needle: &[char]) -> Option<Range<usize>> {
-    text.get(from..)?.char_indices().find_map(|(at, _)| {
+    let first = *needle.first()?;
+    text.get(from..)?.char_indices().find_map(|(at, character)| {
+        // Most characters cannot start a match: an ASCII one that is
+        // not the first of the needle in either case is passed over
+        // without folding.
+        if character.is_ascii() && character.to_ascii_lowercase() != first {
+            return None;
+        }
         let start = from + at;
         let end = match_at(text, start, needle)?;
         (is_grapheme_boundary(text, start) && is_grapheme_boundary(text, end)).then_some(start..end)
