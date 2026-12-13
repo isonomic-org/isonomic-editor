@@ -19,6 +19,8 @@ The suite drives the editor's view the way a person does and checks what results
 | `cargo run -p editor-gpui --features e2e --example e2e_window -- <scenario> [ms]` | One scenario in an ordinary window, an input every `ms` milliseconds (default 120), for watching or recording. `--list` names them. `EDITOR_E2E_KEEP_GOING=1` plays on past a failed check. |
 | `qa/e2e/run.sh [out]` | One machine's run (below). |
 
+The suite has its own runner (`tests/e2e_harness/`), which plays every scenario one after another on the main thread: macOS makes its platform only there, and the standard runner plays each test on a thread of its own. It takes the standard runner's name filters, `--exact`, `--skip`, `--ignored`, `--include-ignored` and `--list`, and prints the same lines and totals.
+
 On Linux without a display, an ordinary window needs a virtual display; the window's renderer may need to be told to use Vulkan when the display has no direct rendering.
 
 ## One machine's run
