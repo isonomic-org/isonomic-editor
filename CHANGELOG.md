@@ -6,8 +6,20 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
+- HTML import through the allow-list: `editor_formats::from_html` and `from_html_with_limits` read paragraphs, headings, lists and to-dos, quotes, code, dividers, tables, marks, links of safe schemes and dates, and leave out everything else, keeping the text of elements they do not know. Held to the limits as the Markdown reader is.
+- HTML for the clipboard: `Editor::selection_html` gives the selection as HTML, as other apps take it, and `Command::PasteHtml` pastes HTML through the allow-list, cell by cell over selected cells and as written in a code block. The editor's own copy and paste keys use them once the platform clipboard carries an HTML flavor (R5).
+- An importer for other apps' exports: `Editor::import` (with `isonomic_editor::import::Format` and `Unknown`) and `editor_formats::import` read canonical JSON, Markdown, HTML or plain text under the limits and list what the editor does not have, kept as text, as a code block or as an unknown block, or left out. Markdown front matter is kept as a code block.
+- Fuzz targets for loading, updates, the Markdown, HTML and JSON readers, the importer and paste. Every test pass runs them on their seeds and seeded mutations; `fuzz/` runs them coverage-guided.
+- Markdown keeps text colors and named highlights as `<span data-color="…">` and `<mark data-color="…">` and reads them back. Markdown written from colored text changes accordingly; text with no color or only the default highlight is written as before.
+- An app can keep collapsed toggles for its user: `Editor::collapsed_toggles`, `Editor::set_collapsed_toggles` and `Change::Folded`.
 - Code blocks color their code by the language they keep.
 - The insert menu groups its rows under headers (Basic blocks, Advanced blocks, Media, an app's groups, Other). `MenuEntry` has a `group` and a `group` builder; a manifest's menu row may give `group` at API level 3, and `API_LEVEL` is 3.
+- A callout's icon opens a list of icons to choose from, and a callout's children are drawn inside its background.
+- `[[` opens a page-link picker: the mention menu held to the host's pages.
+
+### Changed
+
+- The component library is named by its current address, `https://github.com/isonomic-org/isonomic-ui-kit`, at the same commit. An app that patches the library to a local copy patches this address (and the former one if it still names it); see `docs/integration.md`.
 
 ## 1.0.0, 2026-12-13
 

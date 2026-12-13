@@ -80,6 +80,38 @@ fn a_toggle_hides_its_children_and_the_caret_steps_over_them(cx: &mut TestAppCon
     assert!(collapsed(&view, toggle, cx));
 }
 
+fn folds(view: &Entity<EditorView>, cx: &mut VisualTestContext) -> u64 {
+    view.read_with(cx, |view, cx| view.state().read(cx).fold_changes())
+}
+
+#[ui::test]
+fn folding_by_key_and_pointer_is_counted_and_restored_in_window(cx: &mut TestAppContext) {
+    let (view, cx, [toggle, child, _]) = toggle_with_child(cx);
+    let saved = |view: &Entity<EditorView>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, cx| view.state().read(cx).collapsed_toggles())
+    };
+    assert_eq!(folds(&view, cx), 0);
+    keys(cx, "secondary-enter");
+    assert_eq!((folds(&view, cx), saved(&view, cx)), (1, vec![toggle]));
+    let text = view.read_with(cx, |view, _| view.leaf_bounds(toggle)).expect("drawn");
+    cx.simulate_click(point(text.left() - px(8.), text.top() + px(4.)), Modifiers::none());
+    settle(cx);
+    assert_eq!((folds(&view, cx), saved(&view, cx)), (2, vec![]));
+
+    // Put back as an app would after opening, then drawn that way.
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |s, cx| s.set_collapsed_toggles([toggle], cx))
+    });
+    settle(cx);
+    assert!(collapsed(&view, toggle, cx) && !drawn(&view, child, cx));
+    assert_eq!(folds(&view, cx), 3);
+    // Putting back what is already there changes nothing.
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |s, cx| s.set_collapsed_toggles([toggle], cx))
+    });
+    assert_eq!(folds(&view, cx), 3);
+}
+
 #[ui::test]
 fn whatever_selects_hidden_text_opens_its_toggle(cx: &mut TestAppContext) {
     let (view, cx, [toggle, child, _]) = toggle_with_child(cx);

@@ -6,6 +6,7 @@
 //! every document must pass.
 
 mod check;
+pub mod fuzz;
 mod rng;
 mod session;
 
