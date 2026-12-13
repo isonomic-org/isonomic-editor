@@ -168,11 +168,11 @@ impl Editor {
         Self { inner }
     }
 
-    fn state(&self, cx: &App) -> Entity<EditorState> {
+    pub(crate) fn state(&self, cx: &App) -> Entity<EditorState> {
         self.inner.read(cx).state.clone()
     }
 
-    fn read<R>(&self, cx: &App, read: impl FnOnce(&EditorState) -> R) -> R {
+    pub(crate) fn read<R>(&self, cx: &App, read: impl FnOnce(&EditorState) -> R) -> R {
         read(self.inner.read(cx).state.read(cx))
     }
 

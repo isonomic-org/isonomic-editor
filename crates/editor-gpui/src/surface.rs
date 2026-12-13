@@ -79,6 +79,10 @@ pub struct Head {
 
 pub struct Surface {
     pub child: Option<AnyElement>,
+    /// Other replicas' carets: leaf key, offset and color; and where
+    /// they were laid out this frame.
+    pub peers: Vec<(u64, usize, Hsla)>,
+    pub peer_bars: Vec<(Bounds<Pixels>, Hsla)>,
     pub decorations: HashMap<u64, Vec<(Range<usize>, Hsla)>>,
     pub frame: SharedFrame,
     /// The rows the list asks for while it lays out.
@@ -155,6 +159,13 @@ impl Element for Surface {
             let at = leaf.position_for_caret(caret);
             Some(Bounds::new(at, size(CARET_WIDTH, leaf.caret_height())))
         });
+        self.peer_bars = (self.peers.iter())
+            .filter_map(|(key, offset, color)| {
+                let leaf = leaves.get(key)?;
+                let at = leaf.position_for_caret(Caret::new((*offset).min(leaf.len())));
+                Some((Bounds::new(at, size(CARET_WIDTH, leaf.caret_height())), *color))
+            })
+            .collect();
         {
             let mut frame = self.frame.borrow_mut();
             frame.leaves = leaves;
@@ -229,6 +240,9 @@ impl Element for Surface {
         });
         let handler = ElementInputHandler::new(bounds, self.view.clone());
         window.handle_input(&self.focus, handler, cx);
+        for (bar, color) in &self.peer_bars {
+            window.paint_quad(fill(*bar, *color));
+        }
         if let Some(caret) = caret
             && self.caret_shown
             && self.focus.is_focused(window)

@@ -65,6 +65,7 @@ mod motion;
 mod moves;
 mod nodes;
 mod open;
+mod peers;
 mod preset;
 mod projection;
 mod rows;
