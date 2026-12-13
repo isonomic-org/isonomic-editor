@@ -404,7 +404,17 @@ mod tests {
 
     #[test]
     fn delimiters_without_a_partner_are_searched_for_once() {
-        let units = ["[ ", "[a", "<u>a ", "a<u>", "[a](b ", "[a](", "<span data-color=\"red\">a "];
+        let units = [
+            "[ ",
+            "[a",
+            "<u>a ",
+            "a<u>",
+            "[a](b ",
+            "[a](",
+            "<span data-color=\"red\">a ",
+            "<span data-color=\"",
+            "<span data-color=\"a",
+        ];
         for unit in units {
             for count in [1_000, 4_000] {
                 let source = format!("x{}", unit.repeat(count));

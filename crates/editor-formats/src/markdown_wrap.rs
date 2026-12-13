@@ -120,7 +120,10 @@ fn tag(tag: Tag, name: &str, out: &mut String) {
 pub(crate) fn color_tag(rest: &str) -> Option<(Tag, &str, usize)> {
     let tag = [MARK, SPAN].into_iter().find(|tag| rest.starts_with(tag.open))?;
     let after = &rest[tag.open.len()..];
-    let end = after.find("\">")?;
+    // A name is short, so the end of the tag is looked for only that
+    // far: a run of openers with no end costs no more than their length.
+    let near = &after.as_bytes()[..after.len().min(NAME_MAX + 2)];
+    let end = near.windows(2).position(|pair| pair == b"\">")?;
     let name = &after[..end];
     is_color_name(name).then_some(())?;
     let len = tag.open.len() + end + 2;
