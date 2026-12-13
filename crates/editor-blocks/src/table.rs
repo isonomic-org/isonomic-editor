@@ -36,6 +36,9 @@ impl BlockSpec for TableSpec {
     /// One row: a table of three rows and three columns with a header
     /// row (`editor_commands::MENU_TABLE`), the caret in its first cell.
     fn menu(&self) -> Vec<MenuEntry> {
-        vec![MenuEntry::new("Table", &["table", "grid", "rows", "columns"], kinds::TABLE)]
+        vec![
+            MenuEntry::new("Table", &["table", "grid", "rows", "columns"], kinds::TABLE)
+                .group(crate::ADVANCED_GROUP),
+        ]
     }
 }

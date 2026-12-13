@@ -28,6 +28,8 @@ ui = { path = "../ui", features = ["test-support"] }
 
 [[test]]
 name = "e2e"
+# Its own runner, which plays every case on the main thread as macOS needs.
+harness = false
 required-features = ["e2e"]
 
 [[example]]

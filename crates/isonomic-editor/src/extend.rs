@@ -74,9 +74,9 @@ use std::sync::Arc;
 pub use crate::command::CommandArgs;
 use editor_blocks::Specs;
 pub use editor_blocks::{
-    API_LEVEL, BlockSpec, DeclaredSpec, MANIFEST_FORMAT, MOST_KEYWORDS, MOST_MANIFEST_BYTES,
-    MOST_MENU_ROWS, MOST_ONLY_CHILDREN, MOST_ONLY_TUNES, MOST_TITLE_BYTES, ManifestError,
-    MenuEntry, read_manifest,
+    ADVANCED_GROUP, API_LEVEL, BASIC_GROUP, BlockSpec, DeclaredSpec, MANIFEST_FORMAT, MEDIA_GROUP,
+    MOST_KEYWORDS, MOST_MANIFEST_BYTES, MOST_MENU_ROWS, MOST_ONLY_CHILDREN, MOST_ONLY_TUNES,
+    MOST_TITLE_BYTES, ManifestError, MenuEntry, OTHER_GROUP, read_manifest,
 };
 use editor_commands::Commands;
 pub use editor_commands::{

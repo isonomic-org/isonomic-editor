@@ -8,16 +8,17 @@
 #![allow(dead_code, unused_imports)]
 
 use isonomic_editor::extend::{
-    API_LEVEL, BlockCommand, BlockCx, BlockHandle, BlockKind, BlockRef, BlockSchema,
-    BlockSelection, BlockSpec, BlockView, Calendar, ChildPolicy, Clock, CommandArgs, CommandCx,
-    CommandError, ContentKind, DeclaredSpec, Edit, Enter, ExtendError, Extensions,
-    ExtensionsBuilder, Fault, FaultKind, FixedCalendar, Forms, Frame, InputRule, KeyError,
-    MANIFEST_FORMAT, MOST_ARGS_BYTES, MOST_ARGS_DEPTH, MOST_COMMANDS, MOST_FORM_BYTES, MOST_KEYS,
-    MOST_KEYWORDS, MOST_MANIFEST_BYTES, MOST_MENU_ITEMS, MOST_MENU_ROWS, MOST_ONLY_CHILDREN,
-    MOST_ONLY_TUNES, MOST_PREFIX_BYTES, MOST_RULES, MOST_TITLE_BYTES, MOST_TUNES, ManifestError,
-    ManualClock, MenuEntry, MenuItem, Preset, PropDef, PropRule, PropType, PropValue, Props,
-    RENDER_BUDGET, RENDER_STRIKE, RegisterError, STRIKES_TO_SUSPEND, SystemCalendar, SystemClock,
-    TuneChoice, TuneDef, TunePolicy, read_manifest, sanitize_html,
+    ADVANCED_GROUP, API_LEVEL, BASIC_GROUP, BlockCommand, BlockCx, BlockHandle, BlockKind,
+    BlockRef, BlockSchema, BlockSelection, BlockSpec, BlockView, Calendar, ChildPolicy, Clock,
+    CommandArgs, CommandCx, CommandError, ContentKind, DeclaredSpec, Edit, Enter, ExtendError,
+    Extensions, ExtensionsBuilder, Fault, FaultKind, FixedCalendar, Forms, Frame, InputRule,
+    KeyError, MANIFEST_FORMAT, MEDIA_GROUP, MOST_ARGS_BYTES, MOST_ARGS_DEPTH, MOST_COMMANDS,
+    MOST_FORM_BYTES, MOST_KEYS, MOST_KEYWORDS, MOST_MANIFEST_BYTES, MOST_MENU_ITEMS,
+    MOST_MENU_ROWS, MOST_ONLY_CHILDREN, MOST_ONLY_TUNES, MOST_PREFIX_BYTES, MOST_RULES,
+    MOST_TITLE_BYTES, MOST_TUNES, ManifestError, ManualClock, MenuEntry, MenuItem, OTHER_GROUP,
+    Preset, PropDef, PropRule, PropType, PropValue, Props, RENDER_BUDGET, RENDER_STRIKE,
+    RegisterError, STRIKES_TO_SUSPEND, SystemCalendar, SystemClock, TuneChoice, TuneDef,
+    TunePolicy, read_manifest, sanitize_html,
 };
 use isonomic_editor::host::{
     Host, HostError, HostFuture, Hosted, ImageLoad, Incoming, LinkPreview, MentionHit, Pick,
@@ -75,8 +76,12 @@ fn entry_points(editor: &Editor, cx: &mut isonomic_editor::ui::App) {
     let _: bool = editor.resume("acme.names", cx);
     let _: String = editor.readable_markdown(cx);
     let _ = Command::Custom { name: "acme.names.go".into(), args: CommandArgs::default() };
-    let _ = MenuEntry::new("Names", &["names"], "acme.names").props(Props::new());
-    let _ = |change: &Change| matches!(change, Change::Faulted(_));
+    let entry = MenuEntry::new("Names", &["names"], "acme.names").props(Props::new());
+    let _: &'static str = entry.group("Acme").header();
+    let _: [&str; 4] = [BASIC_GROUP, ADVANCED_GROUP, MEDIA_GROUP, OTHER_GROUP];
+    let _ = |change: &Change| matches!(change, Change::Faulted(_) | Change::Folded);
+    let folded: Vec<isonomic_editor::model::BlockId> = editor.collapsed_toggles(cx);
+    editor.set_collapsed_toggles(folded, cx);
     let _: bool = editor.is_suspended("acme.names", cx);
     let _ = BlockSchema::new("acme.names", ContentKind::None, ChildPolicy::None).version(2);
 }

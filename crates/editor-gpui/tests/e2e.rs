@@ -6,7 +6,12 @@
 //! with its number from `docs/qa/ui-bugs.md`; `--include-ignored`
 //! plays those too. Set `EDITOR_E2E_SHOTS` to a folder to save a
 //! screenshot at the end of each scenario, and where one fails.
+//!
+//! The cases run on the main thread (`e2e_harness`), which macOS needs.
 
+mod e2e_harness;
+
+use e2e_harness::Case;
 use editor_gpui::e2e::{TestWindow, UNCOVERED, catalogue, entry};
 
 fn play(name: &str) {
@@ -16,18 +21,45 @@ fn play(name: &str) {
     }
 }
 
+/// A scenario's case, ignored with its bug's number (an `ignore`
+/// attribute naming it) while it shows one.
 macro_rules! scenarios {
-    ($($(#[$meta:meta])* $name:ident,)*) => {
-        $(
-            #[test]
-            $(#[$meta])*
-            fn $name() {
-                play(stringify!($name));
-            }
-        )*
+    ($($(#[ignore = $why:literal])? $name:ident,)*) => {
+        const CASES: &[Case] = &[$(
+            Case {
+                name: stringify!($name),
+                ignore: ignored!($($why)?),
+                run: || play(stringify!($name)),
+            },
+        )*];
 
         const NAMES: &[&str] = &[$(stringify!($name)),*];
     };
+}
+
+macro_rules! ignored {
+    () => {
+        None
+    };
+    ($why:literal) => {
+        Some($why)
+    };
+}
+
+fn main() {
+    let check = Case {
+        name: "every_scenario_has_a_test_and_every_feature_is_listed",
+        ignore: None,
+        run: every_scenario_has_a_test_and_every_feature_is_listed,
+    };
+    let cases: Vec<Case> = std::iter::once(check)
+        .chain(CASES.iter().map(|case| Case {
+            name: case.name,
+            ignore: case.ignore,
+            run: case.run,
+        }))
+        .collect();
+    e2e_harness::main(&cases);
 }
 
 scenarios! {
@@ -162,7 +194,6 @@ scenarios! {
     a_read_only_table_shows_no_grips_or_bars,
 }
 
-#[test]
 fn every_scenario_has_a_test_and_every_feature_is_listed() {
     let all = catalogue();
     for scenario in &all {
