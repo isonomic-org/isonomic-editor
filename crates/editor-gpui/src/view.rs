@@ -407,6 +407,7 @@ impl Render for EditorView {
             .children(self.render_menu(window, cx))
             .children(self.render_block_menu(window, cx))
             .children(self.render_drop_line(cx))
+            .children(self.state.read(cx).announcement().map(|said| said.render()))
             .children(self.render_table_bars())
             .children(self.render_table_chrome(cx))
             .children(self.render_table_drags(cx))

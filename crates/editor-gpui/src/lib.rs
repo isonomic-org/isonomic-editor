@@ -15,6 +15,7 @@
 extern crate ui as gpui;
 
 mod actions;
+mod announce;
 mod app_keys;
 mod blink;
 mod block_handle;
@@ -67,6 +68,7 @@ mod nodes;
 mod open;
 mod preset;
 mod projection;
+mod row_roles;
 mod rows;
 mod state;
 mod surface;
@@ -87,6 +89,7 @@ mod view;
 mod view_frame;
 
 pub use actions::*;
+pub use announce::Announcement;
 pub use block_menu::{
     BlockAction, BlockMenu, block_link, block_menu_rows, linked_block, turn_into_entries,
     turn_into_entries_of,

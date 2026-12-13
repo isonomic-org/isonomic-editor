@@ -23,7 +23,12 @@ impl EditorState {
             true => cmd::move_down(&doc, &self.selection),
             false => cmd::move_up(&doc, &self.selection),
         };
-        self.run(tx, cx)
+        let count = crate::announce::blocks(self.selected_blocks());
+        let moved = self.run(tx, cx);
+        if moved {
+            self.announce(format!("Moved {count} {}", if down { "down" } else { "up" }));
+        }
+        moved
     }
 
     /// Turns the selected blocks into another type. A heading takes
@@ -33,7 +38,11 @@ impl EditorState {
         let props: Props =
             level.map(|level| ("level".to_owned(), PropValue::Int(level))).into_iter().collect();
         let tx = cmd::convert_block(&doc, &self.selection, kind, &props);
-        self.run(tx.filter(|_| self.preset().offers(kind)), cx)
+        let turned = self.run(tx.filter(|_| self.preset().offers(kind)), cx);
+        if turned {
+            self.announce(format!("Turned into {}", crate::announce::kind_name(kind, &props)));
+        }
+        turned
     }
 }
 

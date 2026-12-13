@@ -11,6 +11,7 @@ use editor_commands as cmd;
 use editor_model::{BlockId, BlockKind, ContentKind, Registry, Selection};
 use ui::{Context, Pixels, Point, SharedString};
 
+use crate::announce::kind_name;
 use crate::state::EditorState;
 
 /// The open block menu: the block it acts on and where it was opened.
@@ -215,6 +216,7 @@ impl EditorState {
         self.menu = None;
         self.select(Selection::Blocks(vec![block]), cx);
         self.block_menu = Some(BlockMenu { block, at, selected: None, items: None, lines: None });
+        self.announce("Block menu");
         cx.notify();
     }
 
@@ -242,16 +244,30 @@ impl EditorState {
         // A duplicate copies every cell of a table in it.
         self.read_tables_in(&[menu.block]);
         let doc = self.snapshot();
+        let mut said = None;
         let tx = match action {
             BlockAction::TurnInto(index) => {
                 let entries = turn_into_entries_of(&self.specs, doc.registry());
                 let Some(entry) = entries.into_iter().nth(index) else { return false };
+                said = Some(format!("Turned into {}", kind_name(entry.kind, &entry.props)));
                 cmd::convert_block(&doc, &selection, entry.kind, &entry.props)
             }
-            BlockAction::Duplicate => cmd::duplicate_blocks(&doc, &selection, self.store.ids()),
-            BlockAction::MoveUp => cmd::move_up(&doc, &selection),
-            BlockAction::MoveDown => cmd::move_down(&doc, &selection),
-            BlockAction::Delete => cmd::delete_selection(&doc, &selection),
+            BlockAction::Duplicate => {
+                said = Some("Duplicated".to_owned());
+                cmd::duplicate_blocks(&doc, &selection, self.store.ids())
+            }
+            BlockAction::MoveUp => {
+                said = Some("Moved up".to_owned());
+                cmd::move_up(&doc, &selection)
+            }
+            BlockAction::MoveDown => {
+                said = Some("Moved down".to_owned());
+                cmd::move_down(&doc, &selection)
+            }
+            BlockAction::Delete => {
+                said = Some("Deleted".to_owned());
+                cmd::delete_selection(&doc, &selection)
+            }
             // Changes nothing in the document; the view writes the link.
             BlockAction::CopyLink => None,
             BlockAction::Custom(_) | BlockAction::HeaderRow | BlockAction::HeaderColumn => None,
@@ -268,6 +284,10 @@ impl EditorState {
                 cmd::set_tune(&doc, &selection, tune, value)
             }
         };
-        self.run(tx, cx)
+        let done = self.run(tx, cx);
+        if let Some(said) = said.filter(|_| done) {
+            self.announce(said);
+        }
+        done
     }
 }

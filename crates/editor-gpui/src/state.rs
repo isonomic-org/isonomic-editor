@@ -62,6 +62,7 @@ pub struct EditorState {
     /// How many mention searches were asked for; each answer names its own.
     pub(crate) mention_asks: u64,
     pub(crate) find: Option<Find>,
+    pub(crate) announced: Option<crate::announce::Announcement>,
     /// A preview shown while the whole document loads: it moves the
     /// selection but changes nothing.
     pub(crate) read_only: bool,
@@ -176,6 +177,7 @@ impl EditorState {
             mention: None,
             mention_asks: 0,
             find: None,
+            announced: None,
             read_only: false,
             collapsed: HashSet::new(),
             submit: SubmitPolicy::Newline,
@@ -422,7 +424,9 @@ impl EditorState {
             return;
         }
         let doc = self.snapshot();
-        self.run(cmd::indent(&doc, &self.selection), cx);
+        if self.run(cmd::indent(&doc, &self.selection), cx) {
+            self.announce("Indented");
+        }
     }
 
     /// Shift-Tab: outdents, or in a table goes to the cell before.
@@ -431,7 +435,9 @@ impl EditorState {
             return;
         }
         let doc = self.snapshot();
-        self.run(cmd::outdent(&doc, &self.selection), cx);
+        if self.run(cmd::outdent(&doc, &self.selection), cx) {
+            self.announce("Outdented");
+        }
     }
 
     /// Toggles a mark on the selection, or with a caret arms it for
