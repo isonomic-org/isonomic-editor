@@ -4,6 +4,14 @@ Newest first.
 
 Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-13: find in large documents
+
+- Find keeps each block's matches with its revision: an edit, undo, redo or import searches again only the blocks it changed, and stepping through matches searches nothing. Before, every edit with the bar open and every step searched the whole document.
+- In a document of 2,000 blocks or more a new query searches the 256 blocks from the selection's on at once, selects the first match after the selection among them, and searches the rest on a background task over the snapshot. The bar reads "N found, searching" until the answer comes; a newer query or closing the bar drops the older answer; blocks edited meanwhile, searched or not, are searched again when it arrives, so the result is the same as a search of the whole document. With no match near the selection, the first one after it is selected when the answer comes, if the selection has not moved.
+- Matching passes over ASCII characters that cannot start a match without folding their case.
+- New: `editor_commands::Needle` (a folded query searched block by block) and, for tests, `Find::blocks_searched`. Tests: `editor-gpui/tests/find_large.rs`.
+- B20 (`docs/spec/integration.md`) and `docs/FEATURES.md` row 88 say what is done.
+
 ## 2026-12-13: 1.0.0
 
 - Version 1.0.0, the first stable release: 1.0.0-rc.10 with no change to the code. `CHANGELOG.md` has a 1.0.0 section; the 1.0.0-rc.9 section moved to `CHANGELOG-rc9.md`. `docs/api.md` and `docs/integration.md` name the new version and the `v1.0.0` tag.
