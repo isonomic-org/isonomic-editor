@@ -82,6 +82,8 @@ fn entry_points(editor: &Editor, cx: &mut isonomic_editor::ui::App) {
     let _ = |change: &Change| matches!(change, Change::Faulted(_) | Change::Folded);
     let folded: Vec<isonomic_editor::model::BlockId> = editor.collapsed_toggles(cx);
     editor.set_collapsed_toggles(folded, cx);
+    let _ = Command::PasteHtml(String::new());
+    let _: Option<String> = editor.selection_html(cx);
     let _: bool = editor.is_suspended("acme.names", cx);
     let _ = BlockSchema::new("acme.names", ContentKind::None, ChildPolicy::None).version(2);
 }

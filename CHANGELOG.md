@@ -7,6 +7,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Added
 
 - HTML import through the allow-list: `editor_formats::from_html` and `from_html_with_limits` read paragraphs, headings, lists and to-dos, quotes, code, dividers, tables, marks, links of safe schemes and dates, and leave out everything else, keeping the text of elements they do not know. Held to the limits as the Markdown reader is.
+- HTML for the clipboard: `Editor::selection_html` gives the selection as HTML, as other apps take it, and `Command::PasteHtml` pastes HTML through the allow-list, cell by cell over selected cells and as written in a code block. The editor's own copy and paste keys use them once the platform clipboard carries an HTML flavor (R5).
 - Markdown keeps text colors and named highlights as `<span data-color="…">` and `<mark data-color="…">` and reads them back. Markdown written from colored text changes accordingly; text with no color or only the default highlight is written as before.
 - An app can keep collapsed toggles for its user: `Editor::collapsed_toggles`, `Editor::set_collapsed_toggles` and `Change::Folded`.
 - Code blocks color their code by the language they keep.

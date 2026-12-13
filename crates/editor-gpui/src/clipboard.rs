@@ -5,7 +5,10 @@
 //! is Markdown, with the same blocks as canonical JSON attached to it:
 //! the typed payload, which loses nothing. Paste reads the payload when
 //! it is there and can be read, and the text as Markdown when not.
-//! Paste as plain text reads the text as it is.
+//! Paste as plain text reads the text as it is. A copy also gives the
+//! selection as HTML, and HTML from elsewhere pastes through the
+//! allow-list (`paste_html`), for a host that reaches an HTML flavor
+//! on the clipboard; the platform clipboard here carries none yet.
 
 use editor_commands as cmd;
 use editor_model::Document;
@@ -18,11 +21,13 @@ use crate::{EditorState, EditorView};
 /// What a copy puts on the clipboard: Markdown as the text, and the
 /// typed payload, canonical JSON, attached to it. The payload is empty
 /// when it would pass the paste size limit, which no editor would read
-/// back: the text goes alone then (B41).
+/// back: the text goes alone then (B41). `html` is the same selection
+/// as HTML, for other apps, an app's blocks through their HTML form.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Copied {
     pub markdown: String,
     pub payload: String,
+    pub html: String,
 }
 
 impl Copied {
@@ -57,7 +62,15 @@ impl EditorState {
                 self.specs.forms(),
             ),
             payload,
+            html: editor_formats::to_html_with(&fragment, self.specs.forms()),
         })
+    }
+
+    /// The selection as HTML, as a copy gives it, with the table rows it
+    /// takes read first.
+    pub fn copy_html(&mut self) -> Option<String> {
+        self.read_selected();
+        self.copy_with_payload().map(|copied| copied.html)
     }
 
     /// Copies the selection and removes it.
@@ -137,6 +150,32 @@ impl EditorState {
         let read =
             editor_formats::from_plain_text_with_limits(text, registry, self.store.ids(), limits);
         if let Ok(read) = read {
+            self.paste_fragment(&doc, &read.doc, cx);
+        }
+    }
+
+    /// Pastes HTML from elsewhere at the selection, read through the
+    /// allow-list (`editor_formats::from_html`): structure and marks the
+    /// model has are kept, everything else is left out with its text
+    /// kept. Over selected cells it goes in cell by cell; in a code
+    /// block its text goes in as written. HTML past the paste limit is
+    /// refused, and HTML that holds nothing pastes nothing.
+    pub fn paste_html(&mut self, html: &str, cx: &mut Context<Self>) {
+        self.read_cells();
+        let doc = self.snapshot();
+        let (registry, limits) = (doc.registry().clone(), doc.limits().clone());
+        let read = editor_formats::from_html_with_limits(html, registry, self.store.ids(), limits);
+        let Ok(read) = read else { return };
+        if read.doc.root().is_empty() {
+            return;
+        }
+        if self.selection.table().is_some() {
+            self.paste_in_table(&read.doc, cx);
+        } else if cmd::pastes_as_written(&doc, &self.selection) {
+            let text = editor_formats::to_plain_text(&read.doc);
+            let text = text.strip_suffix('\n').unwrap_or(&text);
+            self.run(cmd::paste_as_written(&doc, &self.selection, text), cx);
+        } else {
             self.paste_fragment(&doc, &read.doc, cx);
         }
     }
