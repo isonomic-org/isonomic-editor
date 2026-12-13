@@ -63,7 +63,7 @@ pub(crate) fn safe_link(url: &str) -> bool {
 
 /// The end of the tag that starts at `from` (just after its `<`): the
 /// index of its `>`, quotes respected. `None` when it never ends.
-fn tag_end(source: &str, from: usize) -> Option<usize> {
+pub(crate) fn tag_end(source: &str, from: usize) -> Option<usize> {
     let mut quote: Option<char> = None;
     for (at, ch) in source[from..].char_indices() {
         match (quote, ch) {
@@ -80,7 +80,7 @@ fn tag_end(source: &str, from: usize) -> Option<usize> {
 /// The value of attribute `name` in a tag's inside (`a href="x"`),
 /// read in one pass over its attributes in order, so the name inside
 /// another attribute's value is never taken for it.
-fn attribute<'a>(inside: &'a str, name: &str) -> Option<&'a str> {
+pub(crate) fn attribute<'a>(inside: &'a str, name: &str) -> Option<&'a str> {
     let bytes = inside.as_bytes();
     let space = |b: u8| b.is_ascii_whitespace() || b == b'/';
     // Past the tag's name.

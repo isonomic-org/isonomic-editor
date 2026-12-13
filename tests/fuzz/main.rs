@@ -1,0 +1,161 @@
+// Copyright 2026 Anud Inc.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The fuzz targets, run on every test pass without a fuzzer: each
+//! target's seeds, every input saved under `fuzz/regressions/<target>`
+//! (inputs that once failed), and seeded mutations of the seeds. The
+//! coverage-guided runs are in `fuzz/` (see its README).
+
+use std::path::PathBuf;
+
+use editor_qa::fuzz::TARGETS;
+use editor_qa::{Rng, Session};
+
+/// Mutated inputs per target and per pass.
+const MUTATIONS: usize = 300;
+
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..")
+}
+
+fn files(dir: PathBuf) -> Vec<Vec<u8>> {
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut paths: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
+    paths.sort();
+    paths.into_iter().filter(|p| p.is_file()).filter_map(|p| std::fs::read(p).ok()).collect()
+}
+
+/// Saved bytes of a small document, and the updates of an edit to it.
+fn store_seeds() -> Vec<Vec<u8>> {
+    let mut session = Session::new(1);
+    session.type_text("Hello there");
+    let saved = session.store.export_snapshot().expect("saves");
+    let version = session.store.version();
+    session.type_text(" and more");
+    let updates = session.store.export_since(&version).expect("exports");
+    vec![saved, updates, Vec::new()]
+}
+
+/// The seeds of a target: the corpus documents for the formats, store
+/// bytes for loading and updates.
+fn seeds(target: &str) -> Vec<Vec<u8>> {
+    let corpus = files(repo().join("corpus"));
+    let mut seeds = match target {
+        "load" | "update" => store_seeds(),
+        "import" | "paste" => {
+            // The first byte picks how the rest is read.
+            let mut out = Vec::new();
+            for (at, file) in corpus.iter().enumerate() {
+                let mut seed = vec![at as u8];
+                seed.extend_from_slice(file);
+                out.push(seed);
+            }
+            out
+        }
+        _ => corpus,
+    };
+    for area in ["html-in", "markdown-in", "paste"] {
+        if matches!(target, "html" | "markdown" | "paste") {
+            seeds.extend(files(repo().join("corpus/fixtures").join(area)));
+        }
+    }
+    seeds.extend(files(repo().join("fuzz/regressions").join(target)));
+    seeds.push(Vec::new());
+    seeds
+}
+
+const PIECES: &[&[u8]] = &[
+    b"<",
+    b">",
+    b"</",
+    b"<p>",
+    b"<li>",
+    b"<table>",
+    b"<td>",
+    b"<script>",
+    b"&amp;",
+    b"&#",
+    b"\n",
+    b"\r\n",
+    b"- ",
+    b"1. ",
+    b"> ",
+    b"```",
+    b"|",
+    b"**",
+    b"_",
+    b"`",
+    b"[",
+    b"](",
+    b"\\",
+    b"\"",
+    b"{",
+    b"}",
+    b"[]",
+    b":",
+    b",",
+    b"\x00",
+    b"\xff",
+    b"\xe2\x80",
+    "\u{fffc}".as_bytes(),
+    "e\u{301}".as_bytes(),
+    b"#",
+    b"    ",
+    b"\t",
+    b"@2026-12-09",
+];
+
+/// One mutation of `input`: a byte changed, a piece put in, a part cut
+/// out or a part repeated.
+fn mutate(input: &[u8], rng: &mut Rng) -> Vec<u8> {
+    let mut out = input.to_vec();
+    for _ in 0..1 + rng.below(4) {
+        let at = rng.below(out.len() + 1);
+        match rng.below(4) {
+            0 if !out.is_empty() => {
+                let i = rng.below(out.len());
+                out[i] = rng.next_u64() as u8;
+            }
+            1 => {
+                let piece = rng.pick(PIECES);
+                out.splice(at..at, piece.iter().copied());
+            }
+            2 if at < out.len() => {
+                let end = (at + 1 + rng.below(64)).min(out.len());
+                out.drain(at..end);
+            }
+            _ if at < out.len() => {
+                let end = (at + 1 + rng.below(64)).min(out.len());
+                let part = out[at..end].to_vec();
+                out.splice(at..at, part);
+            }
+            _ => out.push(rng.next_u64() as u8),
+        }
+    }
+    out
+}
+
+/// Runs a target, naming the input when it fails.
+fn check(name: &str, run: fn(&[u8]), input: &[u8]) {
+    let ran = std::panic::catch_unwind(|| run(input));
+    if ran.is_err() {
+        let shown = String::from_utf8_lossy(input);
+        panic!("fuzz target {name} failed on {shown:?} (bytes {input:?})");
+    }
+}
+
+#[test]
+fn every_target_takes_its_seeds_and_their_mutations() {
+    for (name, run) in TARGETS {
+        let seeds = seeds(name);
+        for seed in &seeds {
+            check(name, *run, seed);
+        }
+        let mut rng = Rng::new(0xf022 ^ name.len() as u64);
+        for _ in 0..MUTATIONS {
+            let seed = rng.pick(&seeds).clone();
+            let input = mutate(&seed, &mut rng);
+            check(name, *run, &input);
+        }
+    }
+}

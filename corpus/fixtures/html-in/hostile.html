@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html><head><title>Not text</title><style>p { color: red }</style><script>alert(1)</script></head>
+<body onload="alert(1)">
+<p onclick="alert(1)" style="background:url(javascript:alert(1))">Kept text</p>
+<img src="x" onerror="alert(1)" alt="an image">
+<iframe src="https://example.com">inside a frame</iframe>
+<blink>Unknown element keeps its text</blink>
+<custom-element>A custom element</custom-element>
+<o:p>Prefixed element</o:p>
+<svg><text>vector</text></svg>
+<!-- a comment <p>not read</p> -->
+<p>Unclosed <b>bold <i>both
+<p>Next paragraph</b> after a stray close</p>
+1 < 2 and 3 > 2
+<p>Control&#1;chars&#x7f;gone&#xFFFC;</p>
+<script>never closed

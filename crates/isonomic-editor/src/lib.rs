@@ -38,6 +38,7 @@ mod error;
 pub mod extend;
 pub mod host;
 mod inner;
+mod presence;
 mod rich;
 pub mod theme;
 
@@ -45,6 +46,7 @@ pub use change::Change;
 pub use command::{Command, Mark};
 pub use editor::{Editor, Mode, Options, Version};
 pub use error::Error;
+pub use presence::Peer;
 
 /// The UI framework the editor is built with, so an app links the
 /// same version.
@@ -61,6 +63,12 @@ pub mod model {
     };
 
     pub use crate::rich::{InlineAtom, RichText, Span};
+}
+
+/// Importing other apps' exports with [`Editor::import`]: the formats
+/// read, and what the editor met that it does not have.
+pub mod import {
+    pub use editor_formats::{Format, Unknown};
 }
 
 /// Sets up the editor. Call once at start-up, before any other call
