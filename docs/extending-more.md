@@ -113,6 +113,21 @@ let twice = manifest.replace(r#"["background"]"#, r#"["background", "background"
 assert_eq!(read_manifest(&twice).err(), Some(ManifestError::Tune("background".into())));
 ```
 
+A menu row may name the `group` the insert menu shows it under, from API level 3; without one it shows under `OTHER_GROUP`. In code, `MenuEntry::group` does the same; the standard rows are under `BASIC_GROUP`, `ADVANCED_GROUP` and `MEDIA_GROUP`.
+
+```rust
+use isonomic_editor::extend::*;
+
+let manifest = r#"{ "manifest": 1, "api_level": 3, "type": "acme.poll", "content": "none",
+                   "children": "none", "menu": [{ "title": "Poll", "group": "Forms" }] }"#;
+let spec = read_manifest(manifest).expect("a good manifest");
+assert_eq!(spec.menu()[0].header(), "Forms");
+
+let early = manifest.replace(r#""api_level": 3"#, r#""api_level": 2"#);
+assert_eq!(read_manifest(&early).err(), Some(ManifestError::Field("menu.group".into())));
+assert_eq!(MenuEntry::new("Vote", &[], "acme.poll").header(), OTHER_GROUP);
+```
+
 ## Copies
 
 A pasted or duplicated block keeps its properties, unless its type says otherwise: `duplicate` clears what must not exist twice, a vote count or an ID the app keeps elsewhere. The original is left alone, and the editor's own `$` keys stay as they were.
