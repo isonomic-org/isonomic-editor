@@ -4,7 +4,10 @@
 //! Toggles: a block whose children can be hidden. Whether a toggle is
 //! collapsed belongs to this view, not to the document, so collapsing
 //! one is not an edit: it is not undone, saved or sent to other
-//! replicas, and every toggle starts open.
+//! replicas, and every toggle starts open. A host that wants it kept
+//! reads [`EditorState::collapsed_toggles`], hears of changes through
+//! [`EditorState::fold_changes`], and puts it back with
+//! [`EditorState::set_collapsed_toggles`].
 
 use editor_model::{BlockId, Document, Position, Selection, kinds};
 use ui::base::PressableExt as _;
@@ -35,12 +38,15 @@ impl EditorState {
         }
         if !collapsed {
             if self.collapsed.remove(&id) {
+                self.folds += 1;
                 cx.notify();
             }
             return;
         }
         let inside = |at: &Position| doc.is_ancestor(id, at.block);
-        self.collapsed.insert(id);
+        if self.collapsed.insert(id) {
+            self.folds += 1;
+        }
         let end = Selection::caret(id, doc.get(id).map_or(0, |block| block.content.len()));
         match &self.selection {
             Selection::Text { anchor, head } if inside(anchor) || inside(head) => {
@@ -86,7 +92,49 @@ impl EditorState {
             return;
         }
         let doc = self.snapshot();
+        let before = self.collapsed.len();
         self.collapsed.retain(|id| is_toggle(&doc, *id));
+        if self.collapsed.len() != before {
+            self.folds += 1;
+        }
+    }
+
+    /// The collapsed toggles, in document order: what a host saves to
+    /// open the document as it was left.
+    pub fn collapsed_toggles(&self) -> Vec<BlockId> {
+        if self.collapsed.is_empty() {
+            return Vec::new();
+        }
+        let doc = self.snapshot();
+        doc.flat().into_iter().filter(|id| self.collapsed.contains(id)).collect()
+    }
+
+    /// Collapses the given toggles and opens every other one: how a
+    /// host puts back what [`Self::collapsed_toggles`] gave. A block
+    /// that is gone or is not a toggle is passed over, and the
+    /// selection leaves what is hidden as with [`Self::set_collapsed`].
+    pub fn set_collapsed_toggles(
+        &mut self,
+        ids: impl IntoIterator<Item = BlockId>,
+        cx: &mut Context<Self>,
+    ) {
+        let wanted: std::collections::HashSet<BlockId> = ids.into_iter().collect();
+        let open: Vec<BlockId> =
+            self.collapsed.iter().copied().filter(|id| !wanted.contains(id)).collect();
+        for id in open {
+            self.set_collapsed(id, false, cx);
+        }
+        for id in wanted {
+            self.set_collapsed(id, true, cx);
+        }
+    }
+
+    /// Counts the changes to which toggles are collapsed, by the keys,
+    /// the pointer, the selection opening one, an edit turning one into
+    /// another kind or [`Self::set_collapsed_toggles`]. A host that
+    /// saves them compares it with the count it last saw.
+    pub fn fold_changes(&self) -> u64 {
+        self.folds
     }
 
     /// Whether a block is inside a collapsed toggle, and so not drawn.
@@ -131,7 +179,9 @@ impl EditorState {
         for id in ends {
             let mut at = doc.parent(id);
             while let Some(parent) = at {
-                self.collapsed.remove(&parent);
+                if self.collapsed.remove(&parent) {
+                    self.folds += 1;
+                }
                 at = doc.parent(parent);
             }
         }

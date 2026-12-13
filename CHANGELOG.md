@@ -6,6 +6,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
+- An app can keep collapsed toggles for its user: `Editor::collapsed_toggles`, `Editor::set_collapsed_toggles` and `Change::Folded`.
 - Code blocks color their code by the language they keep.
 - The insert menu groups its rows under headers (Basic blocks, Advanced blocks, Media, an app's groups, Other). `MenuEntry` has a `group` and a `group` builder; a manifest's menu row may give `group` at API level 3, and `API_LEVEL` is 3.
 
