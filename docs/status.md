@@ -8,6 +8,10 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 
 - `editor_store::AgentSession` (B14): an agent edits through a replica of its own made with `Store::fork`, so its edits are attributed to it and undone apart from the person's. Its typed tools are one transaction each with the `Agent` intent; a stream of text goes in piece by piece from an anchor and is one undo step. `Store::author_at`, `Store::text_authors` and `Store::block_author` name the replica that wrote a character or made a block. Tests: `crates/editor-store/tests/agents.rs`.
 
+## 2026-12-13: code colored by its language
+
+- A code block's code is colored by the language it keeps. The `ui` crate turns on the component library's light highlighter (no syntax tree, pure Rust), which installs itself for every text view; every language in the list is one it knows. Test: `a_code_highlighter_is_installed` in `crates/editor-gpui/tests/code_language.rs` and `a_code_block_hands_on_its_language_and_plain_text_none` in `crates/editor-gpui/src/nodes.rs`.
+
 ## 2026-12-13: 1.0.0
 
 - Version 1.0.0, the first stable release: 1.0.0-rc.10 with no change to the code. `CHANGELOG.md` has a 1.0.0 section; the 1.0.0-rc.9 section moved to `CHANGELOG-rc9.md`. `docs/api.md` and `docs/integration.md` name the new version and the `v1.0.0` tag.
