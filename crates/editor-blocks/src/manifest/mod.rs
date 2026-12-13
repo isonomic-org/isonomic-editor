@@ -35,8 +35,8 @@
 //! lossless form, or `text`, which writes the block's text in readable
 //! Markdown; `tunes` is `all`, `none` or a list of tune names, and
 //! needs API level 2; a menu row's `group`, the header it is shown
-//! under, needs API level 3. `version`, `enter`, `props`, `menu`, `markdown`
-//! and `tunes` may be left out. Unknown fields are refused at every level, so a manifest
+//! under, needs API level 3. `version`, `enter`, `props`, `menu`,
+//! `markdown` and `tunes` may be left out. Unknown fields are refused at every level, so a manifest
 //! for a later reader is not read wrongly; a key given twice counts
 //! with its last value, as JSON readers commonly take it.
 

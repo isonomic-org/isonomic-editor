@@ -403,8 +403,10 @@ pub fn standard_registry() -> Registry {
     registry_of(&standard())
 }
 
-/// Menu entries that match what was typed after the trigger, best
-/// first: title prefixes, then keyword prefixes, then substrings.
+/// Menu entries that match what was typed after the trigger, together
+/// under their headers: the groups in the order of their best entry,
+/// and in each group best first: title prefixes, then keyword
+/// prefixes, then substrings.
 pub fn search_menu(specs: &[Box<dyn BlockSpec>], query: &str) -> Vec<MenuEntry> {
     let query = query.trim().to_lowercase();
     let mut ranked: Vec<(u8, usize, MenuEntry)> = Vec::new();
