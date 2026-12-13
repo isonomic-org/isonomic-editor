@@ -47,8 +47,9 @@ pub use marks::{
     selection_has, selection_value, set_color, set_link, toggle_highlight, toggle_mark,
 };
 pub use mention::{
-    MENTION_ATOM, MENTION_TRIGGER, MOST_LABEL_BYTES, cut_to, insert_mention, mention_atom,
-    mention_of, mention_query, mention_trigger,
+    MENTION_ATOM, MENTION_TRIGGER, MOST_LABEL_BYTES, PAGE_LINK_TRIGGER, cut_to, insert_mention,
+    insert_page_link, mention_atom, mention_of, mention_query, mention_trigger, page_link_query,
+    page_link_trigger,
 };
 pub use menu::{MENU_TABLE, MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
 pub use normalize::normalize;
