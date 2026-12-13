@@ -4,17 +4,15 @@ Newest first.
 
 Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
-<<<<<<< HEAD
-## 2026-12-13: code colored by its language
-
-- A code block's code is colored by the language it keeps. The `ui` crate turns on the component library's light highlighter (no syntax tree, pure Rust), which installs itself for every text view; every language in the list is one it knows. Test: `a_code_highlighter_is_installed` in `crates/editor-gpui/tests/code_language.rs` and `a_code_block_hands_on_its_language_and_plain_text_none` in `crates/editor-gpui/src/nodes.rs`.
-=======
 ## 2026-12-13: HTML import
 
 - `editor-formats` reads HTML through the allow-list (`from_html`, `from_html_with_limits`; `docs/spec/integration.md`, HTML). The reader is a pure function, linear in its input, and held to the limits: past the paste limit it refuses, text past the text limit is cut and named, lists past the depth limit go in at the deepest level, and a table past a limit is kept as text.
 - Tests: `crates/editor-blocks/tests/html_import.rs` (the export reads back to the same export for the tour and the tables corpus, limits, seeded mixes of hostile markup, inputs shaped to be slow) and a new fixture folder `corpus/fixtures/html-in` (6 cases).
 - Not yet: pasting HTML in the editor, which needs an HTML flavor on the clipboard (R5).
->>>>>>> 3100661 (Read HTML through the allow-list)
+
+## 2026-12-13: code colored by its language
+
+- A code block's code is colored by the language it keeps. The `ui` crate turns on the component library's light highlighter (no syntax tree, pure Rust), which installs itself for every text view; every language in the list is one it knows. Test: `a_code_highlighter_is_installed` in `crates/editor-gpui/tests/code_language.rs` and `a_code_block_hands_on_its_language_and_plain_text_none` in `crates/editor-gpui/src/nodes.rs`.
 
 ## 2026-12-13: 1.0.0
 
