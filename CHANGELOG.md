@@ -8,6 +8,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 - HTML import through the allow-list: `editor_formats::from_html` and `from_html_with_limits` read paragraphs, headings, lists and to-dos, quotes, code, dividers, tables, marks, links of safe schemes and dates, and leave out everything else, keeping the text of elements they do not know. Held to the limits as the Markdown reader is.
 - Code blocks color their code by the language they keep.
+- The insert menu groups its rows under headers (Basic blocks, Advanced blocks, Media, an app's groups, Other). `MenuEntry` has a `group` and a `group` builder; a manifest's menu row may give `group` at API level 3, and `API_LEVEL` is 3.
 
 ## 1.0.0, 2026-12-13
 
