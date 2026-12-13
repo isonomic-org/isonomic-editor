@@ -57,6 +57,11 @@ pub(crate) fn inline(text: &InlineText, out: &mut String) {
         }
         match &run.atom {
             Some(atom) if let Some(date) = crate::dates::html_atom(atom) => out.push_str(&date),
+            Some(atom) if let Some(tex) = editor_model::equation_of(atom) => {
+                out.push_str("<span data-equation>\\(");
+                escape_text(tex, out);
+                out.push_str("\\)</span>");
+            }
             Some(atom) => {
                 let label =
                     atom.attrs.get("label").map(prop_text).unwrap_or_else(|| atom.kind.clone());
@@ -109,6 +114,13 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], forms: &FormSet, out: &
                 continue;
             }
             kinds::CODE => "pre",
+            kinds::EQUATION => {
+                out.push_str("<div data-block-type=\"equation\">\\[");
+                escape_text(block.content.text(), out);
+                out.push_str("\\]</div>\n");
+                blocks(doc, &block.children, forms, out);
+                continue;
+            }
             _ if let Content::Table(table) = &block.content => {
                 crate::html_table::table_html(block, table, out);
                 blocks(doc, &block.children, forms, out);

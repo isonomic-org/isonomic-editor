@@ -110,7 +110,13 @@ impl EditorView {
                 } else {
                     Box::new(frame.order[..here].iter().rev())
                 };
-                others.find_map(|(key, _)| frame.leaves.get(key)).map(|next| {
+                // Past this leaf's lines: a leaf beside it, in another
+                // column, is not the next one down or up.
+                let past = |next: &&ui::base::text::editor_host::LeafGeometry| {
+                    let b = next.bounds();
+                    if down { b.origin.y >= bounds.bottom() } else { b.bottom() <= bounds.origin.y }
+                };
+                others.find_map(|(key, _)| frame.leaves.get(key).filter(past)).map(|next| {
                     let bounds = next.bounds();
                     let half = next.line_height() * 0.5;
                     let y = if down {
@@ -209,6 +215,9 @@ impl EditorView {
         cx: &mut Context<Self>,
     ) {
         if self.table_drag_move(event.position, window, cx) {
+            return;
+        }
+        if self.column_drag_move(event.position, cx) {
             return;
         }
         if event.pressed_button == Some(MouseButton::Left)

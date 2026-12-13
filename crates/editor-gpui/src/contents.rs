@@ -1,10 +1,10 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! How a table of contents is drawn.
+//! How a table of contents and an equation block are drawn.
 
 use editor_commands as cmd;
-use editor_model::{BlockId, Document, Selection};
+use editor_model::{Block, BlockId, Document, Selection};
 use ui::base::PressableExt as _;
 use ui::component::{ActiveTheme as _, PressTintExt as _};
 use ui::{
@@ -17,6 +17,23 @@ use crate::surface::SharedFrame;
 
 /// What an empty table of contents says.
 pub const NO_HEADINGS: &str = "Add a heading to list it here";
+
+/// An equation block: its source, then the equation set as text,
+/// centered, or a hint while the source is empty.
+pub(crate) fn equation(block: &Block, source: AnyElement, cx: &App) -> AnyElement {
+    let set = editor_formats::typeset_tex(block.content.text());
+    let (shown, color) = match set.is_empty() {
+        true => ("Empty equation".to_owned(), cx.theme().muted_foreground),
+        false => (set, cx.theme().foreground),
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(source)
+        .child(div().w_full().py_2().text_center().text_color(color).child(shown))
+        .into_any_element()
+}
 
 /// A table of contents: one row per heading, indented by its level.
 /// Pressing one puts the caret at the start of that heading, which
