@@ -152,9 +152,12 @@ fn entry(title: &'static str, keywords: &'static [&'static str], kind: &'static 
 fn group_of(kind: &str) -> &'static str {
     match kind {
         kinds::IMAGE | kinds::FILE | kinds::BOOKMARK => MEDIA_GROUP,
-        kinds::CODE | kinds::CALLOUT | kinds::TOGGLE | kinds::TABLE | kinds::TABLE_OF_CONTENTS => {
-            ADVANCED_GROUP
-        }
+        kinds::CODE
+        | kinds::CALLOUT
+        | kinds::TOGGLE
+        | kinds::TABLE
+        | kinds::TABLE_OF_CONTENTS
+        | kinds::EQUATION => ADVANCED_GROUP,
         _ => BASIC_GROUP,
     }
 }
