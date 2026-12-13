@@ -67,10 +67,11 @@ impl EditorState {
             return self.close_mention(cx);
         }
         let menus = self.insert_menu().is_some() || self.block_menu().is_some();
-        if menus || self.language_picker().is_some() {
+        if menus || self.language_picker().is_some() || self.icon_picker().is_some() {
             self.close_menu(cx);
             self.close_block_menu(cx);
             self.close_language_picker(cx);
+            self.close_icon_picker(cx);
         } else if self.found().is_some() {
             self.end_find(cx);
         } else if let Some(lifted) = cmd::lift_selection(&self.snapshot(), &self.selection) {

@@ -18,9 +18,10 @@ use ui::{
 };
 
 use crate::block_handle::{GUTTER_REMS, handle, row_with_handle};
+use crate::callout::{callout, inside_callouts};
 use crate::code::code_block;
 use crate::colors::Highlights;
-use crate::contents::{callout, table_of_contents};
+use crate::contents::table_of_contents;
 use crate::custom::CustomRows;
 use crate::flat::{Flat, drawn_table};
 use crate::labels::{Labels, MentionKey};
@@ -284,7 +285,8 @@ impl Rows {
         };
         let frames = self.custom.frames(&self.doc, block, &self.state, &self.focus, window, cx);
         let (gutter, step) = (window.rem_size() * GUTTER_REMS, window.rem_size() * INDENT_REMS);
-        let marks = crate::custom::frame_marks(&frames, gutter, step, cx);
+        let mut marks = inside_callouts(&self.doc, id, gutter, step, cx);
+        marks.extend(crate::custom::frame_marks(&frames, gutter, step, cx));
         self.frame.borrow_mut().marks.insert(id, marks.len());
         row_with_handle(id, node, grip, indent, marks, &self.frame, window)
     }
@@ -343,7 +345,7 @@ impl Rows {
                 let node =
                     node.render_with_id(("editor-block", key as usize), flow, rcx, window, cx);
                 match kind {
-                    kinds::CALLOUT => callout(block, node, cx),
+                    kinds::CALLOUT => callout(doc, block, key, node, state, &self.frame, cx),
                     kinds::CODE => code_block(block, key, node, state, &self.frame, cx),
                     kinds::TOGGLE => {
                         let collapsed = state.read(cx).is_collapsed(id);

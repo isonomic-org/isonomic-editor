@@ -7,6 +7,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Added
 
 - Code blocks color their code by the language they keep.
+- A callout's icon opens a list of icons to choose from, and a callout's children are drawn inside its background.
 
 ## 1.0.0, 2026-12-13
 
