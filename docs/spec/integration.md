@@ -45,7 +45,7 @@ The headless crates are the agent's editor. Tools exposed through the harness at
 - `doc.edit`: a transaction of typed operations addressed by block ID (insert after, replace text, set props, move, delete).
 - `doc.stream`: open an insertion anchor and append text or blocks as tokens arrive, while the user keeps editing elsewhere.
 
-Agent edits carry the agent's actor identity, so they are attributed and undone separately. **Suggestion mode** records an agent's edits as suggestion marks and pending blocks the user accepts or rejects. Every tool call passes the identity library's check function like any other tool.
+Agent edits carry the agent's actor identity, so they are attributed and undone separately. **Suggestion mode** records edits, an agent's or a person's, as suggestions the user accepts or rejects one at a time (`editor_store::Suggestions`). A suggestion is kept beside the document as a replicated record of its own, like the comments, and the document does not change until it is accepted; its edits are placed by anchors and block IDs, so it applies where its text is when accepted, as one undo step, and marks itself accepted. It may replace text and insert, remove and retype blocks; suggested text is plain. One that can no longer be applied (its text is gone) stays pending and is refused. Rejecting it changes nothing in the document. Every tool call passes the identity library's check function like any other tool.
 
 ## B17. Testing
 

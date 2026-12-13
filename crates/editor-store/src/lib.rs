@@ -23,6 +23,7 @@ mod convert;
 mod error;
 mod read;
 mod store;
+mod suggestions;
 mod tables;
 mod write;
 
@@ -31,5 +32,8 @@ pub use cell_anchor::CellPosition;
 pub use editor_model::Normalizer;
 pub use error::StoreError;
 pub use store::{Store, Undone};
+pub use suggestions::{
+    MOST_SUGGESTED_EDITS, Status, Suggested, Suggestion, SuggestionId, Suggestions,
+};
 #[doc(hidden)]
 pub use tables::lazy::cells_read;
