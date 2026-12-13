@@ -21,6 +21,7 @@ mod anchor_bytes;
 mod cell_anchor;
 mod convert;
 mod error;
+mod feed;
 mod read;
 mod store;
 mod tables;
@@ -30,6 +31,7 @@ pub use anchor::Anchor;
 pub use cell_anchor::CellPosition;
 pub use editor_model::Normalizer;
 pub use error::StoreError;
+pub use feed::{ChangeEvent, DEFAULT_CAPACITY, Feed, FeedItem, Origin};
 pub use store::{Store, Undone};
 #[doc(hidden)]
 pub use tables::lazy::cells_read;
