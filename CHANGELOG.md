@@ -11,6 +11,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - A callout's icon opens a list of icons to choose from, and a callout's children are drawn inside its background.
 - `[[` opens a page-link picker: the mention menu held to the host's pages.
 
+### Changed
+
+- The component library is named by its current address, `https://github.com/isonomic-org/isonomic-ui-kit`, at the same commit. An app that patches the library to a local copy patches this address (and the former one if it still names it); see `docs/integration.md`.
+
 ## 1.0.0, 2026-12-13
 
 The first stable release. It is 1.0.0-rc.10 with nothing changed in the code: the editor, the document format, the saved bytes and the API an app compiles against are those of 1.0.0-rc.10, and from here they follow semantic versioning. The stable surface is what the `isonomic-editor` crate names (`docs/api.md`) and the extension API (`docs/extending.md`). `docs/integration.md` lists the issues known at release, among them one new entry: an undo or redo after some long runs of table edits on two replicas can fail to return (BUG-20 in `docs/qa/bugs.md`).
