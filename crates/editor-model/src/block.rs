@@ -27,6 +27,10 @@ pub mod kinds {
     pub const TABLE: &str = "table";
     /// An equation on its own lines: its text is the TeX source.
     pub const EQUATION: &str = "equation";
+    /// Columns side by side: holds `column` blocks only.
+    pub const COLUMN_LIST: &str = "column_list";
+    /// One column of a column list: holds any blocks.
+    pub const COLUMN: &str = "column";
 }
 
 /// A block type's name, such as `paragraph` or `acme.kanban`.
