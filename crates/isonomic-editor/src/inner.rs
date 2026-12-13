@@ -21,7 +21,9 @@ pub(crate) struct Inner {
     pub(crate) specs: editor_blocks::Specs,
     /// The app's commands, given to every document it loads.
     commands: editor_commands::Commands,
-    events: Subscription,
+    events: [Subscription; 2],
+    /// The state's count of fold changes last told as [`Change::Folded`].
+    folds: u64,
 }
 
 impl EventEmitter<Change> for Inner {}
@@ -52,17 +54,27 @@ impl Inner {
             view
         });
         let events = Self::forward(&state, cx);
-        let inner = Self { state, view, mode, read_only, specs, commands, events };
+        let inner = Self { state, view, mode, read_only, specs, commands, events, folds: 0 };
         inner.sync_preset(cx);
         inner
     }
 
-    fn forward(state: &Entity<EditorState>, cx: &mut Context<Self>) -> Subscription {
-        cx.subscribe(state, |_, _, event: &EditorEvent, cx| {
+    fn forward(state: &Entity<EditorState>, cx: &mut Context<Self>) -> [Subscription; 2] {
+        let events = cx.subscribe(state, |_, _, event: &EditorEvent, cx| {
             if let Some(change) = Change::of(event) {
                 cx.emit(change);
             }
-        })
+        });
+        // Folding is no event of the state: it is seen when the state
+        // next notifies.
+        let folds = cx.observe(state, |inner, state, cx| {
+            let folds = state.read(cx).fold_changes();
+            if folds != inner.folds {
+                inner.folds = folds;
+                cx.emit(Change::Folded);
+            }
+        });
+        [events, folds]
     }
 
     /// Gives the state the preset that the mode and read-only say.
@@ -88,6 +100,7 @@ impl Inner {
         let state = cx.new(|_| state);
         self.view.update(cx, |view, cx| view.set_state(state.clone(), cx));
         self.events = Self::forward(&state, cx);
+        self.folds = state.read(cx).fold_changes();
         self.state = state;
         self.sync_preset(cx);
         cx.emit(Change::Loaded);
