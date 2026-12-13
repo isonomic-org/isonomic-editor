@@ -66,11 +66,13 @@ Budgets are for the Intel test Mac, release build. The "measured" column is the 
 |---|---|---|
 | Keystroke to frame, 5,000-block document | p95 under 8 ms | under 0.01 ms |
 | Blocks re-projected per keystroke | 1 leaf (counter test) | n/a |
-| Open a 10,000-block document to first frame | under 150 ms, off the main thread | 148 ms |
-| Open a 50,000-block document | under 1 s, behind a skeleton | 1.3 s at 49,000 blocks, **over its budget** |
+| Open a 10,000-block document to first frame | under 150 ms, off the main thread | 148 ms; 79 ms on a 4-core Linux machine (`block_open`) |
+| Open a 50,000-block document | under 1 s, behind a skeleton | 564 ms on a 4-core Linux machine (`block_open`), where it was 973 ms before the two changes below; it was 1.3 s at 49,000 blocks on the 2-core machine |
 | Scroll | 60 fps, no blank frames | n/a |
 | Apply a remote update of 100 operations | under 4 ms | 1.1 ms |
 | Memory, 10,000 blocks, no images | under 90 MB | 21 MB after a cold open |
 | Background snapshot of 10,000 blocks | under 150 ms, never on the main thread | 62 ms |
+
+**Opening large documents.** Two costs grew faster than the document. The tree's ordering setting was turned on after the saved bytes were imported, which made the replication library decode the whole tree and build its full value, keys of sibling order written out as text, only to drop it; it is now set on the empty replica before the import, where it costs nothing. And the scan that keeps deleted blocks' IDs from being handed out again read every node's map in tree order, decoding the stored pieces again and again; it now reads only the maps of nodes the open did not read already, in the order the replica stores them. `cargo run --release -p editor-store --example block_open` prints the cold opens of 10,000 and 50,000 paragraphs, the store alone; CI runs it with the table opens and checks nothing. About half of what is left at 50,000 blocks is the library building that same tree value once when the tree is first read, which it does whatever the caller asks.
 
 CI enforces deterministic counters (blocks projected, leaves laid out, rows measured), not timings, with one exception: the cold opens of tables (B35) are timed and scaled by the open of 10,000 paragraphs on the same machine (B36). Timings are recorded by `cargo xtask report` and written in `docs/status.md`.
