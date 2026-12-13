@@ -113,7 +113,7 @@ Count: 101 features. 65 done, 27 partial, 9 missing.
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 79 | Insert menu on `/`, filtered, with hover and press | done | Not yet grouped or extensible |
+| 79 | Insert menu on `/`, filtered, with hover and press | done | Grouped: rows stay together under headers (Basic blocks, Advanced blocks, Media, then an app's groups, and Other for an app row that names none), the groups in the order of their best row; the keys step over the headers. Extensible: an app's rows, from a spec or a manifest (`group` from API level 3) |
 | 80 | Block handle with the grab cursor, hover and press | done | The open hand at rest and the closed hand while it drags, as the component library's rule for something a person drags; a press without a drag opens the block menu |
 | 81 | Block menu: turn into, duplicate, move, delete | done | Turn into offers the types of the document's own registry |
 | 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; a command-click on such a link goes to the block, opening the toggles around it (`EditorState::follow_block_link`). A row of alignments and a row of background swatches set or clear the block's alignment and background, by pointer or by Up, Down and Enter |
