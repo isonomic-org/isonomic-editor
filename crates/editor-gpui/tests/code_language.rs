@@ -72,3 +72,14 @@ fn a_read_only_editor_shows_the_language_with_nothing_to_press(cx: &mut TestAppC
     });
     assert_eq!(picker(&view, cx), None);
 }
+
+#[ui::test]
+fn a_code_highlighter_is_installed(cx: &mut TestAppContext) {
+    let (_view, cx) = open(cx, "```rust\nfn main() {}\n```\n");
+    // The component library colors a code block by the language the
+    // block keeps once a highlighter is installed; the editor builds it
+    // with one, so every block of a known language is colored (see `nodes.rs` for the language each block hands on).
+    let installed =
+        cx.update(|_, cx| ui::base::TextViewDefaults::global(cx).has_code_block_highlighter());
+    assert!(installed, "a code highlighter is installed");
+}
