@@ -29,7 +29,7 @@ Up, Down, Home and End aim at a point on the caret's line or the one above or be
 
 **Frame contract.** Handlers change the model. Render builds the rows for the visible range plus overscan and collects their geometry. Paint only reads.
 
-**Block chrome** (bullets, checkboxes, callout frames, toggles, handles) is ordinary Isonomic UI inside the row.
+**Block chrome** (bullets, checkboxes, callout frames, toggles, handles) is ordinary Isonomic UI inside the row. A callout's background runs on under its children: each row inside a callout is filled from the callout's left edge, behind its content; its icon opens a list of icons.
 
 **Selection painting.** Text selections are background ranges inside leaves; block selections are a halo around rows; remote carets and selections are decorations.
 
