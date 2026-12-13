@@ -45,7 +45,7 @@ pub trait BlockSpec: Send + Sync + 'static {
 }
 ```
 
-`name` is gone; a spec's name is `schema().kind`. Every function is pure: no clock, no randomness, no access to anything but its arguments. `MenuEntry` keeps its fields (title, keywords, type, properties) as owned strings, so a spec read from data can fill them, and gains an optional group and icon name.
+`name` is gone; a spec's name is `schema().kind`. Every function is pure: no clock, no randomness, no access to anything but its arguments. `MenuEntry` keeps its fields (title, keywords, type, properties) as owned strings, so a spec read from data can fill them, and gains an optional group and icon name. Built: `group`, the header the insert menu shows the row under (`MenuEntry::group`; a manifest row's `group` from API level 3).
 
 **Reading is total; writing is checked.**
 
