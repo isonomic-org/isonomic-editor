@@ -7,6 +7,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 ### Added
 
 - Code blocks color their code by the language they keep.
+- `[[` opens a page-link picker: the mention menu held to the host's pages.
 
 ## 1.0.0, 2026-12-13
 

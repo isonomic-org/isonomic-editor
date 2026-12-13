@@ -32,6 +32,9 @@ pub const MOST_ICON_BYTES: usize = 64;
 /// are dropped.
 pub const MOST_HITS: usize = 50;
 
+/// The mention kind of a page: what the page-link picker asks for.
+pub const PAGE_KIND: &str = "page";
+
 /// The mention kinds every editor asks for, with their group titles.
 pub const STANDARD_MENTION_KINDS: [(&str, &str); 3] =
     [("user", "People"), ("page", "Pages"), ("date", "Dates")];
@@ -49,12 +52,21 @@ pub struct MentionMenu {
     /// Whether the person moved the selection, which then stays on its
     /// hit when more hits come in.
     pub(crate) moved: bool,
+    /// Whether it is the page-link picker, opened by `[[`: held to
+    /// pages, with no dates of its own.
+    pub(crate) pages: bool,
 }
 
 impl MentionMenu {
     /// The search whose answer the menu takes.
     pub fn asked(&self) -> u64 {
         self.asked
+    }
+
+    /// Whether it is the page-link picker, opened by `[[` and held to
+    /// pages.
+    pub fn is_page_links(&self) -> bool {
+        self.pages
     }
 }
 
@@ -78,28 +90,46 @@ impl EditorState {
     /// After text is typed: opens the menu when it was `@` in a place
     /// that takes it.
     pub(crate) fn open_mention_if_triggered(&mut self, typed: &str, cx: &mut Context<Self>) {
-        let typed_trigger = typed.ends_with(cmd::MENTION_TRIGGER);
-        if self.mention.is_some() || self.menu.is_some() || !typed_trigger {
+        if self.mention.is_some() || self.menu.is_some() {
             return;
         }
-        if let Some(from) = cmd::mention_trigger(&self.snapshot(), &self.selection) {
-            let asked = self.ask(String::new(), cx);
+        let doc = self.snapshot();
+        let from = match typed.chars().next_back() {
+            Some(cmd::MENTION_TRIGGER) => {
+                cmd::mention_trigger(&doc, &self.selection).zip(Some(false))
+            }
+            Some('[') => cmd::page_link_trigger(&doc, &self.selection).zip(Some(true)),
+            _ => None,
+        };
+        if let Some((from, pages)) = from {
+            // The menu is set before asking, so the search knows its kind.
             self.mention = Some(MentionMenu {
                 from,
                 query: String::new(),
                 hits: Vec::new(),
                 selected: 0,
-                asked,
+                asked: 0,
                 moved: false,
+                pages,
             });
+            let asked = self.ask(String::new(), cx);
+            if let Some(menu) = &mut self.mention {
+                menu.asked = asked;
+            }
         }
     }
 
     /// After any change: follows what is typed after the `@`, asking
     /// again when it changed, or closes the menu.
     pub(crate) fn follow_mention(&mut self, cx: &mut Context<Self>) {
-        let Some(from) = self.mention.as_ref().map(|menu| menu.from) else { return };
-        let query = cmd::mention_query(&self.store.snapshot(), &self.selection, from);
+        let Some((from, pages)) = self.mention.as_ref().map(|menu| (menu.from, menu.pages)) else {
+            return;
+        };
+        let doc = self.store.snapshot();
+        let query = match pages {
+            true => cmd::page_link_query(&doc, &self.selection, from),
+            false => cmd::mention_query(&doc, &self.selection, from),
+        };
         match query {
             None => self.mention = None,
             Some(query) if self.mention.as_ref().is_some_and(|menu| menu.query != query) => {
@@ -112,6 +142,7 @@ impl EditorState {
                         selected: 0,
                         asked,
                         moved: false,
+                        pages,
                     };
                 }
             }
@@ -175,7 +206,8 @@ impl EditorState {
         let Some(menu) = self.mention.take() else { return false };
         let Some(hit) = menu.hits.get(index.unwrap_or(menu.selected)) else { return false };
         let atom = cmd::mention_atom(&hit.kind, &hit.id, &hit.label);
-        let tx = cmd::insert_mention(&self.snapshot(), &self.selection, menu.from, atom);
+        let insert = if menu.pages { cmd::insert_page_link } else { cmd::insert_mention };
+        let tx = insert(&self.snapshot(), &self.selection, menu.from, atom);
         let done = self.run(tx, cx);
         cx.notify();
         done
@@ -195,8 +227,11 @@ impl EditorView {
     /// are dropped, and with them their futures. The menu's own dates
     /// come first among the dates; with no host they are all it offers.
     pub(crate) fn search_mentions(&mut self, query: &str, asked: u64, cx: &mut Context<Self>) {
+        let state = self.state.read(cx).mention_menu();
+        let pages = state.is_some_and(|menu| menu.asked == asked && menu.pages);
+        // The page-link picker offers pages only: no dates of its own.
         let today = self.custom.views.calendar.today();
-        let own = crate::mention_dates::date_hits(query, today);
+        let own = if pages { Vec::new() } else { crate::mention_dates::date_hits(query, today) };
         // The menu's own dates are shown at once, before any host answers.
         let shown = own.clone();
         self.state.update(cx, |state, cx| state.set_mention_hits(asked, shown, cx));
@@ -205,6 +240,7 @@ impl EditorView {
         let mut searches: Vec<_> = self
             .mention_kinds()
             .into_iter()
+            .filter(|(kind, _)| !pages || kind == PAGE_KIND)
             .map(|(kind, _)| (kind.clone(), Some(host.search_mentions(&kind, query)), Vec::new()))
             .collect();
         let task = cx.spawn(async move |this, cx| {
