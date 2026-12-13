@@ -10,6 +10,10 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 - Tests: `crates/editor-blocks/tests/html_import.rs` (the export reads back to the same export for the tour and the tables corpus, limits, seeded mixes of hostile markup, inputs shaped to be slow) and a new fixture folder `corpus/fixtures/html-in` (6 cases).
 - Not yet: pasting HTML in the editor, which needs an HTML flavor on the clipboard (R5).
 
+## 2026-12-13: agent sessions
+
+- `editor_store::AgentSession` (B14): an agent edits through a replica of its own made with `Store::fork`, so its edits are attributed to it and undone apart from the person's. Its typed tools are one transaction each with the `Agent` intent; a stream of text goes in piece by piece from an anchor and is one undo step. `Store::author_at`, `Store::text_authors` and `Store::block_author` name the replica that wrote a character or made a block. Tests: `crates/editor-store/tests/agents.rs`.
+
 ## 2026-12-13: comments
 
 - `editor_store::Comments` (B20): comment threads stored beside the document as their own replicated record. A thread is on a range, held as anchors, or on a block; it is answered, resolved, reopened and deleted without touching the document, syncs between replicas, and resolves to where its text is now. Tests: `crates/editor-store/tests/comments.rs`.

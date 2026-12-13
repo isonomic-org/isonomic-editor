@@ -6,6 +6,7 @@ mod census;
 mod entries;
 #[cfg(test)]
 mod entry_tests;
+mod fork;
 mod lazy;
 mod refresh;
 mod repair;

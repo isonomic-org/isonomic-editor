@@ -49,7 +49,7 @@ The headless crates are the agent's editor. Tools exposed through the harness at
 - `doc.edit`: a transaction of typed operations addressed by block ID (insert after, replace text, set props, move, delete).
 - `doc.stream`: open an insertion anchor and append text or blocks as tokens arrive, while the user keeps editing elsewhere.
 
-Agent edits carry the agent's actor identity, so they are attributed and undone separately. **Suggestion mode** records an agent's edits as suggestion marks and pending blocks the user accepts or rejects. Every tool call passes the identity library's check function like any other tool.
+Agent edits carry the agent's actor identity, so they are attributed and undone separately. An agent's session is its own replica (`editor_store::AgentSession`, started from the person's store with a replica number of its own): its edits are attributed to that replica (`Store::author_at`, `Store::text_authors`, `Store::block_author`), the person's undo passes over them as over any other replica's, and the session's undo takes back only its own. Its typed tools (insert a block, replace text, remove a block, set a type, apply a transaction) are one transaction each with the `Agent` intent. A stream (`begin_stream`, `stream`, `end_stream`) writes its pieces one after another from an anchor that follows other replicas' edits, and is one undo step however many pieces arrive; any other edit of the session ends it. **Suggestion mode** records an agent's edits as suggestion marks and pending blocks the user accepts or rejects. Every tool call passes the identity library's check function like any other tool.
 
 ## B17. Testing
 
