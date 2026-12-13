@@ -136,6 +136,8 @@ Over a network, keep the last version each peer reported and send `updates_since
 
 Undo is local: undoing in one replica takes back only that replica's edits, and the result syncs like any edit. A read-only editor still merges updates; what is read-only is the editor, not the document.
 
+Other people's carets and selections travel beside the document. After the selection moves, send `Editor::presence_update(name, seq, cx)` to the other replicas with your own events, where `seq` grows with each update; each replica takes it in with `Editor::receive_presence(bytes, now, cx)`, where `now` is your clock in milliseconds. The editor draws each peer's selection and caret in a color of its own, and they follow edits like the rest of the text. `Editor::peers` lists them, `Editor::expire_presence(now, timeout, cx)` forgets the ones not heard from in a while, and `Editor::remove_peer` the one that left. None of it is written to the document or its history: presence changes no version, saves nothing and is never undone.
+
 ## Hearing about changes
 
 `subscribe` calls back after each `Change` until the returned `Subscription` is dropped. Keep it alongside the editor.

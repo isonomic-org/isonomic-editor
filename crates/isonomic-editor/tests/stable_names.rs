@@ -28,7 +28,7 @@ use isonomic_editor::model::{
     Align, CellKey, Column, ColumnSetting, Date, Document, InlineAtom, MarkKind, RichText,
     Selection, Span, TableDraft, TextMark,
 };
-use isonomic_editor::{Change, Command, Editor, Options};
+use isonomic_editor::{Change, Command, Editor, Options, Peer};
 
 /// The traits, as an app implements them with nothing but what they
 /// require: each further method has a default.

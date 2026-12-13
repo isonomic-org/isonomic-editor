@@ -10,6 +10,10 @@ Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`sta
 - Tests: `crates/editor-blocks/tests/html_import.rs` (the export reads back to the same export for the tour and the tables corpus, limits, seeded mixes of hostile markup, inputs shaped to be slow) and a new fixture folder `corpus/fixtures/html-in` (6 cases).
 - Not yet: pasting HTML in the editor, which needs an HTML flavor on the clipboard (R5).
 
+## 2026-12-13: presence
+
+- Presence: `editor_store::Presence` keeps other replicas' names and selections as anchors from versioned bytes (stale, own and damaged updates are dropped; peers expire by the caller's clock). The view draws each peer's selection and caret in a color of its own. `Editor::presence_update`, `receive_presence`, `expire_presence`, `remove_peer` and `peers`, and the type `Peer`, are added to the stable surface. Nothing of it is written to the document: tests check that the version, the saved bytes and undo stay as they were. Tests: `crates/editor-store/tests/presence.rs`, `crates/isonomic-editor/tests/presence.rs`.
+
 ## 2026-12-13: change feed
 
 - `Store::subscribe` (B20): a feed of change summaries in commit order, each numbered and tagged with its origin (`Origin::Local(intent)`, `Unrecorded`, `Undo`, `Redo`, `Remote`) and the replicas whose edits it holds. A feed past its capacity gets one `FeedItem::Resync` in place of what it missed. Tests: `crates/editor-store/tests/feed.rs`.
