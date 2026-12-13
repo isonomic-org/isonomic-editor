@@ -338,6 +338,17 @@ pub(crate) fn parse_inline(source: &str, marks: &Marks, out: &mut InlineText) {
             rest = &source[end..];
             continue;
         }
+        if ch == '<'
+            && let Some((tag, name, len)) = crate::markdown_wrap::color_tag(rest)
+            && let Some(end) = closers.close(tag.close, at + len)
+        {
+            flush(&mut plain, out);
+            let name = name.to_owned();
+            let mark = if tag.highlight { Mark::Highlight(name) } else { Mark::Color(name) };
+            parse_inline(&source[at + len..end], &marks.clone().with(mark), out);
+            rest = &source[end + tag.close.len()..];
+            continue;
+        }
         if rest.starts_with("==")
             && let Some(end) = closers.close("==", at + 2)
         {
@@ -393,7 +404,17 @@ mod tests {
 
     #[test]
     fn delimiters_without_a_partner_are_searched_for_once() {
-        let units = ["[ ", "[a", "<u>a ", "a<u>", "[a](b ", "[a]("];
+        let units = [
+            "[ ",
+            "[a",
+            "<u>a ",
+            "a<u>",
+            "[a](b ",
+            "[a](",
+            "<span data-color=\"red\">a ",
+            "<span data-color=\"",
+            "<span data-color=\"a",
+        ];
         for unit in units {
             for count in [1_000, 4_000] {
                 let source = format!("x{}", unit.repeat(count));

@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use editor_model::{
-    ATOM_CHAR, Block, BlockId, Content, Document, InlineText, Marks, PropValue, Run, kinds,
+    ATOM_CHAR, Block, BlockId, Content, Document, InlineText, PropValue, Run, kinds,
 };
 
 use crate::json::{block_to_json, prop_text};
@@ -67,7 +67,7 @@ fn guard_start(text: &str) -> String {
 /// or a backtick is written in angle brackets, with each angle bracket,
 /// backslash and backtick in it escaped; the reader takes the escapes
 /// out again, and an escaped backtick never starts a code span.
-fn address(url: &str, out: &mut String) {
+pub(crate) fn address(url: &str, out: &mut String) {
     if !url.contains(|ch: char| ch.is_whitespace() || "()<>\\`".contains(ch)) {
         out.push_str(url);
         return;
@@ -82,62 +82,7 @@ fn address(url: &str, out: &mut String) {
     out.push('>');
 }
 
-/// A mark written as a pair of delimiters around its text.
-#[derive(Clone, PartialEq)]
-pub(crate) enum Wrap {
-    Link(String),
-    Bold,
-    Italic,
-    Strike,
-    Underline,
-    Highlight,
-}
-
-impl Wrap {
-    /// The wraps a run's marks call for, outermost first.
-    fn of(marks: &Marks) -> Vec<Wrap> {
-        let mut wraps = Vec::new();
-        if let Some(url) = &marks.link {
-            wraps.push(Wrap::Link(url.clone()));
-        }
-        let flags = [
-            (marks.bold, Wrap::Bold),
-            (marks.italic, Wrap::Italic),
-            (marks.strike, Wrap::Strike),
-            (marks.underline, Wrap::Underline),
-            (marks.highlight.is_some(), Wrap::Highlight),
-        ];
-        wraps.extend(flags.into_iter().filter(|(on, _)| *on).map(|(_, wrap)| wrap));
-        wraps
-    }
-
-    /// The opening delimiter. Italic is `*` and bold `**`, or `_` and
-    /// `__` where asterisks would run together (see [`underscores`]).
-    fn open(&self, underscore: bool, out: &mut String) {
-        out.push_str(match self {
-            Wrap::Link(_) => "[",
-            Wrap::Bold if underscore => "__",
-            Wrap::Bold => "**",
-            Wrap::Italic if underscore => "_",
-            Wrap::Italic => "*",
-            Wrap::Strike => "~~",
-            Wrap::Underline => "<u>",
-            Wrap::Highlight => "==",
-        });
-    }
-
-    fn close(&self, underscore: bool, out: &mut String) {
-        match self {
-            Wrap::Link(url) => {
-                out.push_str("](");
-                address(url, out);
-                out.push(')');
-            }
-            Wrap::Underline => out.push_str("</u>"),
-            other => other.open(underscore, out),
-        }
-    }
-}
+pub(crate) use crate::markdown_wrap::Wrap;
 
 pub(crate) enum Token {
     Open(Wrap),

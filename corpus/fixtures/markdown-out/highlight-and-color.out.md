@@ -1,6 +1,1 @@
-==one== two
-
-==== reads back as
-paragraph
-  | "one" highlight="default"
-  | " two"
+==one== <span data-color="red">two</span>
