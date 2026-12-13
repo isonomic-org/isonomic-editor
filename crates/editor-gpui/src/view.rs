@@ -186,18 +186,25 @@ impl EditorView {
     /// The document position nearest a point in the window.
     pub fn position_at(&self, at: Point<Pixels>, cx: &App) -> Option<Position> {
         let frame = self.frame.borrow();
-        let mut best: Option<(Pixels, u64, BlockId)> = None;
+        // The nearest leaf by height, then, for leaves side by side in
+        // columns, by width.
+        let mut best: Option<((Pixels, Pixels), u64, BlockId)> = None;
+        let gap = |at: Pixels, low: Pixels, high: Pixels| {
+            if at < low {
+                low - at
+            } else if at > high {
+                at - high
+            } else {
+                px(0.)
+            }
+        };
         for (key, id) in &frame.order {
             let Some(leaf) = frame.leaves.get(key) else { continue };
             let bounds = leaf.bounds();
-            let (top, bottom) = (bounds.origin.y, bounds.origin.y + bounds.size.height);
-            let distance = if at.y < top {
-                top - at.y
-            } else if at.y > bottom {
-                at.y - bottom
-            } else {
-                px(0.)
-            };
+            let distance = (
+                gap(at.y, bounds.origin.y, bounds.bottom()),
+                gap(at.x, bounds.origin.x, bounds.right()),
+            );
             if best.is_none_or(|(nearest, ..)| distance < nearest) {
                 best = Some((distance, *key, *id));
             }
@@ -419,6 +426,7 @@ impl Render for EditorView {
             .children(self.render_table_bars())
             .children(self.render_table_chrome(cx))
             .children(self.render_table_drags(cx))
+            .children(self.render_column_drag(cx))
             .children(self.render_format_toolbar(window, cx))
             .child(
                 div()

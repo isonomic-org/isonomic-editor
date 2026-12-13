@@ -18,7 +18,8 @@ use ui::{
 };
 
 use crate::actions::{
-    ToggleBold, ToggleCode, ToggleHighlight, ToggleItalic, ToggleStrike, ToggleUnderline,
+    ToggleBold, ToggleCode, ToggleEquation, ToggleHighlight, ToggleItalic, ToggleStrike,
+    ToggleUnderline,
 };
 use crate::view::EditorView;
 
@@ -71,6 +72,9 @@ impl EditorView {
             }))
             .on_action(cx.listener(|this, _: &ToggleHighlight, _, cx| {
                 this.edit(cx, |s, cx| s.toggle_mark(MarkKind::Highlight, cx))
+            }))
+            .on_action(cx.listener(|this, _: &ToggleEquation, _, cx| {
+                this.edit(cx, |s, cx| s.toggle_equation(cx))
             }))
     }
 

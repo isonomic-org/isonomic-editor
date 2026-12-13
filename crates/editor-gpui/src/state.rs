@@ -451,6 +451,13 @@ impl EditorState {
 
     /// Toggles a mark on the selection, or with a caret arms it for
     /// the next typed text.
+    /// Turns the selection into an inline equation, or an inline
+    /// equation back into its source to edit (`toggle_inline_equation`).
+    pub fn toggle_equation(&mut self, cx: &mut Context<Self>) {
+        let tx = cmd::toggle_inline_equation(&self.snapshot(), &self.selection);
+        self.run(tx, cx);
+    }
+
     pub fn toggle_mark(&mut self, kind: MarkKind, cx: &mut Context<Self>) {
         self.read_cells();
         let doc = self.snapshot();

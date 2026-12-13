@@ -14,6 +14,7 @@ mod cell_paste;
 mod columns;
 mod custom;
 mod drop;
+mod equation;
 mod find;
 mod marks;
 mod mention;
@@ -42,7 +43,8 @@ pub use custom::{
     MOST_COMMANDS, args_fit,
 };
 pub use drop::{DropPlace, can_drop, move_blocks};
-pub use find::{Found, FoundIn, find_all, find_text, selection_found};
+pub use equation::{equation_at, inline_equation, set_equation, toggle_inline_equation};
+pub use find::{Found, FoundIn, Needle, find_all, find_text, selection_found};
 pub use marks::{
     selection_has, selection_value, set_color, set_link, toggle_highlight, toggle_mark,
 };

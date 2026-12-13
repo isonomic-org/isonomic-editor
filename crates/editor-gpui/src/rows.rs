@@ -84,7 +84,9 @@ impl Keys {
 pub type SharedKeys = Rc<RefCell<Keys>>;
 
 /// The rows asked for this frame, by index: each one's key and block.
-pub type Drawn = Rc<RefCell<BTreeMap<usize, (u64, BlockId)>>>;
+/// A block drawn inside a row, such as one in a column, comes after the
+/// row's own with a second number above zero.
+pub type Drawn = Rc<RefCell<BTreeMap<(usize, usize), (u64, BlockId)>>>;
 
 /// Everything a row needs to draw itself.
 pub struct Rows {
@@ -218,29 +220,46 @@ impl Rows {
         if drawn_table(&self.doc, flat.block).is_some() {
             return self.table_row(ix, flat, window, cx);
         }
-        let block = Some(flat.block).and_then(|id| Some((id, self.doc.get(id)?)));
-        let Some((id, block)) = block else { return div().into_any_element() };
+        if crate::columns_view::is_column_list(&self.doc, flat.block) {
+            return crate::columns_view::column_list_row(self, ix, flat.block, window, cx);
+        }
+        let before = ix.checked_sub(1).and_then(|at| self.order.get(at)).map(|flat| flat.block);
+        let last = ix + 1 == self.order.len();
+        self.block_row((ix, 0), flat.block, before, last, 0, window, cx)
+    }
+
+    /// The element of one block: `slot` is where it is noted as drawn,
+    /// `before` the block drawn above it, and `lift` how many levels of
+    /// nesting its indent leaves out (those of the columns around it).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn block_row(
+        &self,
+        slot: (usize, usize),
+        id: BlockId,
+        before: Option<BlockId>,
+        last: bool,
+        lift: usize,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let Some(block) = self.doc.get(id) else { return div().into_any_element() };
         let key = self.keys.borrow_mut().of(id);
-        self.drawn.borrow_mut().insert(ix, (key, id));
+        self.drawn.borrow_mut().insert(slot, (key, id));
         let (node, mentions) = self.node(block, window, cx);
         self.ask_labels(&mentions, cx);
         let hint = self.hint(block, window, cx);
         // Spacing depends on what comes before, so build that too.
         // A table's own node has no text and is not kept: it changes with
         // every keystroke in a cell.
-        let before =
-            ix.checked_sub(1).and_then(|at| self.order.get(at)).and_then(|flat| match drawn_table(
-                &self.doc, flat.block,
-            ) {
-                Some(_) => Some(Rc::new(BlockNode::Paragraph(Default::default()))),
-                None => Some(self.node(self.doc.get(flat.block)?, window, cx).0),
-            });
-        let last = ix + 1 == self.order.len();
+        let before = before.and_then(|before| match drawn_table(&self.doc, before) {
+            Some(_) => Some(Rc::new(BlockNode::Paragraph(Default::default()))),
+            None => Some(self.node(self.doc.get(before)?, window, cx).0),
+        });
         let flow = match &before {
             Some(before) => FlowPosition::at(&[before, &node], 1, last),
             None => FlowPosition::at(&[&node], 0, last),
         };
-        let depth = self.doc.depth(id).saturating_sub(1);
+        let depth = self.doc.depth(id).saturating_sub(1 + lift);
         let mut rcx = self.render_context(cx);
         if let Some(hint) = hint {
             rcx = rcx.with_foreground_ranges(key, vec![(0..hint.len(), self.muted)]);
@@ -375,6 +394,7 @@ impl Rows {
                     node.render_with_id(("editor-block", key as usize), flow, rcx, window, cx);
                 match kind {
                     kinds::CALLOUT => callout(doc, block, key, node, state, &self.frame, cx),
+                    kinds::EQUATION => crate::contents::equation(block, node, cx),
                     kinds::CODE => code_block(block, key, node, state, &self.frame, cx),
                     kinds::TOGGLE => {
                         let collapsed = state.read(cx).is_collapsed(id);

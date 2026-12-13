@@ -9,7 +9,7 @@
 
 use std::cmp::Ordering;
 
-use editor_commands::{self as cmd, DropPlace};
+use editor_commands::{self as cmd, DropPlace, Side};
 use editor_model::Document;
 use editor_model::{BlockId, Selection};
 use ui::component::ActiveTheme as _;
@@ -28,6 +28,9 @@ use crate::view::EditorView;
 const DRAG_START_REMS: f32 = 0.25;
 /// How thick the line that shows where dragged blocks go is, in rems.
 const DROP_LINE_REMS: f32 = 0.125;
+/// The part of a row's width at its right edge where dragged blocks go
+/// beside it.
+const BESIDE_EDGE: f32 = 0.15;
 
 /// Blocks picked up by a handle.
 #[derive(Clone, Debug, PartialEq)]
@@ -42,6 +45,9 @@ pub struct BlockDrag {
     pub moving: bool,
     /// Where they would go if let go now; `None` where they cannot.
     pub target: Option<DropPlace>,
+    /// Or the block they would go beside, in a new column on that side
+    /// of it, when held at the edge of its row.
+    pub beside: Option<(BlockId, Side)>,
 }
 
 impl EditorState {
@@ -62,21 +68,41 @@ impl EditorState {
             _ => vec![id],
         };
         self.select(Selection::Blocks(blocks.clone()), cx);
-        self.block_drag =
-            Some(BlockDrag { handle: id, blocks, from: at, moving: false, target: None });
+        self.block_drag = Some(BlockDrag {
+            handle: id,
+            blocks,
+            from: at,
+            moving: false,
+            target: None,
+            beside: None,
+        });
         cx.notify();
     }
 
     /// The pointer moved while blocks are picked up: they are dragged,
     /// to `target` where they can go there.
     pub fn drag_blocks_to(&mut self, target: Option<DropPlace>, cx: &mut Context<Self>) {
+        self.drag_blocks_toward(target, None, cx);
+    }
+
+    /// As [`EditorState::drag_blocks_to`], or beside a block, in a new
+    /// column on that side of it, where they can go there.
+    pub fn drag_blocks_toward(
+        &mut self,
+        target: Option<DropPlace>,
+        beside: Option<(BlockId, Side)>,
+        cx: &mut Context<Self>,
+    ) {
         let doc = self.snapshot();
         let Some(drag) = self.block_drag.as_mut() else { return };
         let selection = Selection::Blocks(drag.blocks.clone());
-        let target = target.filter(|place| cmd::can_drop(&doc, &selection, *place));
-        if !drag.moving || drag.target != target {
+        let beside = beside.filter(|(anchor, _)| cmd::can_place_beside(&doc, &selection, *anchor));
+        let target =
+            target.filter(|place| beside.is_none() && cmd::can_drop(&doc, &selection, *place));
+        if !drag.moving || drag.target != target || drag.beside != beside {
             drag.moving = true;
             drag.target = target;
+            drag.beside = beside;
             cx.notify();
         }
     }
@@ -91,12 +117,19 @@ impl EditorState {
             self.open_block_menu(drag.handle, drag.from, cx);
             return true;
         }
-        if let Some(place) = drag.target {
-            let doc = self.snapshot();
-            let count = crate::announce::blocks(drag.blocks.len());
-            if self.run(cmd::move_blocks(&doc, &Selection::Blocks(drag.blocks), place), cx) {
-                self.announce(format!("Moved {count}"));
-            }
+        let doc = self.snapshot();
+        let count = crate::announce::blocks(drag.blocks.len());
+        let selection = Selection::Blocks(drag.blocks);
+        let moved = if let Some((anchor, side)) = drag.beside {
+            let tx = cmd::move_beside(&doc, &selection, anchor, side, self.store.ids());
+            self.run(tx, cx)
+        } else if let Some(place) = drag.target {
+            self.run(cmd::move_blocks(&doc, &selection, place), cx)
+        } else {
+            false
+        };
+        if moved {
+            self.announce(format!("Moved {count}"));
         }
         true
     }
@@ -137,8 +170,18 @@ impl EditorView {
             }
             return Some(DropPlace::After(id));
         }
-        let (id, bounds, text) =
-            rows.iter().find(|row| at.y >= row.1.origin.y && at.y < row.1.bottom())?;
+        // Rows side by side, in columns, share heights: the one the
+        // pointer is in, the innermost, is taken first.
+        let within = |row: &&(BlockId, Bounds<Pixels>, Pixels)| row.1.contains(&at);
+        let area = |row: &&(BlockId, Bounds<Pixels>, Pixels)| {
+            f32::from(row.1.size.width) * f32::from(row.1.size.height)
+        };
+        let inner = rows
+            .iter()
+            .filter(within)
+            .min_by(|a, b| area(a).partial_cmp(&area(b)).unwrap_or(Ordering::Equal));
+        let (id, bounds, text) = inner
+            .or_else(|| rows.iter().find(|row| at.y >= row.1.origin.y && at.y < row.1.bottom()))?;
         if at.y < bounds.center().y {
             return Some(DropPlace::Before(*id));
         }
@@ -148,6 +191,33 @@ impl EditorView {
         let selection = state.block_drag().map(|drag| Selection::Blocks(drag.blocks.clone()));
         let fits = selection.is_some_and(|selection| cmd::can_drop(&doc, &selection, into));
         Some(if (shows_children || further) && fits { into } else { DropPlace::After(*id) })
+    }
+
+    /// The block whose row the pointer is at the right edge of, past
+    /// its text: dragged blocks held there go beside it, in a new
+    /// column to its right. Not a list of columns itself.
+    pub fn beside_at(
+        &self,
+        at: Point<Pixels>,
+        window: &Window,
+        cx: &App,
+    ) -> Option<(BlockId, Side)> {
+        let doc = self.state.read(cx).snapshot();
+        let frame = self.frame.borrow();
+        let (id, bounds) = frame
+            .rows
+            .iter()
+            .filter(|(_, (bounds, _))| bounds.contains(&at))
+            .min_by(|a, b| {
+                let area = |b: &Bounds<Pixels>| f32::from(b.size.width) * f32::from(b.size.height);
+                area(&a.1.0).partial_cmp(&area(&b.1.0)).unwrap_or(Ordering::Equal)
+            })
+            .map(|(id, (bounds, _))| (*id, *bounds))?;
+        if crate::columns_view::is_column_list(&doc, id) {
+            return None;
+        }
+        let edge = (bounds.size.width * BESIDE_EDGE).max(window.rem_size() * 3.);
+        (at.x >= bounds.right() - edge).then_some((id, Side::After))
     }
 
     /// While blocks are picked up, a move of the pointer with the
@@ -165,7 +235,8 @@ impl EditorView {
             return true;
         }
         let target = self.drop_place_at(at, window, cx);
-        self.state.update(cx, |state, cx| state.drag_blocks_to(target, cx));
+        let beside = self.beside_at(at, window, cx);
+        self.state.update(cx, |state, cx| state.drag_blocks_toward(target, beside, cx));
         // Held past the top or the bottom, the rows scroll each frame.
         let view = self.list.viewport_bounds();
         let past = at.y < view.origin.y || at.y > view.origin.y + view.size.height;
@@ -221,8 +292,10 @@ impl EditorView {
         if !cx.has_active_drag() {
             self.custom.media.borrow_mut().file_drop = None;
         }
-        let place = match state.block_drag().filter(|drag| drag.moving) {
-            Some(drag) => drag.target?,
+        let moving = state.block_drag().filter(|drag| drag.moving);
+        let beside = moving.and_then(|drag| drag.beside);
+        let place = match moving {
+            Some(drag) => drag.target.or(beside.map(|(id, _)| DropPlace::After(id)))?,
             None => self.custom.media.borrow().file_drop?,
         };
         let doc = state.snapshot();
@@ -230,7 +303,12 @@ impl EditorView {
         let color = cx.theme().primary;
         let mark = canvas(
             move |_, window, _| {
-                let line = drop_line(place, &doc, &frame.borrow(), window.rem_size());
+                let (frame_now, rem) = (frame.borrow(), window.rem_size());
+                let line = match beside {
+                    Some((id, _)) => beside_line(id, &frame_now, rem),
+                    None => drop_line(place, &doc, &frame_now, rem),
+                };
+                drop(frame_now);
                 frame.borrow_mut().drop_line = line;
                 line
             },
@@ -242,6 +320,15 @@ impl EditorView {
         );
         Some(deferred(mark.absolute().size_full()).into_any_element())
     }
+}
+
+/// The upright line at the right edge of a row that shows dragged
+/// blocks would go beside it.
+fn beside_line(id: BlockId, frame: &Frame, rem: Pixels) -> Option<Bounds<Pixels>> {
+    let (bounds, _) = frame.rows.get(&id).copied()?;
+    let thick = rem * DROP_LINE_REMS;
+    let origin = point(bounds.right() - thick, bounds.origin.y);
+    Some(Bounds::new(origin, size(thick, bounds.size.height)))
 }
 
 /// The line where blocks dropped at `place` would go: above or below a

@@ -143,6 +143,14 @@ impl Reader<'_> {
         {
             return;
         }
+        let math = info == "math"
+            && self.doc.registry().is_known(&editor_model::BlockKind::new(kinds::EQUATION));
+        if math {
+            let draft =
+                BlockDraft::new(self.fresh(), kinds::EQUATION).text(InlineText::plain(body));
+            self.add(parent, draft);
+            return;
+        }
         let mut draft = BlockDraft::new(self.fresh(), kinds::CODE).text(InlineText::plain(body));
         if !info.is_empty() {
             draft = draft.prop("language", info);
