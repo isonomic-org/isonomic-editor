@@ -4,6 +4,10 @@ Newest first.
 
 Earlier entries: [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-13: agent sessions
+
+- `editor_store::AgentSession` (B14): an agent edits through a replica of its own made with `Store::fork`, so its edits are attributed to it and undone apart from the person's. Its typed tools are one transaction each with the `Agent` intent; a stream of text goes in piece by piece from an anchor and is one undo step. `Store::author_at`, `Store::text_authors` and `Store::block_author` name the replica that wrote a character or made a block. Tests: `crates/editor-store/tests/agents.rs`.
+
 ## 2026-12-13: 1.0.0
 
 - Version 1.0.0, the first stable release: 1.0.0-rc.10 with no change to the code. `CHANGELOG.md` has a 1.0.0 section; the 1.0.0-rc.9 section moved to `CHANGELOG-rc9.md`. `docs/api.md` and `docs/integration.md` name the new version and the `v1.0.0` tag.
