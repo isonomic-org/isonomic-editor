@@ -30,6 +30,8 @@ const CARET_WIDTH: Pixels = px(2.);
 #[derive(Default)]
 pub struct Frame {
     pub leaves: HashMap<u64, LeafGeometry>,
+    /// Where lists of columns were drawn, and a drag of their widths.
+    pub columns: crate::columns_view::ColumnFrame,
     pub order: Vec<(u64, BlockId)>,
     /// Where the format toolbar was drawn, when it was.
     pub toolbar: Option<Bounds<Pixels>>,
