@@ -101,8 +101,9 @@ impl EditorView {
         self.state.update(cx, |state, _| state.set_block_menu_items(items));
     }
 
-    /// How many frames of blocks around it, its own included, block
-    /// `id`'s row drew in the last frame.
+    /// How many marks of blocks around it block `id`'s row drew in the
+    /// last frame: the frames of blocks around it, its own included,
+    /// and the backgrounds of the callouts it is inside.
     pub fn frame_marks(&self, id: BlockId) -> usize {
         self.frame.borrow().marks.get(&id).copied().unwrap_or(0)
     }

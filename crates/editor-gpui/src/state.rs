@@ -88,6 +88,8 @@ pub struct EditorState {
     pub(crate) has_host: bool,
     /// The code block whose list of languages is open.
     pub(crate) language_picker: Option<BlockId>,
+    /// The callout whose list of icons is open.
+    pub(crate) icon_picker: Option<BlockId>,
     /// Blocks picked up by a handle, while its button is held.
     pub(crate) block_drag: Option<crate::drag::BlockDrag>,
     /// The document's revision after the last change made here that
@@ -184,6 +186,7 @@ impl EditorState {
             grows: false,
             has_host: false,
             language_picker: None,
+            icon_picker: None,
             block_drag: None,
             shape_at: 0,
             outside: 0,
