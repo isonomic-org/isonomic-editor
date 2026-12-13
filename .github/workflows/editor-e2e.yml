@@ -1,8 +1,9 @@
 name: Editor end-to-end
 
 # The editor's end-to-end suite on Linux and Windows, every night and by
-# hand, through the organization's shared UI QA workflow. It never starts
-# on a pull request: there the shared checks already run the headless
+# hand, through the organization's shared UI QA workflow; on macOS too
+# when started by hand with the macos input. It never starts on a pull
+# request: there the shared checks already run the headless
 # suite on Linux (they build every feature). Each system's runs/editor/
 # folder is an artifact. docs/qa/e2e.md describes the run.
 
@@ -13,6 +14,10 @@ on:
     inputs:
       window:
         description: Also play every scenario in an ordinary window
+        type: boolean
+        default: false
+      macos:
+        description: Also run on macOS (never on the nightly run)
         type: boolean
         default: false
 
@@ -34,5 +39,5 @@ jobs:
       virtual-display: ${{ inputs.window == true }}
       linux: true
       windows: true
-      macos: false
+      macos: ${{ inputs.macos == true }}
       retention-days: 7

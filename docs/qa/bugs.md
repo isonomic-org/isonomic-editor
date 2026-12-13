@@ -41,7 +41,7 @@ BUG-11 is fixed too; its entry is in [`bugs-fixed.md`](bugs-fixed.md).
 - **Repro:** `editor-store/tests/tables/history_hang.rs`, ignored: `cargo test -p editor-store --test tables -- --ignored history_hang`. Each test replays a seed of `tables/seeded.rs` (two replicas, two tables, small limits; cell, row, column and block edits, undo, redo and syncs) for 150 steps: seed 12972 hangs in the redo at step 139, seed 2949 in the undo at step 126, both on the second replica. The same happens without the table limits of step 2b. Each test runs the replay in a thread and fails after 120 s instead of hanging.
 - **Expected:** undo and redo return, with the step taken back or redone, or nothing to do.
 - **Actual:** the call loops for ever; an editor that met it would stop responding.
-- **Suggested fix:** narrow each replay to the fewest steps that still hang, report them to the library with those sequences, and take its fix; until then, nothing in the store can stop a call that does not return.
+- **Suggested fix:** narrow each replay to the fewest steps that still hang, report them to the library with those sequences, and take its fix; until then, nothing in the store can stop a call that does not return. A newer release of the replication library is out; moving to it also means moving the test that reads the saved bytes of 1.0.0-rc.1 (`tests/`, the `earlier-store` dependency), which pins the release in use now, since the build can hold only one of them. Not fixed for 1.0.0; listed in the known issues of `docs/integration.md`.
 
 ## Low
 
