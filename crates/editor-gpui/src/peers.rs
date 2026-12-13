@@ -81,12 +81,7 @@ pub(crate) fn peer_color(replica: u64, cx: &App) -> Hsla {
 impl EditorView {
     /// Every peer's selection as tinted ranges by leaf key, and its
     /// caret as a leaf key, an offset and a color.
-    pub(crate) fn peer_marks(
-        &self,
-        doc: &Document,
-        peers: &[Peer],
-        cx: &App,
-    ) -> (Tints, Bars) {
+    pub(crate) fn peer_marks(&self, doc: &Document, peers: &[Peer], cx: &App) -> (Tints, Bars) {
         let mut ranges: Tints = HashMap::new();
         let mut carets = Vec::new();
         for peer in peers {

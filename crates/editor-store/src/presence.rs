@@ -157,12 +157,10 @@ impl Presence {
                 let update = &entry.update;
                 let selection = match &update.held {
                     Held::None => None,
-                    Held::Text(ends) => {
-                        match (store.resolve(&ends.0), store.resolve(&ends.1)) {
-                            (Some(anchor), Some(head)) => Some(Selection::Text { anchor, head }),
-                            _ => None,
-                        }
-                    }
+                    Held::Text(ends) => match (store.resolve(&ends.0), store.resolve(&ends.1)) {
+                        (Some(anchor), Some(head)) => Some(Selection::Text { anchor, head }),
+                        _ => None,
+                    },
                     Held::Blocks(ids) => {
                         let ids: Vec<BlockId> =
                             ids.iter().copied().filter(|id| doc.get(*id).is_some()).collect();
