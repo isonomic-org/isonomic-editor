@@ -1,0 +1,8 @@
+{
+  "manifest": 1,
+  "api_level": 3,
+  "type": "acme.grouped",
+  "content": "none",
+  "children": "none",
+  "menu": [{ "title": "Grouped", "keywords": ["acme"], "group": "Acme" }]
+}
