@@ -21,6 +21,7 @@ rust-version = "1.90"
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+unicode-bidi = "0.3"
 unicode-segmentation = "1"
 editor-model = { path = "crates/editor-model" }
 editor-store = { path = "crates/editor-store" }
