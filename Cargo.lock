@@ -1663,12 +1663,14 @@ dependencies = [
 name = "editor-gpui"
 version = "1.0.0"
 dependencies = [
+ "accesskit_consumer",
  "editor-blocks",
  "editor-commands",
  "editor-formats",
  "editor-model 1.0.0",
  "editor-store 1.0.0",
  "ui",
+ "unicode-segmentation",
 ]
 
 [[package]]

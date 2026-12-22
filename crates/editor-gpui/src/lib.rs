@@ -52,6 +52,7 @@ mod find_reads;
 mod find_search;
 mod flat;
 mod floating;
+mod focused_text;
 mod guard;
 pub mod host;
 mod host_types;
@@ -111,6 +112,7 @@ pub use find::Find;
 pub use find_bar::{REPLACE_BUTTONS, ReplaceButton};
 #[doc(hidden)]
 pub use find_search::NEAR as FIND_NEAR;
+pub use focused_text::{FocusedText, focused_text};
 pub use keys::SubmitPolicy;
 pub use labels::MOST_LIVE_LABELS;
 pub use link::openable;
