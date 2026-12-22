@@ -43,6 +43,9 @@ fn two_windows_and_an_agent_share_a_page(cx: &mut TestAppContext) {
     let peers = two.read(|cx| second.read(cx).editor().peers(cx));
     assert_eq!(peers.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Ada", "Agent"]);
 
+    // Asked in one window, then in the other: it starts again there.
+    first.update(&mut one, |pane, cx| pane.ask(cx));
+    draw(&mut one);
     // The agent writes while the first window is offline.
     second.update(&mut two, |pane, cx| pane.ask(cx));
     first.update(&mut one, |pane, cx| pane.toggle_link(cx));

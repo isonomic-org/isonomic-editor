@@ -6,6 +6,8 @@
 //! the people type. They meet on a channel inside the process; over a
 //! network, only the transport would differ.
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::time::Duration;
 
 use isonomic_editor::live::{Agent, Link, LinkState, LocalChannel};
@@ -35,7 +37,12 @@ pub struct Room {
     pub agent: Agent,
     channel: LocalChannel,
     agent_link: Link,
+    writing: Writing,
 }
+
+/// What the agent is writing, whichever window asked: it writes one
+/// thing at a time.
+type Writing = Rc<RefCell<Option<Task<()>>>>;
 
 impl Room {
     pub fn new(cx: &mut App) -> Result<Self, Error> {
@@ -46,7 +53,7 @@ impl Room {
         let agent = first.agent("Agent", 3, cx)?;
         let channel = LocalChannel::new();
         let agent_link = channel.join_agent(&agent, cx);
-        Ok(Self { first, second, agent, channel, agent_link })
+        Ok(Self { first, second, agent, channel, agent_link, writing: Writing::default() })
     }
 }
 
@@ -59,7 +66,7 @@ pub struct Pane {
     link: Option<Link>,
     agent: Agent,
     _agent_link: Link,
-    writing: Option<Task<()>>,
+    writing: Writing,
     _events: Vec<Subscription>,
 }
 
@@ -78,7 +85,7 @@ impl Pane {
             link: None,
             agent: room.agent.clone(),
             _agent_link: room.agent_link.clone(),
-            writing: None,
+            writing: room.writing.clone(),
             _events: vec![changed],
         };
         pane.toggle_link(cx);
@@ -111,8 +118,10 @@ impl Pane {
         cx.notify();
     }
 
-    /// Has the agent write a paragraph at the end of the document.
+    /// Has the agent write a paragraph at the end of the document,
+    /// leaving off what it was writing.
     pub fn ask(&mut self, cx: &mut Context<Self>) {
+        self.writing.take();
         let last = self.agent.document(cx).root().last().copied();
         let begun = (self.agent.insert_after(last, kinds::PARAGRAPH, "", cx))
             .and_then(|block| self.agent.begin(Position::new(block, 0), cx));
@@ -120,7 +129,7 @@ impl Pane {
             return;
         }
         let agent = self.agent.clone();
-        self.writing = Some(cx.spawn(async move |pane, cx| {
+        let writing = cx.spawn(async move |_, cx| {
             for word in ANSWER.split_inclusive(' ') {
                 cx.background_executor().timer(PACE).await;
                 // It stops when someone removes the block it is in.
@@ -129,12 +138,8 @@ impl Pane {
                 }
             }
             cx.update(|cx| agent.finish(cx));
-            let _ = pane.update(cx, |pane, cx| {
-                pane.writing = None;
-                cx.notify();
-            });
-        }));
-        cx.notify();
+        });
+        *self.writing.borrow_mut() = Some(writing);
     }
 
     fn standing(&self, cx: &App) -> String {

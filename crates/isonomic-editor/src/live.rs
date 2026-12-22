@@ -157,15 +157,6 @@ impl Side {
         }
     }
 
-    /// Presence that shows no caret, for leaving.
-    fn farewell(&self, name: &str, cx: &mut App) -> Vec<u8> {
-        let seq = self.voice(cx, |voice| {
-            voice.seq += 1;
-            voice.seq
-        });
-        self.read(cx, |store| editor_store::Presence::encode(store, name, seq, None))
-    }
-
     /// Does `peers` to the editor's record of the others' carets.
     fn peers(&self, cx: &mut App, peers: impl FnOnce(&mut EditorState, &mut Context<EditorState>)) {
         if let Side::Editor(editor) = self {
@@ -264,6 +255,7 @@ impl Inner {
         match change {
             // Another document, under another replica: join anew.
             Change::Loaded => {
+                self.session.goodbye().into_iter().for_each(|frame| self.transport.send(frame));
                 let (budget, now) = (self.transport.frame_budget(), self.now(cx));
                 self.session = self.side.read(cx, |store| SyncSession::new(store, budget, now));
                 self.moved = true;
@@ -286,13 +278,11 @@ impl Inner {
             Some(Incoming::Presence(bytes)) => self.side.peers(cx, |state, cx| {
                 state.receive_presence(&bytes, now, cx);
             }),
-            // It may count its presence from the start again.
-            Some(Incoming::Hello(replica)) => {
-                self.side.peers(cx, |state, cx| {
-                    state.remove_peer(replica, cx);
-                });
-                self.moved = true;
-            }
+            // It has not got this caret, or may not have.
+            Some(Incoming::Hello(_)) => self.moved = true,
+            Some(Incoming::Goodbye(replica)) => self.side.peers(cx, |state, cx| {
+                state.remove_peer(replica, cx);
+            }),
             _ => {}
         }
         self.tell(cx);
@@ -375,14 +365,13 @@ impl Inner {
         self.next = None;
         let now = self.now(cx);
         // What was edited since the last flush goes too.
-        let bytes = self.side.farewell(&self.name, cx);
-        self.session.send_presence(bytes);
         while let Ok(frames) = self.side.read(cx, |store| self.session.flush(store, now)) {
             if frames.is_empty() {
                 break;
             }
             frames.into_iter().for_each(|frame| self.transport.send(frame));
         }
+        self.session.goodbye().into_iter().for_each(|frame| self.transport.send(frame));
         let peers = self.session.peers();
         self.side.peers(cx, |state, cx| {
             for replica in peers {

@@ -98,7 +98,7 @@ fn leaving_takes_the_caret_away_and_a_new_link_catches_up(cx: &mut TestAppContex
     let a = start(cx, "start\n");
     let b = second(cx, &a, 2);
     let channel = LocalChannel::new();
-    let _one = cx.update(|cx| channel.join(&a, "Ada", cx));
+    let one = cx.update(|cx| channel.join(&a, "Ada", cx));
     let two = cx.update(|cx| channel.join(&b, "Ben", cx));
     let heard = Rc::new(RefCell::new(Vec::new()));
     let seen = heard.clone();
@@ -113,14 +113,15 @@ fn leaving_takes_the_caret_away_and_a_new_link_catches_up(cx: &mut TestAppContex
     });
     cx.run_until_parked();
     assert_eq!(md(cx, &a), "last start\n");
-    assert_eq!(cx.read(|cx| a.peers(cx))[0].selection, None);
+    assert!(cx.read(|cx| a.peers(cx)).is_empty());
     assert!(cx.read(|cx| b.peers(cx)).is_empty());
     assert_eq!(*heard.borrow(), [LinkState::Live, LinkState::Closed]);
 
     cx.update(|cx| a.run(Command::InsertText("meanwhile ".into()), cx));
     cx.update(|cx| b.run(Command::InsertText("apart ".into()), cx));
-    pass(cx, 200);
+    pass(cx, 3_000);
     assert_ne!(md(cx, &a), md(cx, &b));
+    assert_eq!(state(cx, &one), LinkState::Live, "nobody is waited for");
     let again = cx.update(|cx| channel.join(&b, "Ben", cx));
     pass(cx, 200);
     assert_eq!(md(cx, &a), md(cx, &b));
@@ -131,7 +132,7 @@ fn leaving_takes_the_caret_away_and_a_new_link_catches_up(cx: &mut TestAppContex
     drop(again);
     cx.update(|_| {});
     cx.run_until_parked();
-    assert_eq!(cx.read(|cx| a.peers(cx))[0].selection, None);
+    assert!(cx.read(|cx| a.peers(cx)).is_empty());
 }
 
 #[ui::test]
@@ -182,6 +183,8 @@ fn another_document_in_the_editor_joins_anew(cx: &mut TestAppContext) {
     cx.update(|cx| b.load(&bytes, 7, cx)).unwrap();
     pass(cx, 200);
     assert_eq!(md(cx, &b), "newer one\n");
+    let shown: Vec<u64> = cx.read(|cx| a.peers(cx)).iter().map(|p| p.replica).collect();
+    assert_eq!(shown, [7], "Ben once, under the new number");
     cx.update(|cx| b.run(Command::InsertText("and ".into()), cx));
     pass(cx, 100);
     assert_eq!(md(cx, &a), md(cx, &b));

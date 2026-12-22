@@ -6,7 +6,7 @@ Several editors and agents edit one document at the same time, each on a replica
 
 **The session.** `editor_store::SyncSession` stands beside one `Store`. `receive` takes in a frame and returns what the caller has to act on: an update to merge, presence, a checkpoint, or a replica that joined. `flush` returns the frames to send now, and `next_flush` says when to flush next if nothing happens before. The session holds no reference to the store, reads no clock and starts no timer; times are milliseconds the caller passes in.
 
-**The link.** `isonomic_editor::live` puts a session beside an editor or an agent: `Editor::link(transport, name)` gives a `Link`, which flushes after an edit, a move of the caret or a received frame, at most once every 16 ms, and otherwise when the session asks. A `Transport` is two methods, `send` and `frame_budget`; what arrives goes to `Link::receive`. The link sends presence whenever the caret moves, again every 10 s, and to newcomers, and takes a caret away after 25 s without word. Closing or dropping it sends what is left and takes this caret away. `live::Agent` is an agent's session for an app, and `live::LocalChannel` a channel inside one process. The guide is [`../live.md`](../live.md).
+**The link.** `isonomic_editor::live` puts a session beside an editor or an agent: `Editor::link(transport, name)` gives a `Link`, which flushes after an edit, a move of the caret or a received frame, at most once every 16 ms, and otherwise when the session asks. A `Transport` is two methods, `send` and `frame_budget`; what arrives goes to `Link::receive`. The link sends presence whenever the caret moves, again every 10 s, and to newcomers, and takes a caret away after 25 s without word. Closing or dropping it sends what is left and says goodbye, which takes this caret away at the others. `live::Agent` is an agent's session for an app, and `live::LocalChannel` a channel inside one process. The guide is [`../live.md`](../live.md).
 
 **What is said.**
 
@@ -17,6 +17,7 @@ Several editors and agents edit one document at the same time, each on a replica
 | Update | the sender's version and an export | when anyone lacks edits this replica has |
 | Presence | presence bytes (B5) | when the caller gives them, after the update being sent; sent once |
 | Checkpoint | a named version | when the caller gives one; sent once |
+| Goodbye | nothing | on leaving, so the others stop waiting for it |
 
 **Nothing depends on one message arriving.** A session keeps the version each peer last reported and what it would have if everything sent had arrived. It sends from the oldest of the latter. A peer that has not reported an update within a second is taken not to have it and is sent it again, then after two seconds, doubling to 16. A session that hears of a version it does not hold says hello after a second. Updates merge in any order and any number of times. A peer not heard from for 50 seconds is forgotten; it says what it has when it returns.
 
