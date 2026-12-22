@@ -8,6 +8,7 @@ This is the specification the code is built against. When code and specification
 | [Model, store, extensions and commands](spec/model.md) | B4. Document model, B5. Store, transactions, undo, sync, B6. Extension API, B7. Positions and selection, B8. Commands and normalization |
 | [Rendering, input and chrome](spec/view.md) | B9. Rendering, B10. Input, B11. Chrome, B15. Accessibility and languages, B16. Performance budgets |
 | [Formats](spec/formats.md) | B12. Formats |
+| [Live editing](spec/live.md) | B45. Live editing |
 | [Host, agents, testing and integration](spec/integration.md) | B13. Host, B14. Agents, B17. Testing, B18. Integration, B19. Limits, B20. Change feed, comments, synced blocks |
 | [Extension API, part 1](spec/extension.md) | B23. Block types and registration, B24. Block views, B25. Formats and paste, B26. Commands |
 | [Extension API, part 2](spec/extension-host.md) | B27. Limits and faults, B28. Versions, B29. Host |

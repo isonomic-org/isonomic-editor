@@ -11,6 +11,12 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - Finding says where it is, in the words of the search bar: "3 of 12" for a new query, a step or a replacement, "No matches", and "Replaced 5 matches" after replacing all. A search that goes on in the background, or while table rows are read, says "1 of 256, searching" and then the whole count when it is done. Typing in the text with the bar open says nothing. New: `Find::summary`, the words the bar shows.
 - Tests: `editor-gpui/tests/screen_reader.rs`, and unit tests in `focused_text` that read the nodes back the way assistive technology does. Not yet checked with a screen reader on macOS.
 
+## 2026-12-22: sync sessions
+
+- `editor_store::SyncSession` (B45, `docs/spec/live.md`): keeps a store in step with every replica on one channel, over frames of bytes the caller carries. Frames may be lost, repeated or shuffled; messages over the frame size are cut into parts and put back together, one part of an update a flush. It names no transport and reads no clock.
+- Tests: `crates/editor-store/tests/sync.rs` (two editors and an agent on a seeded bad channel, six frame sizes, resending, newcomers, a compacted document, damaged frames), and a fuzz target, `sync`, for what a hostile peer may say.
+- Not here yet: a link in the `isonomic-editor` crate, and the adapter over the SDK's documents interface.
+
 ## 2026-12-14: window tests for the editing keys
 
 - New `editor-gpui/tests/editing_keys.rs`: typed block prefixes (headings, lists, to-dos, quotes, code, divider) and one left as text mid-line; mark keys on a selection and their pending form at a caret, and typing at the end of bold text; Tab and Shift-Tab on list items; the block-type keys; select-all in steps; Enter and Backspace leaving lists, quotes and joining blocks.
