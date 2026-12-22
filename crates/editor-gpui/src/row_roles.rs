@@ -127,6 +127,10 @@ pub fn row_role(
             let label = text(props, "label").filter(|name| !name.trim().is_empty());
             row.name = SharedString::from(cut(&label.unwrap_or("Button".to_owned())).to_owned());
         }
+        kinds::SYNCED => {
+            row.role = Role::Group;
+            row.name = SharedString::new_static("Synced block");
+        }
         // An app's type, or one this version does not know.
         _ => row.role = Role::Group,
     }

@@ -181,12 +181,12 @@ impl EditorState {
     }
 
     /// Pastes a fragment at the selection. A compact editor holds it to
-    /// the types it offers first (`editor_commands::restrict_fragment`).
+    /// the types it offers first, and a shared document is held to those it
+    /// can have (`editor_commands::restrict_fragment`).
     fn paste_fragment(&mut self, doc: &Document, fragment: &Document, cx: &mut Context<Self>) {
-        let preset = self.preset();
         let held;
-        let fragment = if preset == Preset::Compact {
-            held = cmd::restrict_fragment(fragment, &|kind| preset.offers(kind));
+        let fragment = if self.preset() == Preset::Compact || self.is_shared {
+            held = cmd::restrict_fragment(fragment, &|kind| self.takes(kind));
             &held
         } else {
             fragment

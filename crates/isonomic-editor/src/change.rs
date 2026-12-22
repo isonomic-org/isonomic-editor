@@ -29,6 +29,9 @@ pub enum Change {
     /// Not an edit; for an app that keeps
     /// [`crate::Editor::collapsed_toggles`] for its user.
     Folded,
+    /// The shared document of this ID, shown by a synced block, was
+    /// changed here. The page's own document did not change.
+    SharedEdited(String),
 }
 
 impl Change {
@@ -39,6 +42,7 @@ impl Change {
             EditorEvent::Edited => Change::Edited,
             EditorEvent::SelectionChanged => Change::Selection,
             EditorEvent::Submitted => Change::Submitted,
+            EditorEvent::SharedEdited(id) => Change::SharedEdited(id.clone()),
             EditorEvent::Merged => Change::Merged,
             EditorEvent::Faulted(fault) => Change::Faulted(fault.clone()),
             // The view fills the block; it is no change of its own.

@@ -121,6 +121,10 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Nor is one pressed inside a synced block, whose view heard it.
+        if self.selected_synced(cx).is_some_and(|id| self.synced_has_focus(id, window, cx)) {
+            return;
+        }
         if self.space_button(event, cx) {
             return;
         }

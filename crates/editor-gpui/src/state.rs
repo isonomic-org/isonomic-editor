@@ -81,6 +81,10 @@ pub struct EditorState {
     pub(crate) settled: Option<Document>,
     /// Where other replicas' people are (see `peers.rs`).
     pub(crate) presence: editor_store::Presence,
+    /// The shared documents of the page's synced blocks (B53), and
+    /// whether this is one of them.
+    pub(crate) shared: crate::synced::SharedDocs,
+    pub(crate) is_shared: bool,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -102,6 +106,10 @@ impl EditorState {
 
     /// An empty document of the types `specs` holds.
     pub fn new_with(specs: Specs, replica: u64, _cx: &mut Context<Self>) -> Self {
+        Self::empty(specs, replica)
+    }
+
+    pub(crate) fn empty(specs: Specs, replica: u64) -> Self {
         let mut store = Store::new(specs.registry(), replica);
         store.set_normalizer(normalizer());
         let block = BlockDraft::new(store.ids().next_id(), kinds::PARAGRAPH);
@@ -173,6 +181,8 @@ impl EditorState {
             outside: 0,
             settled: None,
             presence: Default::default(),
+            shared: Default::default(),
+            is_shared: false,
         };
         state.settle();
         state
@@ -281,7 +291,7 @@ impl EditorState {
         self.reveal_selection();
     }
 
-    fn edited(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn edited(&mut self, cx: &mut Context<Self>) {
         self.local_changes += 1;
         self.edited_as(EditorEvent::Edited, cx);
     }
@@ -468,30 +478,6 @@ impl EditorState {
     pub fn toggle_todo(&mut self, id: BlockId, cx: &mut Context<Self>) {
         let doc = self.snapshot();
         self.run(cmd::toggle_todo(&doc, id), cx);
-    }
-
-    pub fn undo(&mut self, cx: &mut Context<Self>) {
-        if self.is_read_only() {
-            return;
-        }
-        if let Some(undone) = self.store.undo() {
-            self.reshaped(&undone.changes);
-            self.selection = undone.selection.unwrap_or_else(|| self.selection.clone());
-            self.settle();
-            self.edited(cx);
-        }
-    }
-
-    pub fn redo(&mut self, cx: &mut Context<Self>) {
-        if self.is_read_only() {
-            return;
-        }
-        if let Some(redone) = self.store.redo() {
-            self.reshaped(&redone.changes);
-            self.selection = redone.selection.unwrap_or_else(|| self.selection.clone());
-            self.settle();
-            self.edited(cx);
-        }
     }
 
     pub fn select_all(&mut self, cx: &mut Context<Self>) {

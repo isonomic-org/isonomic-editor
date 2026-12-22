@@ -20,8 +20,8 @@ use ui::{App, AsyncApp, Entity, WeakEntity};
 
 use crate::guard::Guard;
 pub use crate::host_types::{
-    HostError, ImageLoad, Incoming, LinkPreview, MentionHit, Pick, Progress, Source, Stored,
-    TemplateHit,
+    HostError, ImageLoad, Incoming, LinkPreview, MentionHit, Pick, Progress, SharedDoc, Source,
+    Stored, TemplateHit,
 };
 use crate::state::{EditorEvent, EditorState};
 use crate::view::EditorView;
@@ -136,6 +136,15 @@ pub trait Host: 'static {
 
     /// The blocks of template `id`, as the editor's `fragment` wrote them.
     fn template(&self, _id: &str, _cx: &mut App) -> HostFuture<Option<Vec<u8>>> {
+        none()
+    }
+
+    /// The shared document `id` that a synced block shows (B53): what it
+    /// was saved as, and a replica number for this editor. Asked once
+    /// while the editor lives, when a block with it is first drawn, and
+    /// again when the person asks to try again. `None` when there is
+    /// none, or this person may not see it.
+    fn shared_open(&self, _id: &str, _cx: &mut App) -> HostFuture<Option<SharedDoc>> {
         none()
     }
 
@@ -384,6 +393,12 @@ impl Hosted {
         self.guard(future, || None)
     }
 
+    /// [`Host::shared_open`]; nothing when it panics.
+    pub(crate) fn shared_open(&self, id: &str, cx: &mut App) -> HostFuture<Option<SharedDoc>> {
+        let future = self.call(|host| host.shared_open(id, cx)).unwrap_or_else(none);
+        self.guard(future, || None)
+    }
+
     /// [`Host::open_embed`]; `false` when it panics.
     pub fn open_embed(&self, embed: &Embed, cx: &mut App) -> bool {
         self.call(|host| host.open_embed(embed, cx)).unwrap_or(false)
@@ -446,6 +461,7 @@ impl EditorView {
         let _ = catch_unwind(AssertUnwindSafe(move || drop((forgotten, old))));
         let takes = self.custom.host.is_some();
         self.state.update(cx, |state, _| state.has_host = takes);
+        self.drop_synced();
         cx.notify();
     }
 

@@ -62,6 +62,7 @@ impl EditorView {
         let host = self.custom.host.take().map(|host| host.attach(&guard, view, cx));
         let media = self.custom.media.clone();
         self.custom = Custom { views, guard, host, keys, media };
+        self.drop_synced();
         cx.notify();
     }
 

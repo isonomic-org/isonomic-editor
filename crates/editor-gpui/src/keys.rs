@@ -9,7 +9,7 @@ use editor_commands as cmd;
 use editor_model::Selection;
 use ui::{Context, Div, InteractiveElement as _, Stateful, Window};
 
-use crate::actions::{FocusToolbar, ModifiedNewline, MoveDown, MoveUp, Newline, ToggleCollapsed};
+use crate::actions::{FocusToolbar, ModifiedNewline, Newline, ToggleCollapsed};
 use crate::colors::TEXT_COLORS;
 use crate::state::{EditorEvent, EditorState};
 use crate::toolbar::{FORMAT_BUTTONS, FormatButton};
@@ -120,8 +120,6 @@ impl EditorView {
                 this.press_enter(true, window, cx)
             }))
             .on_action(cx.listener(|this, _: &FocusToolbar, _, cx| this.focus_toolbar(cx)))
-            .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.move_or_step_menu(false, cx)))
-            .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.move_or_step_menu(true, cx)))
             .on_action(cx.listener(|this, _: &ToggleCollapsed, _, cx| {
                 this.edit(cx, |s, cx| s.toggle_collapsed(cx))
             }))
@@ -155,7 +153,11 @@ impl EditorView {
             }
             return;
         }
-        if !modified && (self.enter_embed(window, cx) || self.enter_button(cx)) {
+        let entered = !modified
+            && (self.enter_embed(window, cx)
+                || self.enter_button(cx)
+                || self.enter_selected(window, cx));
+        if entered {
             return;
         }
         self.edit(cx, |s, cx| s.enter(modified, cx));
@@ -221,7 +223,7 @@ impl EditorView {
 
     /// Up and Down step through the insert menu or the block menu
     /// while one is open, and move the caret otherwise.
-    fn move_or_step_menu(&mut self, down: bool, cx: &mut Context<Self>) {
+    pub(crate) fn move_or_step_menu(&mut self, down: bool, cx: &mut Context<Self>) {
         let state = self.state.read(cx);
         if state.mention_shown() {
             self.edit(cx, |s, cx| s.step_mention(down, cx));
