@@ -15,11 +15,12 @@
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use editor_model::{Block, BlockId, CellKey, Document, InlineText, kinds};
+use editor_model::{Block, BlockId, CellKey, Document, InlineText, base_direction, kinds};
 use ui::SharedString;
 use ui::base::text::editor_host::{BlockNode, ParagraphAlign};
 
 use crate::colors::Highlights;
+use crate::direction::layout_direction;
 use crate::flat::{Flat, TableRows, drawn_table};
 use crate::labels::{Labels, MentionKey, mentions_in, mentions_in_text};
 use crate::nodes::{node_for, paragraph};
@@ -50,6 +51,7 @@ struct Made {
     number: u32,
     highlight: Highlights,
     hint: Option<SharedString>,
+    rtl: bool,
 }
 
 /// A node kept from an earlier frame: what it was made from, the
@@ -187,9 +189,10 @@ impl Projection {
         number: u32,
         highlight: Highlights,
         hint: Option<SharedString>,
+        rtl: bool,
         labels: &Labels,
     ) -> (Rc<BlockNode>, Rc<[MentionKey]>) {
-        let made = Made { rev: doc.rev(block.id), key, number, highlight, hint: hint.clone() };
+        let made = Made { rev: doc.rev(block.id), key, number, highlight, hint: hint.clone(), rtl };
         if let Some(kept) = self.nodes.get(&block.id)
             && kept.fresh(&made, labels)
         {
@@ -199,7 +202,8 @@ impl Projection {
         if self.nodes.len() > 2 * doc.len() {
             self.nodes.retain(|id, _| doc.contains(*id));
         }
-        let node = Rc::new(node_for(doc, block, key, number, highlight, hint.as_deref(), labels));
+        let node =
+            Rc::new(node_for(doc, block, key, number, highlight, hint.as_deref(), rtl, labels));
         // The same block at the same revision holds the same mentions.
         let mentions = match self.nodes.get(&block.id) {
             Some(kept) if kept.made.rev == made.rev => kept.mentions.clone(),
@@ -234,7 +238,8 @@ impl Projection {
     ) -> Rc<BlockNode> {
         let rev = drawn_table(doc, table).map_or(0, |found| found.revision(cell));
         let hint = look.align.map(|align| SharedString::new_static(align_name(align)));
-        let made = Made { rev, key: look.key, number: 0, highlight: look.highlight, hint };
+        let made =
+            Made { rev, key: look.key, number: 0, highlight: look.highlight, hint, rtl: false };
         if let Some(kept) = self.cells.get(&(table, cell))
             && kept.fresh(&made, labels)
         {
@@ -248,7 +253,9 @@ impl Projection {
         }
         let empty = InlineText::new();
         let text = text.unwrap_or(&empty);
-        let leaf = paragraph(text, look.key, look.highlight, None, look.align, labels);
+        // A cell reads the way its own text does.
+        let reads = base_direction(text.text()).map(|own| layout_direction(own.is_rtl()));
+        let leaf = paragraph(text, look.key, look.highlight, None, look.align, reads, labels);
         let node = Rc::new(BlockNode::Paragraph(leaf));
         let mentions: Rc<[MentionKey]> = mentions_in_text(text).into();
         let stamps = mentions.iter().map(|key| labels.stamp(key)).collect();

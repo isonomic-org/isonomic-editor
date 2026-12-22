@@ -5,12 +5,15 @@
 //! word, by block and to the edges. Movement that depends on what is
 //! on screen (visual lines, the pointer) is the view's.
 
+use editor_commands as cmd;
+use editor_commands::Toward;
 use editor_model::{
     BlockId, Document, Position, Selection, next_grapheme, next_word, prev_grapheme, prev_word,
     word_range,
 };
 use ui::Context;
 
+use crate::compose::Spot;
 use crate::state::EditorState;
 
 impl EditorState {
@@ -52,13 +55,62 @@ impl EditorState {
         } else if !forward && head.offset > 0 {
             Position::new(head.block, prev_grapheme(&text, head.offset))
         } else {
-            match self.neighbour(&doc, head.block, forward) {
-                Some(next) if forward => Position::new(next, 0),
-                Some(prev) => Position::new(prev, self.text_of(prev).len()),
-                None => return,
-            }
+            return self.move_out_of_block(&doc, head.block, forward, extend, cx);
         };
         self.move_head(to, extend, cx);
+    }
+
+    /// Moves the head from block `id` to the start of the text after it,
+    /// or the end of the text before.
+    fn move_out_of_block(
+        &mut self,
+        doc: &Document,
+        id: BlockId,
+        forward: bool,
+        extend: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let to = match self.neighbour(doc, id, forward) {
+            Some(next) if forward => Position::new(next, 0),
+            Some(prev) => Position::new(prev, self.text_of(prev).len()),
+            None => return,
+        };
+        self.move_head(to, extend, cx);
+    }
+
+    /// Moves the head off the edge of its text on screen: out of a cell
+    /// to the cell beside it to the `right` or left, out of a block to
+    /// the text read next (`forward`) or before.
+    pub(crate) fn leave_text(
+        &mut self,
+        spot: Spot,
+        right: bool,
+        forward: bool,
+        extend: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let doc = self.snapshot();
+        match spot {
+            Spot::Cell(table, cell) => {
+                let toward = if right { Toward::Right } else { Toward::Left };
+                // Tables run left to right: the cell to the right is the
+                // next one, which is left from the end of the text.
+                let end = if right { self.spot_text(spot).len() } else { 0 };
+                let from = Selection::cell_caret(table, cell, end);
+                let next = match extend {
+                    true => cmd::table_extend_cells(&doc, &from, toward),
+                    false => cmd::table_leave_cell(&doc, &from, toward),
+                };
+                if let Some(next) = next {
+                    self.select(next, cx);
+                }
+            }
+            Spot::Block(id) => {
+                if extend || !self.enter_table_from(id, forward, cx) {
+                    self.move_out_of_block(&doc, id, forward, extend, cx);
+                }
+            }
+        }
     }
 
     /// Moves the head to the start of the next block with text, or

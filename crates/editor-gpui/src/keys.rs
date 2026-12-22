@@ -6,7 +6,7 @@
 //! toolbar. And the submit policy.
 
 use editor_commands as cmd;
-use editor_model::Selection;
+use editor_model::{Affinity, Selection};
 use ui::{Context, Div, InteractiveElement as _, Stateful, Window};
 
 use crate::actions::{FocusToolbar, ModifiedNewline, MoveDown, MoveUp, Newline, ToggleCollapsed};
@@ -193,7 +193,19 @@ impl EditorView {
                 return cx.notify();
             }
         }
-        self.edit(cx, |s, cx| s.move_horizontally(forward, false, cx));
+        self.move_on_screen(forward, false, cx);
+    }
+
+    /// Left and Right, with Shift when `extend`: over the character drawn
+    /// there. Where two directions meet the caret stays beside the
+    /// character it went over.
+    pub(crate) fn move_on_screen(&mut self, right: bool, extend: bool, cx: &mut Context<Self>) {
+        let before = self.upstream.as_ref() == Some(self.state.read(cx).selection());
+        let side = if before { Affinity::Before } else { Affinity::After };
+        let mut to = Affinity::After;
+        self.edit(cx, |s, cx| to = s.move_visually(right, extend, side, cx));
+        let before = to == Affinity::Before;
+        self.upstream = before.then(|| self.state.read(cx).selection().clone());
     }
 
     /// Escape closes the row of colors, then gives the toolbar's keys

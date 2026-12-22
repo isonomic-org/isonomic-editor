@@ -24,6 +24,7 @@ use crate::code::code_block;
 use crate::colors::Highlights;
 use crate::contents::table_of_contents;
 use crate::custom::CustomRows;
+use crate::direction::{draws_marker, list_item, quote, row_from, starts_right};
 use crate::flat::{Flat, drawn_table};
 use crate::labels::{Labels, MentionKey};
 use crate::nodes::hint_for;
@@ -183,9 +184,10 @@ impl Rows {
     ) -> (Rc<BlockNode>, Rc<[MentionKey]>) {
         let key = self.keys.borrow_mut().of(block.id);
         let (number, hint) = (self.number(block.id), self.hint(block, window, cx));
+        let rtl = starts_right(&self.doc, block.id, cx);
         let media = self.custom.media.borrow();
         let mut projection = self.projection.borrow_mut();
-        projection.node(&self.doc, block, key, number, self.highlight, hint, &media.labels)
+        projection.node(&self.doc, block, key, number, self.highlight, hint, rtl, &media.labels)
     }
 
     /// Asks the host for the current labels of the mentions in a row
@@ -327,9 +329,10 @@ impl Rows {
         let mut marks = inside_callouts(&self.doc, id, &collapsed, gutter, step, cx);
         marks.extend(crate::custom::frame_marks(&frames, gutter, step, cx));
         self.frame.borrow_mut().marks.insert(id, marks.len());
+        let rtl = starts_right(&self.doc, id, cx);
         let role = self.row_role(block, cx);
         let key = self.keys.borrow_mut().of(id);
-        let row = row_with_handle(id, node, grip, indent, marks, &self.frame, window);
+        let row = row_with_handle(id, node, grip, (indent, rtl), marks, &self.frame, window);
         match role {
             Some(role) => {
                 let out = div().id(("editor-row", key as usize)).w_full().child(row);
@@ -390,18 +393,23 @@ impl Rows {
             kinds::BOOKMARK => {
                 crate::media_rows::bookmark_row(block, key, &self.custom, state, window, cx)
             }
+            kinds::QUOTE if starts_right(doc, id, cx) => quote(&node, key, flow, rcx, window, cx),
             kind => {
+                let rtl = starts_right(doc, id, cx);
                 let node =
                     node.render_with_id(("editor-block", key as usize), flow, rcx, window, cx);
                 match kind {
-                    kinds::CALLOUT => callout(doc, block, key, node, state, &self.frame, cx),
+                    _ if draws_marker(block, rtl) => {
+                        list_item(block, self.number(id), node, window, cx)
+                    }
+                    kinds::CALLOUT => callout(doc, block, key, node, rtl, state, &self.frame, cx),
                     kinds::EQUATION => crate::contents::equation(block, node, cx),
                     kinds::CODE => code_block(block, key, node, state, &self.frame, cx),
                     kinds::TOGGLE => {
                         let collapsed = state.read(cx).is_collapsed(id);
-                        let open = disclosure(id, key, collapsed, state, window, cx);
+                        let open = disclosure(id, key, (collapsed, rtl), state, window, cx);
                         let text = div().flex_1().min_w_0().child(node);
-                        div().flex().flex_row().child(open).child(text).into_any_element()
+                        row_from(rtl).child(open).child(text).into_any_element()
                     }
                     _ => node,
                 }
