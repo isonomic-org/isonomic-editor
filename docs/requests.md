@@ -6,11 +6,22 @@ What Isonomic Editor needs from repositories it does not own. Each is written to
 
 The editor draws every block through the text seam (`base::text::editor_host`) and reads each leaf's geometry back. That works today for drawing, the caret, selection, pointer placement and input methods. These are the gaps.
 
-### R4. Visual caret movement in bidirectional text
+### R4. Bidirectional text: geometry and wrapping
 
-**Need.** Left and Right that move the caret visually through mixed left-to-right and right-to-left text.
+**Need.** Four changes, in this order of use:
 
-**Why.** Right-to-left languages. Blocks only the last milestone.
+1. **Rows wrapped in reading order.** Where a line is cut is decided on the characters as they are read; each row is then put in visual order by itself (rules L1 and L2 of the Unicode bidirectional algorithm). This reaches into the framework's text layout, which shapes a whole hard line and cuts it.
+2. **Position for an offset.** `position_for_caret` and `position_for_index` give the edge of the character at the offset, whichever way its run reads. Where two directions meet, one offset has two places: `Upstream` is the trailing edge of the character before it, `Downstream` the leading edge of the character after it. In a right-to-left run the leading edge is the right one.
+3. **Offset for a point.** `caret_for_position` and `index_for_position` find the character whose drawn extent holds the point, pick its nearer edge, and answer with the affinity of that edge as above. The same holds for each piece of a paragraph with inline atoms.
+4. **A base direction the host can give,** for shaping and wrapping (today it is the first strong character of each hard line), with list markers and quote bars drawn on the side the paragraph starts.
+
+**Why.** Right-to-left languages.
+
+**Today.** One line of mixed text is shaped and painted in the right order, a selection in it is painted as the several boxes it takes, and `Paragraph::with_direction` puts rows at the right. But the layout is cut in the order glyphs are drawn, so a paragraph that reads right to left and is longer than one row loses its beginning or runs out of its row. And both directions of the geometry take a glyph's byte index to grow with its x: in right-to-left text the caret is drawn beside the wrong letter, and a click, Up and Down land on the wrong one.
+
+**The editor's side is ready.** It works out each block's direction, moves the caret by what is drawn without asking the geometry (`editor_model::visual_step`), and keeps the caret's affinity in the terms of 2. When these land: move the pin; take Home and End from the line edges again in text with right-to-left characters (`motion.rs`, `table_motion.rs`); keep the affinity a click answers with; drop the markers and quote bar the view draws itself (`crates/editor-gpui/src/direction.rs`).
+
+**Check with.** Hebrew, Arabic with vowel marks (several glyphs in one character), digits in right-to-left text, and both nestings (`abc אבג def`, `אבג abc דהו`), each on one row and wrapped: for every offset and affinity, the caret's place maps back to the same offset and affinity.
 
 ### R5. HTML and custom flavors on the clipboard
 

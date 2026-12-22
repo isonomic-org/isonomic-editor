@@ -151,4 +151,4 @@ Count: 101 features. 66 done, 26 partial, 9 missing.
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 101 | Extension API, agents, comments, presence, change feed, accessibility, bidirectional text | partial | The extension API is stable and always built (rc.8): an app's block types, and views for its types without text, guarded against panics and slowness. Accessibility (B15): roles, the caret's text, changes, find; no macOS screen reader pass yet. The rest is M5 and M6; shared parts wait on S1 and R4 |
+| 101 | Extension API, agents, comments, presence, change feed, accessibility, bidirectional text | partial | The extension API is stable and always built (rc.8): an app's block types, and views for its types without text, guarded against panics and slowness. Accessibility (B15): roles, the caret's text, changes, find; no macOS reader pass. Direction per block, arrows as drawn; wrapping waits on R4. Rest: S1 |

@@ -274,6 +274,7 @@ impl Render for EditorView {
             frame.icon_buttons.clear();
             frame.icon_choices.clear();
             frame.rows.clear();
+            frame.from_right.clear();
             frame.marks.clear();
         }
         let custom = self.custom.frame(&doc, cx.weak_entity());
@@ -369,12 +370,12 @@ impl Render for EditorView {
             )
             .on_action(cx.listener(|this, _: &MoveLeft, _, cx| this.left_right(false, cx)))
             .on_action(cx.listener(|this, _: &MoveRight, _, cx| this.left_right(true, cx)))
-            .on_action(cx.listener(|this, _: &SelectLeft, _, cx| {
-                this.edit(cx, |s, cx| s.move_horizontally(false, true, cx))
-            }))
-            .on_action(cx.listener(|this, _: &SelectRight, _, cx| {
-                this.edit(cx, |s, cx| s.move_horizontally(true, true, cx))
-            }))
+            .on_action(
+                cx.listener(|this, _: &SelectLeft, _, cx| this.move_on_screen(false, true, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &SelectRight, _, cx| this.move_on_screen(true, true, cx)),
+            )
             .on_action(
                 cx.listener(|this, _: &MoveToStart, _, cx| {
                     this.move_to_line_edge(false, false, cx)

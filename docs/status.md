@@ -11,6 +11,15 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - Finding says where it is, in the words of the search bar: "3 of 12" for a new query, a step or a replacement, "No matches", and "Replaced 5 matches" after replacing all. A search that goes on in the background, or while table rows are read, says "1 of 256, searching" and then the whole count when it is done. Typing in the text with the bar open says nothing. New: `Find::summary`, the words the bar shows.
 - Tests: `editor-gpui/tests/screen_reader.rs`, and unit tests in `focused_text` that read the nodes back the way assistive technology does. Not yet checked with a screen reader on macOS.
 
+## 2026-12-22: right-to-left and mixed-direction text
+
+- A block reads the way its first strong character does, else as the nearest block before it, else as the interface (`editor_model::block_direction`). Nothing is stored, so documents and formats do not change. One that reads right to left has its text, bullet, number or box, indent, handle, disclosure, quote bar and callout icon at the right, and is dragged from there; a drop beside a block goes to its left. Code, tables and media stay at the left; each cell follows its own text.
+- Left and Right, with Shift too, go over the character drawn on that side (`editor_model::visual_step`), in blocks and in cells, and leave a block for the one read next or before. A selection collapses to its end drawn that way. Home and End go to the ends of the text where it has right-to-left characters.
+- **Not right yet, and not fixable here:** inside right-to-left text the caret is drawn beside the wrong letter and clicks, Up and Down land on the wrong one; a right-to-left paragraph longer than one row is not drawn properly, as before this change. R4 in `docs/requests.md` now says exactly what the component library has to change.
+- An empty block, or one of digits, that follows right-to-left text is crossed the way that text reads, so Left goes on through it.
+- `unicode-bidi`, already built for the text system, is a direct dependency of `editor-model`.
+- Tests: `editor-model/tests/direction.rs`, `editor-gpui/tests/direction.rs`, and the end-to-end scenario `right_to_left_rows_and_arrows`. B9, B10 and B15 in `docs/spec/view.md` say what is built.
+
 ## 2026-12-22: sync sessions
 
 - `editor_store::SyncSession` (B45, `docs/spec/live.md`): keeps a store in step with every replica on one channel, over frames of bytes the caller carries. Frames may be lost, repeated or shuffled; messages over the frame size are cut into parts and put back together, one part of an update a flush. It names no transport and reads no clock.

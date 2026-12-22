@@ -13,7 +13,7 @@ use serde_json::Value;
 
 /// What any headless crate may depend on, besides other headless
 /// crates of this workspace.
-const SHARED: &[&str] = &["serde", "serde_json", "unicode-segmentation"];
+const SHARED: &[&str] = &["serde", "serde_json", "unicode-bidi", "unicode-segmentation"];
 
 /// Dependencies only one crate may name.
 const ONLY: &[(&str, &str)] = &[
