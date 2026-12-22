@@ -51,6 +51,27 @@ fn an_editor_knows_the_apps_types_and_keeps_them_across_a_load(cx: &mut TestAppC
     assert!(!knows_poll(&plain, cx), "without extensions, the standard set");
 }
 
+struct Board;
+
+impl EmbedView for Board {
+    fn render(&self, embed: &EmbedCx<'_>, _: &mut ui::Window, _: &mut ui::App) -> ui::AnyElement {
+        ui::IntoElement::into_any_element(embed.reference().to_owned())
+    }
+}
+
+#[test]
+fn an_engine_is_named_soundly_and_once() {
+    assert!(Extensions::new().embed("board", "Board", Board).build().is_ok());
+    assert!(Extensions::new().embed("acme.board", "Board", Board).build().is_ok());
+    for bad in ["", "A board", "embed/board"] {
+        let refused = Extensions::new().embed(bad, "Board", Board).build();
+        assert_eq!(refused.err(), Some(ExtendError::Embed(bad.into())));
+    }
+    let twice =
+        Extensions::new().embed("board", "Board", Board).embed("board", "Again", Board).build();
+    assert_eq!(twice.err(), Some(ExtendError::Embed("board".into())));
+}
+
 #[test]
 fn a_bad_set_is_refused() {
     struct Bad;

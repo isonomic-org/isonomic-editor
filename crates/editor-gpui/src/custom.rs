@@ -17,6 +17,7 @@ use ui::{
     MouseButton, ParentElement as _, SharedString, Styled as _, WeakEntity, Window, div,
 };
 
+use crate::embeds::{is_unchosen, view_kind};
 use crate::extend::{BlockCx, BlockHandle, BlockSelection, BlockView, BlockViews, Frame};
 use crate::guard::{Fault, Guard};
 use crate::host::Hosted;
@@ -140,15 +141,18 @@ impl CustomRows {
         self.theme.borrow_mut().get_or_insert_with(|| Rc::new(cx.theme().clone())).clone()
     }
 
-    /// Whether blocks of `kind` have a view, called or not.
-    pub fn has_view(&self, kind: &BlockKind) -> bool {
-        self.views.get(kind).is_some()
+    /// Whether `block` has a view, called or not.
+    pub fn has_view(&self, block: &Block) -> bool {
+        self.views.get(&view_kind(block)).is_some()
     }
 
     /// Whether `block` is drawn by a view: its type has one, and it is
     /// neither suspended nor faulted on this block.
     pub fn draws(&self, block: &Block) -> bool {
-        self.views.get(&block.kind).is_some() && self.guard.borrow().shows(block)
+        let kind = view_kind(block);
+        self.views.get(&kind).is_some()
+            && !is_unchosen(block)
+            && self.guard.borrow().shows(&kind, block.id)
     }
 
     /// Calls `call` on `block`'s view behind the guard, timed, with a
@@ -170,7 +174,8 @@ impl CustomRows {
         if !self.draws(block) {
             return None;
         }
-        let view = self.views.get(&block.kind)?.clone();
+        let kind = view_kind(block);
+        let view = self.views.get(&kind)?.clone();
         let theme = self.theme(cx);
         let (preset, selection) = {
             let state = state.read(cx);
@@ -196,11 +201,11 @@ impl CustomRows {
         let mut guard = self.guard.borrow_mut();
         match done {
             Ok(out) => {
-                guard.timed(&block.kind, took);
+                guard.timed(&kind, took);
                 Some((out, block_cx.text.take()))
             }
             Err(_) => {
-                guard.panicked(block, doc.rev(block.id));
+                guard.panicked(&kind, block.id, doc.rev(block.id));
                 None
             }
         }

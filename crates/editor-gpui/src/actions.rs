@@ -5,6 +5,12 @@ use ui::{App, KeyBinding};
 
 /// The key context the editor view sets; bindings apply only inside.
 pub const CONTEXT: &str = "IsonomicEditor";
+/// The key context of an embed's row (B50).
+pub const EMBED_CONTEXT: &str = "IsonomicEditorEmbed";
+/// Where the editor's keys act: in an editor but not in an embed's row,
+/// where they are the engine's, unless that holds an editor of its own.
+const KEYS_CONTEXT: &str = "(IsonomicEditor && !IsonomicEditorEmbed) || \
+     (IsonomicEditorEmbed > IsonomicEditor)";
 /// The key context of the search bar.
 pub const FIND_CONTEXT: &str = "IsonomicEditorFind";
 /// The key context of the link bar.
@@ -125,9 +131,17 @@ const LINE_DELETES: [&str; 2] = ["cmd-backspace", "cmd-delete"];
 #[cfg(not(target_os = "macos"))]
 const LINE_DELETES: [&str; 2] = ["ctrl-shift-backspace", "ctrl-shift-delete"];
 
-pub(crate) fn bind_keys(cx: &mut App) {
-    let context = Some(CONTEXT);
-    cx.bind_keys([
+/// Calls `each` with every action a key of the editor's does.
+pub(crate) fn each_action(mut each: impl FnMut(&dyn ui::Action)) {
+    thread_local! {
+        static BINDINGS: Vec<KeyBinding> = bindings();
+    }
+    BINDINGS.with(|bindings| bindings.iter().for_each(|binding| each(binding.action())));
+}
+
+fn bindings() -> Vec<KeyBinding> {
+    let context = Some(KEYS_CONTEXT);
+    vec![
         KeyBinding::new("backspace", Backspace, context),
         KeyBinding::new("alt-backspace", BackspaceWord, context),
         KeyBinding::new("delete", Delete, context),
@@ -192,7 +206,11 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new(secondary!("enter"), ToggleCollapsed, context),
         KeyBinding::new("shift-enter", ModifiedNewline, context),
         KeyBinding::new("alt-f10", FocusToolbar, context),
-    ]);
+    ]
+}
+
+pub(crate) fn bind_keys(cx: &mut App) {
+    cx.bind_keys(bindings());
     cx.bind_keys([KeyBinding::new("escape", Cancel, Some(LINK_CONTEXT))]);
     let find = Some(FIND_CONTEXT);
     cx.bind_keys([

@@ -155,6 +155,9 @@ impl EditorView {
             }
             return;
         }
+        if !modified && self.enter_embed(window, cx) {
+            return;
+        }
         self.edit(cx, |s, cx| s.enter(modified, cx));
     }
 

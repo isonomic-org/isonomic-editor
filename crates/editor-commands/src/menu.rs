@@ -95,6 +95,9 @@ pub fn choose_menu_entry(
         let block = build.doc.get(id)?;
         if block.content.is_empty() && build.doc.children(Some(id)).is_empty() {
             build.push(Op::SetKind { id, kind: to })?;
+            for (key, value) in props {
+                build.push(Op::SetProp { id, key: key.clone(), value: Some(value.clone()) })?;
+            }
             caret = Selection::caret(build.paragraph_after(id, ids)?, 0);
         } else {
             let mut draft = BlockDraft::new(ids.next_id(), kind);

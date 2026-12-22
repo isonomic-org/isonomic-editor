@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use editor_model::{Block, BlockId, BlockKind, Document};
+use editor_model::{BlockId, BlockKind, Document};
 use ui::AnyEntity;
 
 /// A call to a view that takes longer than this is counted.
@@ -149,9 +149,10 @@ impl Guard {
         self.states.retain(|(id, _), _| doc.get(*id).is_some());
     }
 
-    /// Whether `block` is to be drawn by its view this frame.
-    pub fn shows(&self, block: &Block) -> bool {
-        !self.is_suspended(&block.kind) && !self.panicked.contains_key(&block.id)
+    /// Whether block `id` is to be drawn by its view, that of `kind`,
+    /// this frame.
+    pub fn shows(&self, kind: &BlockKind, id: BlockId) -> bool {
+        !self.is_suspended(kind) && !self.panicked.contains_key(&id)
     }
 
     pub fn is_suspended(&self, kind: &BlockKind) -> bool {
@@ -205,14 +206,15 @@ impl Guard {
         }
     }
 
-    /// A call for `block`, at revision `rev`, panicked.
-    pub fn panicked(&mut self, block: &Block, rev: u64) {
-        self.panicked.insert(block.id, (block.kind.clone(), rev));
-        self.record(&block.kind, FaultKind::Panicked);
-        let record = self.types.entry(block.kind.clone()).or_default();
+    /// A call of `kind`'s view for block `id`, at revision `rev`,
+    /// panicked.
+    pub fn panicked(&mut self, kind: &BlockKind, id: BlockId, rev: u64) {
+        self.panicked.insert(id, (kind.clone(), rev));
+        self.record(kind, FaultKind::Panicked);
+        let record = self.types.entry(kind.clone()).or_default();
         record.panics = record.panics.saturating_add(1);
         if record.panics >= STRIKES_TO_SUSPEND {
-            self.suspend(&block.kind);
+            self.suspend(kind);
         }
     }
 

@@ -75,7 +75,7 @@ Count: 101 features. 66 done, 26 partial, 9 missing.
 | 53 | Equation (block and inline) | partial | An equation block (`$$`, or Equation in the insert menu) edits its TeX source and draws the result set as Unicode text under it; Command-Shift-E turns selected text into an inline equation, drawn set as text, and puts one beside the caret back into its source. Markdown writes a `math` fence and `` $`…`$ ``, and reads them back. Tested in headless windows, not yet checked on macOS; the result is set as text, not laid out as two-dimensional maths |
 | 54 | Mention, date, page link | done | Mentions of people, pages and an app's kinds from the host, saved with their label, drawn as `@label` with the host's current label; a click opens one through `open_mention`. Dates without a host (Today, Tomorrow, Yesterday, a typed ISO date and time), drawn `9 Dec 2026`, written `@2026-12-09` to Markdown and read back, `<time>` in HTML. Page links are mentions of kind `page` |
 | 55 | Table of contents | partial | Lists headings and toggle headings by level (`editor_commands::outline`); pressing one takes the caret there. Tested in headless windows, not yet checked on macOS |
-| 56 | View, grid and canvas blocks | partial | The `embed` block (B50), no view yet |
+| 56 | View, grid and canvas blocks | done | `embed` block (B50); each app adds its engines |
 | 57 | Synced block, button, template, AI block | missing | M5 |
 
 ## Marks (B4)
@@ -145,7 +145,7 @@ Count: 101 features. 66 done, 26 partial, 9 missing.
 | 98 | HTML export and import | done | Import reads through the allow-list (`from_html`, `from_html_with_limits`), held to the limits |
 | 99 | Limits on load, paste, import and remote update | done | |
 | 100a | Importer for other apps' exports | done | `editor_formats::import` and `Editor::import`: canonical JSON, Markdown (front matter kept as a code block), HTML and plain text, held to the limits, with a list of what the editor does not have, kept or left out |
-| 100 | `Host` trait (images, files, links, mentions) | done | `Host` (`editor_gpui::host`): images, picking and storing files, opening files and links, bookmark previews and mentions, each call guarded against panics; no call for embeds |
+| 100 | `Host` trait (images, files, links, mentions) | done | `Host` (`editor_gpui::host`): images, picking and storing files, opening files and links, bookmark previews and mentions, each call guarded against panics |
 
 ## Later milestones (B6, B14, B15, B20)
 

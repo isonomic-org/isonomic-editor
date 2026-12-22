@@ -285,7 +285,7 @@ impl Rows {
         let text = custom && doc.edits_text(id);
         // A type without text that has a view is never drawn as text,
         // also while its view is not called.
-        let opaque = known && self.custom.has_view(&block.kind) && !doc.edits_text(id);
+        let opaque = known && self.custom.has_view(block) && !doc.edits_text(id);
         let drawn = match custom {
             true => {
                 let element = text.then(|| {
@@ -376,9 +376,11 @@ impl Rows {
         let (id, key) = (block.id, self.keys.borrow_mut().of(block.id));
         let (doc, state, focus) = (&self.doc, &self.state, &self.focus);
         match block.kind.as_str() {
+            kinds::EMBED if doc.registry().is_known(&block.kind) => {
+                crate::embed_rows::embed_card(doc, block, key, &self.custom, state, focus, cx)
+            }
             _ if unknown
                 || !doc.registry().is_known(&block.kind)
-                || block.kind.is(kinds::EMBED)
                 || doc.registry().content(&block.kind) == editor_model::ContentKind::Table =>
             {
                 unknown_block(doc, block, key, state, focus, cx)

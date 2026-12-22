@@ -52,6 +52,9 @@ pub struct MenuEntry {
 pub const BASIC_GROUP: &str = "Basic blocks";
 pub const ADVANCED_GROUP: &str = "Advanced blocks";
 pub const MEDIA_GROUP: &str = "Media";
+/// The group of the rows that insert an embed, one per engine the app
+/// has (B50).
+pub const EMBED_GROUP: &str = "Embeds";
 /// The group of a row that names none.
 pub const OTHER_GROUP: &str = "Other";
 
@@ -477,9 +480,13 @@ pub fn standard_registry() -> Registry {
 /// and in each group best first: title prefixes, then keyword
 /// prefixes, then substrings.
 pub fn search_menu(specs: &[Box<dyn BlockSpec>], query: &str) -> Vec<MenuEntry> {
+    search_rows(specs.iter().flat_map(|spec| spec.menu()), query)
+}
+
+/// [`search_menu`] over `entries`.
+fn search_rows(entries: impl Iterator<Item = MenuEntry>, query: &str) -> Vec<MenuEntry> {
     let query = query.trim().to_lowercase();
     let mut ranked: Vec<(u8, usize, MenuEntry)> = Vec::new();
-    let entries = specs.iter().flat_map(|spec| spec.menu());
     for (order, entry) in entries.enumerate() {
         let title = entry.title.to_lowercase();
         let rank = if query.is_empty() || title.starts_with(&query) {

@@ -15,6 +15,7 @@ use std::pin::Pin;
 use std::rc::{Rc, Weak};
 use std::task::Poll;
 
+use editor_model::Embed;
 use ui::{App, AsyncApp, Entity, WeakEntity};
 
 use crate::guard::Guard;
@@ -96,6 +97,19 @@ pub trait Host: 'static {
     /// `None`, an empty label or a panic keeps the saved label.
     fn mention(&self, _kind: &str, _id: &str) -> HostFuture<Option<MentionHit>> {
         none()
+    }
+
+    /// Lets the person choose what an embed of `engine` shows (B50): the
+    /// reference, and the title and fallback text that stand for it. Its
+    /// engine is the block's, whatever the answer says.
+    fn pick_embed(&self, _engine: &str, _cx: &mut App) -> HostFuture<Option<Embed>> {
+        none()
+    }
+
+    /// Opens what an embed shows in the app itself, for one the editor
+    /// has no view for. `true` when the host opened it.
+    fn open_embed(&self, _embed: &Embed, _cx: &mut App) -> bool {
+        false
     }
 
     /// Opens what a mention names. `true` when the host opened it.
@@ -306,6 +320,17 @@ impl Hosted {
     pub fn preview_link(&self, url: &str) -> HostFuture<Option<LinkPreview>> {
         let future = self.call(|host| host.preview_link(url)).unwrap_or_else(none);
         self.guard(future, || None)
+    }
+
+    /// [`Host::pick_embed`]; nothing when it panics.
+    pub(crate) fn pick_embed(&self, engine: &str, cx: &mut App) -> HostFuture<Option<Embed>> {
+        let future = self.call(|host| host.pick_embed(engine, cx)).unwrap_or_else(none);
+        self.guard(future, || None)
+    }
+
+    /// [`Host::open_embed`]; `false` when it panics.
+    pub fn open_embed(&self, embed: &Embed, cx: &mut App) -> bool {
+        self.call(|host| host.open_embed(embed, cx)).unwrap_or(false)
     }
 
     /// [`Host::image`]; [`ImageLoad::Denied`] when it panics, and a

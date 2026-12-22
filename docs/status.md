@@ -4,6 +4,16 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-22: embeds, view half
+
+- `extend::EmbedView`, `EmbedCx` and `EmbedHandle`, registered with `ExtensionsBuilder::embed(engine, title, view)`: an app draws the embeds of an engine it links. The guard, `faults`, `is_suspended` and `resume` go by engine (`embed/grid`). A misnamed or repeated engine is `ExtendError::Embed`.
+- A press or Enter gives the view the keyboard; Escape gives it back. No editor key reaches the document while the keyboard is inside.
+- Where nothing draws an embed its row is a card with the title, the fallback text and Open.
+- `Host::pick_embed` and `Host::open_embed`. The insert menu has a row per engine when there is a host (`Specs::with_rows`, `EMBED_GROUP`).
+- Fixed: a menu row that turned an empty paragraph into a block without text dropped the row's properties.
+- `examples/embed` has a tally the demo keeps itself, shown in an embed.
+- Specification: B50. Guide: `docs/extending-more.md`. Tests: `editor-gpui/tests/embeds.rs`, `isonomic-editor/tests/extend.rs`, `examples/embed/tests/demo.rs`.
+
 ## 2026-12-22: embeds, headless half
 
 - A standard `embed` type: a block that stands for something another engine holds. It keeps the engine's name, the app's own reference, a title, plain fallback text and a height in rows, each held to a limit (`editor_model::embed`, `Embed`). It has no text and no children.

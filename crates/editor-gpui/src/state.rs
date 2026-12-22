@@ -40,6 +40,8 @@ pub enum EditorEvent {
     /// The insert menu made an empty image or file block, for the view
     /// to ask its host to fill (B29).
     Choose { block: BlockId, what: crate::host::Pick },
+    /// The insert menu made an embed with nothing chosen for it.
+    ChooseEmbed { block: BlockId },
     /// The mention menu's query changed, for the view to ask its host;
     /// `asked` names the answer the state takes (B29).
     MentionQuery { query: String, asked: u64 },

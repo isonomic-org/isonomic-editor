@@ -43,7 +43,8 @@ mod custom;
 mod drag;
 #[cfg(feature = "e2e")]
 pub mod e2e;
-pub mod embeds;
+pub mod embed_rows;
+mod embeds;
 pub mod extend;
 mod files_in;
 mod find;
@@ -106,6 +107,7 @@ pub use code::{CODE_LANGUAGES, code_language, language_label};
 pub use colors::TEXT_COLORS;
 pub use contents::NO_HEADINGS;
 pub use drag::BlockDrag;
+pub use embed_rows::{CHOOSE_EMBED, MOST_CARD_LINES, OPEN_EMBED};
 pub use files_in::{MOST_FILES_IN, MOST_PASTED_BYTES, clipboard_files, path_file};
 pub use find::Find;
 pub use find_bar::{REPLACE_BUTTONS, ReplaceButton};

@@ -185,6 +185,8 @@ The editor never opens an address, reads a path or fetches anything. What needs 
 - **Mentions.** Typing `@` asks `search_mentions` once per kind (`user`, `page`, `date` and the app's, `ExtensionsBuilder::mention_kind`), dropping older searches. A choice is saved with its label, so documents read without a host still show it; a click calls `open_mention`. Dates need no host: `@` offers Today, Tomorrow, Yesterday and a typed `2026-12-09` (or `2026-12-09T14:30`), saved as a mention of kind `date` with the ISO date as its ID and drawn as `9 Dec 2026`; today comes from `ExtensionsBuilder::calendar`, the machine's clock in UTC by default, so an app that knows the person's time zone gives its own. Page links are mentions of kind `page`. A mention in view shows the label `mention` gives for it, asked once per kind and ID while the editor lives and never written into the document; `None` keeps the saved label.
 - **Bookmarks.** A bookmark block's preview comes from `preview_link`, asked once for its address and kept in the block.
 
+- **Embeds.** `pick_embed` lets the person choose what a new embed shows, and `open_embed` opens one in the app; see below.
+
 ```rust
 use isonomic_editor::extend::Extensions;
 use isonomic_editor::host::*;
@@ -225,6 +227,46 @@ let set = Extensions::new()
     .host(AppHost)
     .mention_kind("acme.ticket", "Tickets")
     .calendar(isonomic_editor::extend::SystemCalendar)
+    .build()
+    .expect("a well-formed set");
+# let _ = set;
+```
+
+## Embeds
+
+An embed is a standard block that shows something another engine of the app's holds: a grid, a board, a view. The document keeps the engine's name, the app's own reference, and a title and plain text that stand for it elsewhere (B50 in `docs/spec/embeds.md`). The app that links both engines writes an `EmbedView` and registers it with `ExtensionsBuilder::embed`. The editor depends on no engine.
+
+- `render` draws the reference in the row. Keep the engine's own view in `EmbedCx::state`, which lasts as long as the block is shown.
+- `focus` gives what takes the keyboard. While it is inside, no key changes the document; Escape gives it back to the editor with the block selected, unless the engine takes Escape itself.
+- When what is embedded changes, call `EmbedHandle::describe` with its title and text, from an event handler or a task and not from `render`. It is no undo step, and writes only when something changed.
+- `Host::pick_embed` is asked when a person inserts one from the insert menu, and `Host::open_embed` when they open the card shown where no view draws it. Without a host the menu has no rows for embeds; `Command::InsertEmbed` works either way.
+
+```rust
+use isonomic_editor::Embed;
+use isonomic_editor::extend::*;
+use isonomic_editor::host::{Host, HostFuture};
+use isonomic_editor::ui::{AnyElement, App, IntoElement as _, ParentElement as _, Window, div};
+
+struct Boards;
+
+impl EmbedView for Boards {
+    fn render(&self, embed: &EmbedCx<'_>, _: &mut Window, _: &mut App) -> AnyElement {
+        div().child(format!("Board {}", embed.reference())).into_any_element()
+    }
+}
+
+struct AppHost;
+
+impl Host for AppHost {
+    fn pick_embed(&self, engine: &str, _: &mut App) -> HostFuture<Option<Embed>> {
+        let chosen = Embed::new(engine, "board-7").title("Roadmap").fallback("3 cards");
+        Box::pin(std::future::ready(Some(chosen)))
+    }
+}
+
+let set = Extensions::new()
+    .embed("board", "Board", Boards)
+    .host(AppHost)
     .build()
     .expect("a well-formed set");
 # let _ = set;

@@ -43,6 +43,7 @@ impl Change {
             EditorEvent::Faulted(fault) => Change::Faulted(fault.clone()),
             // The view fills the block; it is no change of its own.
             EditorEvent::Choose { .. }
+            | EditorEvent::ChooseEmbed { .. }
             | EditorEvent::MentionQuery { .. }
             | EditorEvent::Address { .. } => return None,
         })
