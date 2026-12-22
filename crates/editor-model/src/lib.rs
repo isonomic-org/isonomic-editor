@@ -13,6 +13,7 @@ mod block_ref;
 mod bounds;
 mod checked;
 mod date;
+mod direction;
 mod doc;
 mod duplicate;
 mod equation;
@@ -32,11 +33,13 @@ mod table;
 mod table_edit;
 mod tunes;
 mod value;
+mod visual;
 
 pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
 pub use block_ref::BlockRef;
 pub use checked::VERSION_KEY;
 pub use date::{DATE_KIND, Date, date_atom, date_of};
+pub use direction::{Direction, base_direction, block_direction, has_rtl};
 pub use doc::{CellRead, Document, TABLE_KEY, TableRead};
 pub use duplicate::{Duplicate, DuplicateFn};
 pub use equation::{EQUATION_ATOM, MOST_TEX_BYTES, TEX_KEY, equation_atom, equation_of};
@@ -63,3 +66,4 @@ pub use table::{
 };
 pub use tunes::{MOST_TUNES, TuneChoice, TuneDef, TunePolicy};
 pub use value::{PropValue, Props, props_size};
+pub use visual::{Step, visual_collapse, visual_step};

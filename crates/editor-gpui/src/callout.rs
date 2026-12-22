@@ -106,11 +106,13 @@ fn noted(
 /// A callout's row: the icon, which opens the list of icons, before its
 /// text; the list under the row while it is open. With children, the
 /// background goes on under them (see [`inside_callouts`]).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn callout(
     doc: &Document,
     block: &Block,
     key: u64,
     row: AnyElement,
+    rtl: bool,
     state: &Entity<EditorState>,
     frame: &SharedFrame,
     cx: &App,
@@ -143,9 +145,7 @@ pub(crate) fn callout(
             })
             .into_any_element()
     };
-    let body = div()
-        .flex()
-        .flex_row()
+    let body = crate::direction::row_from(rtl)
         .items_start()
         .gap_2()
         .px_3()
@@ -220,8 +220,11 @@ pub(crate) fn inside_callouts(
         if doc.get(ancestor).is_some_and(|block| block.kind.is(kinds::CALLOUT)) {
             let depth = doc.depth(ancestor).saturating_sub(1);
             let left = gutter + step * depth as f32;
-            let fill =
-                div().absolute().top_0().bottom_0().left(left).right_0().bg(cx.theme().muted);
+            let fill = div().absolute().top_0().bottom_0().bg(cx.theme().muted);
+            let fill = match crate::direction::starts_right(doc, ancestor, cx) {
+                true => fill.left_0().right(left),
+                false => fill.left(left).right_0(),
+            };
             let table = doc.get(id).is_some_and(|block| block.kind.is(kinds::TABLE));
             let fill = match !table && last_inside(doc, ancestor, id, collapsed) {
                 true => fill.rounded_b(radius),
