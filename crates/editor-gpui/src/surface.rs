@@ -6,7 +6,7 @@
 //! text input handler, and paints the caret.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -55,6 +55,8 @@ pub struct Frame {
     pub icon_choices: HashMap<usize, Bounds<Pixels>>,
     /// Where each row was drawn, and where its text starts.
     pub rows: HashMap<BlockId, (Bounds<Pixels>, Pixels)>,
+    /// The rows that start at the right, with their handles there.
+    pub from_right: HashSet<BlockId>,
     /// How many frame marks each row drew.
     pub marks: HashMap<BlockId, usize>,
     /// The line that shows where dragged blocks would go.

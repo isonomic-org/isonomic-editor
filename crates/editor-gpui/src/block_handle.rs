@@ -15,7 +15,8 @@ use ui::{
 use crate::state::EditorState;
 use crate::surface::SharedFrame;
 
-/// The width of the space left of every row where its handle shows.
+/// The width of the space at the start of every row where its handle
+/// shows.
 pub(crate) const GUTTER_REMS: f32 = 1.5;
 /// The group every row belongs to, so its handle shows on hover.
 const ROW_GROUP: &str = "editor-row";
@@ -70,11 +71,12 @@ pub(crate) fn handle(
 
 /// A row wrapped so that its handle shows while it is hovered. Where
 /// it is drawn, and where its text starts, go in the frame, for drops.
+/// A row that starts at the right (`rtl`) has its indent and handle there.
 pub(crate) fn row_with_handle(
     id: BlockId,
     row: AnyElement,
     handle: AnyElement,
-    indent: Pixels,
+    (indent, rtl): (Pixels, bool),
     marks: Vec<AnyElement>,
     frame: &SharedFrame,
     window: &Window,
@@ -83,7 +85,10 @@ pub(crate) fn row_with_handle(
     let frame = frame.clone();
     let note = canvas(
         move |bounds, _, _| {
-            let text = bounds.origin.x + indent + gutter;
+            let text = match rtl {
+                true => bounds.right() - indent - gutter,
+                false => bounds.origin.x + indent + gutter,
+            };
             // A table is many rows: it takes the space of all of them.
             let mut frame = frame.borrow_mut();
             let bounds = match frame.rows.get(&id) {
@@ -91,18 +96,24 @@ pub(crate) fn row_with_handle(
                 None => bounds,
             };
             frame.rows.insert(id, (bounds, text));
+            if rtl {
+                frame.from_right.insert(id);
+            }
         },
         |_, _, _, _| {},
     );
-    div()
-        .group(ROW_GROUP)
+    let beside = div().absolute().top_0().bottom_0();
+    let (out, beside) = match rtl {
+        true => (div().pr(indent + gutter), beside.right(indent)),
+        false => (div().pl(indent + gutter), beside.left(indent)),
+    };
+    out.group(ROW_GROUP)
         .relative()
-        .pl(indent + gutter)
         .child(note.absolute().top_0().left_0().size_full())
         // Frames and callout backgrounds of the blocks around it,
         // behind its content.
         .children(marks)
-        .child(div().absolute().top_0().bottom_0().left(indent).child(handle))
+        .child(beside.child(handle))
         .child(row)
         .into_any_element()
 }
