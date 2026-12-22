@@ -15,7 +15,7 @@ use editor_model::{BlockId, Selection};
 use ui::component::ActiveTheme as _;
 use ui::{
     AnyElement, App, Bounds, Context, IntoElement as _, Pixels, Point, Styled as _, Window, canvas,
-    deferred, fill, point, size,
+    deferred, fill, point, px, size,
 };
 
 use crate::rows::INDENT_REMS;
@@ -158,14 +158,27 @@ impl EditorView {
             frame.rows.iter().map(|(id, (bounds, text))| (*id, *bounds, *text)).collect();
         rows.sort_by(|a, b| a.1.origin.y.partial_cmp(&b.1.origin.y).unwrap_or(Ordering::Equal));
         let (first, last) = (rows.first()?, rows.last()?);
+        // How far in from the start of a row's text the pointer is. The
+        // start is taken on the side the drag's handle is on, whichever
+        // way the row reads: a drag straight down is no further in.
+        let picked = self.picked_at_right(&doc, cx);
+        let depth = |(id, bounds, text): &(BlockId, Bounds<Pixels>, Pixels)| {
+            let right = frame.from_right.contains(id);
+            let inset = if right { bounds.right() - *text } else { *text - bounds.origin.x };
+            match picked.unwrap_or(right) {
+                true => bounds.right() - inset - at.x,
+                false => at.x - bounds.origin.x - inset,
+            }
+        };
         if at.y < first.1.origin.y {
             return Some(DropPlace::Before(first.0));
         }
         if at.y >= last.1.bottom() {
-            // After the last row's block, or, left of its text, after
-            // the top-level block it is in.
+            // After the last row's block, or, before the start of its
+            // text, after the top-level block it is in.
             let mut id = last.0;
-            while let Some(parent) = doc.parent(id).filter(|_| at.x < last.2) {
+            let outside = depth(last) < px(0.);
+            while let Some(parent) = doc.parent(id).filter(|_| outside) {
                 id = parent;
             }
             return Some(DropPlace::After(id));
@@ -186,16 +199,26 @@ impl EditorView {
             return Some(DropPlace::Before(*id));
         }
         let shows_children = !doc.children(Some(*id)).is_empty() && !state.is_collapsed(*id);
-        let further = at.x >= *text + window.rem_size() * INDENT_REMS;
+        let further = depth(&(*id, *bounds, *text)) >= window.rem_size() * INDENT_REMS;
         let into = DropPlace::Into(*id);
         let selection = state.block_drag().map(|drag| Selection::Blocks(drag.blocks.clone()));
         let fits = selection.is_some_and(|selection| cmd::can_drop(&doc, &selection, into));
         Some(if (shows_children || further) && fits { into } else { DropPlace::After(*id) })
     }
 
+    /// Whether the blocks being dragged were picked up by a handle at the
+    /// right. `None` when none are.
+    fn picked_at_right(&self, doc: &Document, cx: &App) -> Option<bool> {
+        let first = *self.state.read(cx).block_drag()?.blocks.first()?;
+        Some(crate::direction::starts_right(doc, first, cx))
+    }
+
     /// The block whose row the pointer is at the right edge of, past
     /// its text: dragged blocks held there go beside it, in a new
-    /// column to its right. Not a list of columns itself.
+    /// column to its right. Blocks picked up by a handle at the right,
+    /// as text that reads right to left has, go beside at the left edge
+    /// instead, away from where the drag starts. Not a list of columns
+    /// itself.
     pub fn beside_at(
         &self,
         at: Point<Pixels>,
@@ -217,7 +240,10 @@ impl EditorView {
             return None;
         }
         let edge = (bounds.size.width * BESIDE_EDGE).max(window.rem_size() * 3.);
-        (at.x >= bounds.right() - edge).then_some((id, Side::After))
+        match self.picked_at_right(&doc, cx).unwrap_or(false) {
+            true => (at.x <= bounds.origin.x + edge).then_some((id, Side::Before)),
+            false => (at.x >= bounds.right() - edge).then_some((id, Side::After)),
+        }
     }
 
     /// While blocks are picked up, a move of the pointer with the
@@ -305,7 +331,7 @@ impl EditorView {
             move |_, window, _| {
                 let (frame_now, rem) = (frame.borrow(), window.rem_size());
                 let line = match beside {
-                    Some((id, _)) => beside_line(id, &frame_now, rem),
+                    Some((id, side)) => beside_line(id, side, &frame_now, rem),
                     None => drop_line(place, &doc, &frame_now, rem),
                 };
                 drop(frame_now);
@@ -322,18 +348,22 @@ impl EditorView {
     }
 }
 
-/// The upright line at the right edge of a row that shows dragged
-/// blocks would go beside it.
-fn beside_line(id: BlockId, frame: &Frame, rem: Pixels) -> Option<Bounds<Pixels>> {
+/// The upright line at the edge of a row that shows dragged blocks
+/// would go beside it, on that `side`.
+fn beside_line(id: BlockId, side: Side, frame: &Frame, rem: Pixels) -> Option<Bounds<Pixels>> {
     let (bounds, _) = frame.rows.get(&id).copied()?;
     let thick = rem * DROP_LINE_REMS;
-    let origin = point(bounds.right() - thick, bounds.origin.y);
+    let x = match side {
+        Side::Before => bounds.origin.x,
+        _ => bounds.right() - thick,
+    };
+    let origin = point(x, bounds.origin.y);
     Some(Bounds::new(origin, size(thick, bounds.size.height)))
 }
 
 /// The line where blocks dropped at `place` would go: above or below a
 /// row, from where its text starts, a level further in for a drop into
-/// it, and across to the row's right edge.
+/// it, and across to the row's other edge.
 fn drop_line(
     place: DropPlace,
     doc: &Document,
@@ -341,10 +371,10 @@ fn drop_line(
     rem: Pixels,
 ) -> Option<Bounds<Pixels>> {
     let row = |id: BlockId| frame.rows.get(&id).copied();
-    let (y, left, right) = match place {
+    let (y, text, id, bounds) = match place {
         DropPlace::Before(id) => {
             let (bounds, text) = row(id)?;
-            (bounds.origin.y, text, bounds.right())
+            (bounds.origin.y, text, id, bounds)
         }
         DropPlace::After(id) => {
             let (bounds, text) = row(id)?;
@@ -354,12 +384,18 @@ fn drop_line(
                 .into_iter()
                 .filter_map(|inner| row(inner).map(|(b, _)| b.bottom()))
                 .fold(bounds.bottom(), |most, bottom| if bottom > most { bottom } else { most });
-            (bottom, text, bounds.right())
+            (bottom, text, id, bounds)
         }
         DropPlace::Into(id) => {
             let (bounds, text) = row(id)?;
-            (bounds.bottom(), text + rem * INDENT_REMS, bounds.right())
+            let step = rem * INDENT_REMS;
+            let text = if frame.from_right.contains(&id) { text - step } else { text + step };
+            (bounds.bottom(), text, id, bounds)
         }
+    };
+    let (left, right) = match frame.from_right.contains(&id) {
+        true => (bounds.origin.x, text),
+        false => (text, bounds.right()),
     };
     let thick = rem * DROP_LINE_REMS;
     let width = if right - left > thick { right - left } else { thick };

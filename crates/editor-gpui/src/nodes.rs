@@ -5,12 +5,14 @@
 
 use editor_model::{Block, Content, Document, InlineText, PropValue, kinds};
 use ui::SharedString;
+use ui::base::LayoutDirection;
 use ui::base::text::MarkdownNode;
 use ui::base::text::editor_host::{
     BlockNode, CodeBlock, InlineNode, LinkMark, Paragraph, ParagraphAlign, Span, TextMark,
 };
 
 use crate::colors::Highlights;
+use crate::direction::{draws_marker, layout_direction};
 use crate::labels::Labels;
 
 /// What an empty paragraph says while the caret is in it. Not part of
@@ -52,17 +54,22 @@ pub fn align_of(block: &Block) -> Option<ParagraphAlign> {
     }
 }
 
-/// A block's text as a leaf, keyed `key`, set in the width as `align`,
-/// its mentions drawn with the current labels in `labels`.
+/// A block's text as a leaf, keyed `key`, set in the width as `align`
+/// from the edge `direction` starts at (the interface's when `None`), its
+/// mentions drawn with the current labels in `labels`.
 pub(crate) fn paragraph(
     text: &InlineText,
     key: u64,
     highlight: Highlights,
     hint: Option<&str>,
     align: Option<ParagraphAlign>,
+    direction: Option<LayoutDirection>,
     labels: &Labels,
 ) -> Paragraph {
     let mut out = Paragraph::default();
+    if let Some(direction) = direction {
+        out = out.with_direction(direction);
+    }
     if let Some(align) = align {
         out = out.with_align(align);
     }
@@ -163,7 +170,9 @@ fn int(block: &Block, key: &str) -> Option<i64> {
 }
 
 /// The node that draws one block. `number` is the block's place in a
-/// run of numbered items; `hint` is what to show if it is empty.
+/// run of numbered items; `hint` is what to show if it is empty; `rtl`
+/// whether it starts at the right.
+#[allow(clippy::too_many_arguments)]
 pub fn node_for(
     doc: &Document,
     block: &Block,
@@ -171,6 +180,7 @@ pub fn node_for(
     number: u32,
     highlight: Highlights,
     hint: Option<&str>,
+    rtl: bool,
     labels: &Labels,
 ) -> BlockNode {
     let text = match &block.content {
@@ -179,7 +189,9 @@ pub fn node_for(
         _ => InlineText::new(),
     };
     let align = if crate::block_tunes::aligns(block) { align_of(block) } else { None };
-    let leaf = || BlockNode::Paragraph(paragraph(&text, key, highlight, hint, align, labels));
+    let reads = Some(layout_direction(rtl));
+    let leaf =
+        || BlockNode::Paragraph(paragraph(&text, key, highlight, hint, align, reads, labels));
     let item = |ordered: bool, checked: Option<bool>| BlockNode::List {
         children: vec![BlockNode::ListItem {
             children: vec![leaf()],
@@ -201,9 +213,11 @@ pub fn node_for(
         return BlockNode::Paragraph(Paragraph::default());
     }
     match block.kind.as_str() {
+        // The view draws the marker, at the right.
+        _ if draws_marker(block, rtl) => leaf(),
         kinds::HEADING => BlockNode::Heading {
             level: int(block, "level").unwrap_or(1).clamp(1, 3) as u8,
-            children: paragraph(&text, key, highlight, hint, align, labels),
+            children: paragraph(&text, key, highlight, hint, align, reads, labels),
             span: None,
         },
         kinds::BULLETED => item(false, None),
@@ -215,7 +229,7 @@ pub fn node_for(
         kinds::TOGGLE => match int(block, "level").unwrap_or(0) {
             level @ 1..=3 => BlockNode::Heading {
                 level: level as u8,
-                children: paragraph(&text, key, highlight, hint, align, labels),
+                children: paragraph(&text, key, highlight, hint, align, reads, labels),
                 span: None,
             },
             _ => leaf(),
@@ -262,7 +276,7 @@ mod tests {
             .iter()
             .filter_map(|id| {
                 let block = doc.get(*id)?;
-                match node_for(&doc, block, 1, 1, Highlights::plain(), None, &labels) {
+                match node_for(&doc, block, 1, 1, Highlights::plain(), None, false, &labels) {
                     BlockNode::CodeBlock(code) => Some(code.lang().map(|lang| lang.to_string())),
                     _ => None,
                 }

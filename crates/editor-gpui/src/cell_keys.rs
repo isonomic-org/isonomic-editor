@@ -143,8 +143,19 @@ impl EditorState {
         if !at_edge {
             return false;
         }
+        self.enter_table_from(head.block, forward, cx)
+    }
+
+    /// From block `id` into the table met first after or before it, when
+    /// no other text is between them.
+    pub(crate) fn enter_table_from(
+        &mut self,
+        id: BlockId,
+        forward: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let doc = self.snapshot();
-        let Some(table) = self.table_beside(&doc, head.block, forward) else { return false };
+        let Some(table) = self.table_beside(&doc, id, forward) else { return false };
         let toward = if forward { Toward::Right } else { Toward::Left };
         match cmd::table_enter(&doc, table, toward) {
             Some(into) => {

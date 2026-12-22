@@ -6,8 +6,8 @@
 //! toolbar. And the submit policy.
 
 use editor_commands as cmd;
-use editor_model::Selection;
-use ui::{Context, Div, InteractiveElement as _, Stateful, Window};
+use editor_model::{Affinity, Selection};
+use ui::{App, Context, Div, InteractiveElement as _, Stateful, Window};
 
 use crate::actions::{FocusToolbar, ModifiedNewline, Newline, ToggleCollapsed};
 use crate::colors::TEXT_COLORS;
@@ -198,7 +198,32 @@ impl EditorView {
                 return cx.notify();
             }
         }
-        self.edit(cx, |s, cx| s.move_horizontally(forward, false, cx));
+        self.move_on_screen(forward, false, cx);
+    }
+
+    /// The side of its offset the caret is drawn on.
+    fn caret_side(&self, cx: &App) -> Affinity {
+        match self.upstream.as_ref() == Some(self.state.read(cx).selection()) {
+            true => Affinity::Before,
+            false => Affinity::After,
+        }
+    }
+
+    /// Whether Left or Right takes the caret out of its block's text, and
+    /// if so whether to what is read next.
+    pub(crate) fn way_out(&self, right: bool, cx: &App) -> Option<bool> {
+        self.state.read(cx).way_out(right, self.caret_side(cx), cx)
+    }
+
+    /// Left and Right, with Shift when `extend`: over the character drawn
+    /// there. Where two directions meet the caret stays beside the
+    /// character it went over.
+    pub(crate) fn move_on_screen(&mut self, right: bool, extend: bool, cx: &mut Context<Self>) {
+        let side = self.caret_side(cx);
+        let mut to = Affinity::After;
+        self.edit(cx, |s, cx| to = s.move_visually(right, extend, side, cx));
+        let before = to == Affinity::Before;
+        self.upstream = before.then(|| self.state.read(cx).selection().clone());
     }
 
     /// Escape closes the row of colors, then gives the toolbar's keys

@@ -337,3 +337,22 @@ fn the_block_menu_makes_copies_and_takes_one_apart(cx: &mut TestAppContext) {
     let rows = open_menu(&inner(&view, made, cx), inside, cx);
     assert!(!rows.is_empty() && !has(&rows, "Turn into synced block"));
 }
+
+#[ui::test]
+fn left_goes_on_into_it_from_text_read_right_to_left(cx: &mut TestAppContext) {
+    let (view, id, _log, cx) = page(cx, "שלום", "עולם");
+    let above = blocks(&view, cx)[0];
+    put_caret(&view, Position::new(above, "שלום".len()), cx);
+    keys(cx, "left");
+    assert_eq!(inside(&view, cx), Some(id));
+}
+
+#[ui::test]
+fn right_goes_back_into_it_from_text_read_right_to_left(cx: &mut TestAppContext) {
+    let (view, id, _log, cx) = page(cx, "שלום", "עולם");
+    let below = *blocks(&view, cx).last().unwrap();
+    put_caret(&view, Position::new(below, 0), cx);
+    // Over the empty paragraph after it, which reads as the text before.
+    keys(cx, "right right");
+    assert_eq!(inside(&view, cx), Some(id));
+}
