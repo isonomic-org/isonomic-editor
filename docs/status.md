@@ -14,6 +14,14 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - Undo and redo moved from `state.rs` to `synced.rs`.
 - Specification: B53. Tests: `editor-gpui/tests/synced.rs`.
 
+## 2026-12-22: embeds, headless half
+
+- A standard `embed` type: a block that stands for something another engine holds. It keeps the engine's name, the app's own reference, a title, plain fallback text and a height in rows, each held to a limit (`editor_model::embed`, `Embed`). It has no text and no children.
+- `editor_commands::insert_embed`, `EditorState::insert_embed` and `Command::InsertEmbed` put one in as one undo step. An engine name that does not fit, or a reference past its limit, is refused; a long title or fallback is cut.
+- Canonical JSON and lossless Markdown keep the whole block. Readable Markdown, HTML and plain text write the title and the fallback, never the reference.
+- Until the view half is in, the block is drawn as an unknown block.
+- Specification: B50 in the new `docs/spec/embeds.md`. Tests: `editor-blocks/tests/embeds.rs`.
+
 ## 2026-12-22: synced blocks, headless half
 
 - A standard `synced` block: the ID of a shared document and a copy of its start (`editor_model::synced`, `Synced`). The content is a document of its own, in its own store.
@@ -44,14 +52,6 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - Fixed: a menu row that turned an empty paragraph into a block without text dropped the row's properties.
 - `examples/embed` has a tally the demo keeps itself, shown in an embed.
 - Specification: B50. Guide: `docs/extending-more.md`. Tests: `editor-gpui/tests/embeds.rs`, `isonomic-editor/tests/extend.rs`, `examples/embed/tests/demo.rs`.
-
-## 2026-12-22: embeds, headless half
-
-- A standard `embed` type: a block that stands for something another engine holds. It keeps the engine's name, the app's own reference, a title, plain fallback text and a height in rows, each held to a limit (`editor_model::embed`, `Embed`). It has no text and no children.
-- `editor_commands::insert_embed`, `EditorState::insert_embed` and `Command::InsertEmbed` put one in as one undo step. An engine name that does not fit, or a reference past its limit, is refused; a long title or fallback is cut.
-- Canonical JSON and lossless Markdown keep the whole block. Readable Markdown, HTML and plain text write the title and the fallback, never the reference.
-- Until the view half is in, the block is drawn as an unknown block.
-- Specification: B50 in the new `docs/spec/embeds.md`. Tests: `editor-blocks/tests/embeds.rs`.
 
 ## 2026-12-22: right-to-left and mixed-direction text
 
