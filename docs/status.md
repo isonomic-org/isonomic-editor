@@ -73,8 +73,6 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - New: `cargo run --release -p editor-store --example block_open`, run by CI's `table-open` job, prints the two opens beside their budgets and checks nothing. The cell opens of B35 are a little faster too (on this machine, one table of 50,000 cells to its first screen in 49 ms).
 - B16 in `docs/spec/view.md` has the new times and says where the rest goes.
 
-
-
 ## 2026-12-13: Equations
 
 - A standard `equation` type: its text is the TeX source, kept as plain text, edited as code, with the result drawn under it set as Unicode text (`editor_formats::typeset_tex`: Greek letters, operators, relations, arrows, superscripts and subscripts, fractions, roots, `\mathbb`, upright function names; what it does not know it keeps as written; any input gives text). Two dollar signs at the start of a paragraph make one, and the insert menu has it.
