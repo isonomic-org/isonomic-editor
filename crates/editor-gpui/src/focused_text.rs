@@ -93,8 +93,10 @@ struct Run {
 type Place<'a> = &'a dyn Fn(usize, bool) -> (f32, f32);
 
 /// The text's lines as runs. There is always at least one, and one after
-/// a line break that ends the text.
-fn runs(text: &str, place: Option<Place<'_>>) -> Vec<Run> {
+/// a line break that ends the text. A character is on a new line when it
+/// is drawn more than half of `height`, a line's, away from the one that
+/// starts the run: inline code sits a little lower on the same line.
+fn runs(text: &str, place: Option<Place<'_>>, height: f32) -> Vec<Run> {
     let mut words = text.unicode_word_indices().map(|(at, _)| at).peekable();
     let mut out: Vec<Run> = Vec::new();
     let mut broken = true;
@@ -106,7 +108,7 @@ fn runs(text: &str, place: Option<Place<'_>>) -> Vec<Run> {
         let end = at + character.len();
         let spot = place.map(|place| place(at, false));
         let wrapped = match (spot, out.last()) {
-            (Some((_, top)), Some(run)) => (top - run.top).abs() > 0.5,
+            (Some((_, top)), Some(run)) => (top - run.top).abs() > height / 2.,
             _ => false,
         };
         let full = out.last().is_some_and(|run| run.lengths.len() == MOST_RUN);
@@ -240,10 +242,10 @@ impl EditorView {
                         (at.x.as_f32(), at.y.as_f32())
                     }
                 });
-                let runs = runs(&text, place.as_ref().map(|place| place as Place<'_>));
+                let height = placed.map_or(0., |leaf| leaf.line_height().as_f32());
+                let runs = runs(&text, place.as_ref().map(|place| place as Place<'_>), height);
                 let ids: Vec<NodeId> =
                     (0..runs.len()).map(|ix| builder.synthetic_node_id(ix)).collect();
-                let height = placed.map_or(0., |leaf| leaf.line_height().as_f32());
                 let (nodes, selection) =
                     nodes(&runs, &ids, (anchor, head, upstream), height, scale);
                 for (id, node) in ids.into_iter().zip(nodes) {

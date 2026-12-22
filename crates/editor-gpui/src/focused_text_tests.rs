@@ -11,9 +11,9 @@ const FIELD: NodeId = NodeId(1);
 /// A tree as assistive technology reads it: a window with the field in
 /// it, focused.
 fn tree(text: &str, place: Option<Place<'_>>, selected: (usize, usize, bool)) -> Tree {
-    let runs = runs(text, place);
-    let ids: Vec<NodeId> = (0..runs.len()).map(|ix| NodeId(10 + ix as u64)).collect();
     let height = if place.is_some() { 10. } else { 0. };
+    let runs = runs(text, place, height);
+    let ids: Vec<NodeId> = (0..runs.len()).map(|ix| NodeId(10 + ix as u64)).collect();
     let (made, selection) = nodes(&runs, &ids, selected, height, 2.);
     let mut field = Node::new(Role::MultilineTextInput);
     field.set_children(ids.clone());
@@ -99,6 +99,17 @@ fn wrapped_lines_are_told_apart_and_placed() {
     let boxes = field.text_selection().unwrap().bounding_boxes();
     let boxes: Vec<_> = boxes.iter().map(|b| (b.x0, b.y0, b.x1, b.y1)).collect();
     assert_eq!(boxes, [(60., 0., 100., 20.), (0., 20., 20., 40.)]);
+}
+
+#[test]
+fn inline_code_does_not_start_a_line() {
+    // Characters 2 and 3 sit a little lower, as inline code does.
+    let lower = |at: usize, above: bool| {
+        let (left, top) = wrapped(at, above);
+        (left, if (2..4).contains(&at) { top + 2.6 } else { top })
+    };
+    let tree = tree("abcdefgh", Some(&lower), (0, 0, false));
+    assert_eq!(read(&tree).2, "abcde");
 }
 
 #[test]
