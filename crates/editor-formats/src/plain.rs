@@ -30,6 +30,10 @@ pub fn to_plain_text_with(doc: &Document, forms: &crate::FormSet) -> String {
             }
             continue;
         }
+        if block.kind.is(kinds::EMBED) {
+            crate::embed::plain(doc, id, &indent, &mut out);
+            continue;
+        }
         if let Some(table) = block.content.table() {
             table_text(table, &indent, &mut out);
             continue;

@@ -323,6 +323,9 @@ impl Editor {
             Command::Undo => state.undo(cx),
             Command::Redo => state.redo(cx),
             Command::SelectAll => state.select_all(cx),
+            Command::InsertEmbed(embed) => {
+                state.insert_embed(&embed, cx);
+            }
             Command::PasteHtml(html) => state.paste_html(&html, cx),
             Command::Custom { name, args } => {
                 if let Some(args) = args.value() {

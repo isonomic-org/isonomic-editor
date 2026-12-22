@@ -378,6 +378,7 @@ impl Rows {
         match block.kind.as_str() {
             _ if unknown
                 || !doc.registry().is_known(&block.kind)
+                || block.kind.is(kinds::EMBED)
                 || doc.registry().content(&block.kind) == editor_model::ContentKind::Table =>
             {
                 unknown_block(doc, block, key, state, focus, cx)

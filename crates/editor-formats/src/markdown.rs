@@ -273,6 +273,16 @@ pub(crate) fn fence_for(body: &str) -> String {
     "`".repeat(longest.max(2) + 1)
 }
 
+/// A paragraph of the inline Markdown `text`, with no line break after.
+pub(crate) fn paragraph_line(text: &str) -> String {
+    if text.trim_ascii().is_empty() {
+        return EMPTY_PARAGRAPH.into();
+    }
+    let kept = text.trim_ascii_end();
+    let text = if text[kept.len()..].contains('\n') { kept } else { text };
+    guard_start(text).replace('\n', "\\\n")
+}
+
 /// What a writer is given besides the document: the forms of an app's
 /// types, in readable Markdown only.
 type Readable<'a> = Option<&'a crate::FormSet>;
@@ -313,14 +323,7 @@ fn write_block(
             // written as a backslash at the end of the line. Line breaks
             // at the end, and whitespace after them, are dropped, as the
             // reader drops them, so that no backslash is left last.
-            let line = if text.trim_ascii().is_empty() {
-                EMPTY_PARAGRAPH.into()
-            } else {
-                let kept = text.trim_ascii_end();
-                let text = if text[kept.len()..].contains('\n') { kept } else { &text };
-                guard_start(text).replace('\n', "\\\n")
-            };
-            out.push_str(&format!("{pad}{line}\n\n"));
+            out.push_str(&format!("{pad}{}\n\n", paragraph_line(&text)));
         }
         kinds::HEADING if known => {
             let level = int("level").unwrap_or(1).clamp(1, 3) as usize;
@@ -367,6 +370,8 @@ fn write_block(
         kinds::COLUMN_LIST | kinds::COLUMN if known && forms.is_some() => {
             return write_blocks(doc, &block.children, (indent, forms), out);
         }
+        // For people, an embed is its title and fallback text.
+        kinds::EMBED if known && forms.is_some() => crate::embed::markdown(doc, block, &pad, out),
         _ if let Some(form) =
             forms.and_then(|forms| forms.give(doc, block.id, crate::forms::Form::Markdown)) =>
         {

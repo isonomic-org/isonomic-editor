@@ -22,7 +22,7 @@ fn escape(text: &str, out: &mut String) {
 
 /// Block text, escaped, with each line break written as `<br>`, since
 /// a browser shows a bare newline in text as a space.
-fn escape_text(text: &str, out: &mut String) {
+pub(crate) fn escape_text(text: &str, out: &mut String) {
     for (index, line) in text.split('\n').enumerate() {
         if index > 0 {
             out.push_str("<br>");
@@ -119,6 +119,10 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], forms: &FormSet, out: &
                 escape_text(block.content.text(), out);
                 out.push_str("\\]</div>\n");
                 blocks(doc, &block.children, forms, out);
+                continue;
+            }
+            kinds::EMBED => {
+                crate::embed::html(doc, block, out);
                 continue;
             }
             _ if let Content::Table(table) = &block.content => {

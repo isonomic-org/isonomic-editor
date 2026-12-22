@@ -43,6 +43,7 @@ mod custom;
 mod drag;
 #[cfg(feature = "e2e")]
 pub mod e2e;
+pub mod embeds;
 pub mod extend;
 mod files_in;
 mod find;

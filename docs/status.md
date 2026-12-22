@@ -4,6 +4,14 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-22: embeds, headless half
+
+- A standard `embed` type: a block that stands for something another engine holds. It keeps the engine's name, the app's own reference, a title, plain fallback text and a height in rows, each held to a limit (`editor_model::embed`, `Embed`). It has no text and no children.
+- `editor_commands::insert_embed`, `EditorState::insert_embed` and `Command::InsertEmbed` put one in as one undo step. An engine name that does not fit, or a reference past its limit, is refused; a long title or fallback is cut.
+- Canonical JSON and lossless Markdown keep the whole block. Readable Markdown, HTML and plain text write the title and the fallback, never the reference.
+- Until the view half is in, the block is drawn as an unknown block.
+- Specification: B50 in the new `docs/spec/embeds.md`. Tests: `editor-blocks/tests/embeds.rs`.
+
 ## 2026-12-14: window tests for the editing keys
 
 - New `editor-gpui/tests/editing_keys.rs`: typed block prefixes (headings, lists, to-dos, quotes, code, divider) and one left as text mid-line; mark keys on a selection and their pending form at a caret, and typing at the end of bold text; Tab and Shift-Tab on list items; the block-type keys; select-all in steps; Enter and Backspace leaving lists, quotes and joining blocks.
@@ -119,29 +127,3 @@ Earlier entries: [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`statu
 - The insert menu shows its rows under group headers: Basic blocks, Advanced blocks and Media for the standard blocks, an app's own groups (`MenuEntry::group`), and Other for an app row that names none. A query keeps rows together under their headers, the groups in the order of their best row; Up and Down step over the headers. `InsertMenu::groups` names the headers shown.
 - Manifests: a menu row may give `group`, at API level 3 (`API_LEVEL` is now 3). A manifest below level 3 that gives it is refused.
 - Tests: `crates/editor-blocks/tests/menu_groups.rs`, `crates/editor-gpui/tests/insert_menu_groups.rs`, manifest fixtures `good-menu-group` and `bad-group-level`.
-
-## 2026-12-13: Columns, headless half
-
-- Two standard types, `column_list` (columns only) and `column` (any blocks, a `width` share from 0 to 1). Neither has text, and neither is in the insert menu: a list is made by dragging.
-- `editor_commands::move_beside` puts the selected blocks in a new column on either side of a block, one transaction: beside a block in a column, or beside a column, the new column joins that list (at most `MOST_COLUMNS`, six); beside any other block, both become a new list in its place. Columns take even shares again. `can_place_beside` says whether it would apply.
-- `set_column_widths` stores each column's share, scaled to add up to 1, none under `LEAST_SHARE`, rounded so two machines store the same; `column_shares` reads them, an even share where a column has none. One undo step each.
-- A column a move or drop leaves empty is removed, and a list left with one column gives its blocks back to where the list was (`move_beside` and `move_blocks`). Normalization lifts the blocks out of a column outside a list and removes it.
-- Lossless Markdown and JSON keep columns and widths (a tagged fence in Markdown). Readable Markdown and plain text write the columns' blocks one column after another, with no indent for the columns; HTML writes a flex row of `div`s as wide as the shares.
-- Tests: `crates/editor-blocks/tests/columns.rs`. The view draws them in the next change.
-
-## 2026-12-13: code colored by its language
-
-- A code block's code is colored by the language it keeps. The `ui` crate turns on the component library's light highlighter (no syntax tree, pure Rust), which installs itself for every text view; every language in the list is one it knows. Test: `a_code_highlighter_is_installed` in `crates/editor-gpui/tests/code_language.rs` and `a_code_block_hands_on_its_language_and_plain_text_none` in `crates/editor-gpui/src/nodes.rs`.
-
-## 2026-12-13: component library at its current address
-
-- `crates/ui` names the component library by its current address, `https://github.com/isonomic-org/isonomic-ui-kit`, at the same commit as before (`ef4cf32`). `docs/integration.md` gives the patch stanza for the new address and says to patch the former one too where an app still names it.
-## 2026-12-13: callout icons and children
-
-- Pressing a callout's icon opens a list of sixteen icons (`CALLOUT_ICONS`); choosing one is one undo step, and Escape or a second press closes the list. A read-only editor shows the icon with nothing to press. `EditorState::icon_picker`, `toggle_icon_picker`, `set_callout_icon`; `EditorView::icon_button_bounds`, `icon_choice_bounds`.
-- A callout's children are drawn inside its background: each row inside one is filled from the callout's left edge, and the callout's own corners at the bottom are square while it has children. The drawing moved from `contents.rs` to `callout.rs`.
-- Tests: `crates/editor-gpui/tests/callout.rs`.
-## 2026-12-13: page-link picker
-
-- `[[` opens the page-link picker: the mention menu held to pages, asking the host for kind `page` only and offering no dates. `]]` at the end of the query is not part of it. A choice is a page mention, as one undo step. `editor_commands::page_link_trigger`, `page_link_query`, `insert_page_link`, `PAGE_LINK_TRIGGER`; `MentionMenu::is_page_links`.
-- Tests: `crates/editor-gpui/tests/page_link_picker.rs`, `crates/editor-blocks/tests/page_links.rs` (the commands, and the `@` trigger they share their reading with).

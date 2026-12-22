@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use editor_model::{
-    ATOM_CHAR, BlockId, Document, InlineText, Intent, MarkKind, Op, Transaction,
+    ATOM_CHAR, BlockId, Document, Embed, InlineText, Intent, MarkKind, Op, Transaction,
     is_grapheme_boundary,
 };
 
@@ -76,6 +76,11 @@ pub enum Command {
     /// block. HTML past the paste limit, or holding nothing, does
     /// nothing.
     PasteHtml(String),
+    /// Puts an embed in at the selection: in place of an empty
+    /// paragraph, otherwise after the block or the last selected one.
+    /// Nothing happens in a compact editor, or when [`Embed::fits`]
+    /// says no; a title or fallback past its limit is cut.
+    InsertEmbed(Embed),
     /// Runs an app's command (`extend::BlockCommand`) by name, on the
     /// selection. Nothing happens when the editor is read-only, no
     /// command has the name, the arguments are past the limits, the
