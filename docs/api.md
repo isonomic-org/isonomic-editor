@@ -247,7 +247,7 @@ fn prefix_first_block(editor: &Editor, prefix: &str, cx: &mut App) {
 # fn main() {}
 ```
 
-The commands are `InsertText`, `Newline`, `Backspace`, `Delete`, `Indent`, `Outdent`, `ToggleMark` (bold, italic, underline, strike, code, highlight), `ToggleTodo`, `ReplaceText`, `Undo`, `Redo`, `SelectAll`, `PasteHtml`, `InsertEmbed` and `InsertFragment` (blocks `Editor::fragment` saved, put in as copies). A mark toggled at a caret applies to the next characters typed. Keys, typing shortcuts and pointer gestures are in `docs/keys.md`.
+The commands are `InsertText`, `Newline`, `Backspace`, `Delete`, `Indent`, `Outdent`, `ToggleMark` (bold, italic, underline, strike, code, highlight), `ToggleTodo`, `ReplaceText`, `Undo`, `Redo`, `SelectAll`, `PasteHtml`, `InsertEmbed`, `InsertButton` and `InsertFragment` (blocks `Editor::fragment` saved, put in as copies). A mark toggled at a caret applies to the next characters typed. Keys, typing shortcuts and pointer gestures are in `docs/keys.md`.
 
 ## Selection
 

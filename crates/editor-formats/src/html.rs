@@ -121,6 +121,10 @@ fn blocks(doc: &Document, ids: &[editor_model::BlockId], forms: &FormSet, out: &
                 blocks(doc, &block.children, forms, out);
                 continue;
             }
+            kinds::BUTTON => {
+                crate::button::html(doc, block.id, out);
+                continue;
+            }
             kinds::EMBED => {
                 crate::embed::html(doc, block, out);
                 continue;

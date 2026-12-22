@@ -30,6 +30,10 @@ pub fn to_plain_text_with(doc: &Document, forms: &crate::FormSet) -> String {
             }
             continue;
         }
+        if block.kind.is(kinds::BUTTON) {
+            crate::button::plain(doc, id, &indent, &mut out);
+            continue;
+        }
         if block.kind.is(kinds::EMBED) {
             crate::embed::plain(doc, id, &indent, &mut out);
             continue;

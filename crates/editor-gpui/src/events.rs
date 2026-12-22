@@ -28,6 +28,9 @@ pub enum EditorEvent {
     Choose { block: BlockId, what: crate::host::Pick },
     /// The insert menu made an embed with nothing chosen for it.
     ChooseEmbed { block: BlockId },
+    /// The insert menu made a button with no action, for the view to
+    /// ask its host for one (B52).
+    Press { block: BlockId },
     /// The insert menu opened, for the view to ask its host for
     /// templates; `asked` names the menu that takes the answer (B51).
     Templates { asked: u64 },

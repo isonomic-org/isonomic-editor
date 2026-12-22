@@ -11,6 +11,7 @@
 mod block;
 mod block_ref;
 mod bounds;
+pub mod button;
 mod checked;
 mod date;
 mod doc;
@@ -36,6 +37,7 @@ mod value;
 
 pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
 pub use block_ref::BlockRef;
+pub use button::ActionButton;
 pub use checked::VERSION_KEY;
 pub use date::{DATE_KIND, Date, date_atom, date_of};
 pub use doc::{CellRead, Document, TABLE_KEY, TableRead};

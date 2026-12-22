@@ -44,6 +44,7 @@ impl Change {
             // The view fills the block; it is no change of its own.
             EditorEvent::Choose { .. }
             | EditorEvent::ChooseEmbed { .. }
+            | EditorEvent::Press { .. }
             | EditorEvent::Templates { .. }
             | EditorEvent::Template { .. }
             | EditorEvent::MentionQuery { .. }

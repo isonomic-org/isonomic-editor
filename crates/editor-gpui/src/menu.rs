@@ -172,13 +172,15 @@ impl EditorState {
             _ => None,
         };
         let embed = entry.kind == kinds::EMBED;
-        let asks = what.is_some() || embed || entry.kind == kinds::BOOKMARK;
+        let button = entry.kind == kinds::BUTTON;
+        let asks = what.is_some() || embed || button || entry.kind == kinds::BOOKMARK;
         let made = asks.then(|| tx.as_ref().and_then(|tx| made_block(tx, entry.kind))).flatten();
         if self.run(tx, cx)
             && let Some(block) = made
         {
             cx.emit(match what {
                 Some(what) => EditorEvent::Choose { block, what },
+                None if button => EditorEvent::Press { block },
                 None if embed => EditorEvent::ChooseEmbed { block },
                 None => EditorEvent::Address { block },
             });

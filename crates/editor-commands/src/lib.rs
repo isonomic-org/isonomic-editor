@@ -45,7 +45,7 @@ pub use custom::{
     MOST_COMMANDS, args_fit,
 };
 pub use drop::{DropPlace, can_drop, move_blocks};
-pub use embed::insert_embed;
+pub use embed::{button_fits, insert_button, insert_embed};
 pub use equation::{equation_at, inline_equation, set_equation, toggle_inline_equation};
 pub use find::{Found, FoundIn, Needle, find_all, find_text, selection_found};
 pub use marks::{

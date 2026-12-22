@@ -7,11 +7,13 @@
 //! in the insert menu. How a block is drawn is the view crate's
 //! concern and is not described here.
 
+mod button;
 mod manifest;
 mod specs;
 pub mod table;
 mod tunes;
 
+pub use button::button_entry;
 pub use manifest::{
     API_LEVEL, DeclaredSpec, MANIFEST_FORMAT, MOST_MANIFEST_BYTES, ManifestError, read_manifest,
 };
@@ -245,6 +247,7 @@ fn tier_two() -> Vec<Standard> {
         bookmark(),
         equation,
         embed(),
+        button::button(),
         list,
         column,
     ]

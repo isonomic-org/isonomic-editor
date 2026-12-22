@@ -1,4 +1,4 @@
-# Isonomic Editor: Embeds and templates
+# Isonomic Editor: Embeds, templates and buttons
 
 ## B50. Embeds
 
@@ -39,3 +39,27 @@ A template is a fragment the app keeps: canonical JSON of some blocks with what 
 **Putting one in.** `Command::InsertFragment` (`insert_template`) puts copies of the blocks in at the selection as one undo step: in place of an empty paragraph, otherwise after the block or the last selected one. A template of one paragraph goes in as a block too, unlike a paste. Every copy has a fresh ID and what must not exist twice is cleared by its type (B25), so a template can be put in any number of times. A link from one of its blocks to another points at the copy, with no address before it; other links are kept. A fragment that does not read, or would take the document past a limit, is refused whole. A compact editor holds it to the types it offers.
 
 **In the menu.** Each time the insert menu opens it asks `Host::templates` once and lists the answer, at most 200, under Templates after the block types. What is typed is found in the titles by the editor, so the host is not asked at each key. A menu whose types no longer match stays, unseen, until the answer is there; Enter is the text's meanwhile. Choosing a template takes the typed text away, asks `Host::template` for the bytes and puts them in where the menu was, as an undo step of its own. Where the caret has moved to another block by then, it stays there. Nothing is put in when the block is gone.
+
+## B52. Buttons
+
+A `button` block does something when it is pressed. It has no text and no children. The document keeps what it says and the name of what it does, never code:
+
+| Property | Type | Limit | Says |
+|---|---|---|---|
+| `label` | text | 512 bytes | what the button says |
+| `action` | text | 64 bytes; one segment or an app's name (B23) | what it does |
+| `args` | any | those of a command (B27) when it is pressed | what the action is given |
+
+**A press** is a click, or Enter or Space while the block is selected alone. It leaves the selection and the keyboard where they were. The action is the first of these that knows the name:
+
+1. `insert_template`, the editor's own: `args` is a template's ID, and its blocks go in below the button (B51).
+2. A registered command (B26), run with `args` and the block as its target, one undo step.
+3. `Host::action(name, args, block)`, which denies by default.
+
+In a read-only editor only the third runs, so a form or a dashboard still works for readers. A name nobody knows does nothing. A command or host that panics makes no edit (B27).
+
+**The arguments are not trusted.** They come from the document, which anyone who can edit it may have written, and a person who presses a button sees only its label. A command or host checks them as any input, and asks before it does something that cannot be undone.
+
+**Making one.** `Command::InsertButton` puts one in where an embed would go. An app that lets people make them calls `ExtensionsBuilder::buttons`: with a host, the insert menu then has a Button row that makes an empty button and asks `Host::pick_button` for its label and action, settled into the block. A press on a button with no action asks again.
+
+**Formats.** Canonical JSON and lossless Markdown keep every property. Readable Markdown, HTML and plain text write the label alone.

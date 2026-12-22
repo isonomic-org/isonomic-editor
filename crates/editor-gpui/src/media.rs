@@ -69,7 +69,7 @@ pub(crate) struct Media {
     pub(crate) focus_field: Option<BlockId>,
     /// The choices the host is asked for, by the block they fill.
     picks: HashMap<BlockId, Task<()>>,
-    /// The embeds the host is asked to choose for.
+    /// The embeds and buttons the host is asked to choose for.
     pub(crate) embeds: HashMap<BlockId, Task<()>>,
     /// The insert menu's question for the host's templates, and the
     /// templates being fetched, by the block they go in at (B51).
@@ -449,8 +449,13 @@ impl EditorView {
             EditorEvent::ChooseEmbed { block } => {
                 self.pick_embed(*block, cx);
             }
+            EditorEvent::Press { block } => {
+                self.press_button(*block, cx);
+            }
             EditorEvent::Templates { asked } => self.ask_templates(*asked, cx),
-            EditorEvent::Template { block, id } => self.fetch_template(*block, id, cx),
+            EditorEvent::Template { block, id } => {
+                self.fetch_template(*block, id, cx);
+            }
             EditorEvent::MentionQuery { query, asked } => self.search_mentions(query, *asked, cx),
             EditorEvent::Address { block } => {
                 self.custom.media.borrow_mut().focus_field = Some(*block);

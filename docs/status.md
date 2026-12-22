@@ -4,6 +4,12 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-22: buttons
+
+- A standard `button` block: a label, the name of an action and plain arguments (`editor_model::button`, `ActionButton`). A click, or Enter or Space while it is selected, runs `insert_template`, the app's command of that name, or `Host::action`. A read-only editor runs host actions only.
+- `Command::InsertButton`; `ExtensionsBuilder::buttons` offers Button in the insert menu, filled by `Host::pick_button`.
+- Specification: B52 in `docs/spec/embeds.md`. Tests: `editor-blocks/tests/buttons.rs`, `editor-gpui/tests/buttons.rs`.
+
 ## 2026-12-22: templates
 
 - `Editor::fragment(blocks)` writes blocks as a fragment for the app to keep; `Command::InsertFragment` and `editor_commands::insert_template` put copies of them in as one undo step, with fresh IDs and links between the blocks pointing at the copies.

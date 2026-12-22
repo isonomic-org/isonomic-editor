@@ -122,6 +122,11 @@ pub fn row_role(
             let name = named("title").or_else(|| named("engine")).unwrap_or("Embed".to_owned());
             row.name = SharedString::from(cut(&name).to_owned());
         }
+        kinds::BUTTON => {
+            row.role = Role::Group;
+            let label = text(props, "label").filter(|name| !name.trim().is_empty());
+            row.name = SharedString::from(cut(&label.unwrap_or("Button".to_owned())).to_owned());
+        }
         // An app's type, or one this version does not know.
         _ => row.role = Role::Group,
     }

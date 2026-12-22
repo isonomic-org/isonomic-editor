@@ -1,9 +1,11 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Putting an embed in a document.
+//! Putting an embed or a button in a document.
 
-use editor_model::{BlockId, BlockKind, Document, Embed, IdSource, Selection, Transaction, kinds};
+use editor_model::{
+    ActionButton, BlockId, BlockKind, Document, Embed, IdSource, Selection, Transaction, kinds,
+};
 
 use crate::build::targets;
 
@@ -42,4 +44,26 @@ pub fn insert_embed(
     }
     let at = insert_place(doc, selection)?;
     crate::insert_block(doc, &at, kinds::EMBED, &embed.to_props(), ids)
+}
+
+/// Puts `button` in at the selection, as [`insert_embed`] puts an
+/// embed. A label past its limit is cut. `None` when the document does
+/// not know the type or [`button_fits`] says no.
+pub fn insert_button(
+    doc: &Document,
+    selection: &Selection,
+    button: &ActionButton,
+    ids: &mut dyn IdSource,
+) -> Option<Transaction> {
+    if !button_fits(button) || !doc.registry().is_known(&BlockKind::new(kinds::BUTTON)) {
+        return None;
+    }
+    let at = insert_place(doc, selection)?;
+    crate::insert_block(doc, &at, kinds::BUTTON, &button.to_props(), ids)
+}
+
+/// Whether a button block can be made of `button`: its action has a
+/// fitting name and its arguments are within a command's limits.
+pub fn button_fits(button: &ActionButton) -> bool {
+    button.fits() && crate::args_fit(&button.args)
 }

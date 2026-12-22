@@ -370,7 +370,11 @@ fn write_block(
         kinds::COLUMN_LIST | kinds::COLUMN if known && forms.is_some() => {
             return write_blocks(doc, &block.children, (indent, forms), out);
         }
-        // For people, an embed is its title and fallback text.
+        // For people, a button is its label and an embed is its title and
+        // fallback text.
+        kinds::BUTTON if known && forms.is_some() => {
+            crate::button::markdown(doc, block.id, &pad, out)
+        }
         kinds::EMBED if known && forms.is_some() => crate::embed::markdown(doc, block, &pad, out),
         _ if let Some(form) =
             forms.and_then(|forms| forms.give(doc, block.id, crate::forms::Form::Markdown)) =>
