@@ -6,7 +6,7 @@ Read `docs/spec.md` before changing behavior, and `docs/status.md` for where thi
 
 1. **No panic on any input.** Every document, paste, remote update and keystroke yields a valid document. Fallible calls return an error value.
 2. **Block IDs are stable and never reused.**
-3. **Headless crates stay headless.** `editor-model`, `editor-store`, `editor-commands`, `editor-formats` and `editor-blocks` name no UI framework and touch no network, file or process. `cargo xtask deps` enforces the allow-list.
+3. **Headless crates stay headless.** `editor-model`, `editor-store`, `editor-commands`, `editor-formats`, `editor-blocks` and `editor-service` name no UI framework and touch no network, file or process. `cargo xtask deps` enforces the allow-list.
 4. **Only `ui` names the component library; only `editor-store` names the replication library.**
 5. **All change goes through `Store::apply`.** Commands are pure functions that return a transaction. Nothing else mutates a document.
 6. **A block's replicated sub-objects are created with the block,** in the same operation. Nothing is created lazily.
