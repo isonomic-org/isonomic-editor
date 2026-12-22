@@ -200,13 +200,17 @@ fn is_toggle(doc: &Document, id: BlockId) -> bool {
 pub(crate) fn disclosure(
     id: BlockId,
     key: u64,
-    collapsed: bool,
+    (collapsed, rtl): (bool, bool),
     state: &Entity<EditorState>,
     window: &Window,
     cx: &App,
 ) -> AnyElement {
     let state = state.clone();
-    let icon = if collapsed { IconName::ChevronRight } else { IconName::ChevronDown };
+    let icon = match (collapsed, rtl) {
+        (true, false) => IconName::ChevronRight,
+        (true, true) => IconName::ChevronLeft,
+        (false, _) => IconName::ChevronDown,
+    };
     div()
         .id(("toggle-disclosure", key as usize))
         .flex_none()

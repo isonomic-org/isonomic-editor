@@ -68,5 +68,4 @@ pub const UNCOVERED: &[Entry] = &[
     Entry { feature: 95, reason: "a time budget: examples/frames.rs measures it" },
     Entry { feature: 98, reason: "export only, nothing to do in the window" },
     Entry { feature: 100, reason: "not built: the host trait" },
-    Entry { feature: 101, reason: "not built: extensions and later milestones" },
 ];

@@ -8,9 +8,9 @@ Add Shift to any of these to select as it moves.
 
 | Key | Does |
 |---|---|
-| Left, Right | One character; at a block's edge, into the next block |
+| Left, Right | One character, over the one drawn on that side, whichever way the text reads; at a block's edge, into the next block. In a block that reads right to left, Left goes on and Right goes back |
 | Up, Down | One line as it is drawn; from the last line, into the next block |
-| Home, End | Start or end of the line as it is drawn |
+| Home, End | Start or end of the line as it is drawn; in text with right-to-left characters, of the block's text |
 | Word key with Left or Right | Start of the word before, or end of the word after |
 | Command with Up or Down (macOS); Control with Home or End (elsewhere) | Start or end of the document |
 | Command with A | Select the block's text; pressed again, the block, and then more each time up to everything |
@@ -101,7 +101,7 @@ With the caret in a cell, every key not listed here works as in a paragraph: typ
 | Shift with Enter | A line break in the cell |
 | Left, Right | At the start or end of the cell's text, to the cell before or after; out of the first or last cell, to the block before or after the table |
 | Up, Down | On the cell's first or last line, to the cell above or below; out of the first or last row, to the block above or below |
-| Home, End | Start or end of the line as it is drawn, in the cell |
+| Home, End | Start or end of the line as it is drawn, in the cell; in text with right-to-left characters, of the cell's text |
 | Backspace at the start, Delete at the end | Nothing: cells never join |
 | Command with A | The cell's text; pressed again, every cell of the table; and then the document |
 | Click in a cell | Place the caret there; in an empty table, add its first row and column |
