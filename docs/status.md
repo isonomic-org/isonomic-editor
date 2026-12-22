@@ -4,6 +4,12 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-22: sync sessions
+
+- `editor_store::SyncSession` (B45, `docs/spec/live.md`): keeps a store in step with every replica on one channel, over frames of bytes the caller carries. Frames may be lost, repeated or shuffled; messages over the frame size are cut into parts and put back together, one part of an update a flush. It names no transport and reads no clock.
+- Tests: `crates/editor-store/tests/sync.rs` (two editors and an agent on a seeded bad channel, six frame sizes, resending, newcomers, a compacted document, damaged frames), and a fuzz target, `sync`, for what a hostile peer may say.
+- Not here yet: a link in the `isonomic-editor` crate, and the adapter over the SDK's documents interface.
+
 ## 2026-12-14: window tests for the editing keys
 
 - New `editor-gpui/tests/editing_keys.rs`: typed block prefixes (headings, lists, to-dos, quotes, code, divider) and one left as text mid-line; mark keys on a selection and their pending form at a caret, and typing at the end of bold text; Tab and Shift-Tab on list items; the block-type keys; select-all in steps; Enter and Backspace leaving lists, quotes and joining blocks.

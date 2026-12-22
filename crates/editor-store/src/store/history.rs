@@ -32,6 +32,19 @@ impl Checkpoint {
 }
 
 impl Store {
+    /// Everything a replica at `version` is missing, as
+    /// [`Store::export_since`] gives it. When the history it lacks was
+    /// compacted away here, the whole document: a replica that holds
+    /// nothing yet can open from that, and one that holds edits older
+    /// than the cut is refused by its own import.
+    pub(crate) fn export_from(&self, version: &VersionVector) -> Result<Vec<u8>, StoreError> {
+        let cut = VersionVector::from_im_vv(&self.doc.shallow_since_vv());
+        if !version.includes_vv(&cut) {
+            return self.export_snapshot();
+        }
+        self.doc.export(ExportMode::updates(version)).map_err(replication)
+    }
+
     /// The version the document is at now.
     pub fn checkpoint(&self) -> Checkpoint {
         Checkpoint(self.doc.oplog_frontiers().encode())
