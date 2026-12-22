@@ -378,7 +378,7 @@ fn presence_and_checkpoints_travel_beside_the_updates() {
     members[0].session.send_checkpoint(checkpoint.clone());
     members[1].heard.clear();
     settle(&mut members, &mut rng, &mut now);
-    assert_eq!(members[1].heard, [Incoming::Presence(bytes), Incoming::Checkpoint(checkpoint)]);
+    assert_eq!(members[1].heard, [Incoming::Checkpoint(checkpoint), Incoming::Presence(bytes)]);
 }
 
 #[test]
