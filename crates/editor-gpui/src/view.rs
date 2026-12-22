@@ -13,7 +13,8 @@ use ui::prelude::FluentBuilder as _;
 use ui::{
     App, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
     ListAlignment, ListSizingBehavior, ListState, MouseButton, ParentElement as _, Pixels, Point,
-    Render, Styled as _, Subscription, Task, Window, div, list, px,
+    Render, Role, StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div,
+    list, px,
 };
 
 use crate::actions::*;
@@ -327,6 +328,9 @@ impl Render for EditorView {
             .key_context(CONTEXT)
             .on_key_down(cx.listener(Self::app_key))
             .track_focus(&self.focus)
+            // Named, so that what has the focus in it is followed.
+            .role(Role::Group)
+            .aria_label("Editor")
             .relative()
             .w_full()
             .when(!grows, |this| this.h_full())
@@ -419,6 +423,7 @@ impl Render for EditorView {
             )
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .child(surface)
+            .children(self.render_focused_text(head, window, cx))
             .children(self.render_menu(window, cx))
             .children(self.render_block_menu(window, cx))
             .children(self.render_drop_line(cx))
