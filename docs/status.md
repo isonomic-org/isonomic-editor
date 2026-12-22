@@ -11,6 +11,13 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - Tests: `crates/isonomic-editor/tests/live.rs` (carets, undo apart, small frames, leaving and coming back, a loaded document, a channel that loses two frames in three) and `examples/live/tests/live.rs`.
 - Named checkpoints a session receives are not passed on by the link yet: the crate has no history calls to use them with.
 
+## 2026-12-22: the caret's text and find results for screen readers
+
+- The text that holds the caret, a block's or a cell's, is a text field for assistive technology, with its characters, words, visual lines, their places on screen, and the caret or selection. Each block is a field of its own, named by its type, so moving to another block is read as a move and moving within the text as a caret move. While the insert or block menu is open its selected item has the focus instead (`focused_text`). The UI framework had what this needs already, so request R6 is withdrawn.
+- **Fixed:** the editor's own element had no role, so assistive technology was told that nothing in it had the focus, and the selected items of the insert and block menus were not followed. It is now a group named "Editor".
+- Finding says where it is, in the words of the search bar: "3 of 12" for a new query, a step or a replacement, "No matches", and "Replaced 5 matches" after replacing all. A search that goes on in the background, or while table rows are read, says "1 of 256, searching" and then the whole count when it is done. Typing in the text with the bar open says nothing. New: `Find::summary`, the words the bar shows.
+- Tests: `editor-gpui/tests/screen_reader.rs`, and unit tests in `focused_text` that read the nodes back the way assistive technology does. Not yet checked with a screen reader on macOS.
+
 ## 2026-12-22: right-to-left and mixed-direction text
 
 - A block reads the way its first strong character does, else as the nearest block before it, else as the interface (`editor_model::block_direction`). Nothing is stored, so documents and formats do not change. One that reads right to left has its text, bullet, number or box, indent, handle, disclosure, quote bar and callout icon at the right, and is dragged from there; a drop beside a block goes to its left. Code, tables and media stay at the left; each cell follows its own text.
@@ -55,9 +62,3 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - New: `cargo run --release -p editor-store --example block_open`, run by CI's `table-open` job, prints the two opens beside their budgets and checks nothing. The cell opens of B35 are a little faster too (on this machine, one table of 50,000 cells to its first screen in 49 ms).
 - B16 in `docs/spec/view.md` has the new times and says where the rest goes.
 
-## 2026-12-13: Equations
-
-- A standard `equation` type: its text is the TeX source, kept as plain text, edited as code, with the result drawn under it set as Unicode text (`editor_formats::typeset_tex`: Greek letters, operators, relations, arrows, superscripts and subscripts, fractions, roots, `\mathbb`, upright function names; what it does not know it keeps as written; any input gives text). Two dollar signs at the start of a paragraph make one, and the insert menu has it.
-- Inline equations: an atom (`editor_model::equation_atom`, `equation_of`) holding its source, drawn set as text. `editor_commands::inline_equation` turns the selected text into one, or puts an empty one at the caret; `set_equation` changes or removes one; `toggle_inline_equation`, on Command-Shift-E, does the first, or puts an equation beside the caret back into its source, selected, to edit and turn back. One undo step each.
-- Markdown writes a block as a fence in the language `math` and an inline equation as a code span between dollar signs (`` $`x^2`$ ``), and reads both back; a code block in the language `math` goes into a tagged fence so it stays code, and a dollar sign at either end of written text is escaped. HTML writes `\[…\]` and `\(…\)` for a page's own maths script; plain text the source.
-- Tests: `crates/editor-blocks/tests/equations.rs`, `crates/editor-gpui/tests/equations.rs`, and the typesetter's own in `crates/editor-formats/src/tex.rs`. The result is set as text on one line, not laid out as two-dimensional maths.

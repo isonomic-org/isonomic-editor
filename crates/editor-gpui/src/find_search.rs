@@ -236,6 +236,7 @@ impl EditorState {
         self.refind();
         let doc = self.snapshot();
         let Some(find) = self.find.as_mut().filter(|find| find.current.is_none()) else {
+            self.say_found();
             cx.notify();
             return;
         };
@@ -246,6 +247,7 @@ impl EditorState {
             find.current = crate::find::next_from(&mut order, &find.matches, from, true);
             self.select_found(cx);
         }
+        self.say_found();
         cx.notify();
     }
 
