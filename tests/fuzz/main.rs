@@ -36,12 +36,41 @@ fn store_seeds() -> Vec<Vec<u8>> {
     vec![saved, updates, Vec::new()]
 }
 
+/// Every kind of message a sync session sends, said by a peer with
+/// edits of its own.
+fn sync_seeds() -> Vec<Vec<u8>> {
+    let mut session = Session::new(9);
+    session.type_text("From elsewhere");
+    let version = session.store.version();
+    let bytes = session.store.export_since(&Session::new(8).store.version()).expect("exports");
+    let mut update = vec![2];
+    update.extend_from_slice(&(version.len() as u32).to_le_bytes());
+    update.extend_from_slice(&version);
+    update.extend_from_slice(&bytes);
+    let mut seeds = vec![update];
+    // A version is a count of entries, then a replica and how many
+    // edits of its are held, as variable-length integers.
+    let most = [1, 1, 0xfe, 0xff, 0xff, 0xff, 0x0f];
+    let less_than_none = [1, 1, 0xff, 0xff, 0xff, 0xff, 0x0f];
+    for version in [&version[..], &most, &less_than_none] {
+        seeds.extend([0, 1].map(|kind| [&[kind], version].concat()));
+        let len = (version.len() as u32).to_le_bytes();
+        seeds.push([&[2], &len[..], version, &bytes].concat());
+    }
+    let checkpoint = session.store.checkpoint();
+    seeds.push([&[4], checkpoint.as_bytes()].concat());
+    seeds
+        .push([&[3], &editor_store::Presence::encode(&session.store, "Ada", 1, None)[..]].concat());
+    seeds
+}
+
 /// The seeds of a target: the corpus documents for the formats, store
 /// bytes for loading and updates.
 fn seeds(target: &str) -> Vec<Vec<u8>> {
     let corpus = files(repo().join("corpus"));
     let mut seeds = match target {
         "load" | "update" => store_seeds(),
+        "sync" => sync_seeds(),
         "import" | "paste" => {
             // The first byte picks how the rest is read.
             let mut out = Vec::new();
