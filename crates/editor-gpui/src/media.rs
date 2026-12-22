@@ -71,6 +71,10 @@ pub(crate) struct Media {
     picks: HashMap<BlockId, Task<()>>,
     /// The embeds the host is asked to choose for.
     pub(crate) embeds: HashMap<BlockId, Task<()>>,
+    /// The insert menu's question for the host's templates, and the
+    /// templates being fetched, by the block they go in at (B51).
+    pub(crate) templates: Option<Task<()>>,
+    pub(crate) inserts: HashMap<BlockId, Task<()>>,
     /// The mentions' current labels the host gave.
     pub(crate) labels: crate::labels::Labels,
     /// Where files dragged in from outside would go.
@@ -86,7 +90,12 @@ impl Media {
         self.waiting.clear();
         let bookmarks = (std::mem::take(&mut self.previews), std::mem::take(&mut self.fields));
         let work = (std::mem::take(&mut self.uploads), std::mem::take(&mut self.picks));
-        Box::new((work, self.search.take(), bookmarks, std::mem::take(&mut self.embeds)))
+        Box::new((work, self.search.take(), bookmarks, self.take_asked()))
+    }
+
+    fn take_asked(&mut self) -> Box<dyn std::any::Any> {
+        let inserts = std::mem::take(&mut self.inserts);
+        Box::new((std::mem::take(&mut self.embeds), self.templates.take(), inserts))
     }
 
     /// Forgets what the host gave and was asked, as when another host
@@ -96,8 +105,8 @@ impl Media {
     pub fn forget_host(&mut self) -> Box<dyn std::any::Any> {
         let (previews, labels) =
             (std::mem::take(&mut self.previews), std::mem::take(&mut self.labels));
-        let embeds = std::mem::take(&mut self.embeds);
-        Box::new((std::mem::take(&mut self.images), previews, self.search.take(), labels, embeds))
+        let asked = self.take_asked();
+        Box::new((std::mem::take(&mut self.images), previews, self.search.take(), labels, asked))
     }
 
     pub fn status(&self, block: BlockId) -> Option<UploadStatus> {
@@ -440,6 +449,8 @@ impl EditorView {
             EditorEvent::ChooseEmbed { block } => {
                 self.pick_embed(*block, cx);
             }
+            EditorEvent::Templates { asked } => self.ask_templates(*asked, cx),
+            EditorEvent::Template { block, id } => self.fetch_template(*block, id, cx),
             EditorEvent::MentionQuery { query, asked } => self.search_mentions(query, *asked, cx),
             EditorEvent::Address { block } => {
                 self.custom.media.borrow_mut().focus_field = Some(*block);

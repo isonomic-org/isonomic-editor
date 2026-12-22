@@ -76,7 +76,7 @@ Count: 101 features. 66 done, 26 partial, 9 missing.
 | 54 | Mention, date, page link | done | Mentions of people, pages and an app's kinds from the host, saved with their label, drawn as `@label` with the host's current label; a click opens one through `open_mention`. Dates without a host (Today, Tomorrow, Yesterday, a typed ISO date and time), drawn `9 Dec 2026`, written `@2026-12-09` to Markdown and read back, `<time>` in HTML. Page links are mentions of kind `page` |
 | 55 | Table of contents | partial | Lists headings and toggle headings by level (`editor_commands::outline`); pressing one takes the caret there. Tested in headless windows, not yet checked on macOS |
 | 56 | View, grid and canvas blocks | done | `embed` block (B50); each app adds its engines |
-| 57 | Synced block, button, template, AI block | missing | M5 |
+| 57 | Synced block, button, template, AI block | partial | Templates (B51) |
 
 ## Marks (B4)
 

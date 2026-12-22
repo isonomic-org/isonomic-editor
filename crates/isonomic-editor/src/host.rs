@@ -50,5 +50,5 @@
 
 pub use editor_gpui::host::{
     Host, HostError, HostFuture, Hosted, ImageLoad, Incoming, LinkPreview, MentionHit, Pick,
-    Progress, Source, Stored, deny, none,
+    Progress, Source, Stored, TemplateHit, deny, none,
 };

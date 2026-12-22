@@ -58,18 +58,7 @@ pub enum BlockAction {
     HeaderColumn,
 }
 
-/// A link to a block: its ID as a fragment, `#block-` and 32 hex
-/// digits. A host with an address for the document puts that before it.
-pub fn block_link(block: BlockId) -> String {
-    format!("#block-{block}")
-}
-
-/// The block a link points at, when it is a link to a block: `#block-`
-/// and 32 hex digits, with or without an address before it.
-pub fn linked_block(link: &str) -> Option<BlockId> {
-    let (_, id) = link.trim().rsplit_once("#block-")?;
-    (id.len() == 32).then(|| id.parse().ok()).flatten()
-}
+pub use editor_commands::{block_link, linked_block};
 
 impl EditorState {
     /// Follows a link to a block of this document: opens the toggles

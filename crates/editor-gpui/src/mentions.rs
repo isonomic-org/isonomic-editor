@@ -90,7 +90,7 @@ impl EditorState {
     /// After text is typed: opens the menu when it was `@` in a place
     /// that takes it, or the page-link picker when it ended `[[`.
     pub(crate) fn open_mention_if_triggered(&mut self, typed: &str, cx: &mut Context<Self>) {
-        if self.mention.is_some() || self.menu.is_some() {
+        if self.mention.is_some() || self.insert_menu().is_some() {
             return;
         }
         let doc = self.snapshot();

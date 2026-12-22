@@ -220,3 +220,17 @@ impl MentionHit {
         self
     }
 }
+
+/// One template the host has.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct TemplateHit {
+    pub id: String,
+    pub title: String,
+}
+
+impl TemplateHit {
+    pub fn new(id: impl Into<String>, title: impl Into<String>) -> Self {
+        Self { id: id.into(), title: title.into() }
+    }
+}
