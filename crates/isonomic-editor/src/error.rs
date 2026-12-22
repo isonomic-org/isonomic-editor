@@ -14,6 +14,8 @@ pub enum Error {
     Save(String),
     /// The bytes are not updates, or not a version.
     Update(String),
+    /// No shared document of that ID is open in this editor.
+    NotOpen,
 }
 
 impl fmt::Display for Error {
@@ -21,6 +23,7 @@ impl fmt::Display for Error {
         match self {
             Error::Open(why) => write!(f, "cannot open the document: {why}"),
             Error::Save(why) => write!(f, "cannot save the document: {why}"),
+            Error::NotOpen => f.write_str("no such shared document is open"),
             Error::Update(why) => write!(f, "cannot apply the update: {why}"),
         }
     }

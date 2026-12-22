@@ -83,6 +83,7 @@ mod state;
 mod surface;
 mod sync;
 mod synced;
+mod synced_edits;
 mod synced_rows;
 mod synced_view;
 mod table_chrome;

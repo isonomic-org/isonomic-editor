@@ -96,6 +96,20 @@ pub enum Command {
         action: String,
         args: CommandArgs,
     },
+    /// Moves the blocks the selection touches into a new shared document
+    /// and puts a synced block in their place (B53), as one undo step.
+    /// The host is asked for the shared document first
+    /// (`Host::shared_create`), so this changes nothing yet and
+    /// [`crate::Editor::run`] gives `false`; `Change::Edited` and
+    /// `Change::SharedEdited` follow. Nothing happens when the host keeps
+    /// none, or one of the blocks is or holds a synced block.
+    TurnIntoSynced,
+    /// Puts a synced block that shows the shared document of this ID in
+    /// at the selection, as `InsertEmbed` puts an embed.
+    InsertSynced(String),
+    /// Puts copies of what this synced block shows in its place, as the
+    /// page's own blocks.
+    Unsync(BlockId),
     /// Runs an app's command (`extend::BlockCommand`) by name, on the
     /// selection. Nothing happens when the editor is read-only, no
     /// command has the name, the arguments are past the limits, the
@@ -104,6 +118,14 @@ pub enum Command {
         name: String,
         args: CommandArgs,
     },
+}
+
+impl Command {
+    /// Whether it says which block it is for, rather than being for the
+    /// selection.
+    pub(crate) fn names_a_block(&self) -> bool {
+        matches!(self, Self::ToggleTodo(_) | Self::ReplaceText { .. } | Self::Unsync(_))
+    }
 }
 
 /// A command's arguments: one plain value, held as its canonical JSON

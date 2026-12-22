@@ -40,6 +40,22 @@ impl SharedDoc {
     }
 }
 
+/// A new shared document that the host made room for (B53).
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct NewShared {
+    /// The app's ID for it, at most 256 bytes, never used before.
+    pub id: String,
+    /// This editor's number among its replicas.
+    pub replica: u64,
+}
+
+impl NewShared {
+    pub fn new(id: impl Into<String>, replica: u64) -> Self {
+        Self { id: id.into(), replica }
+    }
+}
+
 /// Why a host did not do what it was asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]

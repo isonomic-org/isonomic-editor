@@ -41,7 +41,11 @@ impl EditorView {
         {
             cx.write_to_clipboard(ClipboardItem::new_string(block_link(menu.block)));
         }
+        let block = self.state.read(cx).block_menu().map(|menu| menu.block);
         self.state.update(cx, |state, cx| state.choose_block_action(action, cx));
+        if let Some(block) = block.filter(|_| action == BlockAction::CopySynced) {
+            self.copy_synced(block, cx);
+        }
     }
 
     /// The open block menu, floating where its handle was pressed.

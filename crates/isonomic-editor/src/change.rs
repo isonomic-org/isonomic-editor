@@ -49,6 +49,7 @@ impl Change {
             EditorEvent::Choose { .. }
             | EditorEvent::ChooseEmbed { .. }
             | EditorEvent::Press { .. }
+            | EditorEvent::Share { .. }
             | EditorEvent::Templates { .. }
             | EditorEvent::Template { .. }
             | EditorEvent::MentionQuery { .. }

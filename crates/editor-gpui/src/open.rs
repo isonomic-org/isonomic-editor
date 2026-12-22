@@ -108,15 +108,15 @@ impl EditorView {
     /// place of its preview. The selection carries over where its
     /// blocks are in the new document.
     pub fn set_state(&mut self, state: Entity<EditorState>, cx: &mut Context<Self>) {
-        let (selection, has_host) = {
+        let (selection, has_host, keeps_shared) = {
             let old = self.state.read(cx);
-            (old.selection().clone(), old.has_host)
+            (old.selection().clone(), old.has_host, old.keeps_shared)
         };
         // Uploads were for the blocks of the old document.
         let dropped = self.custom.media.borrow_mut().clear();
         drop(dropped);
         state.update(cx, |state, cx| {
-            state.has_host = has_host;
+            (state.has_host, state.keeps_shared) = (has_host, keeps_shared);
             let doc = state.snapshot();
             let fits = match &selection {
                 Selection::Text { anchor, head } => {

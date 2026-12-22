@@ -25,6 +25,8 @@ use crate::view::EditorView;
 pub(crate) struct SyncedViews {
     placed: HashMap<BlockId, Placed>,
     page: Option<Page>,
+    /// The ask for a new shared document (`synced_edits.rs`).
+    pub(crate) making: Option<ui::Task<()>>,
 }
 
 /// The view of one synced block.
@@ -131,6 +133,14 @@ impl EditorView {
         let focus = view.focus_handle(cx);
         self.synced.placed.insert(block, Placed { shared, view, focus });
         cx.notify();
+    }
+
+    /// Gives the keyboard to the document the caret is in: a synced
+    /// block's, or the page.
+    pub fn focus_text(&self, window: &mut Window, cx: &mut App) {
+        let inside = self.state.read(cx).inside_synced();
+        let placed = inside.and_then(|block| self.synced.placed.get(&block));
+        window.focus(placed.map_or(&self.focus, |placed| &placed.focus), cx);
     }
 
     /// The one synced block that is selected, if just one block is.

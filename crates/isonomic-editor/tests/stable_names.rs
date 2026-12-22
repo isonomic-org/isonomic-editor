@@ -80,7 +80,9 @@ fn entry_points(editor: &Editor, cx: &mut isonomic_editor::ui::App) {
     let entry = MenuEntry::new("Names", &["names"], "acme.names").props(Props::new());
     let _: &'static str = entry.group("Acme").header();
     let _: [&str; 4] = [BASIC_GROUP, ADVANCED_GROUP, MEDIA_GROUP, OTHER_GROUP];
-    let _ = |change: &Change| matches!(change, Change::Faulted(_) | Change::Folded);
+    let _ = |change: &Change| {
+        matches!(change, Change::Faulted(_) | Change::Folded | Change::SharedEdited(_))
+    };
     let folded: Vec<isonomic_editor::model::BlockId> = editor.collapsed_toggles(cx);
     editor.set_collapsed_toggles(folded, cx);
     let _ = Command::PasteHtml(String::new());

@@ -35,3 +35,11 @@ Undoing `turn_into_synced` brings the page's own blocks back. The shared documen
 - **Events.** An edit of a shared document is `EditorEvent::SharedEdited` with its ID, and `Change::SharedEdited` for the app; it is no edit of the page.
 
 A shared document's rows are all laid out while its block is in view, as a compact editor's are.
+
+**Making one.** With a host that keeps shared documents (`Host::keeps_shared`), a block's menu has "Turn into synced block", and `Command::TurnIntoSynced` does it for the selected blocks. The host is asked for an ID and a replica number (`Host::shared_create`); the blocks then move into a new document of that ID, one undo step in the page, and the app is told to save it by `SharedEdited`. An ID that is open already is refused. A synced block's menu has "Copy synced block", which puts it on the clipboard as any copy does, and "Unsync". `Command::InsertSynced` places one by ID and `Command::Unsync` takes one apart. Unsync uses the shared document as it is now, or the kept copy when it is not open; with neither it does nothing.
+
+**The app's side.** The app keeps each shared document as it keeps a page: `Editor::shared_save` gives its bytes after a `SharedEdited`, and `shared_version`, `shared_updates_since` and `shared_apply_update` carry its edits between replicas, by ID. Updates merged in this way send no change. `Editor::shared_documents` lists the open ones. Who may open one is the app's to decide, in `shared_open`.
+
+**The kept copy.** It is written when a block is made or placed, and again by `Editor::refresh_fallbacks`, which an app calls before it saves a page: a settled edit, with no undo step, of the blocks whose copy is out of date. Copying gives the copy as it would be now. `Editor::plain_text`, `html` and `readable_markdown` write the shared document as it is where it is open.
+
+**Commands from the app.** With the caret in a synced block, a `Command` on the selection is its shared document's; one that names a block is the page's. `Undo` and `Redo` take the next step of the one order, wherever it is.

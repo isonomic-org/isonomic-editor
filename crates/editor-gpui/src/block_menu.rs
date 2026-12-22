@@ -56,6 +56,13 @@ pub enum BlockAction {
     /// Turns a table's header row, or its header column, on or off.
     HeaderRow,
     HeaderColumn,
+    /// Moves the block into a new shared document, shown by a synced
+    /// block in its place (B53).
+    Share,
+    /// Puts the synced block on the clipboard, to show it elsewhere too.
+    CopySynced,
+    /// Puts copies of what the synced block shows in its place.
+    Unsync,
 }
 
 pub use editor_commands::{block_link, linked_block};
@@ -171,7 +178,10 @@ impl EditorState {
         let Some(block) = doc.get(menu.block) else { return Vec::new() };
         let aligns = holds_text && crate::block_tunes::aligns(block);
         let items = menu.items.as_deref().unwrap_or_default();
-        rows_of(&self.specs, doc.registry(), (&block.kind, holds_text, aligns), items)
+        let mut rows =
+            rows_of(&self.specs, doc.registry(), (&block.kind, holds_text, aligns), items);
+        rows.extend(self.synced_rows(&doc, menu.block));
+        rows
     }
 
     /// Moves the open block menu's row down or up by one, round from
@@ -230,6 +240,11 @@ impl EditorState {
         }
         let selection = Selection::Blocks(vec![menu.block]);
         self.select(selection.clone(), cx);
+        match action {
+            BlockAction::Share => return self.turn_into_synced(cx),
+            BlockAction::Unsync => return self.unsync(menu.block, cx),
+            _ => {}
+        }
         // A duplicate copies every cell of a table in it.
         self.read_tables_in(&[menu.block]);
         let doc = self.snapshot();
@@ -258,7 +273,8 @@ impl EditorState {
                 cmd::delete_selection(&doc, &selection)
             }
             // Changes nothing in the document; the view writes the link.
-            BlockAction::CopyLink => None,
+            BlockAction::CopyLink | BlockAction::CopySynced => None,
+            BlockAction::Share | BlockAction::Unsync => None,
             BlockAction::Custom(_) | BlockAction::HeaderRow | BlockAction::HeaderColumn => None,
             BlockAction::Tune(..) => {
                 let Some(block) = doc.get(menu.block) else { return false };
