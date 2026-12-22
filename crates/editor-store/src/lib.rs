@@ -28,6 +28,7 @@ mod presence;
 mod read;
 mod store;
 mod suggestions;
+mod sync;
 mod tables;
 mod write;
 
@@ -46,5 +47,8 @@ pub use store::{Checkpoint, Store, Undone, diff};
 pub use suggestions::{
     MOST_SUGGESTED_EDITS, Status, Suggested, Suggestion, SuggestionId, Suggestions,
 };
+#[doc(hidden)]
+pub use sync::raw_frame;
+pub use sync::{DEFAULT_FRAME_BUDGET, Incoming, SyncSession, SyncState};
 #[doc(hidden)]
 pub use tables::lazy::cells_read;

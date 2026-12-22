@@ -23,9 +23,9 @@ Count: 101 features. 66 done, 26 partial, 9 missing.
 | 11 | Transactions: atomic, normalized, one change summary | done | |
 | 12 | Origins and actors on every transaction | partial | Intent recorded; actors beyond the local replica not yet |
 | 13 | Undo and redo, coalesced by intent | done | Undo and redo end with the normalization pass; a document's starting content is no undo step |
-| 14 | Per-actor undo | missing | Needs agent actors (M5) |
+| 14 | Per-actor undo | done | |
 | 15 | Anchors resolved through the store | done | |
-| 16 | Sync by version: export since, import | done | |
+| 16 | Sync by version; sessions (B45) | done | |
 | 17 | Version checkpoints, read-only checkout, diff | missing | |
 | 18 | History compaction | missing | |
 | 19 | Chunked updates over SDK frames | missing | Waits on S1 |

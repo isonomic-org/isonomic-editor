@@ -13,6 +13,12 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - `unicode-bidi`, already built for the text system, is a direct dependency of `editor-model`.
 - Tests: `editor-model/tests/direction.rs`, `editor-gpui/tests/direction.rs`, and the end-to-end scenario `right_to_left_rows_and_arrows`. B9, B10 and B15 in `docs/spec/view.md` say what is built.
 
+## 2026-12-22: sync sessions
+
+- `editor_store::SyncSession` (B45, `docs/spec/live.md`): keeps a store in step with every replica on one channel, over frames of bytes the caller carries. Frames may be lost, repeated or shuffled; messages over the frame size are cut into parts and put back together, one part of an update a flush. It names no transport and reads no clock.
+- Tests: `crates/editor-store/tests/sync.rs` (two editors and an agent on a seeded bad channel, six frame sizes, resending, newcomers, a compacted document, damaged frames), and a fuzz target, `sync`, for what a hostile peer may say.
+- Not here yet: a link in the `isonomic-editor` crate, and the adapter over the SDK's documents interface.
+
 ## 2026-12-14: window tests for the editing keys
 
 - New `editor-gpui/tests/editing_keys.rs`: typed block prefixes (headings, lists, to-dos, quotes, code, divider) and one left as text mid-line; mark keys on a selection and their pending form at a caret, and typing at the end of bold text; Tab and Shift-Tab on list items; the block-type keys; select-all in steps; Enter and Backspace leaving lists, quotes and joining blocks.
