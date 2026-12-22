@@ -43,7 +43,7 @@ pub use editor_model::Normalizer;
 pub use error::StoreError;
 pub use feed::{ChangeEvent, DEFAULT_CAPACITY, Feed, FeedItem, Origin};
 pub use presence::{Peer, Presence};
-pub use store::{Checkpoint, Store, Undone, diff};
+pub use store::{Checkpoint, JointHistory, Store, Undone, diff};
 pub use suggestions::{
     MOST_SUGGESTED_EDITS, Status, Suggested, Suggestion, SuggestionId, Suggestions,
 };

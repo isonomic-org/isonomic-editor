@@ -96,12 +96,14 @@ impl Store {
         let changes = self.with_text(&old, changes);
         if self.doc.oplog_vv() != version {
             self.undone.clear();
+            self.joint.cut();
             self.step_commits += 1;
             self.steps.push_back(Step {
                 commits: 1,
                 intent: editor_model::Intent::Command,
                 before: None,
                 after: None,
+                at: self.joint.step(),
             });
         }
         Ok(changes)

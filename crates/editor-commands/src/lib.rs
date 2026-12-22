@@ -26,6 +26,7 @@ mod paste;
 mod replace;
 mod rules;
 mod structure;
+mod synced;
 mod table;
 mod table_commands;
 mod table_keys;
@@ -71,6 +72,7 @@ pub use structure::{
     convert_block, indent, move_down, move_up, outdent, select_all, set_prop, set_tune,
     split_block, toggle_todo,
 };
+pub use synced::{blocks_to_share, insert_synced, turn_into_synced, unsync};
 pub use table::{
     Axis, MoveTo, Side, TABLE, table_clear, table_duplicate_lines, table_insert,
     table_insert_lines, table_move_lines, table_remove_lines, table_set_column,

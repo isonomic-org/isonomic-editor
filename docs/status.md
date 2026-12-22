@@ -4,6 +4,15 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-22: synced blocks, headless half
+
+- A standard `synced` block: the ID of a shared document and a copy of its start (`editor_model::synced`, `Synced`). The content is a document of its own, in its own store.
+- `editor_commands`: `blocks_to_share` and `turn_into_synced` move blocks into a shared document, `insert_synced` places one again, `unsync` puts copies of its blocks in the page. A shared document holds no synced block.
+- `editor_store::JointHistory`: stores that join one history number their undo steps from one count, so undo and redo follow the order things were done in across documents. A store of its own behaves as before.
+- `editor_formats`: `synced_fallback`, `read_fallback` and `expand_synced`. Readable Markdown, HTML and plain text write what a synced block shows; the lossless forms keep the block.
+- Until the view half is in, the block is drawn as an unknown block.
+- Specification: B53 in the new `docs/spec/synced.md`; B20 now points to it. Tests: `editor-blocks/tests/synced.rs`, `editor-store/tests/joint_history.rs`.
+
 ## 2026-12-22: buttons
 
 - A standard `button` block: a label, the name of an action and plain arguments (`editor_model::button`, `ActionButton`). A click, or Enter or Space while it is selected, runs `insert_template`, the app's command of that name, or `Host::action`. A read-only editor runs host actions only.

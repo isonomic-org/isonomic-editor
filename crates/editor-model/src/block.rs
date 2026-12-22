@@ -31,6 +31,8 @@ pub mod kinds {
     pub const EMBED: &str = "embed";
     /// Something to press ([`crate::button`]).
     pub const BUTTON: &str = "button";
+    /// A shared document, shown in place ([`crate::synced`]).
+    pub const SYNCED: &str = "synced";
     /// Columns side by side: holds `column` blocks only.
     pub const COLUMN_LIST: &str = "column_list";
     /// One column of a column list: holds any blocks.

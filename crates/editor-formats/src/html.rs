@@ -221,6 +221,8 @@ pub fn to_html(doc: &Document) -> String {
 /// HTML for the document, an app's blocks through their type's form in
 /// `forms` where it has one.
 pub fn to_html_with(doc: &Document, forms: &FormSet) -> String {
+    // Synced blocks read as what they show.
+    let doc = &*crate::expand_synced(doc, &|_| None);
     let mut out = String::new();
     blocks(doc, doc.root(), forms, &mut out);
     out
