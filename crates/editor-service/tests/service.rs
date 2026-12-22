@@ -264,6 +264,52 @@ fn refusals_say_what_is_wrong_and_change_nothing() {
 }
 
 #[test]
+fn what_would_be_moved_or_lost_is_refused() {
+    let mut desk = Desk::new("# Title\n\n- a\n  - b\n");
+    let (title, a) = (desk.id("# Title"), desk.id("- a"));
+    let done = desk.edit(json!([
+        { "op": "insert", "at": "end", "block": { "type": "column_list" } },
+    ]));
+    let list = done["inserted"][0].clone();
+    let done = desk.edit(json!([
+        { "op": "insert", "into": list, "block": { "type": "column" } },
+        { "op": "insert", "into": list, "block": { "type": "column" } },
+    ]));
+    let column = done["inserted"][0].clone();
+    desk.edit(json!([{ "op": "insert", "into": column, "markdown": "inside" }]));
+    let new = |block: Value| json!({ "op": "insert", "at": "end", "block": block });
+    let cases = [
+        (json!({ "op": "set_type", "id": column, "type": "paragraph" }), "does not go inside"),
+        (json!({ "op": "set_type", "id": list, "type": "paragraph" }), "only goes inside"),
+        (json!({ "op": "set_type", "id": a, "type": "divider" }), "does not go inside"),
+        (json!({ "op": "set_type", "id": title, "type": "divider" }), "no text"),
+        (json!({ "op": "set_type", "id": title, "type": "column" }), "only goes inside"),
+        (json!({ "op": "move", "id": column, "at": "end" }), "only goes inside"),
+        (new(json!({ "type": "column" })), "only goes inside"),
+        (new(json!({ "type": "divider", "text": "Summary" })), "no text"),
+        (new(json!({ "type": "table", "text": "Summary" })), "no text"),
+        (new(json!({ "type": "heading", "props": { "level": "two" } })), "level"),
+        (new(json!({ "type": "heading", "props": { "$version": 99 } })), "$version"),
+    ];
+    for (operation, says) in cases {
+        let why = desk.refused(json!([operation.clone()]));
+        assert_eq!(why.code, Code::Refused, "{operation}: {why}");
+        assert!(why.message.contains(says), "{operation}: {why}");
+    }
+}
+
+#[test]
+fn a_table_over_a_page_shows_its_first_cells() {
+    let cell = "word ".repeat(1_000);
+    let row = format!("| {} | b |\n", cell.trim_end());
+    let mut desk = Desk::new(&format!("| h | i |\n| - | - |\n{}", row.repeat(60)));
+    let read = desk.read(json!({}));
+    let table = &read["blocks"][0];
+    assert!(table["text"].as_str().unwrap().starts_with("h\ti\nword word"));
+    assert_eq!((&table["cut"]["rows"], &table["cut"]["columns"]), (&json!(61), &json!(2)));
+}
+
+#[test]
 fn a_fence_that_names_a_block_makes_a_new_one() {
     let mut desk = Desk::new("");
     desk.edit(

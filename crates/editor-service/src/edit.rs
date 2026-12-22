@@ -6,8 +6,8 @@ use std::ops::Range;
 
 use editor_formats::from_markdown_with_limits;
 use editor_model::{
-    BlockDraft, BlockId, BlockKind, Document, IdSource, InlineText, Intent, ModelError, Op, Table,
-    Transaction,
+    BlockDraft, BlockId, BlockKind, ContentKind, Document, IdSource, InlineText, Intent,
+    ModelError, Op, Table, Transaction, kinds,
 };
 use editor_store::AgentSession;
 use serde_json::{Value, json};
@@ -95,6 +95,7 @@ impl Draft {
             }
             Operation::SetType { id, kind } => {
                 let kind = known_kind(&self.doc, kind)?;
+                self.takes_type(*id, &kind)?;
                 self.push(Op::SetKind { id: *id, kind })
             }
             Operation::Move { id, after, into, at } => {
@@ -114,6 +115,20 @@ impl Draft {
             true => Ok(()),
             false => Err(ModelError::UnknownBlock(id).into()),
         }
+    }
+
+    /// Refuses a type that does not go where the block is, does not
+    /// take the blocks in it, or would drop its text.
+    fn takes_type(&self, id: BlockId, kind: &BlockKind) -> Result<(), Refusal> {
+        let block = self.doc.get(id).ok_or(ModelError::UnknownBlock(id))?;
+        fits(&self.doc, self.doc.parent(id), kind)?;
+        for child in self.doc.children(Some(id)).iter().filter_map(|id| self.doc.get(*id)) {
+            goes_in(&self.doc, Some(kind), &child.kind)?;
+        }
+        if !block.content.text().is_empty() && !holds_text(&self.doc, kind) {
+            return Err(no_text(kind));
+        }
+        Ok(())
     }
 
     /// Puts in one of the outermost blocks.
@@ -173,14 +188,37 @@ fn bad(why: &str) -> Refusal {
     Refusal::new(Code::BadRequest, why)
 }
 
-/// A draft of one block of a type the document knows.
+/// Whether blocks of this type have text of their own.
+fn holds_text(doc: &Document, kind: &BlockKind) -> bool {
+    let content = doc.registry().get(kind).map(|schema| &schema.content);
+    matches!(content, Some(ContentKind::Inline | ContentKind::Plain))
+}
+
+fn no_text(kind: &BlockKind) -> Refusal {
+    Refusal::new(Code::Refused, format!("a {} has no text of its own", kind.as_str()))
+}
+
+/// A draft of one block of a type the document knows, with properties
+/// that fit it: the model checks those of an edit, not of an insert.
 pub(crate) fn new_block(
     doc: &Document,
     block: &NewBlock,
     ids: &mut dyn IdSource,
 ) -> Result<BlockDraft, Refusal> {
     let kind = known_kind(doc, &block.kind)?;
-    Ok(BlockDraft::of_kind(ids.next_id(), kind)
+    if !block.text.is_empty() && !holds_text(doc, &kind) {
+        return Err(no_text(&kind));
+    }
+    let id = ids.next_id();
+    if !block.props.is_empty() {
+        let mut trial = Document::with_limits(doc.registry().clone(), doc.limits().clone());
+        let bare = BlockDraft::of_kind(id, kind.clone());
+        trial.apply(&Op::InsertBlock { parent: None, index: 0, block: bare })?;
+        for (key, value) in &block.props {
+            trial.apply(&Op::SetProp { id, key: key.clone(), value: Some(value.clone()) })?;
+        }
+    }
+    Ok(BlockDraft::of_kind(id, kind)
         .props(block.props.clone())
         .text(InlineText::plain(&block.text)))
 }
@@ -201,12 +239,21 @@ pub(crate) fn fits(
     parent: Option<BlockId>,
     kind: &BlockKind,
 ) -> Result<(), Refusal> {
-    let Some(parent) = parent.and_then(|id| doc.get(id)) else { return Ok(()) };
-    if doc.registry().allows_child(&parent.kind, kind) {
-        return Ok(());
+    goes_in(doc, parent.and_then(|id| doc.get(id)).map(|parent| &parent.kind), kind)
+}
+
+fn goes_in(doc: &Document, parent: Option<&BlockKind>, kind: &BlockKind) -> Result<(), Refusal> {
+    let refused = |why| Err(Refusal::new(Code::Refused, why));
+    let kind_name = kind.as_str();
+    if kind_name == kinds::COLUMN && parent.is_none_or(|p| p.as_str() != kinds::COLUMN_LIST) {
+        return refused(format!("a {kind_name} only goes inside a {}", kinds::COLUMN_LIST));
     }
-    let why = format!("a {} does not go inside a {}", kind.as_str(), parent.kind.as_str());
-    Err(Refusal::new(Code::Refused, why))
+    match parent {
+        Some(parent) if !doc.registry().allows_child(parent, kind) => {
+            refused(format!("a {kind_name} does not go inside a {}", parent.as_str()))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// The parent and index a place stands for; when `moving` a block,

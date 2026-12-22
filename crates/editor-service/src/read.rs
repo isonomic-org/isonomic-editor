@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use editor_formats::{block_to_json, to_markdown};
-use editor_model::{Block, BlockDraft, BlockId, Document, Op, Table};
+use editor_model::{Block, BlockDraft, BlockId, CellKey, Document, Op, Table};
 use serde_json::{Map, Value, json};
 
 use crate::{Code, Format, Read, Refusal};
@@ -94,10 +94,13 @@ fn alone(doc: &Document, block: &Block) -> Option<Document> {
 }
 
 /// An entry for a block too large for a page: its type, the start of
-/// its text and how long that is.
+/// its text and how long that is. The text of a table is its cells',
+/// with a tab between two and each row on a line.
 fn cut(doc: &Document, block: &Block) -> Value {
     let mut out = place_of(doc, block);
-    let text = block.content.text();
+    let table = block.content.table();
+    let cells = table.map(cells);
+    let text = cells.as_deref().unwrap_or(block.content.text());
     // Escaped, a byte of text may take six of JSON.
     let mut end = text.len().min(MOST_PAGE_BYTES / 8);
     while !text.is_char_boundary(end) {
@@ -105,6 +108,27 @@ fn cut(doc: &Document, block: &Block) -> Value {
     }
     out.insert("type".into(), block.kind.as_str().chars().take(256).collect::<String>().into());
     out.insert("text".into(), text[..end].into());
-    out.insert("cut".into(), json!({ "text_bytes": text.len() }));
+    let mut cut = json!({ "text_bytes": text.len() });
+    if let Some(table) = table {
+        cut["rows"] = table.rows().len().into();
+        cut["columns"] = table.columns().len().into();
+    }
+    out.insert("cut".into(), cut);
     Value::Object(out)
+}
+
+fn cells(table: &Table) -> String {
+    let mut out = String::new();
+    for row in table.rows() {
+        for (at, column) in table.columns().iter().enumerate() {
+            if at > 0 {
+                out.push('\t');
+            }
+            if let Some(cell) = table.cell(CellKey::new(*row, column.id)) {
+                out.push_str(cell.text());
+            }
+        }
+        out.push('\n');
+    }
+    out
 }
