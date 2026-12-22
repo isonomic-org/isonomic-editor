@@ -25,6 +25,24 @@ fn toolbar_clear_of_search((view, _): Probe) -> Result<(), String> {
 
 pub fn scenarios() -> Vec<Scenario> {
     vec![
+        Scenario::new(
+            "right_to_left_rows_and_arrows",
+            &[101, 66],
+            "# שלום עולם\n\nمرحبا abc بالعالم 123\n\nHello שלום\n\n- פריט ראשון\n\n1. פריט שני\n\n\
+             - [ ] לעשות\n\n- [x] נעשה\n\n> ציטוט\n",
+        )
+        .then(Step::Shot("rows"))
+        .click(Target::Text { block: 2, offset: 0 })
+        .keys("right right right right right right right")
+        .expect(Check::Caret(2, 12))
+        .keys("shift-right")
+        .expect(Check::Selected("ו".to_owned()))
+        .then(Step::Shot("selected"))
+        .keys("right right right right")
+        .expect(Check::Caret(3, 0))
+        .keys("left end")
+        .typed("!")
+        .expect(Check::Text(3, "פריט ראשון!".to_owned())),
         Scenario::new("typing_replaces_a_dragged_selection", &[69, 21], "one two\n\nthree\n")
             .then(Step::Drag {
                 from: Target::Text { block: 0, offset: 4 },

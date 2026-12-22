@@ -153,6 +153,7 @@ scenarios! {
     a_dragged_block_reaches_the_other_editor,
     a_remote_split_before_the_caret,
     // Combined interactions.
+    right_to_left_rows_and_arrows,
     typing_replaces_a_dragged_selection,
     a_triple_click_then_typing_replaces_the_block,
     shift_click_across_blocks_then_backspace,

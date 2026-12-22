@@ -5,7 +5,7 @@
 //! pointer. Where a block is not drawn, movement falls back to the
 //! document's own order.
 
-use editor_model::{BlockId, kinds};
+use editor_model::{BlockId, has_rtl, kinds};
 use ui::base::text::editor_host::Caret;
 use ui::{
     App, Context, CursorStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Window,
@@ -14,7 +14,7 @@ use ui::{
 
 use crate::view::EditorView;
 
-/// How far left of a to-do's text its checkbox reaches, in rems.
+/// How far before the start of a to-do's text its checkbox reaches, in rems.
 const CHECKBOX_REMS: f32 = 2.;
 /// The most lines one frame scrolls while a drag holds the pointer
 /// past the top or the bottom.
@@ -27,6 +27,11 @@ impl EditorView {
         let Some(head) = self.state.read(cx).head() else {
             return self.cell_line_edge(end, extend, cx);
         };
+        // The text seam places offsets in text drawn right to left at the
+        // wrong end of their line (R4), so there the edge is the block's.
+        if has_rtl(&self.state.read(cx).text_of(head.block)) {
+            return self.state.update(cx, |state, cx| state.move_to_edge(end, extend, cx));
+        }
         let aim = {
             let frame = self.frame.borrow();
             let key = self.keys.borrow().get(head.block);
@@ -141,7 +146,7 @@ impl EditorView {
         }
     }
 
-    /// A to-do whose checkbox, which sits just left of its text, is
+    /// A to-do whose checkbox, which sits just before the start of its text, is
     /// under the point.
     fn checkbox_at(
         &self,
@@ -155,7 +160,10 @@ impl EditorView {
         frame.order.iter().find_map(|(key, id)| {
             let leaf = frame.leaves.get(key)?;
             let bounds = leaf.bounds();
-            let beside = at.x < bounds.origin.x && at.x >= bounds.origin.x - reach;
+            let beside = match frame.from_right.contains(id) {
+                true => at.x > bounds.right() && at.x <= bounds.right() + reach,
+                false => at.x < bounds.origin.x && at.x >= bounds.origin.x - reach,
+            };
             let level = at.y >= bounds.origin.y && at.y < bounds.origin.y + leaf.line_height();
             let todo = doc.get(*id).is_some_and(|block| block.kind.is(kinds::TODO));
             (beside && level && todo).then_some(*id)
