@@ -382,6 +382,29 @@ fn presence_and_checkpoints_travel_beside_the_updates() {
 }
 
 #[test]
+fn a_caret_arrives_after_the_text_it_is_in() {
+    for len in [10, 5_000] {
+        let (mut members, _) = party(1024);
+        let (mut rng, mut now) = (Rng(1), 0);
+        settle(&mut members, &mut rng, &mut now);
+        let id = add(&mut members[0].store, None, 0, &"x".repeat(len));
+        let at = Position::new(id, len);
+        let caret = Selection::Text { anchor: at, head: at };
+        let bytes = Presence::encode(&members[0].store, "Ada", 1, Some(&caret));
+        members[0].session.send_presence(bytes);
+        members[1].heard.clear();
+        while members[1].heard.is_empty() {
+            step(&mut members, GOOD, &mut rng, now);
+            now += 16;
+        }
+        let Incoming::Presence(bytes) = &members[1].heard[0] else { panic!() };
+        let mut seen = Presence::new();
+        assert!(seen.receive(&members[1].store, bytes, now));
+        assert_eq!(seen.peers(&members[1].store)[0].selection, Some(caret));
+    }
+}
+
+#[test]
 fn damaged_and_hostile_frames_do_no_harm() {
     let (mut members, _) = party(1024);
     let (mut rng, mut now) = (Rng(5), 0);

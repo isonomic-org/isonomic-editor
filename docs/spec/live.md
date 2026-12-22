@@ -13,7 +13,7 @@ Several editors and agents edit one document at the same time, each on a replica
 | Hello | the sender's version | on joining, and when it knows it is missing edits; the others answer with an ack and with what it lacks |
 | Ack | the sender's version | after taking in an update or a hello, and every 15 s |
 | Update | the sender's version and an export | when anyone lacks edits this replica has |
-| Presence | presence bytes (B5) | when the caller gives them; sent once |
+| Presence | presence bytes (B5) | when the caller gives them, after the update being sent; sent once |
 | Checkpoint | a named version | when the caller gives one; sent once |
 
 **Nothing depends on one message arriving.** A session keeps the version each peer last reported and what it would have if everything sent had arrived. It sends from the oldest of the latter. A peer that has not reported an update within a second is taken not to have it and is sent it again, then after two seconds, doubling to 16. A session that hears of a version it does not hold says hello after a second. Updates merge in any order and any number of times. A peer not heard from for 50 seconds is forgotten; it says what it has when it returns.

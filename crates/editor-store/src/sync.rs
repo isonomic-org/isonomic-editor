@@ -234,9 +234,9 @@ impl SyncSession {
         }
     }
 
-    /// Sends presence bytes with the next flush, in place of any not
-    /// sent yet. They are sent once: a lost one is made good by the
-    /// next.
+    /// Sends presence bytes with the next flush, after any update being
+    /// sent and in place of any not sent yet. They are sent once: a
+    /// lost one is made good by the next.
     pub fn send_presence(&mut self, bytes: Vec<u8>) {
         self.presence = Some(bytes);
     }
@@ -272,9 +272,6 @@ impl SyncSession {
             self.ack = false;
             self.reported = now;
         }
-        if let Some(bytes) = self.presence.take() {
-            self.say(&Message::Presence(bytes), &mut out);
-        }
         for checkpoint in std::mem::take(&mut self.checkpoints) {
             self.say(&Message::Checkpoint(checkpoint.as_bytes().to_vec()), &mut out);
         }
@@ -284,6 +281,13 @@ impl SyncSession {
                 // The wait for an answer starts at the last part.
                 self.peers.values_mut().for_each(|peer| peer.since = now);
             }
+        }
+        // After the text it may be in: a caret in text a peer has not
+        // got is no caret there.
+        if self.update.is_empty()
+            && let Some(bytes) = self.presence.take()
+        {
+            self.say(&Message::Presence(bytes), &mut out);
         }
         Ok(out)
     }
