@@ -1698,8 +1698,22 @@ dependencies = [
  "editor-formats",
  "editor-model 1.0.0",
  "editor-model 1.0.0-rc.1",
+ "editor-service",
  "editor-store 1.0.0",
  "editor-store 1.0.0-rc.1",
+ "serde_json",
+]
+
+[[package]]
+name = "editor-service"
+version = "1.0.0"
+dependencies = [
+ "editor-blocks",
+ "editor-formats",
+ "editor-model 1.0.0",
+ "editor-store 1.0.0",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

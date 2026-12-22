@@ -24,8 +24,14 @@ const ONLY: &[(&str, &str)] = &[
     ("editor-store", "loro-kv-store"),
 ];
 
-const HEADLESS: &[&str] =
-    &["editor-model", "editor-store", "editor-commands", "editor-formats", "editor-blocks"];
+const HEADLESS: &[&str] = &[
+    "editor-model",
+    "editor-store",
+    "editor-commands",
+    "editor-formats",
+    "editor-blocks",
+    "editor-service",
+];
 
 const MAX_BYTES: u64 = 20 * 1024;
 const CHECKED: &[&str] = &["rs", "md", "toml", "yml", "json"];

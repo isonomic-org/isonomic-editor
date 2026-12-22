@@ -64,6 +64,24 @@ fn sync_seeds() -> Vec<Vec<u8>> {
     seeds
 }
 
+/// The examples of every tool, on blocks the target's document has.
+fn service_seeds() -> Vec<Vec<u8>> {
+    let mut seeds = Vec::new();
+    for (at, tool) in editor_service::TOOLS.iter().enumerate() {
+        let schema: serde_json::Value = serde_json::from_str(tool.schema).expect("JSON");
+        for example in schema["examples"].as_array().expect("has examples") {
+            let args = example.to_string();
+            seeds.push([&[at as u8], args.as_bytes()].concat());
+            // One operation at a time too, so that each gets through.
+            for operation in example["operations"].as_array().into_iter().flatten() {
+                let args = format!("{{\"operations\":[{operation}]}}");
+                seeds.push([&[at as u8], args.as_bytes()].concat());
+            }
+        }
+    }
+    seeds
+}
+
 /// The seeds of a target: the corpus documents for the formats, store
 /// bytes for loading and updates.
 fn seeds(target: &str) -> Vec<Vec<u8>> {
@@ -71,6 +89,7 @@ fn seeds(target: &str) -> Vec<Vec<u8>> {
     let mut seeds = match target {
         "load" | "update" => store_seeds(),
         "sync" => sync_seeds(),
+        "service" => service_seeds(),
         "import" | "paste" => {
             // The first byte picks how the rest is read.
             let mut out = Vec::new();
