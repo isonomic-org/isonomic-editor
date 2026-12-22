@@ -13,7 +13,7 @@ use editor_formats as formats;
 use editor_model::{
     BlockDraft, Document, IdSource as _, Intent, Limits, Op, Selection, SeqIds, Transaction, kinds,
 };
-use editor_store::Store;
+use editor_store::{Store, SyncSession, raw_frame};
 
 use crate::{Session, assert_valid, fingerprint, registry};
 
@@ -56,6 +56,39 @@ pub fn update(data: &[u8]) {
     assert_valid(&session.doc(), "after an update");
     session.undo();
     assert_valid(&session.doc(), "after undo");
+}
+
+/// A message from a hostile peer on the channel two honest replicas
+/// share: the document stays valid, and the two still end the same.
+pub fn sync(data: &[u8]) {
+    let mut session = Session::with_limits(1, limits());
+    session.type_text("Some text");
+    let mut one = session.store;
+    let bytes = one.export_snapshot().expect("saves");
+    let mut two = Store::open_with_limits(registry(), 2, &bytes, limits()).expect("opens");
+    let (mut a, mut b) = (SyncSession::new(&one, 1024, 0), SyncSession::new(&two, 1024, 0));
+    let first = one.ids().next_id();
+    let block = BlockDraft::new(first, kinds::PARAGRAPH);
+    let op = Op::InsertBlock { parent: None, index: 0, block };
+    let hostile = raw_frame(9, data);
+    for turn in 0..40u64 {
+        let now = turn * 2_000;
+        if turn < 3 {
+            let _ = a.receive_into(&mut one, &hostile, now);
+        }
+        if turn == 1 {
+            let _ = one.apply(&Transaction::new(Intent::Command).op(op.clone()), None);
+        }
+        for frame in a.flush(&one, now).expect("flushes") {
+            let _ = b.receive_into(&mut two, &frame, now);
+        }
+        for frame in b.flush(&two, now).expect("flushes") {
+            let _ = a.receive_into(&mut one, &frame, now);
+        }
+        let _ = (a.next_flush(&one), a.state(&one));
+    }
+    assert_valid(&one.snapshot(), "after a hostile message");
+    assert_eq!(fingerprint(&one.snapshot()), fingerprint(&two.snapshot()), "out of step");
 }
 
 /// Markdown in and out: what is read is valid, and what it writes
@@ -182,6 +215,7 @@ pub type Target = fn(&[u8]);
 pub const TARGETS: &[(&str, Target)] = &[
     ("load", load),
     ("update", update),
+    ("sync", sync),
     ("markdown", markdown),
     ("html", html),
     ("json", json),
