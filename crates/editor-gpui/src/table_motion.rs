@@ -106,6 +106,10 @@ impl EditorView {
         else {
             return;
         };
+        // As in a block: no line edges in text drawn right to left (R4).
+        if editor_model::has_rtl(&self.state.read(cx).cell_text(table, cell)) {
+            return self.state.update(cx, |state, cx| state.move_to_edge(end, extend, cx));
+        }
         let index = {
             let frame = self.frame.borrow();
             let key = self.keys.borrow().get_cell(table, cell);

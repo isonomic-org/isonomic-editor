@@ -289,7 +289,15 @@ impl EditorView {
         if self.keys_are_a_menus(cx) {
             return act(self, cx);
         }
-        let edge = if extend { None } else { self.edge_ahead(forward, up_down, cx) };
+        // Left and Right are ways on the screen: which way they read on is
+        // for the text the caret leaves.
+        let out = if up_down { None } else { self.way_out(forward, cx) };
+        let forward = out.unwrap_or(forward);
+        let edge = match (extend, up_down) {
+            (true, _) => None,
+            (false, true) => self.line_ahead(forward, cx),
+            (false, false) => out.and_then(|_| Some((self.caret_block(cx)?, None))),
+        };
         if let Some((block, x)) = edge {
             let state = self.state.read(cx);
             match state.next_stop(&state.snapshot(), Some(block), forward) {
@@ -307,29 +315,25 @@ impl EditorView {
         }
     }
 
-    /// The block whose text a caret is about to leave, and where across
-    /// the row it is when it moves by lines.
-    fn edge_ahead(
-        &self,
-        forward: bool,
-        up_down: bool,
-        cx: &App,
-    ) -> Option<(BlockId, Option<Pixels>)> {
-        let state = self.state.read(cx);
-        let head = state.selection().head().filter(|_| state.selection().is_caret())?;
-        if !up_down {
-            let end = if forward { state.text_of(head.block).len() } else { 0 };
-            return (head.offset == end).then_some((head.block, None));
-        }
+    /// The block the caret is in, when that is the selection.
+    fn caret_block(&self, cx: &App) -> Option<BlockId> {
+        let selection = self.state.read(cx).selection();
+        selection.head().filter(|_| selection.is_caret()).map(|head| head.block)
+    }
+
+    /// The block whose text a caret moving by lines is about to leave, and
+    /// where across the row it is.
+    fn line_ahead(&self, forward: bool, cx: &App) -> Option<(BlockId, Option<Pixels>)> {
+        let block = self.caret_block(cx)?;
         let at = self.head_point(cx)?;
         let frame = self.frame.borrow();
-        let leaf = frame.leaves.get(&self.keys.borrow().get(head.block)?)?;
+        let leaf = frame.leaves.get(&self.keys.borrow().get(block)?)?;
         let line = leaf.line_height();
         let last = match forward {
             true => at.y + line * 1.5 >= leaf.bounds().bottom(),
             false => at.y - line * 0.5 < leaf.bounds().origin.y,
         };
-        last.then_some((head.block, Some(at.x)))
+        last.then_some((block, Some(at.x)))
     }
 
     /// Whether the arrows are a menu's or the toolbar's now.
@@ -410,12 +414,12 @@ impl EditorView {
             }))
             .on_action(cx.listener(|this, _: &SelectLeft, window, cx| {
                 this.cross((false, true, false), window, cx, |this, cx| {
-                    this.edit(cx, |s, cx| s.move_horizontally(false, true, cx))
+                    this.move_on_screen(false, true, cx)
                 })
             }))
             .on_action(cx.listener(|this, _: &SelectRight, window, cx| {
                 this.cross((true, true, false), window, cx, |this, cx| {
-                    this.edit(cx, |s, cx| s.move_horizontally(true, true, cx))
+                    this.move_on_screen(true, true, cx)
                 })
             }))
             .on_action(cx.listener(|this, _: &MoveUp, window, cx| {

@@ -278,6 +278,7 @@ impl Render for EditorView {
             frame.icon_buttons.clear();
             frame.icon_choices.clear();
             frame.rows.clear();
+            frame.from_right.clear();
             frame.marks.clear();
         }
         let custom = self.custom.frame(&doc, cx.weak_entity());

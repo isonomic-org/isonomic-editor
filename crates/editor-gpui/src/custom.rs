@@ -292,7 +292,7 @@ impl CustomRows {
         focus: &FocusHandle,
         window: &mut Window,
         cx: &mut App,
-    ) -> Vec<(usize, Frame)> {
+    ) -> Vec<(usize, bool, Frame)> {
         if self.views.is_empty() {
             return Vec::new();
         }
@@ -312,7 +312,8 @@ impl CustomRows {
                 frame
             });
             if frame != Frame::None {
-                frames.push((doc.depth(id).saturating_sub(1), frame));
+                let rtl = crate::direction::starts_right(doc, id, cx);
+                frames.push((doc.depth(id).saturating_sub(1), rtl, frame));
             }
             at = doc.parent(id);
         }
@@ -386,10 +387,10 @@ fn row(
 }
 
 /// What frames put on a row: a bar or a fill from where the text of the
-/// block giving each starts, `gutter` from the row's left plus `indent`
+/// block giving each starts, `gutter` from the row's start plus `indent`
 /// for each level of its depth, behind the row's own content.
 pub(crate) fn frame_marks(
-    frames: &[(usize, Frame)],
+    frames: &[(usize, bool, Frame)],
     gutter: ui::Pixels,
     indent: ui::Pixels,
     cx: &App,
@@ -397,9 +398,10 @@ pub(crate) fn frame_marks(
     let radius = cx.theme().radius;
     frames
         .iter()
-        .filter_map(|(depth, frame)| {
-            let left = gutter + indent * *depth as f32;
-            let mark = div().absolute().top_0().bottom_0().left(left);
+        .filter_map(|(depth, rtl, frame)| {
+            let start = gutter + indent * *depth as f32;
+            let mark = div().absolute().top_0().bottom_0();
+            let mark = if *rtl { mark.right(start) } else { mark.left(start) };
             Some(match frame {
                 Frame::Bar(name) => {
                     let color = crate::colors::text_color(name, cx)?;
@@ -407,7 +409,8 @@ pub(crate) fn frame_marks(
                 }
                 Frame::Fill(name) => {
                     let fill = crate::colors::background_color(name, cx)?;
-                    mark.right_0().bg(fill).into_any_element()
+                    let mark = if *rtl { mark.left_0() } else { mark.right_0() };
+                    mark.bg(fill).into_any_element()
                 }
                 _ => return None,
             })

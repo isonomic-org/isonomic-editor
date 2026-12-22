@@ -274,3 +274,22 @@ fn a_caret_far_down_in_one_is_brought_into_view(cx: &mut TestAppContext) {
     let height = cx.update(|window, _| window.viewport_size().height);
     assert!(caret.y > ui::px(0.) && caret.y < height, "{caret:?} in {height:?}");
 }
+
+#[gpui::test]
+fn left_goes_on_into_it_from_text_read_right_to_left(cx: &mut TestAppContext) {
+    let (view, id, _log, cx) = page(cx, "שלום", "עולם");
+    let above = blocks(&view, cx)[0];
+    put_caret(&view, Position::new(above, "שלום".len()), cx);
+    keys(cx, "left");
+    assert_eq!(inside(&view, cx), Some(id));
+}
+
+#[gpui::test]
+fn right_goes_back_into_it_from_text_read_right_to_left(cx: &mut TestAppContext) {
+    let (view, id, _log, cx) = page(cx, "שלום", "עולם");
+    let below = *blocks(&view, cx).last().unwrap();
+    put_caret(&view, Position::new(below, 0), cx);
+    // Over the empty paragraph after it, which reads as the text before.
+    keys(cx, "right right");
+    assert_eq!(inside(&view, cx), Some(id));
+}

@@ -41,6 +41,7 @@ mod commands;
 mod compose;
 mod contents;
 mod custom;
+mod direction;
 mod drag;
 #[cfg(feature = "e2e")]
 pub mod e2e;
