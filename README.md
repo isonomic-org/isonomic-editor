@@ -19,6 +19,7 @@ The frames above are the real renderer, run offscreen: `cargo run -p editor-gpui
 | `editor-commands` | Editing commands, input rules and normalization, as pure functions. |
 | `editor-formats` | Canonical JSON (`isonomic.doc/1`), Markdown, HTML and plain text. |
 | `editor-blocks` | Specs for the standard blocks and the insert menu. |
+| `editor-service` | The document tools for agents and other languages: read, edit and stream, as JSON calls with schemas. |
 | `ui` | The component library, re-exported at one pinned revision. |
 | `editor-gpui` | The view: state, the rows in view drawn through the text seam, pointer, keyboard, platform text input, the insert menu. |
 | `isonomic-editor` | The one crate an app embeds: an `Editor` over a document and its view, with saving, sync, changes, commands, selection, modes and theme hooks. |

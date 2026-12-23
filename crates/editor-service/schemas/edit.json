@@ -1,0 +1,113 @@
+{
+  "type": "object",
+  "description": "Edits the document: all of the operations, in order, or none. A place is given by one of `after` (beside that block), `into` (last inside that block) or `at` (the start or the end of the document).",
+  "additionalProperties": false,
+  "required": ["operations"],
+  "properties": {
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "Inserts what the Markdown says, or one block. The answer's `inserted` has the ids of the outermost new blocks.",
+            "additionalProperties": false,
+            "required": ["op"],
+            "properties": {
+              "op": { "const": "insert" },
+              "after": { "type": "string" },
+              "into": { "type": "string" },
+              "at": { "enum": ["start", "end"] },
+              "markdown": { "type": "string" },
+              "block": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type"],
+                "properties": {
+                  "type": { "type": "string" },
+                  "props": { "type": "object" },
+                  "text": { "type": "string" }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Replaces text in a block: what `find` says, which must be there exactly once; or a range of UTF-8 bytes; or all of it when neither is given. The new text is `text`, as written, or `markdown`, one paragraph of it.",
+            "additionalProperties": false,
+            "required": ["op", "id"],
+            "properties": {
+              "op": { "const": "replace_text" },
+              "id": { "type": "string" },
+              "find": { "type": "string", "minLength": 1 },
+              "range": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "minItems": 2, "maxItems": 2 },
+              "text": { "type": "string" },
+              "markdown": { "type": "string" }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Sets properties of a block; null clears one.",
+            "additionalProperties": false,
+            "required": ["op", "id", "props"],
+            "properties": {
+              "op": { "const": "set_props" },
+              "id": { "type": "string" },
+              "props": { "type": "object" }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Turns a block into another type.",
+            "additionalProperties": false,
+            "required": ["op", "id", "type"],
+            "properties": {
+              "op": { "const": "set_type" },
+              "id": { "type": "string" },
+              "type": { "type": "string" }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Moves a block and what is in it.",
+            "additionalProperties": false,
+            "required": ["op", "id"],
+            "properties": {
+              "op": { "const": "move" },
+              "id": { "type": "string" },
+              "after": { "type": "string" },
+              "into": { "type": "string" },
+              "at": { "enum": ["start", "end"] }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Deletes a block and what is in it.",
+            "additionalProperties": false,
+            "required": ["op", "id"],
+            "properties": {
+              "op": { "const": "delete" },
+              "id": { "type": "string" }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "examples": [
+    { "operations": [{ "op": "insert", "at": "end", "markdown": "## Next\n\n- one\n- two\n" }] },
+    {
+      "operations": [
+        { "op": "insert", "after": "00000000000000010000000000000001", "block": { "type": "todo", "props": { "checked": true }, "text": "Done" } },
+        { "op": "replace_text", "id": "00000000000000010000000000000001", "find": "teh", "text": "the" },
+        { "op": "replace_text", "id": "00000000000000010000000000000001", "range": [0, 3], "markdown": "**The**" },
+        { "op": "set_props", "id": "00000000000000010000000000000001", "props": { "level": 2, "note": null } },
+        { "op": "set_type", "id": "00000000000000010000000000000001", "type": "quote" },
+        { "op": "move", "id": "00000000000000010000000000000001", "at": "start" },
+        { "op": "delete", "id": "00000000000000010000000000000001" }
+      ]
+    }
+  ]
+}
