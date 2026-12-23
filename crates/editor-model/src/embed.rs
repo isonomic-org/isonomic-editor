@@ -43,7 +43,7 @@ pub struct Embed {
 }
 
 /// The start of `text`, at most `most` bytes, cut on a character.
-fn cut(text: &str, most: usize) -> &str {
+pub(crate) fn cut(text: &str, most: usize) -> &str {
     let mut end = text.len().min(most);
     while !text.is_char_boundary(end) {
         end -= 1;

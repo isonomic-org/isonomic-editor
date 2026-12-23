@@ -11,6 +11,7 @@
 mod block;
 mod block_ref;
 mod bounds;
+pub mod button;
 mod checked;
 mod date;
 mod direction;
@@ -38,6 +39,7 @@ mod visual;
 
 pub use block::{Block, BlockDraft, BlockKind, Content, kinds};
 pub use block_ref::BlockRef;
+pub use button::ActionButton;
 pub use checked::VERSION_KEY;
 pub use date::{DATE_KIND, Date, date_atom, date_of};
 pub use direction::{Direction, base_direction, block_direction, has_rtl};

@@ -186,6 +186,7 @@ The editor never opens an address, reads a path or fetches anything. What needs 
 - **Bookmarks.** A bookmark block's preview comes from `preview_link`, asked once for its address and kept in the block.
 
 - **Templates.** Each time the insert menu opens, `templates` gives the ones it lists, by ID and title; choosing one asks `template` for its bytes, which `Editor::fragment` made. `Command::InsertFragment` puts one in without the menu.
+- **Buttons.** A pressed button whose action is no command of the app's goes to `action`, also in a read-only editor. The name and arguments come from the document, so check them. `ExtensionsBuilder::buttons` offers Button in the insert menu, which asks `pick_button`.
 - **Embeds.** `pick_embed` lets the person choose what a new embed shows, and `open_embed` opens one in the app; see below.
 
 ```rust

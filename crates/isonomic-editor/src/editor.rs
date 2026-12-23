@@ -326,6 +326,12 @@ impl Editor {
             Command::InsertEmbed(embed) => {
                 state.insert_embed(&embed, cx);
             }
+            Command::InsertButton { label, action, args } => {
+                if let Some(args) = args.value() {
+                    let button = editor_model::ActionButton::new(label, action).args(args);
+                    state.insert_button(&button, cx);
+                }
+            }
             Command::InsertFragment(fragment) => {
                 state.insert_fragment(&fragment, cx);
             }

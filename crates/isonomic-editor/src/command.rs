@@ -87,6 +87,15 @@ pub enum Command {
     /// Nothing happens in a compact editor, or when [`Embed::fits`]
     /// says no; a title or fallback past its limit is cut.
     InsertEmbed(Embed),
+    /// Puts a button in at the selection, as `InsertEmbed` puts an embed
+    /// (B52): pressed, it runs `action` with `args`. Nothing happens
+    /// when the action's name is not one, or the arguments are past the
+    /// limits; a label past its limit is cut.
+    InsertButton {
+        label: String,
+        action: String,
+        args: CommandArgs,
+    },
     /// Runs an app's command (`extend::BlockCommand`) by name, on the
     /// selection. Nothing happens when the editor is read-only, no
     /// command has the name, the arguments are past the limits, the

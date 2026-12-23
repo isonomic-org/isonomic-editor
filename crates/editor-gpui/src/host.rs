@@ -15,7 +15,7 @@ use std::pin::Pin;
 use std::rc::{Rc, Weak};
 use std::task::Poll;
 
-use editor_model::Embed;
+use editor_model::{ActionButton, BlockId, Embed, PropValue};
 use ui::{App, AsyncApp, Entity, WeakEntity};
 
 use crate::guard::Guard;
@@ -111,6 +111,20 @@ pub trait Host: 'static {
     /// has no view for. `true` when the host opened it.
     fn open_embed(&self, _embed: &Embed, _cx: &mut App) -> bool {
         false
+    }
+
+    /// Does action `name` for button `block`, pressed by the person
+    /// (B52), when it is no command of the app's; the editor may be
+    /// read-only. `args` come from the document, which others may have
+    /// written: they are checked here as any input is. `true` when the
+    /// host knows the action.
+    fn action(&self, _name: &str, _args: &PropValue, _block: BlockId, _cx: &mut App) -> bool {
+        false
+    }
+
+    /// Lets the person choose what a new button says and does.
+    fn pick_button(&self, _cx: &mut App) -> HostFuture<Option<ActionButton>> {
+        none()
     }
 
     /// The templates the insert menu lists (B51), best first; asked once
@@ -338,6 +352,23 @@ impl Hosted {
     /// [`Host::pick_embed`]; nothing when it panics.
     pub(crate) fn pick_embed(&self, engine: &str, cx: &mut App) -> HostFuture<Option<Embed>> {
         let future = self.call(|host| host.pick_embed(engine, cx)).unwrap_or_else(none);
+        self.guard(future, || None)
+    }
+
+    /// [`Host::action`]; `false` when it panics.
+    pub(crate) fn action(
+        &self,
+        name: &str,
+        args: &PropValue,
+        block: BlockId,
+        cx: &mut App,
+    ) -> bool {
+        self.call(|host| host.action(name, args, block, cx)).unwrap_or(false)
+    }
+
+    /// [`Host::pick_button`]; nothing when it panics.
+    pub(crate) fn pick_button(&self, cx: &mut App) -> HostFuture<Option<ActionButton>> {
+        let future = self.call(|host| host.pick_button(cx)).unwrap_or_else(none);
         self.guard(future, || None)
     }
 

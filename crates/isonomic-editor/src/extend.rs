@@ -126,6 +126,7 @@ pub struct ExtensionsBuilder {
     blocks: Vec<Box<dyn BlockSpec>>,
     views: Vec<(BlockKind, Rc<dyn BlockView>)>,
     embeds: Vec<(&'static str, &'static str, Rc<dyn EmbedView>)>,
+    buttons: bool,
     commands: Vec<Arc<dyn BlockCommand>>,
     tunes: Vec<TuneDef>,
     keys: Vec<KeySpec>,
@@ -171,6 +172,15 @@ impl ExtensionsBuilder {
         view: impl EmbedView,
     ) -> Self {
         self.embeds.push((engine, title, Rc::new(view)));
+        self
+    }
+
+    /// Offers Button in the insert menu (B52): it makes an empty button
+    /// and asks the host what it is to do ([`Host::pick_button`]).
+    /// Without a host there is no row. Documents show buttons, and a
+    /// press runs them, either way.
+    pub fn buttons(mut self) -> Self {
+        self.buttons = true;
         self
     }
 
@@ -283,6 +293,7 @@ impl ExtensionsBuilder {
             views.push((name, view));
             rows.push(embed_entry(engine, title));
         }
+        rows.extend(self.buttons.then(editor_blocks::button_entry));
         let specs = specs.with_rows(rows);
         let mut views = BlockViews::new(views, clock, self.keep_slow);
         if let Some(calendar) = self.calendar {

@@ -150,9 +150,14 @@ impl EditorView {
 
     /// Asks the host for template `id` and puts it in at `block`: in its
     /// place while it is an empty paragraph, otherwise after it. Nothing
-    /// is put in when the block is gone by then.
-    pub(crate) fn fetch_template(&mut self, block: BlockId, id: &str, cx: &mut Context<Self>) {
-        let Some(host) = self.custom.host.clone() else { return };
+    /// is put in when the block is gone by then. `false` with no host.
+    pub(crate) fn fetch_template(
+        &mut self,
+        block: BlockId,
+        id: &str,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(host) = self.custom.host.clone() else { return false };
         let answer = host.template(id, cx);
         let task = cx.spawn(async move |this, cx| {
             let fragment = answer.await;
@@ -170,5 +175,6 @@ impl EditorView {
         });
         let before = self.custom.media.borrow_mut().inserts.insert(block, task);
         drop(before);
+        true
     }
 }

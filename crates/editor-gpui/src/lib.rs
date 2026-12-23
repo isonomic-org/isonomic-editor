@@ -24,6 +24,7 @@ mod block_menu_view;
 mod block_tunes;
 mod blocks;
 mod bookmarks;
+mod buttons;
 mod calendar;
 mod callout;
 mod cell_drag;
@@ -105,6 +106,7 @@ pub use block_menu::{
     BlockAction, BlockMenu, block_link, block_menu_rows, linked_block, turn_into_entries,
     turn_into_entries_of,
 };
+pub use buttons::CHOOSE_ACTION;
 pub use callout::{CALLOUT_ICONS, callout_icon};
 pub use clipboard::Copied;
 pub use code::{CODE_LANGUAGES, code_language, language_label};

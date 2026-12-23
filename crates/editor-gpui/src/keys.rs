@@ -155,7 +155,7 @@ impl EditorView {
             }
             return;
         }
-        if !modified && self.enter_embed(window, cx) {
+        if !modified && (self.enter_embed(window, cx) || self.enter_button(cx)) {
             return;
         }
         self.edit(cx, |s, cx| s.enter(modified, cx));

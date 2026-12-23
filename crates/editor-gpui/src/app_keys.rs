@@ -121,6 +121,9 @@ impl EditorView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.space_button(event, cx) {
+            return;
+        }
         let keys = self.custom.keys.clone();
         if keys.is_empty() {
             return;

@@ -164,10 +164,16 @@ pub(crate) fn view_kind(block: &Block) -> BlockKind {
     view_name(engine)
 }
 
-/// Whether `block` is an embed with nothing chosen for it yet.
+/// Whether `block` is an embed or a button with nothing chosen for it
+/// yet.
 pub(crate) fn is_unchosen(block: &Block) -> bool {
-    let reference = block.props.get(embed::REFERENCE).and_then(PropValue::as_text);
-    block.kind.is(kinds::EMBED) && reference.unwrap_or_default().is_empty()
+    let empty =
+        |name| block.props.get(name).and_then(PropValue::as_text).unwrap_or_default().is_empty();
+    match block.kind.as_str() {
+        kinds::EMBED => empty(embed::REFERENCE),
+        kinds::BUTTON => empty(editor_model::button::ACTION),
+        _ => false,
+    }
 }
 
 /// An engine's view, as the views of an app are kept.

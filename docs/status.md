@@ -12,6 +12,12 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - Until the view half is in, the block is drawn as an unknown block.
 - Specification: B50 in the new `docs/spec/embeds.md`. Tests: `editor-blocks/tests/embeds.rs`.
 
+## 2026-12-22: buttons
+
+- A standard `button` block: a label, the name of an action and plain arguments (`editor_model::button`, `ActionButton`). A click, or Enter or Space while it is selected, runs `insert_template`, the app's command of that name, or `Host::action`. A read-only editor runs host actions only.
+- `Command::InsertButton`; `ExtensionsBuilder::buttons` offers Button in the insert menu, filled by `Host::pick_button`.
+- Specification: B52 in `docs/spec/embeds.md`. Tests: `editor-blocks/tests/buttons.rs`, `editor-gpui/tests/buttons.rs`.
+
 ## 2026-12-22: templates
 
 - `Editor::fragment(blocks)` writes blocks as a fragment for the app to keep; `Command::InsertFragment` and `editor_commands::insert_template` put copies of them in as one undo step, with fresh IDs and links between the blocks pointing at the copies.
