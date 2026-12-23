@@ -31,12 +31,6 @@ The editor draws every block through the text seam (`base::text::editor_host`) a
 
 **Shared with** Isonomic Grid's request G1.
 
-### R6. A host-owned leaf, exposed to assistive technology
-
-**Need.** For the leaf that holds the caret: its text, the selection and the caret, exposed through the accessibility tree.
-
-**Why.** Screen readers. Blocks only the last milestone.
-
 ## To the SDK
 
 ### S1. A documents interface

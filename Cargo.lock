@@ -1663,12 +1663,14 @@ dependencies = [
 name = "editor-gpui"
 version = "1.0.0"
 dependencies = [
+ "accesskit_consumer",
  "editor-blocks",
  "editor-commands",
  "editor-formats",
  "editor-model 1.0.0",
  "editor-store 1.0.0",
  "ui",
+ "unicode-segmentation",
 ]
 
 [[package]]
@@ -1699,8 +1701,22 @@ dependencies = [
  "editor-formats",
  "editor-model 1.0.0",
  "editor-model 1.0.0-rc.1",
+ "editor-service",
  "editor-store 1.0.0",
  "editor-store 1.0.0-rc.1",
+ "serde_json",
+]
+
+[[package]]
+name = "editor-service"
+version = "1.0.0"
+dependencies = [
+ "editor-blocks",
+ "editor-formats",
+ "editor-model 1.0.0",
+ "editor-store 1.0.0",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3997,6 +4013,7 @@ dependencies = [
  "editor-formats",
  "editor-gpui",
  "editor-model 1.0.0",
+ "editor-store 1.0.0",
  "ui",
 ]
 
@@ -4380,6 +4397,13 @@ name = "litrs"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
+
+[[package]]
+name = "live"
+version = "1.0.0"
+dependencies = [
+ "isonomic-editor",
+]
 
 [[package]]
 name = "lock_api"

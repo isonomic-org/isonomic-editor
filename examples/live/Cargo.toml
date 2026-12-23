@@ -1,0 +1,16 @@
+[package]
+name = "live"
+description = "Two windows on one document, and an agent that writes in it with them."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+isonomic-editor = { path = "../../crates/isonomic-editor" }
+
+[dev-dependencies]
+isonomic-editor = { path = "../../crates/isonomic-editor", features = ["test-support"] }
+
+[lints]
+workspace = true

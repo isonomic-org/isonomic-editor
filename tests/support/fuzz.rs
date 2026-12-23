@@ -11,9 +11,10 @@
 use editor_commands as cmd;
 use editor_formats as formats;
 use editor_model::{
-    BlockDraft, Document, IdSource as _, Intent, Limits, Op, Selection, SeqIds, Transaction, kinds,
+    BlockDraft, Document, IdSource as _, InlineText, Intent, Limits, Op, Selection, SeqIds,
+    Transaction, kinds,
 };
-use editor_store::{Store, SyncSession, raw_frame};
+use editor_store::{AgentSession, Store, SyncSession, raw_frame};
 
 use crate::{Session, assert_valid, fingerprint, registry};
 
@@ -89,6 +90,35 @@ pub fn sync(data: &[u8]) {
     }
     assert_valid(&one.snapshot(), "after a hostile message");
     assert_eq!(fingerprint(&one.snapshot()), fingerprint(&two.snapshot()), "out of step");
+}
+
+/// A tool call: the first byte picks the tool and the rest is its
+/// arguments. The document stays valid, a refusal changes nothing, and
+/// the update brings another replica to the same document.
+pub fn service(data: &[u8]) {
+    let Some((tool, args)) = data.split_first() else { return };
+    let mut page = Store::with_limits(registry(), 1, limits());
+    page.set_normalizer(editor_blocks::normalizer());
+    for (index, kind) in [kinds::PARAGRAPH, kinds::TODO, kinds::CODE].iter().enumerate() {
+        let block = BlockDraft::new(page.ids().next_id(), kind).text(InlineText::plain("one two"));
+        let op = Op::InsertBlock { parent: None, index, block };
+        page.apply(&Transaction::new(Intent::Command).op(op), None).expect("fits");
+    }
+    let mut session = AgentSession::start("fuzz", &page, 2).expect("starts");
+    session.store_mut().set_normalizer(editor_blocks::normalizer());
+    let tool = editor_service::TOOLS[usize::from(*tool) % editor_service::TOOLS.len()];
+    for _ in 0..2 {
+        let before = fingerprint(&session.read());
+        let response = editor_service::serve_json(&mut session, tool.name, &text(args));
+        assert_valid(&session.read(), "after a tool call");
+        if response.answer.is_err() {
+            assert_eq!(fingerprint(&session.read()), before, "a refusal changed the document");
+        }
+        if !response.update.is_empty() {
+            page.import(&response.update).expect("the update merges");
+        }
+        assert_eq!(fingerprint(&page.snapshot()), fingerprint(&session.read()), "out of step");
+    }
 }
 
 /// Markdown in and out: what is read is valid, and what it writes
@@ -216,6 +246,7 @@ pub const TARGETS: &[(&str, Target)] = &[
     ("load", load),
     ("update", update),
     ("sync", sync),
+    ("service", service),
     ("markdown", markdown),
     ("html", html),
     ("json", json),

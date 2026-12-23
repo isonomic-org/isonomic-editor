@@ -108,3 +108,111 @@ fn the_insert_menu_is_a_menu_of_items(cx: &mut gpui::TestAppContext) {
     let (_, text) = said(&view, cx).unwrap();
     assert_eq!(text, format!("Insert menu, {} choices", items.len()));
 }
+
+#[ui::test]
+fn find_results_are_said(cx: &mut gpui::TestAppContext) {
+    let (view, cx) = open(cx, "A fox.\n\nA second fox.\n\nNo animal.\n\nThe last fox.\n");
+    let first = state(&view, cx, |s, _| s.snapshot().flat()[0]);
+    state(&view, cx, |s, cx| s.select(Selection::caret(first, 0), cx));
+    state(&view, cx, |s, cx| s.find("fox", cx));
+    assert_eq!(said(&view, cx).unwrap().1, "1 of 3");
+    assert_eq!(named(cx, Role::Status), ["1 of 3"], "drawn as a live region");
+    state(&view, cx, |s, cx| s.find_next(true, cx));
+    assert_eq!(said(&view, cx).unwrap().1, "2 of 3");
+    state(&view, cx, |s, cx| s.find_next(false, cx));
+    assert_eq!(said(&view, cx).unwrap().1, "1 of 3");
+
+    // Nothing found is said, and said again when asked again.
+    state(&view, cx, |s, cx| s.find("wolf", cx));
+    let (serial, text) = said(&view, cx).unwrap();
+    assert_eq!(text, "No matches");
+    state(&view, cx, |s, cx| s.find_next(true, cx));
+    assert_eq!(said(&view, cx).unwrap(), (serial + 1, "No matches".to_owned()));
+
+    // An empty query says nothing, and neither does typing in the text.
+    state(&view, cx, |s, cx| s.find("", cx));
+    assert_eq!(said(&view, cx).unwrap().0, serial + 1);
+    state(&view, cx, |s, cx| s.find("fox", cx));
+    let before = said(&view, cx);
+    state(&view, cx, |s, cx| s.insert_text("cat", cx));
+    assert_eq!(said(&view, cx), before);
+
+    // Replacing says what is left, or how many were replaced.
+    state(&view, cx, |s, cx| s.find("fox", cx));
+    state(&view, cx, |s, cx| assert!(s.replace_found("cat", cx)));
+    assert_eq!(said(&view, cx).unwrap().1, "1 of 1");
+    state(&view, cx, |s, cx| assert_eq!(s.replace_all_found("cat", cx), 1));
+    assert_eq!(said(&view, cx).unwrap().1, "Replaced 1 match");
+}
+
+#[ui::test]
+fn a_background_search_says_its_result_when_done(cx: &mut gpui::TestAppContext) {
+    let text: String = (0..3_000).map(|at| format!("Paragraph {at} has a fox.\n\n")).collect();
+    let (view, cx) = open(cx, &text);
+    view.update(cx, |view, cx| view.state().update(cx, |s, cx| s.find("fox", cx)));
+    let near = editor_gpui::FIND_NEAR;
+    assert_eq!(said(&view, cx).unwrap().1, format!("1 of {near}, searching"));
+    settle(cx);
+    assert_eq!(said(&view, cx).unwrap().1, "1 of 3000");
+}
+
+/// The names of the text fields: at most the one that holds the caret.
+fn fields(cx: &mut VisualTestContext) -> Vec<String> {
+    named(cx, Role::MultilineTextInput)
+}
+
+#[ui::test]
+fn the_text_with_the_caret_is_a_field(cx: &mut gpui::TestAppContext) {
+    let (view, cx) = open(cx, TEXT);
+    let flat = state(&view, cx, |s, _| s.snapshot().flat());
+    let focused = |view: &Entity<EditorView>, cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, cx| {
+            let state = view.state().read(cx);
+            editor_gpui::focused_text(&state.snapshot(), state.selection())
+        })
+    };
+    state(&view, cx, |s, cx| s.select(Selection::caret(flat[0], 2), cx));
+    assert_eq!(fields(cx), ["heading 1"]);
+    let text = focused(&view, cx).unwrap();
+    assert_eq!((text.text.as_str(), text.anchor, text.head), ("Plan", 2, 2));
+
+    // A selection across blocks is told as far as the text it ends in.
+    let across = |from, to| Selection::Text { anchor: from, head: to };
+    let (top, below) =
+        (editor_model::Position::new(flat[0], 1), editor_model::Position::new(flat[1], 5));
+    state(&view, cx, |s, cx| s.select(across(top, below), cx));
+    assert_eq!(fields(cx), ["text"]);
+    let text = focused(&view, cx).unwrap();
+    assert_eq!((text.text.as_str(), text.anchor, text.head), ("First the milk.", 0, 5));
+    state(&view, cx, |s, cx| s.select(across(below, top), cx));
+    let text = focused(&view, cx).unwrap();
+    assert_eq!((text.text.as_str(), text.anchor, text.head), ("Plan", 4, 1));
+
+    // Whole blocks: no text has the caret.
+    state(&view, cx, |s, cx| s.select(Selection::Blocks(vec![flat[1]]), cx));
+    assert!(fields(cx).is_empty());
+}
+
+#[ui::test]
+fn a_cell_with_the_caret_is_a_field(cx: &mut gpui::TestAppContext) {
+    let (view, cx) = open(cx, "| a | b |\n|---|---|\n| cow | d |\n");
+    state(&view, cx, |s, cx| {
+        let doc = s.snapshot();
+        let id = doc.flat()[0];
+        let table = editor_commands::table_of(&doc, id).unwrap();
+        let cell = editor_model::CellKey::new(table.rows()[1], table.columns()[0].id);
+        s.select(Selection::cell_caret(id, cell, 1), cx);
+    });
+    assert_eq!(fields(cx), ["table cell"]);
+}
+
+#[ui::test]
+fn an_open_menu_is_followed_in_place_of_the_text(cx: &mut gpui::TestAppContext) {
+    let (_, cx) = open(cx, "Text\n");
+    keys(cx, "end enter");
+    assert_eq!(fields(cx).len(), 1);
+    common::type_text(cx, "/");
+    assert!(fields(cx).is_empty());
+    keys(cx, "escape");
+    assert_eq!(fields(cx).len(), 1);
+}
