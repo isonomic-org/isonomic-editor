@@ -349,6 +349,25 @@ fn a_silent_peer_is_forgotten_and_catches_up_when_back() {
 }
 
 #[test]
+fn nobody_waits_for_a_peer_that_said_goodbye() {
+    let (mut members, _) = party(4096);
+    let (mut rng, mut now) = (Rng(1), 0);
+    settle(&mut members, &mut rng, &mut now);
+    let gone = members.pop().unwrap();
+    let rest = &mut members[0];
+    for frame in gone.session.goodbye() {
+        assert_eq!(rest.session.receive(&frame, now), Some(Incoming::Goodbye(2)));
+    }
+    assert!(rest.session.peers().is_empty());
+    add(&mut rest.store, None, 0, "on my own");
+    for _ in 0..50 {
+        now += 100;
+        step(&mut members, GOOD, &mut rng, now);
+        assert_eq!(members[0].session.state(&members[0].store), SyncState::Live);
+    }
+}
+
+#[test]
 fn a_newcomer_gets_a_compacted_document() {
     let (mut members, _) = party(1024);
     members.truncate(1);
