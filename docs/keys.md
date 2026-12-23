@@ -70,6 +70,15 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 | Command-Option-4, 5, 6 | To-do, bulleted item, numbered item |
 | Command-Option-7, 8 | Quote, code |
 
+## Synced blocks
+
+| Key | What it does |
+|---|---|
+| Enter, on a selected synced block | Put the caret in it |
+| Left, Right, Up, Down, at its edge | Go into it from the text beside it, or out to that text |
+| Shift with an arrow, past its edge | Select the synced block |
+| Escape, inside it | Select the block with the caret, then the synced block |
+
 ## The block menu and the format toolbar
 
 | Key | What it does |

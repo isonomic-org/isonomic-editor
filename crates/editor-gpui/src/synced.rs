@@ -101,6 +101,11 @@ impl EditorState {
         (self.selection == Selection::Blocks(vec![id])).then_some(id)
     }
 
+    /// The shared document the caret is in, if it is in one.
+    pub fn inside_shared(&self) -> Option<&Entity<EditorState>> {
+        self.shared(&self.shared_of(self.inside_synced()?)?)
+    }
+
     /// Notes that the caret is in synced block `block`, which the page
     /// has selected meanwhile.
     pub(crate) fn enter_shared(&mut self, block: BlockId, cx: &mut Context<Self>) {
@@ -147,7 +152,12 @@ impl EditorState {
 
     /// Holds `state` as shared document `id`. Its undo steps are in one
     /// order with the page's.
-    fn hold_shared(&mut self, id: String, mut state: EditorState, cx: &mut Context<Self>) {
+    pub(crate) fn hold_shared(
+        &mut self,
+        id: String,
+        mut state: EditorState,
+        cx: &mut Context<Self>,
+    ) {
         state.is_shared = true;
         state.commands = self.commands.clone();
         state.has_host = self.has_host;

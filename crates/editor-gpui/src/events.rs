@@ -1,7 +1,7 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use editor_model::BlockId;
+use editor_model::{BlockId, Selection};
 
 #[cfg(doc)]
 use crate::{EditorState, SubmitPolicy};
@@ -39,6 +39,9 @@ pub enum EditorEvent {
     /// The mention menu's query changed, for the view to ask its host;
     /// `asked` names the answer the state takes (B29).
     MentionQuery { query: String, asked: u64 },
+    /// The blocks of `selection` are to become a synced block, for the
+    /// view to ask its host for a shared document (B53).
+    Share { selection: Selection },
     /// The shared document of this ID, which a synced block shows, was
     /// changed here (B53). The page itself did not change.
     SharedEdited(String),

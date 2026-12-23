@@ -4,6 +4,14 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-22: synced blocks, the app's side
+
+- `Host::keeps_shared` and `Host::shared_create`: with a host that keeps shared documents, a block's menu has Turn into synced block, and a synced block's has Copy synced block and Unsync. Commands: `TurnIntoSynced`, `InsertSynced`, `Unsync`.
+- `Editor::shared_save`, `shared_version`, `shared_updates_since`, `shared_apply_update` and `shared_documents`, by the shared document's ID; `Error::NotOpen` for one that is not open.
+- `Editor::refresh_fallbacks` writes current copies into the page. Copies, HTML, plain text and readable Markdown give what a shared document says now.
+- With the caret in a synced block, commands on the selection go to its shared document, and `Editor::focus` gives the keyboard back to it. `can_undo` and `can_redo` count the shared documents' steps.
+- Specification: B53. Guide: `docs/synced-blocks.md`. Tests: `isonomic-editor/tests/shared.rs`, `editor-gpui/tests/synced.rs`.
+
 ## 2026-12-22: synced blocks, view half
 
 - A synced block is drawn in a frame, by an editor view of its own over its shared document. Every block of the page with the same ID shares one state, so they change in the same frame.

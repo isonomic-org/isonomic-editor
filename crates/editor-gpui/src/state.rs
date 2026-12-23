@@ -85,6 +85,8 @@ pub struct EditorState {
     /// whether this is one of them.
     pub(crate) shared: crate::synced::SharedDocs,
     pub(crate) is_shared: bool,
+    /// Whether the host keeps shared documents.
+    pub(crate) keeps_shared: bool,
 }
 
 impl EventEmitter<EditorEvent> for EditorState {}
@@ -183,6 +185,7 @@ impl EditorState {
             presence: Default::default(),
             shared: Default::default(),
             is_shared: false,
+            keeps_shared: false,
         };
         state.settle();
         state

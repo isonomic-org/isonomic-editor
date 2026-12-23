@@ -20,8 +20,8 @@ use ui::{App, AsyncApp, Entity, WeakEntity};
 
 use crate::guard::Guard;
 pub use crate::host_types::{
-    HostError, ImageLoad, Incoming, LinkPreview, MentionHit, Pick, Progress, SharedDoc, Source,
-    Stored, TemplateHit,
+    HostError, ImageLoad, Incoming, LinkPreview, MentionHit, NewShared, Pick, Progress, SharedDoc,
+    Source, Stored, TemplateHit,
 };
 use crate::state::{EditorEvent, EditorState};
 use crate::view::EditorView;
@@ -145,6 +145,20 @@ pub trait Host: 'static {
     /// again when the person asks to try again. `None` when there is
     /// none, or this person may not see it.
     fn shared_open(&self, _id: &str, _cx: &mut App) -> HostFuture<Option<SharedDoc>> {
+        none()
+    }
+
+    /// Whether the app keeps shared documents, so that people can make
+    /// synced blocks. Asked when the host is given to the editor.
+    fn keeps_shared(&self) -> bool {
+        false
+    }
+
+    /// Makes room for a new shared document. The editor fills it and
+    /// tells the app to save it with a change of its own
+    /// (`SharedEdited`); one that no page refers to in the end is the
+    /// app's to drop.
+    fn shared_create(&self, _cx: &mut App) -> HostFuture<Option<NewShared>> {
         none()
     }
 
@@ -399,6 +413,17 @@ impl Hosted {
         self.guard(future, || None)
     }
 
+    /// [`Host::keeps_shared`]; `false` when it panics.
+    fn keeps_shared(&self) -> bool {
+        self.call(|host| host.keeps_shared()).unwrap_or(false)
+    }
+
+    /// [`Host::shared_create`]; nothing when it panics.
+    pub(crate) fn shared_create(&self, cx: &mut App) -> HostFuture<Option<NewShared>> {
+        let future = self.call(|host| host.shared_create(cx)).unwrap_or_else(none);
+        self.guard(future, || None)
+    }
+
     /// [`Host::open_embed`]; `false` when it panics.
     pub fn open_embed(&self, embed: &Embed, cx: &mut App) -> bool {
         self.call(|host| host.open_embed(embed, cx)).unwrap_or(false)
@@ -460,7 +485,10 @@ impl EditorView {
         // caught too.
         let _ = catch_unwind(AssertUnwindSafe(move || drop((forgotten, old))));
         let takes = self.custom.host.is_some();
-        self.state.update(cx, |state, _| state.has_host = takes);
+        let keeps = self.custom.host.as_ref().is_some_and(Hosted::keeps_shared);
+        self.state.update(cx, |state, _| {
+            (state.has_host, state.keeps_shared) = (takes, keeps);
+        });
         self.drop_synced();
         cx.notify();
     }

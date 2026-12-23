@@ -42,6 +42,7 @@ mod inner;
 pub mod live;
 mod presence;
 mod rich;
+mod shared;
 pub mod theme;
 
 pub use change::Change;
@@ -108,3 +109,8 @@ pub struct ExtendingGuide;
 #[cfg(doctest)]
 #[doc = include_str!("../../../docs/extending-more.md")]
 pub struct ExtendingGuideMore;
+
+/// The guide to synced blocks, its example compiled as a test.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/synced-blocks.md")]
+pub struct SyncedGuide;

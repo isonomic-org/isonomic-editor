@@ -14,8 +14,8 @@ use std::rc::Rc;
 
 use common::{blocks, keys, markdown, open, selection, settle, type_text};
 use editor_commands as cmd;
-use editor_gpui::host::{Host, HostFuture, Hosted, SharedDoc};
-use editor_gpui::{EditorEvent, EditorState, EditorView, SharedStatus};
+use editor_gpui::host::{Host, HostFuture, Hosted, NewShared, SharedDoc};
+use editor_gpui::{BlockAction, EditorEvent, EditorState, EditorView, SharedStatus};
 use editor_model::{BlockId, Position, Selection, Synced, kinds};
 use ui::{
     App, AppContext as _, Entity, Focusable as _, Modifiers, TestAppContext, VisualTestContext,
@@ -30,6 +30,14 @@ struct Log {
 struct Fake(Rc<Log>);
 
 impl Host for Fake {
+    fn keeps_shared(&self) -> bool {
+        true
+    }
+
+    fn shared_create(&self, _: &mut App) -> HostFuture<Option<NewShared>> {
+        Box::pin(async { Some(NewShared::new("made", 5)) })
+    }
+
     fn shared_open(&self, id: &str, _: &mut App) -> HostFuture<Option<SharedDoc>> {
         self.0.asked.borrow_mut().push(id.to_owned());
         let given = self.0.gives.borrow().clone();
@@ -275,7 +283,62 @@ fn a_caret_far_down_in_one_is_brought_into_view(cx: &mut TestAppContext) {
     assert!(caret.y > ui::px(0.) && caret.y < height, "{caret:?} in {height:?}");
 }
 
-#[gpui::test]
+fn open_menu(view: &Entity<EditorView>, block: BlockId, cx: &mut VisualTestContext) -> Vec<String> {
+    let state = view.read_with(cx, |view, _| view.state().clone());
+    state.update(cx, |state, cx| state.open_block_menu(block, Default::default(), cx));
+    settle(cx);
+    let rows = state.read_with(cx, |state, _| state.open_block_menu_rows());
+    rows.into_iter().map(|(title, _)| title.to_string()).collect()
+}
+
+#[ui::test]
+fn the_block_menu_makes_copies_and_takes_one_apart(cx: &mut TestAppContext) {
+    let (view, id, log, cx) = page(cx, "above", "below");
+    let above = blocks(&view, cx)[0];
+    let has = |rows: &[String], title: &str| rows.iter().any(|row| row == title);
+    let rows = open_menu(&view, above, cx);
+    assert!(has(&rows, "Turn into synced block") && !has(&rows, "Unsync"));
+    let press = |action, cx: &mut VisualTestContext| {
+        view.update(cx, |view, cx| view.press_block_action(action, cx));
+        settle(cx);
+        settle(cx);
+    };
+    press(BlockAction::Share, cx);
+    let made = blocks(&view, cx)[0];
+    assert_ne!(made, above);
+    assert_eq!(markdown(&inner(&view, made, cx), cx), "above\n");
+    assert_eq!(*log.asked.borrow(), ["doc-1"], "one made here is not asked for");
+
+    // A copy shows what the document says now, and pastes as another
+    // block of it.
+    let shared = inner(&view, id, cx);
+    let state = shared.read_with(cx, |shared, _| shared.state().clone());
+    state.update(cx, |state, cx| state.insert_text("new ", cx));
+    let rows = open_menu(&view, id, cx);
+    assert!(has(&rows, "Unsync") && !has(&rows, "Turn into synced block"));
+    press(BlockAction::CopySynced, cx);
+    let copied = cx.read_from_clipboard().and_then(|item| item.text()).unwrap();
+    assert_eq!(copied, "new one\n\ntwo\n");
+    keys(cx, "secondary-v");
+    let doc = view.read_with(cx, |view, cx| view.state().read(cx).snapshot());
+    let shows = |id: &&BlockId| {
+        Synced::of(doc.block_ref(**id).unwrap()).is_some_and(|synced| synced.shared == "doc-1")
+    };
+    let places: Vec<BlockId> = doc.root().iter().filter(shows).copied().collect();
+    let last = *places.last().unwrap();
+    open_menu(&view, last, cx);
+    press(BlockAction::Unsync, cx);
+    let doc = view.read_with(cx, |view, cx| view.state().read(cx).snapshot());
+    assert!(!doc.contains(last));
+    assert!(markdown(&view, cx).contains("new one\n\ntwo\n"));
+
+    // Inside a shared document there is no such row.
+    let inside = blocks(&inner(&view, made, cx), cx)[0];
+    let rows = open_menu(&inner(&view, made, cx), inside, cx);
+    assert!(!rows.is_empty() && !has(&rows, "Turn into synced block"));
+}
+
+#[ui::test]
 fn left_goes_on_into_it_from_text_read_right_to_left(cx: &mut TestAppContext) {
     let (view, id, _log, cx) = page(cx, "שלום", "עולם");
     let above = blocks(&view, cx)[0];
@@ -284,7 +347,7 @@ fn left_goes_on_into_it_from_text_read_right_to_left(cx: &mut TestAppContext) {
     assert_eq!(inside(&view, cx), Some(id));
 }
 
-#[gpui::test]
+#[ui::test]
 fn right_goes_back_into_it_from_text_read_right_to_left(cx: &mut TestAppContext) {
     let (view, id, _log, cx) = page(cx, "שלום", "עולם");
     let below = *blocks(&view, cx).last().unwrap();

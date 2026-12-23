@@ -10,9 +10,11 @@
 //! allow-list (`paste_html`), for a host that reaches an HTML flavor
 //! on the clipboard; the platform clipboard here carries none yet.
 
+use std::collections::HashMap;
+
 use editor_commands as cmd;
 use editor_model::Document;
-use ui::{ClipboardItem, Context, Div, InteractiveElement as _, Stateful};
+use ui::{App, ClipboardItem, Context, Div, InteractiveElement as _, Stateful};
 
 use crate::actions::{Copy, Cut, Paste, PastePlain};
 use crate::preset::Preset;
@@ -30,11 +32,11 @@ pub struct Copied {
     pub html: String,
 }
 
-impl Copied {
-    fn item(self) -> ClipboardItem {
-        match self.payload.is_empty() {
-            true => ClipboardItem::new_string(self.markdown),
-            false => ClipboardItem::new_string_with_metadata(self.markdown, self.payload),
+impl From<Copied> for ClipboardItem {
+    fn from(copied: Copied) -> Self {
+        match copied.payload.is_empty() {
+            true => Self::new_string(copied.markdown),
+            false => Self::new_string_with_metadata(copied.markdown, copied.payload),
         }
     }
 }
@@ -48,7 +50,15 @@ impl EditorState {
     /// The selection as Markdown with its typed payload. A table in it
     /// whose rows are not all read yet is copied whole all the same.
     pub fn copy_with_payload(&self) -> Option<Copied> {
+        self.copied(&HashMap::new())
+    }
+
+    /// The selection, its synced blocks with what `live` holds of their
+    /// shared documents (B53).
+    pub(crate) fn copied(&self, live: &HashMap<String, Document>) -> Option<Copied> {
         let fragment = cmd::copy_fragment(&self.selection_document(), &self.selection)?;
+        let fragment = crate::synced_edits::freshened(fragment, live);
+        let shown = editor_formats::expand_synced(&fragment, &|id| live.get(id).cloned());
         let payload = editor_formats::to_json_string(&fragment);
         let payload = match payload.len() > fragment.limits().paste_bytes {
             true => String::new(),
@@ -57,26 +67,26 @@ impl EditorState {
         Some(Copied {
             // Readable for other apps; the payload beside it is lossless.
             markdown: editor_formats::to_markdown_with(
-                &fragment,
+                &shown,
                 editor_formats::MarkdownMode::Readable,
                 self.specs.forms(),
             ),
             payload,
-            html: editor_formats::to_html_with(&fragment, self.specs.forms()),
+            html: editor_formats::to_html_with(&shown, self.specs.forms()),
         })
     }
 
     /// The selection as HTML, as a copy gives it, with the table rows it
     /// takes read first.
-    pub fn copy_html(&mut self) -> Option<String> {
+    pub fn copy_html(&mut self, cx: &App) -> Option<String> {
         self.read_selected();
-        self.copy_with_payload().map(|copied| copied.html)
+        self.copy_live(cx).map(|copied| copied.html)
     }
 
     /// Copies the selection and removes it.
     pub fn cut(&mut self, cx: &mut Context<Self>) -> Option<Copied> {
         self.read_selected();
-        let copied = self.copy_with_payload()?;
+        let copied = self.copy_live(cx)?;
         let doc = self.snapshot();
         self.run(cmd::delete_selection(&doc, &self.selection), cx);
         Some(copied)
@@ -205,17 +215,17 @@ impl EditorView {
     ) -> Stateful<Div> {
         element
             .on_action(cx.listener(|this, _: &Copy, _, cx| {
-                let copied = this.state.update(cx, |state, _| {
+                let copied = this.state.update(cx, |state, cx| {
                     state.read_selected();
-                    state.copy_with_payload()
+                    state.copy_live(cx)
                 });
                 if let Some(copied) = copied {
-                    cx.write_to_clipboard(copied.item());
+                    cx.write_to_clipboard(copied.into());
                 }
             }))
             .on_action(cx.listener(|this, _: &Cut, _, cx| {
                 if let Some(copied) = this.state.update(cx, |state, cx| state.cut(cx)) {
-                    cx.write_to_clipboard(copied.item());
+                    cx.write_to_clipboard(copied.into());
                 }
             }))
             .on_action(cx.listener(|this, _: &Paste, _, cx| {

@@ -4,7 +4,7 @@
 use editor_blocks::Specs;
 use editor_gpui::EditorState;
 use editor_model::{BlockId, Document, Selection};
-use ui::{AnyView, App, AppContext as _, Entity, Focusable as _, Subscription, Window};
+use ui::{AnyView, App, AppContext as _, Entity, Subscription, Window};
 
 use crate::change::Change;
 use crate::command::{Command, replace_text};
@@ -202,6 +202,10 @@ impl Editor {
         self.inner.read(cx).state.clone()
     }
 
+    pub(crate) fn specs(&self, cx: &App) -> Specs {
+        self.inner.read(cx).specs.clone()
+    }
+
     pub(crate) fn read<R>(&self, cx: &App, read: impl FnOnce(&EditorState) -> R) -> R {
         read(self.inner.read(cx).state.read(cx))
     }
@@ -214,8 +218,8 @@ impl Editor {
 
     /// Gives the editor the keyboard.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
-        let focus = self.inner.read(cx).view.read(cx).focus_handle(cx);
-        window.focus(&focus, cx);
+        let view = self.inner.read(cx).view.clone();
+        view.update(cx, |view, cx| view.focus_text(window, cx));
     }
 
     /// The document and its history as bytes, for [`Editor::open`] and
@@ -301,9 +305,28 @@ impl Editor {
     /// read-only, the edit was refused (a range off the text, or text
     /// over the document's limits), there was nothing to undo or redo,
     /// or the command only moves the selection or arms a mark for the
-    /// next typed text.
+    /// next typed text. With the caret in a synced block, a command on
+    /// the selection is its shared document's, as typing is; one that
+    /// names a block is the page's.
     pub fn run(&self, command: Command, cx: &mut App) -> bool {
-        let state = self.state(cx);
+        let page = self.state(cx);
+        if let Command::Undo | Command::Redo = command {
+            // The next step may be the page's or a shared document's.
+            let can = match command {
+                Command::Undo => self.can_undo(cx),
+                _ => self.can_redo(cx),
+            };
+            page.update(cx, |state, cx| match command {
+                Command::Undo => state.undo(cx),
+                _ => state.redo(cx),
+            });
+            return can;
+        }
+        let inside = match command.names_a_block() {
+            true => None,
+            false => page.read(cx).inside_shared().cloned(),
+        };
+        let state = inside.unwrap_or(page);
         let before = state.read(cx).store().version();
         state.update(cx, |state, cx| match command {
             Command::InsertText(text) => state.insert_text(&text, cx),
@@ -320,8 +343,16 @@ impl Editor {
                     state.apply(tx, cx);
                 }
             }
-            Command::Undo => state.undo(cx),
-            Command::Redo => state.redo(cx),
+            Command::Undo | Command::Redo => {}
+            Command::TurnIntoSynced => {
+                state.turn_into_synced(cx);
+            }
+            Command::InsertSynced(id) => {
+                state.insert_synced(&id, cx);
+            }
+            Command::Unsync(block) => {
+                state.unsync(block, cx);
+            }
             Command::SelectAll => state.select_all(cx),
             Command::InsertEmbed(embed) => {
                 state.insert_embed(&embed, cx);
@@ -346,11 +377,11 @@ impl Editor {
     }
 
     pub fn can_undo(&self, cx: &App) -> bool {
-        self.read(cx, |state| state.can_undo() && !state.is_read_only())
+        self.read(cx, |state| state.can_undo_any(cx) && !state.is_read_only())
     }
 
     pub fn can_redo(&self, cx: &App) -> bool {
-        self.read(cx, |state| state.can_redo() && !state.is_read_only())
+        self.read(cx, |state| state.can_redo_any(cx) && !state.is_read_only())
     }
 
     pub fn selection(&self, cx: &App) -> Selection {
@@ -396,34 +427,11 @@ impl Editor {
         editor_formats::to_markdown(&self.document(cx))
     }
 
-    /// The document's text, an app's blocks through their type's plain
-    /// text form where they have one.
-    pub fn plain_text(&self, cx: &App) -> String {
-        let forms = self.inner.read(cx).specs.forms().clone();
-        editor_formats::to_plain_text_with(&self.document(cx), &forms)
-    }
-
-    /// The document as HTML, an app's blocks through their type's HTML
-    /// form, held to the allow-list, where they have one.
-    pub fn html(&self, cx: &App) -> String {
-        let forms = self.inner.read(cx).specs.forms().clone();
-        editor_formats::to_html_with(&self.document(cx), &forms)
-    }
-
     /// The selection as HTML, as a copy gives it to other apps, an
     /// app's blocks through their type's HTML form; `None` when nothing
     /// is selected that copies.
     pub fn selection_html(&self, cx: &mut App) -> Option<String> {
-        self.state(cx).update(cx, |state, _| state.copy_html())
-    }
-
-    /// Markdown for people: an app's blocks through their type's form
-    /// where they have one, which does not read back as the block.
-    /// [`Editor::markdown`] is lossless.
-    pub fn readable_markdown(&self, cx: &App) -> String {
-        let forms = self.inner.read(cx).specs.forms().clone();
-        let readable = editor_formats::MarkdownMode::Readable;
-        editor_formats::to_markdown_with(&self.document(cx), readable, &forms)
+        self.state(cx).update(cx, |state, cx| state.copy_html(cx))
     }
 
     /// The faults of the app's block views so far, one per type and

@@ -461,6 +461,7 @@ impl EditorView {
                 self.custom.media.borrow_mut().focus_field = Some(*block);
                 cx.notify();
             }
+            EditorEvent::Share { selection } => self.share(selection.clone(), cx),
             _ => {}
         }
     }
