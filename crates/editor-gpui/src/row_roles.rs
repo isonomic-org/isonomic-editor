@@ -116,6 +116,12 @@ pub fn row_role(
             let name = named.or_else(|| text(props, "url")).unwrap_or(fallback.to_owned());
             row.name = SharedString::from(cut(&name).to_owned());
         }
+        kinds::EMBED => {
+            row.role = Role::Group;
+            let named = |key| text(props, key).filter(|name| !name.trim().is_empty());
+            let name = named("title").or_else(|| named("engine")).unwrap_or("Embed".to_owned());
+            row.name = SharedString::from(cut(&name).to_owned());
+        }
         // An app's type, or one this version does not know.
         _ => row.role = Role::Group,
     }

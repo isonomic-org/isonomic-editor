@@ -74,9 +74,9 @@ use std::sync::Arc;
 pub use crate::command::CommandArgs;
 use editor_blocks::Specs;
 pub use editor_blocks::{
-    ADVANCED_GROUP, API_LEVEL, BASIC_GROUP, BlockSpec, DeclaredSpec, MANIFEST_FORMAT, MEDIA_GROUP,
-    MOST_KEYWORDS, MOST_MANIFEST_BYTES, MOST_MENU_ROWS, MOST_ONLY_CHILDREN, MOST_ONLY_TUNES,
-    MOST_TITLE_BYTES, ManifestError, MenuEntry, OTHER_GROUP, read_manifest,
+    ADVANCED_GROUP, API_LEVEL, BASIC_GROUP, BlockSpec, DeclaredSpec, EMBED_GROUP, MANIFEST_FORMAT,
+    MEDIA_GROUP, MOST_KEYWORDS, MOST_MANIFEST_BYTES, MOST_MENU_ROWS, MOST_ONLY_CHILDREN,
+    MOST_ONLY_TUNES, MOST_TITLE_BYTES, ManifestError, MenuEntry, OTHER_GROUP, read_manifest,
 };
 use editor_commands::Commands;
 pub use editor_commands::{
@@ -84,12 +84,12 @@ pub use editor_commands::{
 };
 pub use editor_formats::{Forms, MOST_FORM_BYTES, sanitize_html};
 pub use editor_gpui::Preset;
-use editor_gpui::extend::{AppKeys, BlockViews, KeySpec};
+use editor_gpui::extend::{AppKeys, BlockViews, KeySpec, embed_entry, embed_view};
 pub use editor_gpui::extend::{
-    BlockCx, BlockHandle, BlockSelection, BlockView, Calendar, Clock, Fault, FaultKind,
-    FixedCalendar, Frame, InputRule, KeyError, MOST_KEYS, MOST_MENU_ITEMS, MOST_PREFIX_BYTES,
-    MOST_RULES, ManualClock, MenuItem, RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND,
-    SystemCalendar, SystemClock,
+    BlockCx, BlockHandle, BlockSelection, BlockView, Calendar, Clock, EmbedCx, EmbedHandle,
+    EmbedView, Fault, FaultKind, FixedCalendar, Frame, InputRule, KeyError, MOST_KEYS,
+    MOST_MENU_ITEMS, MOST_PREFIX_BYTES, MOST_RULES, ManualClock, MenuItem, RENDER_BUDGET,
+    RENDER_STRIKE, STRIKES_TO_SUSPEND, SystemCalendar, SystemClock,
 };
 use editor_gpui::host::{Host, Hosted};
 pub use editor_model::{
@@ -125,6 +125,7 @@ impl Eq for Extensions {}
 pub struct ExtensionsBuilder {
     blocks: Vec<Box<dyn BlockSpec>>,
     views: Vec<(BlockKind, Rc<dyn BlockView>)>,
+    embeds: Vec<(&'static str, &'static str, Rc<dyn EmbedView>)>,
     commands: Vec<Arc<dyn BlockCommand>>,
     tunes: Vec<TuneDef>,
     keys: Vec<KeySpec>,
@@ -156,6 +157,21 @@ impl ExtensionsBuilder {
     pub fn block_with_view(mut self, spec: impl BlockSpec, view: impl BlockView) -> Self {
         self.views.push((spec.schema().kind, Rc::new(view)));
         self.block(spec)
+    }
+
+    /// Draws embeds of `engine` with `view` (B50), and gives the insert
+    /// menu a row titled `title` that inserts one and asks the host what
+    /// it is to show ([`Host::pick_embed`]); without a host there is no
+    /// row. The name is one word, as `grid`, or a name as a block type's:
+    /// it is written in documents, so it never changes.
+    pub fn embed(
+        mut self,
+        engine: &'static str,
+        title: &'static str,
+        view: impl EmbedView,
+    ) -> Self {
+        self.embeds.push((engine, title, Rc::new(view)));
+        self
     }
 
     /// Registers a tune (B23): a setting blocks of every type that takes
@@ -249,14 +265,26 @@ impl ExtensionsBuilder {
 
     /// The set, or the first fault in it: a type not named
     /// `namespace.name`, one registered twice, a schema the registry
-    /// refuses, a menu entry that inserts another type, or a command
+    /// refuses, a menu entry that inserts another type, an embed engine
+    /// misnamed or given twice, or a command
     /// misnamed, named twice or one too many.
     pub fn build(self) -> Result<Extensions, ExtendError> {
         let specs = Specs::with_tunes(self.blocks, self.tunes).map_err(ExtendError::Block)?;
         let commands = Commands::new(self.commands).map_err(ExtendError::Command)?;
         let keys = AppKeys::new(self.keys).map_err(ExtendError::Key)?;
         let clock = self.clock.unwrap_or_else(|| Rc::new(SystemClock::default()));
-        let mut views = BlockViews::new(self.views, clock, self.keep_slow);
+        let (mut views, mut rows) = (self.views, Vec::new());
+        for (engine, title, view) in self.embeds {
+            let (name, view) = embed_view(engine, view);
+            let taken = views.iter().any(|(kind, _)| *kind == name);
+            if !editor_model::embed::is_engine_name(engine) || taken {
+                return Err(ExtendError::Embed(engine.to_owned()));
+            }
+            views.push((name, view));
+            rows.push(embed_entry(engine, title));
+        }
+        let specs = specs.with_rows(rows);
+        let mut views = BlockViews::new(views, clock, self.keep_slow);
         if let Some(calendar) = self.calendar {
             views = views.with_calendar(calendar);
         }
@@ -284,6 +312,8 @@ pub enum ExtendError {
     Key(KeyError),
     /// A mention kind is not named `namespace.name`, or is given twice.
     MentionKind(String),
+    /// An embed's engine is misnamed, or given twice.
+    Embed(String),
 }
 
 impl fmt::Display for ExtendError {
@@ -295,6 +325,7 @@ impl fmt::Display for ExtendError {
             Self::MentionKind(name) => {
                 write!(f, "{name:?} is not a mention kind name, or is given twice")
             }
+            Self::Embed(name) => write!(f, "{name:?} is not an engine name, or is given twice"),
         }
     }
 }

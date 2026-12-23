@@ -115,9 +115,18 @@ impl EditorView {
     /// A key no binding of the editor took: runs the app's command for
     /// it, on the block the selection is in for a key of that block's
     /// type. A read-only editor runs none.
-    pub(crate) fn app_key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn app_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let keys = self.custom.keys.clone();
         if keys.is_empty() {
+            return;
+        }
+        // A key pressed inside an embed is not the document's.
+        if self.selected_embed(cx).is_some_and(|id| self.embed_has_focus(id, window, cx)) {
             return;
         }
         let state = self.state.read(cx);

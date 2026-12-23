@@ -186,6 +186,29 @@ fn tick_line_keeps_the_caret_where_typing_was(cx: &mut TestAppContext) {
     assert_eq!(md(&right, cx), md(&left, cx));
 }
 
+#[ui::test]
+fn the_tally_is_the_apps_and_its_count_stands_in_the_document(cx: &mut TestAppContext) {
+    let (demo, cx) = open(cx, scratch("tally"));
+    let (left, right) = sides(&demo, cx);
+    // Tall enough to show the end of the sample.
+    cx.simulate_resize(ui::size(ui::px(1200.0), ui::px(1600.0)));
+    draw(cx);
+    // Both sides are drawn, so either's button does.
+    let add = cx.debug_bounds("tally-add").expect("its view drew the button");
+    cx.simulate_click(add.center(), Modifiers::none());
+    draw(cx);
+    assert_eq!(cx.read(|cx| embed::tally::count("Visitors", cx)), 1);
+    // The press left the keyboard in the tally.
+    cx.simulate_keystrokes("up up down");
+    draw(cx);
+    assert_eq!(cx.read(|cx| embed::tally::count("Visitors", cx)), 2);
+    assert!(md(&left, cx).contains("Count: 2"));
+    assert_eq!(md(&right, cx), md(&left, cx), "the other replica has the text too");
+    cx.update(|_, cx| {
+        assert!(!left.run(Command::Undo, cx) && !right.run(Command::Undo, cx), "no undo step")
+    });
+}
+
 /// The stars of the rating block on one side.
 fn stars(editor: &Editor, cx: &mut VisualTestContext) -> Option<i64> {
     cx.read(|cx| {

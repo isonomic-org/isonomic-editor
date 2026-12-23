@@ -141,7 +141,7 @@ fn size_text(bytes: u64) -> String {
 
 /// A control in an empty block's row. Pressing it does not select the
 /// block.
-fn control(
+pub(crate) fn control(
     id: (&'static str, usize),
     text: &'static str,
     cx: &App,

@@ -123,13 +123,15 @@ impl EditorState {
             kinds::FILE => Some(Pick::File),
             _ => None,
         };
-        let asks = what.is_some() || entry.kind == kinds::BOOKMARK;
+        let embed = entry.kind == kinds::EMBED;
+        let asks = what.is_some() || embed || entry.kind == kinds::BOOKMARK;
         let made = asks.then(|| tx.as_ref().and_then(|tx| made_block(tx, entry.kind))).flatten();
         if self.run(tx, cx)
             && let Some(block) = made
         {
             cx.emit(match what {
                 Some(what) => EditorEvent::Choose { block, what },
+                None if embed => EditorEvent::ChooseEmbed { block },
                 None => EditorEvent::Address { block },
             });
         }

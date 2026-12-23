@@ -11,11 +11,13 @@
 //! the app makes itself; the right-hand replica can be made read-only,
 //! and the theme switched between light and dark. The document also
 //! holds a block of the demo's own type, a rating drawn by the demo's
-//! view (`rating`).
+//! view (`rating`), and an embed of a tally the demo keeps itself
+//! (`tally`).
 
 use std::path::PathBuf;
 
 pub mod rating;
+pub mod tally;
 
 use isonomic_editor::model::Selection;
 use isonomic_editor::theme::{self, Appearance};
@@ -37,6 +39,9 @@ pub const SAMPLE: &str = concat!(
     "How useful is this? Press a star:\n\n",
     "```isonomic:demo.rating\n",
     r#"{"children":[],"content":null,"id":"5a3f0c2e9b7d41e8a6c4f1b2d3e5a7c9","props":{"stars":3},"tunes":{},"type":"demo.rating"}"#,
+    "\n```\n\nThis tally is kept by the app, not by the document:\n\n",
+    "```isonomic:embed\n",
+    r#"{"children":[],"content":null,"id":"6b4a1d3fac8e52f9b7d5a2c3e4f6b8da","props":{"engine":"tally","reference":"Visitors","title":"Visitors"},"tunes":{},"type":"embed"}"#,
     "\n```\n",
 );
 

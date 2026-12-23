@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use editor_model::{Duplicate, Migrate, Props, RegisterError, Registry, names};
 
-use crate::{BlockSpec, MenuEntry, search_menu, standard};
+use crate::{BlockSpec, MenuEntry, search_rows, standard};
 
 /// The block types an editor knows: the standard set, then the app's.
 #[derive(Clone)]
@@ -21,6 +21,8 @@ pub struct Specs {
     forms: editor_formats::FormSet,
     /// The app types' input rules, checked.
     rules: Arc<Vec<editor_commands::InputRule>>,
+    /// Rows of the insert menu besides the types' own.
+    rows: Arc<Vec<MenuEntry>>,
 }
 
 impl std::fmt::Debug for Specs {
@@ -35,7 +37,13 @@ impl Specs {
     pub fn standard() -> Self {
         let specs = standard();
         let registry = Arc::new(crate::registry_of(&specs));
-        Self { specs: Arc::new(specs), registry, forms: Default::default(), rules: Arc::default() }
+        Self {
+            specs: Arc::new(specs),
+            registry,
+            forms: Default::default(),
+            rules: Arc::default(),
+            rows: Arc::default(),
+        }
     }
 
     /// The standard set and `app`'s specs, or the first fault: an app
@@ -109,7 +117,16 @@ impl Specs {
             }
         }
         let forms = app_forms(&specs[first_app..]);
-        Ok(Self { specs, registry: Arc::new(registry), forms, rules: Arc::new(rules) })
+        let (registry, rules) = (Arc::new(registry), Arc::new(rules));
+        Ok(Self { specs, registry, forms, rules, rows: Arc::default() })
+    }
+
+    /// These types with `rows` in the insert menu too, after the types'
+    /// own: how a standard type gets a row for something only the app
+    /// has, as an embed of one of its engines (B50).
+    pub fn with_rows(mut self, rows: Vec<MenuEntry>) -> Self {
+        self.rows = Arc::new(rows);
+        self
     }
 
     /// Whether `other` is this very set, made once and cloned.
@@ -139,7 +156,8 @@ impl Specs {
 
     /// The insert menu's entries that match `query`, best first.
     pub fn search(&self, query: &str) -> Vec<MenuEntry> {
-        search_menu(&self.specs, query)
+        let own = self.specs.iter().flat_map(|spec| spec.menu());
+        search_rows(own.chain(self.rows.iter().cloned()), query)
     }
 }
 

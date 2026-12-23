@@ -18,6 +18,8 @@ use isonomic_editor::ui::{
     Window, div,
 };
 
+use crate::tally;
+
 /// The type's name.
 pub const RATING: &str = "demo.rating";
 
@@ -75,7 +77,10 @@ impl BlockView for RatingView {
     }
 }
 
-/// The demo's block types, for both editors.
+/// The demo's block types and engines, for both editors.
 pub fn extensions() -> Result<Extensions, ExtendError> {
-    Extensions::new().block_with_view(Rating, RatingView).build()
+    Extensions::new()
+        .block_with_view(Rating, RatingView)
+        .embed(tally::TALLY, "Tally", tally::TallyView)
+        .build()
 }

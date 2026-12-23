@@ -12,6 +12,16 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - Until the view half is in, the block is drawn as an unknown block.
 - Specification: B50 in the new `docs/spec/embeds.md`. Tests: `editor-blocks/tests/embeds.rs`.
 
+## 2026-12-22: embeds, view half
+
+- `extend::EmbedView`, `EmbedCx` and `EmbedHandle`, registered with `ExtensionsBuilder::embed(engine, title, view)`: an app draws the embeds of an engine it links. The guard, `faults`, `is_suspended` and `resume` go by engine (`embed/grid`). A misnamed or repeated engine is `ExtendError::Embed`.
+- A press or Enter gives the view the keyboard; Escape gives it back. No editor key reaches the document while the keyboard is inside.
+- Where nothing draws an embed its row is a card with the title, the fallback text and Open.
+- `Host::pick_embed` and `Host::open_embed`. The insert menu has a row per engine when there is a host (`Specs::with_rows`, `EMBED_GROUP`).
+- Fixed: a menu row that turned an empty paragraph into a block without text dropped the row's properties.
+- `examples/embed` has a tally the demo keeps itself, shown in an embed.
+- Specification: B50. Guide: `docs/extending-more.md`. Tests: `editor-gpui/tests/embeds.rs`, `isonomic-editor/tests/extend.rs`, `examples/embed/tests/demo.rs`.
+
 ## 2026-12-22: document tools
 
 - New headless crate `editor-service` (B14): `serve` and `serve_json` answer `doc.read`, `doc.edit` and `doc.stream` on an `AgentSession`, and give the update to send on. `TOOLS` has the JSON Schema of each. An edit is one transaction and one undo step of the caller's own; a refused call changes nothing and says why.

@@ -27,6 +27,7 @@ pub use editor_commands::{
 };
 
 pub use crate::calendar::{Calendar, FixedCalendar, SystemCalendar};
+pub use crate::embeds::{EmbedCx, EmbedHandle, EmbedView, embed_entry, embed_view};
 use crate::guard::Guard;
 pub use crate::guard::{
     Clock, Fault, FaultKind, ManualClock, RENDER_BUDGET, RENDER_STRIKE, STRIKES_TO_SUSPEND,

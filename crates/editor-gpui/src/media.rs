@@ -69,6 +69,8 @@ pub(crate) struct Media {
     pub(crate) focus_field: Option<BlockId>,
     /// The choices the host is asked for, by the block they fill.
     picks: HashMap<BlockId, Task<()>>,
+    /// The embeds the host is asked to choose for.
+    pub(crate) embeds: HashMap<BlockId, Task<()>>,
     /// The mentions' current labels the host gave.
     pub(crate) labels: crate::labels::Labels,
     /// Where files dragged in from outside would go.
@@ -84,7 +86,7 @@ impl Media {
         self.waiting.clear();
         let bookmarks = (std::mem::take(&mut self.previews), std::mem::take(&mut self.fields));
         let work = (std::mem::take(&mut self.uploads), std::mem::take(&mut self.picks));
-        Box::new((work, self.search.take(), bookmarks))
+        Box::new((work, self.search.take(), bookmarks, std::mem::take(&mut self.embeds)))
     }
 
     /// Forgets what the host gave and was asked, as when another host
@@ -94,7 +96,8 @@ impl Media {
     pub fn forget_host(&mut self) -> Box<dyn std::any::Any> {
         let (previews, labels) =
             (std::mem::take(&mut self.previews), std::mem::take(&mut self.labels));
-        Box::new((std::mem::take(&mut self.images), previews, self.search.take(), labels))
+        let embeds = std::mem::take(&mut self.embeds);
+        Box::new((std::mem::take(&mut self.images), previews, self.search.take(), labels, embeds))
     }
 
     pub fn status(&self, block: BlockId) -> Option<UploadStatus> {
@@ -408,6 +411,15 @@ impl EditorView {
         let keep = |id| doc.get(id).is_some_and(|b| is_media(&b.kind));
         let gone = self.custom.media.borrow_mut().prune(keep);
         let unmarked = self.custom.media.borrow_mut().prune_bookmarks(&doc);
+        let gone_embeds: Vec<BlockId> = {
+            let media = self.custom.media.borrow();
+            let open = |id: &BlockId| doc.get(*id).is_some_and(crate::embeds::is_unchosen);
+            media.embeds.keys().copied().filter(|id| !open(id)).collect()
+        };
+        for id in gone_embeds {
+            let ended = self.custom.media.borrow_mut().embeds.remove(&id);
+            drop(ended);
+        }
         drop(unmarked);
         // Let go outside the borrow: a host's future may do anything
         // when it is dropped.
@@ -424,6 +436,9 @@ impl EditorView {
             EditorEvent::Edited | EditorEvent::Merged => self.prune_uploads(cx),
             EditorEvent::Choose { block, what } => {
                 self.choose_for(*block, *what, cx);
+            }
+            EditorEvent::ChooseEmbed { block } => {
+                self.pick_embed(*block, cx);
             }
             EditorEvent::MentionQuery { query, asked } => self.search_mentions(query, *asked, cx),
             EditorEvent::Address { block } => {

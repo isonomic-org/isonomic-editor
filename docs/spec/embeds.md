@@ -21,3 +21,13 @@ What is embedded is saved by reference: its data lives with its engine and is ne
 **Copies.** A duplicate or a pasted copy keeps the reference, so both show the same thing.
 
 **Formats.** Canonical JSON and lossless Markdown (a tagged fence) keep every property. Readable Markdown, HTML and plain text write the title and then the fallback, or the engine's name when both are empty. They never write the reference, which means nothing outside the app and may be private to it.
+
+**Drawing one.** The app registers an `EmbedView` for each engine (`ExtensionsBuilder::embed(engine, title, view)`). An engine's name is given once, and one that is not a name is refused when the set is built. The view returns an element for the row and, when it wants the keyboard, a focus handle inside it. It gets the embed, whether the block is selected, whether the editor is read-only, the theme, state of its own for the block, and a handle. Where the block sets a height the row is that many lines tall and cuts what is over; otherwise it is as tall as the view. The guard of B27 holds by engine, under the name `embed/` and the engine: one that panics or is too slow falls back to the card while the others are still drawn.
+
+**The keyboard.** A press in an embed selects its block and gives the view the keyboard, and so does Enter while the block is selected alone. While the keyboard is inside, the editor's keys do not act: every key goes to the view, and one it does not take changes nothing in the document. So Backspace in a grid never deletes its block, and Undo there is the engine's own or none. Escape, when the view does not take it, gives the keyboard back to the editor with the block selected.
+
+**What stands for it.** The view keeps `title` and `fallback` true through `EmbedHandle::describe`. It is no undo step, is cut to the limits, writes nothing when nothing changed, and nothing in a read-only editor.
+
+**The card.** An embed no view draws (another app opened the document, the engine is suspended or its view failed) is a card: the title or the engine's name, up to 8 lines of the fallback, and with a host an Open control, `Host::open_embed`. Enter on it does the same.
+
+**Choosing.** With a host, the insert menu has a row for each engine under Embeds. It inserts an embed with no reference and asks `Host::pick_embed`. The answer is settled into the block (B25) if it still has no reference: undo takes the whole insert at once. The block keeps its own engine whatever the answer names. When the person chooses nothing the block stays, drawn as a card with a control to choose; deleting it or closing the document drops the question.
