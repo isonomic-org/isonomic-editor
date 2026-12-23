@@ -31,6 +31,14 @@ editor-formats = { path = "crates/editor-formats" }
 editor-blocks = { path = "crates/editor-blocks" }
 editor-service = { path = "crates/editor-service" }
 
+# The component library's copy of the framework, at the commit
+# `crates/ui/Cargo.toml` pins: it wraps right-to-left paragraphs in
+# reading order. A patch reaches only this workspace; an app adds its own
+# (docs/integration.md).
+[patch.crates-io]
+gpui-pre = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "2512428b5ce1fffae59d0ff103f9bc8d28350280" }
+gpui-pre-macros = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "2512428b5ce1fffae59d0ff103f9bc8d28350280" }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 

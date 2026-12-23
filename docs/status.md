@@ -4,6 +4,13 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-23: right-to-left text, wrapped and pointed at
+
+- The component library moves to `2512428`, with its copy of the framework patched in: right-to-left paragraphs wrap in reading order, and the caret and clicks are where the letters are. It draws list markers and quote bars at the right itself, so the view's own are gone.
+- Home and End go to where the drawn row starts and ends as it is read, in cells too. Left and Right work a drawn row at a time (`editor_model::Reading`). Where two directions meet, the caret stays at the place clicked.
+- `bidi-direction`, an opt-in feature of `isonomic-editor`, sets text without letters in its block's direction. It needs the patch in the app's workspace (`docs/integration.md`).
+- Tests with the real text system: `editor-gpui/tests/e2e_direction`, part of the end-to-end suite. What is left is R4 in `docs/requests.md`.
+
 ## 2026-12-22: synced blocks, the app's side
 
 - `Host::keeps_shared` and `Host::shared_create`: with a host that keeps shared documents, a block's menu has Turn into synced block, and a synced block's has Copy synced block and Unsync. Commands: `TurnIntoSynced`, `InsertSynced`, `Unsync`.

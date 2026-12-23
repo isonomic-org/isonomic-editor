@@ -18,10 +18,11 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - The insert menu groups its rows under headers (Basic blocks, Advanced blocks, Media, an app's groups, Other). `MenuEntry` has a `group` and a `group` builder; a manifest's menu row may give `group` at API level 3, and `API_LEVEL` is 3.
 - A callout's icon opens a list of icons to choose from, and a callout's children are drawn inside its background.
 - `[[` opens a page-link picker: the mention menu held to the host's pages.
-- Each block reads left to right or right to left by its own text: one that reads right to left has its text, marker, indent, handle and quote bar at the right. Left and Right go over the character drawn on that side in mixed text. In right-to-left text the caret and clicks are still misplaced, and a paragraph longer than one row is not drawn properly, until the component library's text layout changes (R4 in `docs/requests.md`).
+- Each block reads left to right or right to left by its own text: one that reads right to left has its text, marker, indent, handle and quote bar at the right. Left and Right go over the character drawn on that side in mixed text. Home, End and clicks follow the drawn row, and paragraphs wrap in reading order in an app whose workspace has the framework patch (`docs/integration.md`). The `bidi-direction` feature, off by default, also sets text without letters in its block's direction.
 
 ### Changed
 
+- The component library is pinned at `2512428`. An app adds two lines under `[patch.crates-io]` for right-to-left text; without them it builds as before, and long right-to-left paragraphs wrap wrongly. See `docs/integration.md`.
 - The component library is named by its current address, `https://github.com/isonomic-org/isonomic-ui-kit`, at the same commit. An app that patches the library to a local copy patches this address (and the former one if it still names it); see `docs/integration.md`.
 
 ## 1.0.0, 2026-12-13

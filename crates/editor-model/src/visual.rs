@@ -10,10 +10,29 @@
 
 use std::ops::Range;
 
-use unicode_bidi::BidiInfo;
+use unicode_bidi::{BidiInfo, Level};
 use unicode_segmentation::UnicodeSegmentation as _;
 
-use crate::{Affinity, has_rtl};
+use crate::{Affinity, Direction, has_rtl, next_grapheme, prev_grapheme};
+
+/// How the text a caret moves in is drawn, where the text alone does not
+/// say.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Reading {
+    /// The direction the text is set in. `None` takes each line's own,
+    /// from its first strong character.
+    pub base: Option<Direction>,
+    /// The drawn row the caret is on, where the text wraps. `None` takes
+    /// the whole line.
+    pub row: Option<Range<usize>>,
+}
+
+impl Reading {
+    /// Whether moving on screen can differ from moving in `text`.
+    fn reorders(&self, text: &str) -> bool {
+        self.base == Some(Direction::Rtl) || has_rtl(text)
+    }
+}
 
 /// Where one step of the caret to the left or right goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,16 +50,19 @@ struct Cell {
     rtl: bool,
 }
 
-/// One line of the text, between line breaks, in the order it is drawn.
+/// One row of the text, a line between line breaks or a part of one, in
+/// the order it is drawn.
 struct Line {
     range: Range<usize>,
+    /// The line between line breaks it is of.
+    whole: Range<usize>,
     cells: Vec<Cell>,
     rtl: bool,
 }
 
 impl Line {
-    /// The line of `text` that holds `offset`.
-    fn of(text: &str, offset: usize) -> Self {
+    /// The row of `text` that holds `offset`.
+    fn of(text: &str, offset: usize, reading: &Reading) -> Self {
         let mut offset = offset.min(text.len());
         while !text.is_char_boundary(offset) {
             offset -= 1;
@@ -48,16 +70,26 @@ impl Line {
         let start = text[..offset].rfind('\n').map_or(0, |at| at + 1);
         let end = text[offset..].find('\n').map_or(text.len(), |at| offset + at);
         let line = &text[start..end];
-        let info = BidiInfo::new(line, None);
+        let rows = reading.row.as_ref();
+        let row = rows.filter(|row| start <= row.start && row.start <= row.end && row.end <= end);
+        let row = row.filter(|row| text.is_char_boundary(row.start));
+        let row = row.filter(|row| text.is_char_boundary(row.end)).cloned().unwrap_or(start..end);
+        let base = reading.base.map(|base| if base.is_rtl() { Level::rtl() } else { Level::ltr() });
+        let info = BidiInfo::new(line, base);
         let mut cells = Vec::new();
         // A line may still hold other separators, each ending a run of its
         // own; the runs are drawn one after the other.
         for part in &info.paragraphs {
-            let levels = info.reordered_levels(part, part.range.clone());
-            let logical: Vec<_> = line[part.range.clone()]
+            let from = part.range.start.max(row.start - start);
+            let to = part.range.end.min(row.end - start);
+            if from >= to {
+                continue;
+            }
+            let levels = info.reordered_levels(part, from..to);
+            let logical: Vec<_> = line[from..to]
                 .grapheme_indices(true)
                 .map(|(at, grapheme)| {
-                    let at = part.range.start + at;
+                    let at = from + at;
                     (at..at + grapheme.len(), levels.get(at).copied().unwrap_or(part.level))
                 })
                 .collect();
@@ -68,8 +100,9 @@ impl Line {
                 Some(Cell { range, rtl: level.is_rtl() })
             }));
         }
-        let rtl = info.paragraphs.first().is_some_and(|part| part.level.is_rtl());
-        Self { range: start..end, cells, rtl }
+        let first = info.paragraphs.first().map(|part| part.level).or(base);
+        let rtl = first.is_some_and(|level| level.is_rtl());
+        Self { range: row, whole: start..end, cells, rtl }
     }
 
     /// How many graphemes are drawn left of a caret.
@@ -93,42 +126,66 @@ impl Line {
 }
 
 /// Where Right (or with `right` false Left) moves a caret at `offset`, on
-/// its `side`: over the one grapheme drawn there. At the edge of a line it
-/// goes to the line read next or before. `None` when nothing in `text` is
+/// its `side`: over the one grapheme drawn there. At the edge of a row it
+/// goes to the row read next or before. `None` when nothing in `text` is
 /// drawn right to left, where moving on screen is moving in the text.
-pub fn visual_step(text: &str, offset: usize, side: Affinity, right: bool) -> Option<Step> {
-    if !has_rtl(text) {
+pub fn visual_step(
+    text: &str,
+    offset: usize,
+    side: Affinity,
+    right: bool,
+    reading: &Reading,
+) -> Option<Step> {
+    if !reading.reorders(text) {
         return None;
     }
-    let line = Line::of(text, offset);
+    let line = Line::of(text, offset, reading);
     let at = line.place(offset, side);
+    let forward = right != line.rtl;
     let crossed =
         if right { line.cells.get(at) } else { at.checked_sub(1).map(|at| &line.cells[at]) };
     if let Some(cell) = crossed {
+        // The end of a row that wraps is where the next one starts.
+        let last = if right { at + 1 == line.cells.len() } else { at == 1 };
+        let wraps = line.range.end < line.whole.end;
+        if last && wraps && forward && cell.range.end == line.range.end {
+            return Some(Step::To(cell.range.end, Affinity::After));
+        }
         // The caret stays beside the grapheme it went over.
         return Some(match cell.rtl == right {
             true => Step::To(cell.range.start, Affinity::After),
             false => Step::To(cell.range.end, Affinity::Before),
         });
     }
-    let forward = right != line.rtl;
     Some(match forward {
-        true if line.range.end < text.len() => Step::To(line.range.end + 1, Affinity::After),
-        false if line.range.start > 0 => Step::To(line.range.start - 1, Affinity::Before),
+        // Over a wrap: past the next character read.
+        true if line.range.end < line.whole.end => {
+            Step::To(next_grapheme(text, line.range.end), Affinity::Before)
+        }
+        false if line.range.start > line.whole.start => {
+            Step::To(prev_grapheme(text, line.range.start), Affinity::After)
+        }
+        true if line.whole.end < text.len() => Step::To(line.whole.end + 1, Affinity::After),
+        false if line.whole.start > 0 => Step::To(line.whole.start - 1, Affinity::Before),
         _ => Step::Leave(forward),
     })
 }
 
 /// Which end of the selected `range` Right (or Left) leaves the caret at:
-/// the one drawn further that way, or for a range over several lines the
+/// the one drawn further that way, or for a range over several rows the
 /// one read later or earlier. `None` as for [`visual_step`].
-pub fn visual_collapse(text: &str, range: Range<usize>, right: bool) -> Option<(usize, Affinity)> {
-    if !has_rtl(text) {
+pub fn visual_collapse(
+    text: &str,
+    range: Range<usize>,
+    right: bool,
+    reading: &Reading,
+) -> Option<(usize, Affinity)> {
+    if !reading.reorders(text) {
         return None;
     }
-    let line = Line::of(text, range.start);
+    let line = Line::of(text, range.start, reading);
     let ends = [(range.start, Affinity::After), (range.end, Affinity::Before)];
-    let last = match range.end <= line.range.end {
+    let last = match line.range.start <= range.start && range.end <= line.range.end {
         true => {
             (line.place(range.end, Affinity::Before) > line.place(range.start, Affinity::After))
                 == right

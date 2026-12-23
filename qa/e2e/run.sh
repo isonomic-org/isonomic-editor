@@ -33,7 +33,7 @@ mkdir -p "$out/shots"
 out=$(cd "$out" && pwd)
 cd "$root"
 
-suite=(-p editor-gpui --features e2e --test e2e)
+suite=(-p editor-gpui --features e2e,bidi-direction --test e2e)
 status=0
 rows=()
 step() { # name, log file, command...

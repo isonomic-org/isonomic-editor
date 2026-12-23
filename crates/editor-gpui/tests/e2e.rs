@@ -9,6 +9,8 @@
 //!
 //! The cases run on the main thread (`e2e_harness`), which macOS needs.
 
+#[cfg(not(feature = "fast"))]
+mod e2e_direction;
 mod e2e_harness;
 
 use e2e_harness::Case;
@@ -52,8 +54,13 @@ fn main() {
         ignore: None,
         run: every_scenario_has_a_test_and_every_feature_is_listed,
     };
+    // The optional backend still cuts right-to-left lines as drawn.
+    #[cfg(not(feature = "fast"))]
+    let direction = e2e_direction::CASES;
+    #[cfg(feature = "fast")]
+    let direction: &[Case] = &[];
     let cases: Vec<Case> = std::iter::once(check)
-        .chain(CASES.iter().map(|case| Case {
+        .chain(direction.iter().chain(CASES).map(|case| Case {
             name: case.name,
             ignore: case.ignore,
             run: case.run,

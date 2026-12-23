@@ -12,7 +12,7 @@ use ui::base::text::editor_host::{
 };
 
 use crate::colors::Highlights;
-use crate::direction::{draws_marker, layout_direction};
+use crate::direction::layout_direction;
 use crate::labels::Labels;
 
 /// What an empty paragraph says while the caret is in it. Not part of
@@ -213,8 +213,6 @@ pub fn node_for(
         return BlockNode::Paragraph(Paragraph::default());
     }
     match block.kind.as_str() {
-        // The view draws the marker, at the right.
-        _ if draws_marker(block, rtl) => leaf(),
         kinds::HEADING => BlockNode::Heading {
             level: int(block, "level").unwrap_or(1).clamp(1, 3) as u8,
             children: paragraph(&text, key, highlight, hint, align, reads, labels),
