@@ -385,6 +385,9 @@ impl Rows {
             kinds::BUTTON if doc.registry().is_known(&block.kind) => {
                 crate::buttons::button_row(doc, block, key, &self.custom, state, focus, cx)
             }
+            kinds::SYNCED if doc.registry().is_known(&block.kind) => {
+                crate::synced_rows::synced_row(doc, block, key, &self.custom, state, focus, cx)
+            }
             _ if unknown
                 || !doc.registry().is_known(&block.kind)
                 || doc.registry().content(&block.kind) == editor_model::ContentKind::Table =>

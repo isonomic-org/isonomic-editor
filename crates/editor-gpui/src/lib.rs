@@ -84,6 +84,9 @@ mod rows;
 mod state;
 mod surface;
 mod sync;
+mod synced;
+mod synced_rows;
+mod synced_view;
 mod table_chrome;
 mod table_columns;
 mod table_drag;
@@ -134,6 +137,8 @@ pub use nodes::{PLACEHOLDER, atom_label, hint_for};
 pub use preset::{COMPACT_KINDS, Preset};
 pub use projection::ProjectionCounts;
 pub use state::{EditorEvent, EditorState};
+pub use synced::SharedStatus;
+pub use synced_rows::{CLOSED_SYNCED, MISSING_SYNCED, OPENING_SYNCED, RETRY_SYNCED};
 pub use table_chrome::TableChrome;
 pub use table_menu::{COLUMN_MENU, HEADER_SWITCHES, ROW_MENU, TableLines};
 #[doc(hidden)]

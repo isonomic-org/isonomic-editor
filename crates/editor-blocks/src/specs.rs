@@ -129,6 +129,16 @@ impl Specs {
         self
     }
 
+    /// These types but for the standard type `kind`: a document made with
+    /// them keeps a block of it as one of a type it does not know, and no
+    /// menu has it. A shared document is without synced blocks (B53).
+    pub fn without(&self, kind: &str) -> Self {
+        let mut specs = self.clone();
+        Arc::make_mut(&mut specs.registry).unregister(kind);
+        specs.rows = Arc::new(self.rows.iter().filter(|row| row.kind != kind).cloned().collect());
+        specs
+    }
+
     /// Whether `other` is this very set, made once and cloned.
     pub fn same(&self, other: &Specs) -> bool {
         Arc::ptr_eq(&self.specs, &other.specs)

@@ -23,6 +23,23 @@ pub enum ImageLoad {
     Denied,
 }
 
+/// A shared document as the host keeps it (B53).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct SharedDoc {
+    /// This editor's number among the replicas of the shared document:
+    /// never used for it by another, as for any document.
+    pub replica: u64,
+    /// The document as it was saved; empty for a new one.
+    pub bytes: Vec<u8>,
+}
+
+impl SharedDoc {
+    pub fn new(replica: u64, bytes: Vec<u8>) -> Self {
+        Self { replica, bytes }
+    }
+}
+
 /// Why a host did not do what it was asked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]

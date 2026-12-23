@@ -7,9 +7,9 @@
 
 use editor_commands as cmd;
 use editor_model::{Affinity, Selection};
-use ui::{Context, Div, InteractiveElement as _, Stateful, Window};
+use ui::{App, Context, Div, InteractiveElement as _, Stateful, Window};
 
-use crate::actions::{FocusToolbar, ModifiedNewline, MoveDown, MoveUp, Newline, ToggleCollapsed};
+use crate::actions::{FocusToolbar, ModifiedNewline, Newline, ToggleCollapsed};
 use crate::colors::TEXT_COLORS;
 use crate::state::{EditorEvent, EditorState};
 use crate::toolbar::{FORMAT_BUTTONS, FormatButton};
@@ -120,8 +120,6 @@ impl EditorView {
                 this.press_enter(true, window, cx)
             }))
             .on_action(cx.listener(|this, _: &FocusToolbar, _, cx| this.focus_toolbar(cx)))
-            .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.move_or_step_menu(false, cx)))
-            .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.move_or_step_menu(true, cx)))
             .on_action(cx.listener(|this, _: &ToggleCollapsed, _, cx| {
                 this.edit(cx, |s, cx| s.toggle_collapsed(cx))
             }))
@@ -155,7 +153,11 @@ impl EditorView {
             }
             return;
         }
-        if !modified && (self.enter_embed(window, cx) || self.enter_button(cx)) {
+        let entered = !modified
+            && (self.enter_embed(window, cx)
+                || self.enter_button(cx)
+                || self.enter_selected(window, cx));
+        if entered {
             return;
         }
         self.edit(cx, |s, cx| s.enter(modified, cx));
@@ -199,12 +201,25 @@ impl EditorView {
         self.move_on_screen(forward, false, cx);
     }
 
+    /// The side of its offset the caret is drawn on.
+    fn caret_side(&self, cx: &App) -> Affinity {
+        match self.upstream.as_ref() == Some(self.state.read(cx).selection()) {
+            true => Affinity::Before,
+            false => Affinity::After,
+        }
+    }
+
+    /// Whether Left or Right takes the caret out of its block's text, and
+    /// if so whether to what is read next.
+    pub(crate) fn way_out(&self, right: bool, cx: &App) -> Option<bool> {
+        self.state.read(cx).way_out(right, self.caret_side(cx), cx)
+    }
+
     /// Left and Right, with Shift when `extend`: over the character drawn
     /// there. Where two directions meet the caret stays beside the
     /// character it went over.
     pub(crate) fn move_on_screen(&mut self, right: bool, extend: bool, cx: &mut Context<Self>) {
-        let before = self.upstream.as_ref() == Some(self.state.read(cx).selection());
-        let side = if before { Affinity::Before } else { Affinity::After };
+        let side = self.caret_side(cx);
         let mut to = Affinity::After;
         self.edit(cx, |s, cx| to = s.move_visually(right, extend, side, cx));
         let before = to == Affinity::Before;
@@ -233,7 +248,7 @@ impl EditorView {
 
     /// Up and Down step through the insert menu or the block menu
     /// while one is open, and move the caret otherwise.
-    fn move_or_step_menu(&mut self, down: bool, cx: &mut Context<Self>) {
+    pub(crate) fn move_or_step_menu(&mut self, down: bool, cx: &mut Context<Self>) {
         let state = self.state.read(cx);
         if state.mention_shown() {
             self.edit(cx, |s, cx| s.step_mention(down, cx));

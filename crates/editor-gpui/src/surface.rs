@@ -110,6 +110,28 @@ pub struct Surface {
     pub again: Rc<Cell<bool>>,
     /// The list width that row heights were last estimated for.
     pub estimated: Rc<Cell<Pixels>>,
+    /// The page's list, in a view inside a synced block.
+    pub page_list: Option<ListState>,
+}
+
+impl Surface {
+    /// Brings a caret inside a synced block into view in the page, whose
+    /// list is laying out this frame and scrolls after it (B53).
+    fn reveal_in_page(&self, head: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        let Some(list) = self.page_list.clone() else { return };
+        if !self.focus.is_focused(window) {
+            return;
+        }
+        window.defer(cx, move |window, _| {
+            let view = list.viewport_bounds();
+            let (above, below) = (head.origin.y - view.origin.y, head.bottom() - view.bottom());
+            let down = if above < px(0.) { above } else { below.max(px(0.)) };
+            if down != px(0.) && view.size.height > head.size.height {
+                list.scroll_by(down);
+                window.refresh();
+            }
+        });
+    }
 }
 
 impl IntoElement for Surface {
@@ -199,6 +221,7 @@ impl Element for Surface {
                 } else {
                     px(0.)
                 };
+                self.reveal_in_page(head, window, cx);
                 if down != px(0.) && view.size.height > head.size.height {
                     self.list.scroll_by(down);
                     window.refresh();

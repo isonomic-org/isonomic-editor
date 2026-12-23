@@ -39,6 +39,9 @@ pub enum EditorEvent {
     /// The mention menu's query changed, for the view to ask its host;
     /// `asked` names the answer the state takes (B29).
     MentionQuery { query: String, asked: u64 },
+    /// The shared document of this ID, which a synced block shows, was
+    /// changed here (B53). The page itself did not change.
+    SharedEdited(String),
     /// The insert menu made an empty bookmark, whose address field the
     /// view gives the keyboard.
     Address { block: BlockId },

@@ -11,10 +11,10 @@ use ui::base::text::editor_host::Caret;
 use ui::component::ActiveTheme as _;
 use ui::prelude::FluentBuilder as _;
 use ui::{
-    App, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement as _, IntoElement,
-    ListAlignment, ListSizingBehavior, ListState, MouseButton, ParentElement as _, Pixels, Point,
-    Render, Role, StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window, div,
-    list, px,
+    AnyElement, App, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
+    IntoElement, ListAlignment, ListSizingBehavior, ListState, MouseButton, ParentElement as _,
+    Pixels, Point, Render, Role, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
+    Window, div, list, px,
 };
 
 use crate::actions::*;
@@ -89,6 +89,7 @@ pub struct EditorView {
     pub(crate) upstream: Option<Selection>,
     /// An app's block views and their guard.
     pub(crate) custom: crate::custom::Custom,
+    pub(crate) synced: crate::synced_view::SyncedViews,
     pub(crate) _observe: Subscription,
 }
 
@@ -126,6 +127,7 @@ impl EditorView {
             last_head: None,
             upstream: None,
             custom: Default::default(),
+            synced: Default::default(),
             _observe: observe,
         }
     }
@@ -238,9 +240,12 @@ impl Render for EditorView {
         // The table rows about to be drawn are read first (B36).
         self.read_ahead(&order, window, cx);
         self.read_idle(cx);
+        let quiet = self.is_quiet(window, cx);
         let (doc, selection) = {
             let state = self.state.read(cx);
-            (state.snapshot(), state.selection().clone())
+            let shown =
+                if quiet { Selection::Blocks(Vec::new()) } else { state.selection().clone() };
+            (state.snapshot(), shown)
         };
         // The head is where the caret goes and what scrolling follows.
         let retry = self.reveal_again.take();
@@ -323,6 +328,7 @@ impl Render for EditorView {
             retry,
             again: self.reveal_again.clone(),
             estimated: self.estimated.clone(),
+            page_list: self.page_list(),
         };
         let editor = div()
             .id("isonomic-editor")
@@ -350,7 +356,6 @@ impl Render for EditorView {
                     this.edit(cx, |s, cx| s.delete(true, cx))
                 }),
             )
-            .on_action(cx.listener(|this, _: &Cancel, _, cx| this.cancel(cx)))
             .on_action(cx.listener(|this, _: &Find, window, cx| this.open_find(window, cx)))
             .on_action(cx.listener(|this, _: &EditLink, window, cx| this.open_link_bar(window, cx)))
             .on_action(
@@ -363,18 +368,8 @@ impl Render for EditorView {
             }))
             .on_action(cx.listener(|this, _: &Indent, _, cx| this.edit(cx, |s, cx| s.indent(cx))))
             .on_action(cx.listener(|this, _: &Outdent, _, cx| this.edit(cx, |s, cx| s.outdent(cx))))
-            .on_action(cx.listener(|this, _: &Undo, _, cx| this.edit(cx, |s, cx| s.undo(cx))))
-            .on_action(cx.listener(|this, _: &Redo, _, cx| this.edit(cx, |s, cx| s.redo(cx))))
             .on_action(
                 cx.listener(|this, _: &SelectAll, _, cx| this.edit(cx, |s, cx| s.select_all(cx))),
-            )
-            .on_action(cx.listener(|this, _: &MoveLeft, _, cx| this.left_right(false, cx)))
-            .on_action(cx.listener(|this, _: &MoveRight, _, cx| this.left_right(true, cx)))
-            .on_action(
-                cx.listener(|this, _: &SelectLeft, _, cx| this.move_on_screen(false, true, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &SelectRight, _, cx| this.move_on_screen(true, true, cx)),
             )
             .on_action(
                 cx.listener(|this, _: &MoveToStart, _, cx| {
@@ -416,24 +411,9 @@ impl Render for EditorView {
             .on_action(cx.listener(|this, _: &SelectToDocumentEnd, _, cx| {
                 this.edit(cx, |s, cx| s.move_to_document_edge(true, true, cx))
             }))
-            .on_action(
-                cx.listener(|this, _: &SelectUp, _, cx| this.move_vertically(false, true, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &SelectDown, _, cx| this.move_vertically(true, true, cx)),
-            )
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .child(surface)
-            .children(self.render_focused_text(head, window, cx))
-            .children(self.render_menu(window, cx))
-            .children(self.render_block_menu(window, cx))
-            .children(self.render_drop_line(cx))
-            .children(self.state.read(cx).announcement().map(|said| said.render()))
-            .children(self.render_table_bars())
-            .children(self.render_table_chrome(cx))
-            .children(self.render_table_drags(cx))
-            .children(self.render_column_drag(cx))
-            .children(self.render_format_toolbar(window, cx))
+            .when(!quiet, |this| this.children(self.overlays(head, window, cx)))
             .child(
                 div()
                     .absolute()
@@ -446,6 +426,7 @@ impl Render for EditorView {
         let editor = self.block_actions(editor, cx);
         let editor = self.format_actions(editor, cx);
         let editor = self.key_actions(editor, cx);
+        let editor = self.crossing_actions(editor, cx);
         let editor = self.clipboard_actions(editor, cx);
         let editor = self.file_drop_actions(editor, cx);
         let editor = self.line_actions(editor, cx);
@@ -460,6 +441,27 @@ impl Render for EditorView {
 }
 
 impl EditorView {
+    /// What is drawn over the rows: menus, bars, and lines of drags.
+    fn overlays(
+        &self,
+        head: Option<Head>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let mut out = Vec::new();
+        out.extend(self.render_focused_text(head, window, cx));
+        out.extend(self.render_menu(window, cx).map(IntoElement::into_any_element));
+        out.extend(self.render_block_menu(window, cx).map(IntoElement::into_any_element));
+        out.extend(self.render_drop_line(cx).map(IntoElement::into_any_element));
+        out.extend(self.state.read(cx).announcement().map(|said| said.render().into_any_element()));
+        out.extend(self.render_table_bars().into_iter().map(IntoElement::into_any_element));
+        out.extend(self.render_table_chrome(cx).into_iter().map(IntoElement::into_any_element));
+        out.extend(self.render_table_drags(cx).into_iter().map(IntoElement::into_any_element));
+        out.extend(self.render_column_drag(cx).into_iter().map(IntoElement::into_any_element));
+        out.extend(self.render_format_toolbar(window, cx).map(IntoElement::into_any_element));
+        out
+    }
+
     pub(crate) fn edit(
         &mut self,
         cx: &mut Context<Self>,

@@ -187,6 +187,7 @@ The editor never opens an address, reads a path or fetches anything. What needs 
 
 - **Templates.** Each time the insert menu opens, `templates` gives the ones it lists, by ID and title; choosing one asks `template` for its bytes, which `Editor::fragment` made. `Command::InsertFragment` puts one in without the menu.
 - **Buttons.** A pressed button whose action is no command of the app's goes to `action`, also in a read-only editor. The name and arguments come from the document, so check them. `ExtensionsBuilder::buttons` offers Button in the insert menu, which asks `pick_button`.
+- **Synced blocks.** `shared_open` gives the document a synced block shows, as `Editor::save` wrote it, with a replica number for this editor that no other replica of that document has used.
 - **Embeds.** `pick_embed` lets the person choose what a new embed shows, and `open_embed` opens one in the app; see below.
 
 ```rust

@@ -267,6 +267,13 @@ impl Registry {
         Self::default()
     }
 
+    /// Takes a block type out: its blocks are then of a type the registry
+    /// does not know, kept as they are.
+    #[doc(hidden)]
+    pub fn unregister(&mut self, kind: &str) {
+        self.blocks.remove(&BlockKind::new(kind));
+    }
+
     /// Registers a block type, after checking it: its name is a
     /// standard or an app's name (`crate::names`), not registered yet;
     /// its version is at least 1; it declares at most

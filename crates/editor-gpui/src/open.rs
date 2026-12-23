@@ -135,6 +135,7 @@ impl EditorView {
         self._observe = Self::watch(&state, cx);
         self.state = state;
         self.projection.take();
+        self.drop_synced();
         self.upstream = None;
         self.linking = None;
         cx.notify();
@@ -148,6 +149,8 @@ impl EditorView {
                 this.upstream = None;
             }
             this.drop_closed_search(cx);
+            this.prune_synced(cx);
+            state.update(cx, |state, cx| state.sync_shared(cx));
             // Any change shows the caret and starts its blink over.
             this.restart_blink(cx);
             cx.notify();
@@ -156,7 +159,7 @@ impl EditorView {
     }
 }
 
-fn read(specs: &Specs, bytes: &[u8], replica: u64) -> Result<Store, StoreError> {
+pub(crate) fn read(specs: &Specs, bytes: &[u8], replica: u64) -> Result<Store, StoreError> {
     let mut store = Store::open(specs.registry(), replica, bytes)?;
     // No table cell is read here (B36): the view reads the rows it
     // draws as it draws them, and the rest a slice at a time.

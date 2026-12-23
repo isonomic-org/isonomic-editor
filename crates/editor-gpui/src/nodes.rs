@@ -240,7 +240,8 @@ pub fn node_for(
         | kinds::FILE
         | kinds::BOOKMARK
         | kinds::EMBED
-        | kinds::BUTTON => BlockNode::Paragraph(Paragraph::default()),
+        | kinds::BUTTON
+        | kinds::SYNCED => BlockNode::Paragraph(Paragraph::default()),
         kinds::QUOTE => BlockNode::Blockquote { children: vec![leaf()], span: None },
         kinds::DIVIDER => BlockNode::HorizontalRule { span: None },
         // The source, edited as code; the view draws the result under it.

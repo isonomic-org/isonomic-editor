@@ -168,6 +168,19 @@ impl EditorState {
         Affinity::After
     }
 
+    /// Whether Right, or with `right` false Left, takes the head out of its
+    /// block's text, and if so whether to what is read next.
+    pub(crate) fn way_out(&self, right: bool, side: Affinity, cx: &App) -> Option<bool> {
+        let (Spot::Block(id), head, _) = self.head_spot()? else { return None };
+        let text = self.spot_text(Spot::Block(id));
+        match visual_step(&text, head, side, right) {
+            Some(Step::Leave(forward)) => Some(forward),
+            Some(Step::To(..)) => None,
+            None if head != if right { text.len() } else { 0 } => None,
+            None => Some(right != starts_right(&self.snapshot(), id, cx)),
+        }
+    }
+
     /// The selected range, when both its ends are in the head's text.
     fn range_in_head(&self) -> Option<std::ops::Range<usize>> {
         let (anchor, head) = match &self.selection {

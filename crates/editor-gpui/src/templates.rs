@@ -70,7 +70,7 @@ impl EditorState {
         cx: &mut Context<Self>,
     ) -> bool {
         let doc = self.snapshot();
-        let Some(fragment) = read(&doc, fragment, self.preset()) else { return false };
+        let Some(fragment) = read(&doc, fragment, self) else { return false };
         let mut tx = cmd::insert_template(&doc, at, &fragment, self.store.ids());
         let block = |selection: &Selection| selection.head().map(|head| head.block);
         if let Some(tx) = &mut tx
@@ -118,17 +118,17 @@ impl EditorState {
 }
 
 /// A fragment as a document of the types `doc` knows, held to what
-/// `preset` offers.
-fn read(doc: &Document, bytes: &[u8], preset: Preset) -> Option<Document> {
+/// the document of `state` takes.
+fn read(doc: &Document, bytes: &[u8], state: &EditorState) -> Option<Document> {
     if bytes.len() > doc.limits().paste_bytes {
         return None;
     }
     let text = std::str::from_utf8(bytes).ok()?;
     let limits = doc.limits().clone();
     let fragment = editor_formats::from_json(text, doc.registry().clone(), limits).ok()?;
-    Some(match preset {
-        Preset::Compact => cmd::restrict_fragment(&fragment, &|kind| preset.offers(kind)),
-        _ => fragment,
+    Some(match state.preset() == Preset::Compact || state.is_shared {
+        true => cmd::restrict_fragment(&fragment, &|kind| state.takes(kind)),
+        false => fragment,
     })
 }
 

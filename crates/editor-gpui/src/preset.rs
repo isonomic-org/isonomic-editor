@@ -113,8 +113,8 @@ impl EditorState {
     /// to the preset's types before it is made (see `paste_fragment`).
     pub(crate) fn offers_tx(&self, tx: &Transaction) -> bool {
         tx.ops.iter().all(|op| match op {
-            Op::SetKind { kind, .. } => self.preset.offers(kind.as_str()),
-            Op::InsertBlock { block, .. } => self.preset.offers(block.kind.as_str()),
+            Op::SetKind { kind, .. } => self.takes(kind.as_str()),
+            Op::InsertBlock { block, .. } => self.takes(block.kind.as_str()),
             _ => true,
         })
     }

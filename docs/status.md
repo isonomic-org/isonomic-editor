@@ -4,6 +4,16 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-22: synced blocks, view half
+
+- A synced block is drawn in a frame, by an editor view of its own over its shared document. Every block of the page with the same ID shares one state, so they change in the same frame.
+- The arrows go in and out at the edges, Enter goes in, Escape comes out, and a selection that crosses the edge takes the block whole. Undo and redo go through the page and its shared documents in one order (`EditorState::can_undo_any`, `can_redo_any`).
+- `Host::shared_open` gives a shared document (`SharedDoc`: bytes and a replica number). While it is loading, missing or without a host the row shows the copy the page keeps.
+- `Change::SharedEdited` tells the app which shared document changed.
+- `Specs::without`: a set of types less one, which shared documents are made with so that they hold no synced block.
+- Undo and redo moved from `state.rs` to `synced.rs`.
+- Specification: B53. Tests: `editor-gpui/tests/synced.rs`.
+
 ## 2026-12-22: embeds, headless half
 
 - A standard `embed` type: a block that stands for something another engine holds. It keeps the engine's name, the app's own reference, a title, plain fallback text and a height in rows, each held to a limit (`editor_model::embed`, `Embed`). It has no text and no children.
@@ -18,7 +28,6 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - `editor_commands`: `blocks_to_share` and `turn_into_synced` move blocks into a shared document, `insert_synced` places one again, `unsync` puts copies of its blocks in the page. A shared document holds no synced block.
 - `editor_store::JointHistory`: stores that join one history number their undo steps from one count, so undo and redo follow the order things were done in across documents. A store of its own behaves as before.
 - `editor_formats`: `synced_fallback`, `read_fallback` and `expand_synced`. Readable Markdown, HTML and plain text write what a synced block shows; the lossless forms keep the block.
-- Until the view half is in, the block is drawn as an unknown block.
 - Specification: B53 in the new `docs/spec/synced.md`; B20 now points to it. Tests: `editor-blocks/tests/synced.rs`, `editor-store/tests/joint_history.rs`.
 
 ## 2026-12-22: buttons

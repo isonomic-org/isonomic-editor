@@ -150,6 +150,7 @@ Other people's carets and selections travel beside the document. After the selec
 | `Loaded` | `load` put another document in place. |
 | `Selection` | Only the selection moved. |
 | `Submitted` | Enter in a `Mode::Compact` editor; the document did not change. |
+| `SharedEdited(id)` | The shared document of a synced block changed here, not the page. |
 | `Folded` | Which toggles are collapsed changed. Not an edit (see below). |
 
 `Change::is_document` is true for the first three. The enum may gain cases, so match with a wildcard arm.
