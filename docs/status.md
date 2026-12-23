@@ -4,6 +4,13 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-22: live links
+
+- `isonomic_editor::live` (B45, guide in `docs/live.md`): `Editor::link` joins an editor to a channel over a `Transport` the app gives; the link sends edits and carets, merges what arrives and tells its state. `live::Agent` edits without a view and joins the same way. `live::LocalChannel` joins editors in one process. New: `Error::Edit`.
+- `examples/live`: two windows on one document, each of which can go offline and come back, and an agent that writes a paragraph while people type.
+- Tests: `crates/isonomic-editor/tests/live.rs` (carets, undo apart, small frames, leaving and coming back, a loaded document, a channel that loses two frames in three) and `examples/live/tests/live.rs`.
+- Named checkpoints a session receives are not passed on by the link yet: the crate has no history calls to use them with.
+
 ## 2026-12-22: the caret's text and find results for screen readers
 
 - The text that holds the caret, a block's or a cell's, is a text field for assistive technology, with its characters, words, visual lines, their places on screen, and the caret or selection. Each block is a field of its own, named by its type, so moving to another block is read as a move and moving within the text as a caret move. While the insert or block menu is open its selected item has the focus instead (`focused_text`). The UI framework had what this needs already, so request R6 is withdrawn.
@@ -24,7 +31,7 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 
 - `editor_store::SyncSession` (B45, `docs/spec/live.md`): keeps a store in step with every replica on one channel, over frames of bytes the caller carries. Frames may be lost, repeated or shuffled; messages over the frame size are cut into parts and put back together, one part of an update a flush. It names no transport and reads no clock.
 - Tests: `crates/editor-store/tests/sync.rs` (two editors and an agent on a seeded bad channel, six frame sizes, resending, newcomers, a compacted document, damaged frames), and a fuzz target, `sync`, for what a hostile peer may say.
-- Not here yet: a link in the `isonomic-editor` crate, and the adapter over the SDK's documents interface.
+- Not here yet: the adapter over the SDK's documents interface.
 
 ## 2026-12-14: window tests for the editing keys
 

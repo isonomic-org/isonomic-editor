@@ -57,6 +57,7 @@ fn sync_seeds() -> Vec<Vec<u8>> {
         let len = (version.len() as u32).to_le_bytes();
         seeds.push([&[2], &len[..], version, &bytes].concat());
     }
+    seeds.push(vec![5]);
     let checkpoint = session.store.checkpoint();
     seeds.push([&[4], checkpoint.as_bytes()].concat());
     seeds
