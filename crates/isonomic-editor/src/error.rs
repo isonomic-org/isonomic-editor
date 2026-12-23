@@ -14,6 +14,9 @@ pub enum Error {
     Save(String),
     /// The bytes are not updates, or not a version.
     Update(String),
+    /// An agent's edit was refused: its place is gone, or it does not
+    /// fit the document.
+    Edit(String),
 }
 
 impl fmt::Display for Error {
@@ -22,6 +25,7 @@ impl fmt::Display for Error {
             Error::Open(why) => write!(f, "cannot open the document: {why}"),
             Error::Save(why) => write!(f, "cannot save the document: {why}"),
             Error::Update(why) => write!(f, "cannot apply the update: {why}"),
+            Error::Edit(why) => write!(f, "cannot edit the document: {why}"),
         }
     }
 }

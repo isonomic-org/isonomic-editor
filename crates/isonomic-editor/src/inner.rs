@@ -24,6 +24,8 @@ pub(crate) struct Inner {
     events: [Subscription; 2],
     /// The state's count of fold changes last told as [`Change::Folded`].
     folds: u64,
+    /// What its links go on from.
+    pub(crate) voice: crate::live::Voice,
 }
 
 impl EventEmitter<Change> for Inner {}
@@ -54,7 +56,17 @@ impl Inner {
             view
         });
         let events = Self::forward(&state, cx);
-        let inner = Self { state, view, mode, read_only, specs, commands, events, folds: 0 };
+        let inner = Self {
+            state,
+            view,
+            mode,
+            read_only,
+            specs,
+            commands,
+            events,
+            folds: 0,
+            voice: Default::default(),
+        };
         inner.sync_preset(cx);
         inner
     }

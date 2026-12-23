@@ -23,7 +23,7 @@
 //! The first byte of a message says what follows it: `0` hello and `1`
 //! ack, a version; `2` update, the 4-byte length of the sender's
 //! version, the version, and the update; `3` presence and `4`
-//! checkpoint, their own bytes.
+//! checkpoint, their own bytes; `5` goodbye, nothing.
 
 use std::collections::BTreeMap;
 
@@ -52,6 +52,7 @@ pub(super) enum Message {
     Update { version: Vec<u8>, bytes: Vec<u8> },
     Presence(Vec<u8>),
     Checkpoint(Vec<u8>),
+    Goodbye,
 }
 
 impl Message {
@@ -69,6 +70,7 @@ impl Message {
             }
             Self::Presence(bytes) => (3, bytes),
             Self::Checkpoint(bytes) => (4, bytes),
+            Self::Goodbye => return vec![5],
         };
         let mut out = Vec::with_capacity(1 + body.len());
         out.push(kind);
@@ -88,6 +90,7 @@ impl Message {
             }
             3 => Self::Presence(body.to_vec()),
             4 => Self::Checkpoint(body.to_vec()),
+            5 if body.is_empty() => Self::Goodbye,
             _ => return None,
         })
     }

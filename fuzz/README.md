@@ -7,6 +7,7 @@ Seven targets over the headless crates, each a function in
 |---|---|---|
 | `load` | saved bytes to `Store::open_with_limits` | no panic; what opens saves and reopens the same; an edit after opening is safe |
 | `sync` | a message from a hostile peer, on a channel two honest replicas share | the document stays valid, and the two end the same |
+| `service` | a tool call, its first byte picking the tool | the document stays valid, a refusal changes nothing, and the update brings another replica to the same document |
 | `update` | an update from another replica, into a document with text | the document stays valid, and so does undo |
 | `markdown` | text to the Markdown reader | what is read is valid; what it writes reads again |
 | `html` | text to the HTML reader, the export and the sanitizer | what is read is valid and holds only safe links; the export reads again; sanitized HTML holds no script |

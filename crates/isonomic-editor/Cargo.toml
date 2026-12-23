@@ -18,6 +18,7 @@ editor-model.workspace = true
 editor-blocks.workspace = true
 editor-commands.workspace = true
 editor-formats.workspace = true
+editor-store.workspace = true
 editor-gpui = { path = "../editor-gpui" }
 ui = { path = "../ui" }
 
