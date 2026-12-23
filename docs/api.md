@@ -10,6 +10,7 @@ This guide covers version 1.0.0. Every code block in it is compiled as a test (`
 - [Showing an editor](#showing-an-editor)
 - [Saving and opening](#saving-and-opening)
 - [Syncing replicas](#syncing-replicas)
+- [Live editing](live.md), a guide of its own
 - [Hearing about changes](#hearing-about-changes)
 - [Commands](#commands)
 - [Selection](#selection)
@@ -132,7 +133,7 @@ fn keep_in_step(a: &Editor, b: &Editor, cx: &mut App) -> [Subscription; 2] {
 # fn main() {}
 ```
 
-Over a network, keep the last version each peer reported and send `updates_since` that version after each edit; when a peer connects, ask for its version first. A second replica usually starts from the first one's saved bytes (`Editor::open` with its own replica number).
+Over a network, `Editor::link` does all of this over a transport the app gives, resending what is lost and showing carets: see [`live.md`](live.md). To do it by hand, keep the last version each peer reported and send `updates_since` that version after each edit; when a peer connects, ask for its version first. A second replica usually starts from the first one's saved bytes (`Editor::open` with its own replica number).
 
 Undo is local: undoing in one replica takes back only that replica's edits, and the result syncs like any edit. A read-only editor still merges updates; what is read-only is the editor, not the document.
 
