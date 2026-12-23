@@ -27,6 +27,8 @@ pub mod kinds {
     pub const TABLE: &str = "table";
     /// An equation on its own lines: its text is the TeX source.
     pub const EQUATION: &str = "equation";
+    /// Something another engine holds, shown in place ([`crate::embed`]).
+    pub const EMBED: &str = "embed";
     /// Columns side by side: holds `column` blocks only.
     pub const COLUMN_LIST: &str = "column_list";
     /// One column of a column list: holds any blocks.

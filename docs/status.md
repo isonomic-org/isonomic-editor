@@ -4,6 +4,14 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-22: embeds, headless half
+
+- A standard `embed` type: a block that stands for something another engine holds. It keeps the engine's name, the app's own reference, a title, plain fallback text and a height in rows, each held to a limit (`editor_model::embed`, `Embed`). It has no text and no children.
+- `editor_commands::insert_embed`, `EditorState::insert_embed` and `Command::InsertEmbed` put one in as one undo step. An engine name that does not fit, or a reference past its limit, is refused; a long title or fallback is cut.
+- Canonical JSON and lossless Markdown keep the whole block. Readable Markdown, HTML and plain text write the title and the fallback, never the reference.
+- Until the view half is in, the block is drawn as an unknown block.
+- Specification: B50 in the new `docs/spec/embeds.md`. Tests: `editor-blocks/tests/embeds.rs`.
+
 ## 2026-12-22: document tools
 
 - New headless crate `editor-service` (B14): `serve` and `serve_json` answer `doc.read`, `doc.edit` and `doc.stream` on an `AgentSession`, and give the update to send on. `TOOLS` has the JSON Schema of each. An edit is one transaction and one undo step of the caller's own; a refused call changes nothing and says why.

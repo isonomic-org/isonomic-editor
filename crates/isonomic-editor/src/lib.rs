@@ -47,6 +47,7 @@ pub mod theme;
 pub use change::Change;
 pub use command::{Command, Mark};
 pub use editor::{Editor, Mode, Options, Version};
+pub use editor_model::Embed;
 pub use error::Error;
 pub use presence::Peer;
 

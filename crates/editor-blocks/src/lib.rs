@@ -241,6 +241,7 @@ fn tier_two() -> Vec<Standard> {
         media(kinds::FILE),
         bookmark(),
         equation,
+        embed(),
         list,
         column,
     ]
@@ -324,6 +325,28 @@ fn bookmark() -> Standard {
     let entry = entry("Bookmark", &["bookmark", "link", "preview", "embed"], kinds::BOOKMARK);
     let mut spec = spec(kinds::BOOKMARK, ContentKind::None, ChildPolicy::None, vec![entry]);
     spec.props = props;
+    spec
+}
+
+/// An embed block: no text, no children, what [`editor_model::embed`]
+/// says. It has no menu row of its own: a view offers a row per engine
+/// it can draw.
+fn embed() -> Standard {
+    use editor_model::{PropRule, embed};
+    let text = |name, most| {
+        PropDef::new(name, PropType::Text, PropValue::Text(String::new()))
+            .rule(PropRule::MaxBytes(most))
+    };
+    let rows = PropDef::new(embed::HEIGHT, PropType::Int, PropValue::Int(0))
+        .rule(PropRule::Range { min: 0.0, max: f64::from(embed::MOST_ROWS) });
+    let mut spec = spec(kinds::EMBED, ContentKind::None, ChildPolicy::None, Vec::new());
+    spec.props = vec![
+        text(embed::ENGINE, embed::MOST_ENGINE_BYTES),
+        text(embed::REFERENCE, embed::MOST_REFERENCE_BYTES),
+        text(embed::TITLE, embed::MOST_TITLE_BYTES),
+        text(embed::FALLBACK, embed::MOST_FALLBACK_BYTES),
+        rows,
+    ];
     spec
 }
 

@@ -8,6 +8,7 @@
 //! two equal documents serialize to equal bytes.
 
 mod dates;
+mod embed;
 mod fit;
 mod forms;
 mod html;

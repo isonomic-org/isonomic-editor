@@ -14,7 +14,6 @@ pub trait Host {
     fn store_file(&self, file: IncomingFile) -> BoxFuture<'static, Result<FileRef>>;
     fn open_link(&self, link: &Link);
     fn search_mentions(&self, query: &str, kind: MentionKind) -> BoxFuture<'static, Vec<MentionHit>>;
-    fn embed(&self, kind: &str, block: BlockId) -> Option<EmbedHandle>;
 }
 ```
 
