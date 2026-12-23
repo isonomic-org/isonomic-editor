@@ -25,6 +25,7 @@ use isonomic_editor::host::{
     Progress, Source, Stored, deny, none,
 };
 use isonomic_editor::import::{Format, Unknown};
+use isonomic_editor::live::{Agent, Link, LinkState, LocalChannel, Transport};
 use isonomic_editor::model::{
     Align, CellKey, Column, ColumnSetting, Date, Document, InlineAtom, MarkKind, RichText,
     Selection, Span, TableDraft, TextMark,
@@ -150,8 +151,38 @@ fn rich_reach(doc: &Document, id: isonomic_editor::model::BlockId, cell: CellKey
     let _ = RichText::new;
 }
 
+/// Live editing, as an app joins a channel.
+fn live_reach<T: Transport>(
+    editor: &Editor,
+    transport: T,
+    cx: &mut isonomic_editor::ui::App,
+) -> Result<(), isonomic_editor::Error> {
+    let link: Link = editor.link(transport, "Ada", cx);
+    let _ = link.subscribe(cx, |_: LinkState, _| {});
+    link.receive(&[], cx);
+    let _ = link.state(cx) == LinkState::Closed;
+    link.close(cx);
+    let channel = LocalChannel::new().frame_budget(1024);
+    let agent: Agent = editor.agent("Helper", 3, cx)?;
+    let _ = (channel.join(editor, "Ada", cx), channel.join_agent(&agent, cx));
+    let id = agent.insert_after(None, "paragraph", "", cx)?;
+    agent.begin(isonomic_editor::model::Position::new(id, 0), cx)?;
+    agent.write("", cx)?;
+    let _: (bool, bool) = (agent.finish(cx), agent.undo(cx));
+    let _ = (agent.name(cx), agent.document(cx), agent.markdown(cx));
+    Ok(())
+}
+
+/// A transport with only what the trait requires.
+struct Nowhere;
+
+impl Transport for Nowhere {
+    fn send(&self, _: Vec<u8>) {}
+}
+
 #[test]
 fn the_stable_names_exist() {
+    let _ = live_reach::<Nowhere>;
     let _ = (entry_points, view_reach, command_reach, rich_reach);
     let _: u32 = API_LEVEL;
 }

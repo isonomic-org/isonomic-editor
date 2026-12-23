@@ -72,6 +72,8 @@ pub enum Incoming {
     /// This replica joined, or lost its way: it has not got this
     /// replica's presence.
     Hello(u64),
+    /// This replica left; its presence can go.
+    Goodbye(u64),
 }
 
 struct PeerState {
@@ -216,6 +218,10 @@ impl SyncSession {
                 Some(checkpoint) => Some(Incoming::Checkpoint(checkpoint)),
                 None => self.damage(now),
             },
+            Message::Goodbye => {
+                self.peers.remove(&from);
+                Some(Incoming::Goodbye(from))
+            }
         }
     }
 
@@ -290,6 +296,15 @@ impl SyncSession {
             self.say(&Message::Presence(bytes), &mut out);
         }
         Ok(out)
+    }
+
+    /// The frames that tell the others this replica leaves, so they stop
+    /// waiting for it. Flush what is left first. When they are lost the
+    /// others forget it in time.
+    pub fn goodbye(&self) -> Vec<Vec<u8>> {
+        let mut out = Vec::new();
+        self.say(&Message::Goodbye, &mut out);
+        out
     }
 
     /// When to flush next if nothing happens before: a time already

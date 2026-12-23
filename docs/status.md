@@ -22,6 +22,27 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - `examples/embed` has a tally the demo keeps itself, shown in an embed.
 - Specification: B50. Guide: `docs/extending-more.md`. Tests: `editor-gpui/tests/embeds.rs`, `isonomic-editor/tests/extend.rs`, `examples/embed/tests/demo.rs`.
 
+## 2026-12-22: document tools
+
+- New headless crate `editor-service` (B14): `serve` and `serve_json` answer `doc.read`, `doc.edit` and `doc.stream` on an `AgentSession`, and give the update to send on. `TOOLS` has the JSON Schema of each. An edit is one transaction and one undo step of the caller's own; a refused call changes nothing and says why.
+- B14 now says what is built: a stream appends text, and blocks go in with an edit.
+- Tests: `crates/editor-service/tests/service.rs`, and a fuzz target, `service`, whose seeds are the schemas' examples.
+- Not here yet: operations on a table's cells, and the wire calls in the SDK that this crate would answer.
+
+## 2026-12-22: live links
+
+- `isonomic_editor::live` (B45, guide in `docs/live.md`): `Editor::link` joins an editor to a channel over a `Transport` the app gives; the link sends edits and carets, merges what arrives and tells its state. `live::Agent` edits without a view and joins the same way. `live::LocalChannel` joins editors in one process. New: `Error::Edit`.
+- `examples/live`: two windows on one document, each of which can go offline and come back, and an agent that writes a paragraph while people type.
+- Tests: `crates/isonomic-editor/tests/live.rs` (carets, undo apart, small frames, leaving and coming back, a loaded document, a channel that loses two frames in three) and `examples/live/tests/live.rs`.
+- Named checkpoints a session receives are not passed on by the link yet: the crate has no history calls to use them with.
+
+## 2026-12-22: the caret's text and find results for screen readers
+
+- The text that holds the caret, a block's or a cell's, is a text field for assistive technology, with its characters, words, visual lines, their places on screen, and the caret or selection. Each block is a field of its own, named by its type, so moving to another block is read as a move and moving within the text as a caret move. While the insert or block menu is open its selected item has the focus instead (`focused_text`). The UI framework had what this needs already, so request R6 is withdrawn.
+- **Fixed:** the editor's own element had no role, so assistive technology was told that nothing in it had the focus, and the selected items of the insert and block menus were not followed. It is now a group named "Editor".
+- Finding says where it is, in the words of the search bar: "3 of 12" for a new query, a step or a replacement, "No matches", and "Replaced 5 matches" after replacing all. A search that goes on in the background, or while table rows are read, says "1 of 256, searching" and then the whole count when it is done. Typing in the text with the bar open says nothing. New: `Find::summary`, the words the bar shows.
+- Tests: `editor-gpui/tests/screen_reader.rs`, and unit tests in `focused_text` that read the nodes back the way assistive technology does. Not yet checked with a screen reader on macOS.
+
 ## 2026-12-22: right-to-left and mixed-direction text
 
 - A block reads the way its first strong character does, else as the nearest block before it, else as the interface (`editor_model::block_direction`). Nothing is stored, so documents and formats do not change. One that reads right to left has its text, bullet, number or box, indent, handle, disclosure, quote bar and callout icon at the right, and is dragged from there; a drop beside a block goes to its left. Code, tables and media stay at the left; each cell follows its own text.
@@ -35,7 +56,7 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 
 - `editor_store::SyncSession` (B45, `docs/spec/live.md`): keeps a store in step with every replica on one channel, over frames of bytes the caller carries. Frames may be lost, repeated or shuffled; messages over the frame size are cut into parts and put back together, one part of an update a flush. It names no transport and reads no clock.
 - Tests: `crates/editor-store/tests/sync.rs` (two editors and an agent on a seeded bad channel, six frame sizes, resending, newcomers, a compacted document, damaged frames), and a fuzz target, `sync`, for what a hostile peer may say.
-- Not here yet: a link in the `isonomic-editor` crate, and the adapter over the SDK's documents interface.
+- Not here yet: the adapter over the SDK's documents interface.
 
 ## 2026-12-14: window tests for the editing keys
 
@@ -66,26 +87,3 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - New: `cargo run --release -p editor-store --example block_open`, run by CI's `table-open` job, prints the two opens beside their budgets and checks nothing. The cell opens of B35 are a little faster too (on this machine, one table of 50,000 cells to its first screen in 49 ms).
 - B16 in `docs/spec/view.md` has the new times and says where the rest goes.
 
-## 2026-12-13: Equations
-
-- A standard `equation` type: its text is the TeX source, kept as plain text, edited as code, with the result drawn under it set as Unicode text (`editor_formats::typeset_tex`: Greek letters, operators, relations, arrows, superscripts and subscripts, fractions, roots, `\mathbb`, upright function names; what it does not know it keeps as written; any input gives text). Two dollar signs at the start of a paragraph make one, and the insert menu has it.
-- Inline equations: an atom (`editor_model::equation_atom`, `equation_of`) holding its source, drawn set as text. `editor_commands::inline_equation` turns the selected text into one, or puts an empty one at the caret; `set_equation` changes or removes one; `toggle_inline_equation`, on Command-Shift-E, does the first, or puts an equation beside the caret back into its source, selected, to edit and turn back. One undo step each.
-- Markdown writes a block as a fence in the language `math` and an inline equation as a code span between dollar signs (`` $`x^2`$ ``), and reads both back; a code block in the language `math` goes into a tagged fence so it stays code, and a dollar sign at either end of written text is escaped. HTML writes `\[…\]` and `\(…\)` for a page's own maths script; plain text the source.
-- Tests: `crates/editor-blocks/tests/equations.rs`, `crates/editor-gpui/tests/equations.rs`, and the typesetter's own in `crates/editor-formats/src/tex.rs`. The result is set as text on one line, not laid out as two-dimensional maths.
-
-## 2026-12-13: version history
-
-- `Store::checkpoint`, `checkout`, `restore` and `compact`, and `editor_store::diff`: a version is named by a small `Checkpoint`, opened read-only, compared with another, made current again as one undo step, and the history before it trimmed once every known replica is past it (the saved bytes of a document edited 1,000 times shrink by more than four times in the test). Tests: `crates/editor-store/tests/history.rs`.
-
-## 2026-12-13: suggestion mode
-
-- `editor_store::Suggestions` (B14): a transaction is recorded as a suggestion instead of applied, kept beside the document as a replicated record of its own, and accepted (applied where its text is now, as one undo step) or rejected, one suggestion at a time. The spec said suggestion marks and pending blocks in the document; it now says beside the document, which is what was built, so that nothing pending ever reaches the document, its formats or other apps. Tests: `crates/editor-store/tests/suggestions.rs`.
-
-## 2026-12-13: Columns in the view
-
-- A list of columns is one row of the index and draws its columns side by side, each as wide as its share, with each column's blocks one under another and each block with its own handle (`crates/editor-gpui/src/columns_view.rs`). Rows drawn inside a row are noted after it in the drawn order, so motion, hit-testing and the caret reach them.
-- A block dragged by its handle to the right edge of another block's row (the last 15% of its width, at least three rems) shows an upright line there, and let go makes or joins a list (`move_beside`); anywhere else a drag works as before. The innermost row under the pointer is the drop target, so a drop beside or between blocks in a column lands there.
-- The bar between two columns drags their widths, trading width between those two only, none under the least share, one undo step a drag. Read-only editors show no bar.
-- A click picks the nearest text by height, then by width, so a click in a column reaches that column; Up and Down skip a leaf beside the caret's, so Down from a column goes below the list and Up from below goes back into the column under the caret.
-- A table is not put in a column, nor wrapped in one (`can_place_beside`).
-- Tests: `crates/editor-gpui/tests/columns.rs` (the drag, side-by-side rows, typing in a column, undo, the width bar, Up and Down) and the share arithmetic in `columns_view.rs`.

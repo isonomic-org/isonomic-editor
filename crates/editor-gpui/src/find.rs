@@ -68,6 +68,23 @@ impl Find {
         self.complete
     }
 
+    /// The place among the matches and how many there are, as the bar
+    /// shows it and as it is said to assistive technology: "3 of 12",
+    /// "12 found", "No matches", with "searching" while there may be
+    /// more. Empty while nothing is looked for.
+    pub fn summary(&self) -> String {
+        if self.query.is_empty() {
+            return String::new();
+        }
+        let known = match (self.current, self.matches.len()) {
+            (_, 0) if !self.complete => return "Searching".to_owned(),
+            (_, 0) => "No matches".to_owned(),
+            (Some(at), total) => format!("{} of {total}", at + 1),
+            (None, total) => format!("{total} found"),
+        };
+        if self.complete { known } else { format!("{known}, searching") }
+    }
+
     /// How many times a block has been searched since the search
     /// opened. For tests.
     #[doc(hidden)]
@@ -122,6 +139,7 @@ impl EditorState {
             None => self.seek(query, start, true),
         }
         self.select_found(cx);
+        self.say_found();
         cx.notify();
     }
 
@@ -140,10 +158,13 @@ impl EditorState {
             None => Spot::END,
         };
         if find.matches.is_empty() && find.complete {
+            self.say_found();
+            cx.notify();
             return;
         }
         self.seek(&query, Some(from), forward);
         self.select_found(cx);
+        self.say_found();
         cx.notify();
     }
 
@@ -219,7 +240,30 @@ impl EditorState {
             return 0;
         }
         self.find(&query, cx);
+        if replaced > 0 {
+            let noun = if replaced == 1 { "match" } else { "matches" };
+            self.announce(format!("Replaced {replaced} {noun}"));
+        }
         replaced
+    }
+
+    /// Says where find is among its matches to assistive technology
+    /// (B15), which does not see the bar's count change.
+    pub(crate) fn say_found(&mut self) {
+        let said = self.find.as_ref().map(Find::summary).unwrap_or_default();
+        if !said.is_empty() {
+            self.announce(said);
+        }
+    }
+
+    /// Looks again once more table rows were read, and says the result
+    /// when that was the last of them.
+    pub(crate) fn refind_read(&mut self) {
+        let searching = self.find.as_ref().is_some_and(|find| !find.complete);
+        self.refind();
+        if searching && self.find.as_ref().is_some_and(|find| find.complete) {
+            self.say_found();
+        }
     }
 
     /// Whether the search is open and the selection is its current

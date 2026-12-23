@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "description": "Reads the document, a page at a time. Every block comes with its id, which the other tools take, its depth, and its parent when it has one.",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "enum": ["markdown", "json"],
+      "description": "How each block is written: as Markdown (the default), or with its type, properties and rich text."
+    },
+    "under": { "type": "string", "description": "Reads only this block and what is in it." },
+    "from": { "type": "string", "description": "The block to start at: `next` of the page before." },
+    "to": { "type": "string", "description": "The last block to read." },
+    "limit": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "The most blocks in the page; 200 when left out." }
+  },
+  "examples": [
+    {},
+    { "format": "json", "from": "00000000000000010000000000000001", "limit": 50 },
+    { "under": "00000000000000010000000000000001" }
+  ]
+}
