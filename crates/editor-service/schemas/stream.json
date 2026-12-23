@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "description": "Writes text as it is made. Open a stream in a new block, given a place as for an edit, or at the end of the text of the block `id`; append pieces; then close it. The place follows other people's edits. All the pieces are one undo step. One stream is open at a time, and an edit closes it.",
+  "required": ["action"],
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "properties": {
+        "action": { "const": "open" },
+        "id": { "type": "string" },
+        "after": { "type": "string" },
+        "into": { "type": "string" },
+        "at": { "enum": ["start", "end"] },
+        "type": { "type": "string", "description": "The new block's type; a paragraph when left out." }
+      }
+    },
+    {
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": { "action": { "const": "append" }, "text": { "type": "string" } }
+    },
+    { "additionalProperties": false, "properties": { "action": { "const": "close" } } }
+  ],
+  "examples": [
+    { "action": "open", "at": "end" },
+    { "action": "open", "id": "00000000000000010000000000000001" },
+    { "action": "append", "text": "a few words " },
+    { "action": "close" }
+  ]
+}

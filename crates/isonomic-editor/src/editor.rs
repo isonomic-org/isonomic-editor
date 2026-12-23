@@ -129,7 +129,7 @@ impl Version {
 /// entity, or a window's context, gives either.
 #[derive(Clone)]
 pub struct Editor {
-    inner: Entity<Inner>,
+    pub(crate) inner: Entity<Inner>,
 }
 
 impl Editor {

@@ -7,6 +7,7 @@ default-members = [
     "crates/editor-commands",
     "crates/editor-formats",
     "crates/editor-blocks",
+    "crates/editor-service",
     "tests",
     "xtask",
 ]
@@ -28,6 +29,7 @@ editor-store = { path = "crates/editor-store" }
 editor-commands = { path = "crates/editor-commands" }
 editor-formats = { path = "crates/editor-formats" }
 editor-blocks = { path = "crates/editor-blocks" }
+editor-service = { path = "crates/editor-service" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

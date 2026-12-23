@@ -13,7 +13,8 @@ use ui::prelude::FluentBuilder as _;
 use ui::{
     AnyElement, App, Bounds, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
     IntoElement, ListAlignment, ListSizingBehavior, ListState, MouseButton, ParentElement as _,
-    Pixels, Point, Render, Styled as _, Subscription, Task, Window, div, list, px,
+    Pixels, Point, Render, Role, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
+    Window, div, list, px,
 };
 
 use crate::actions::*;
@@ -334,6 +335,9 @@ impl Render for EditorView {
             .key_context(CONTEXT)
             .on_key_down(cx.listener(Self::app_key))
             .track_focus(&self.focus)
+            // Named, so that what has the focus in it is followed.
+            .role(Role::Group)
+            .aria_label("Editor")
             .relative()
             .w_full()
             .when(!grows, |this| this.h_full())
@@ -409,7 +413,7 @@ impl Render for EditorView {
             }))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))
             .child(surface)
-            .when(!quiet, |this| this.children(self.overlays(window, cx)))
+            .when(!quiet, |this| this.children(self.overlays(head, window, cx)))
             .child(
                 div()
                     .absolute()
@@ -438,8 +442,14 @@ impl Render for EditorView {
 
 impl EditorView {
     /// What is drawn over the rows: menus, bars, and lines of drags.
-    fn overlays(&self, window: &mut Window, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn overlays(
+        &self,
+        head: Option<Head>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let mut out = Vec::new();
+        out.extend(self.render_focused_text(head, window, cx));
         out.extend(self.render_menu(window, cx).map(IntoElement::into_any_element));
         out.extend(self.render_block_menu(window, cx).map(IntoElement::into_any_element));
         out.extend(self.render_drop_line(cx).map(IntoElement::into_any_element));

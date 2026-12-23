@@ -8,7 +8,8 @@
 //! empty, from Markdown or from saved bytes; put [`Editor::element`]
 //! in a window; save with [`Editor::save`]; keep replicas in step
 //! with [`Editor::version`], [`Editor::updates_since`] and
-//! [`Editor::apply_update`]; hear about changes with
+//! [`Editor::apply_update`], or over a connection with
+//! [`Editor::link`]; hear about changes with
 //! [`Editor::subscribe`]; drive it with [`Command`]s; and theme it
 //! through [`theme`].
 //!
@@ -38,6 +39,7 @@ mod error;
 pub mod extend;
 pub mod host;
 mod inner;
+pub mod live;
 mod presence;
 mod rich;
 mod shared;
@@ -87,6 +89,11 @@ pub fn init(cx: &mut ui::App) {
 #[cfg(doctest)]
 #[doc = include_str!("../../../docs/api.md")]
 pub struct Guide;
+
+/// The live editing guide, its examples compiled as tests.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/live.md")]
+pub struct LiveGuide;
 
 /// The guide's second part, its examples compiled as tests.
 #[cfg(doctest)]
