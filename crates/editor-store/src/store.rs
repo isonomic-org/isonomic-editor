@@ -8,6 +8,7 @@ mod entries;
 mod entry_tests;
 mod fork;
 mod history;
+mod joint;
 mod lazy;
 mod refresh;
 mod repair;
@@ -32,6 +33,7 @@ use loro::{
 };
 
 pub use self::history::{Checkpoint, diff};
+pub use self::joint::JointHistory;
 use self::refresh::Watch;
 use crate::convert::{ATOM_KEY, MOST_VALUE_LEVELS};
 use crate::error::{StoreError, replication};
@@ -56,6 +58,9 @@ struct Step {
     intent: Intent,
     before: Option<Selection>,
     after: Option<Selection>,
+    /// Its number in the joint history: when it was recorded or done
+    /// again, or once undone, when that was.
+    at: u64,
 }
 
 /// One replicated document and its current snapshot.
@@ -86,6 +91,7 @@ pub struct Store {
     /// The most commits the undo history holds.
     max_commits: usize,
     undone: Vec<Step>,
+    joint: JointHistory,
     /// The next change joins the last undo step.
     join_next: bool,
     normalizer: Option<Normalizer>,
@@ -166,6 +172,7 @@ impl Store {
             step_commits: 0,
             max_commits: MAX_UNDO_COMMITS,
             undone: Vec::new(),
+            joint: JointHistory::default(),
             join_next: false,
             normalizer: None,
             unrepaired: None,
@@ -338,6 +345,7 @@ impl Store {
         }
         let changes = self.make_room(changes);
         self.undone.clear();
+        self.joint.cut();
         if !record {
             return Ok(changes);
         }
@@ -348,17 +356,20 @@ impl Store {
                 if join
                     || (tx.intent == Intent::Typing
                         && last.intent == Intent::Typing
+                        && self.joint.is_last(last.at)
                         && last.after.is_some()
                         && last.after.as_ref() == before) =>
             {
                 last.commits += 1;
                 last.after = after;
+                last.at = self.joint.step();
             }
             _ => self.steps.push_back(Step {
                 commits: 1,
                 intent: tx.intent,
                 before: before.cloned(),
                 after,
+                at: self.joint.step(),
             }),
         }
         // The oldest steps go once the history holds more commits
@@ -375,7 +386,7 @@ impl Store {
     }
 
     pub fn can_redo(&self) -> bool {
-        !self.undone.is_empty()
+        self.undone.last().is_some_and(|step| !self.joint.is_past(step.at))
     }
 
     /// Reverts this replica's last step. Other replicas' edits stay.
@@ -390,11 +401,16 @@ impl Store {
         let changes = self.with_text(&old, changes);
         self.feeds.publish(Origin::Undo, vec![self.replica()], &changes);
         let selection = step.before.clone();
-        self.undone.push(step);
+        self.undone.push(Step { at: self.joint.tick(), ..step });
         Some(Undone { changes, selection })
     }
 
     pub fn redo(&mut self) -> Option<Undone> {
+        if !self.can_redo() {
+            // Something was done since, here or in a store that shares
+            // the history.
+            self.undone.clear();
+        }
         let step = self.undone.pop()?;
         let old = self.snapshot.clone();
         let changes = self.observe(|store| {
@@ -405,7 +421,7 @@ impl Store {
         self.feeds.publish(Origin::Redo, vec![self.replica()], &changes);
         let selection = step.after.clone();
         self.step_commits += step.commits;
-        self.steps.push_back(step);
+        self.steps.push_back(Step { at: self.joint.step(), ..step });
         Some(Undone { changes, selection })
     }
 

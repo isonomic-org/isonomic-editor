@@ -31,6 +31,7 @@ mod nodes;
 mod ops;
 mod position;
 mod schema;
+pub mod synced;
 mod table;
 mod table_edit;
 mod tunes;
@@ -64,6 +65,7 @@ pub use schema::{
     BlockSchema, ChildPolicy, ContentKind, Enter, MOST_DECLARED_PROPS, PropDef, PropRule, PropType,
     RegisterError, Registry, has_type,
 };
+pub use synced::Synced;
 pub use table::{
     Align, COLUMN_WIDTHS, CellKey, Column, ColumnSetting, Table, TableDraft, table_steps,
     width_fits,

@@ -10,6 +10,7 @@
 mod button;
 mod manifest;
 mod specs;
+mod synced;
 pub mod table;
 mod tunes;
 
@@ -248,6 +249,7 @@ fn tier_two() -> Vec<Standard> {
         equation,
         embed(),
         button::button(),
+        synced::synced(),
         list,
         column,
     ]

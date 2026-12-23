@@ -463,6 +463,9 @@ pub fn to_markdown_with(
     forms: &crate::FormSet,
 ) -> String {
     let forms = (mode == crate::MarkdownMode::Readable).then_some(forms);
+    // For people, synced blocks read as what they show.
+    let shown = forms.map(|_| crate::expand_synced(doc, &|_| None));
+    let doc = shown.as_deref().unwrap_or(doc);
     let mut out = String::new();
     write_blocks(doc, written_root(doc), (0, forms), &mut out);
     let trimmed = out.trim_ascii_end().len();

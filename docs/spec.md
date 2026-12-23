@@ -20,4 +20,5 @@ This is the specification the code is built against. When code and specification
 | [Tables, part 3](spec/tables-formats.md) | B40. Formats (canonical JSON), B41. Copy and paste, B42. Compatibility, B43. Crates, B44. Build plan |
 | [Tables, part 4](spec/tables-text.md) | B40. Formats, continued: Markdown, HTML export and plain text |
 | [Embeds, templates and buttons](spec/embeds.md) | B50. Embeds, B51. Templates, B52. Buttons |
+| [Synced blocks](spec/synced.md) | B53. Synced blocks |
 | [Milestones and risks](spec/plan.md) | B21. Milestones, B22. Risks |

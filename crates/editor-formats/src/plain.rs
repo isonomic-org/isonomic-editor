@@ -18,6 +18,8 @@ pub fn to_plain_text(doc: &Document) -> String {
 /// Plain text for the document: each block's text, or its type's form
 /// in `forms` where it has one, one line per line, indented by depth.
 pub fn to_plain_text_with(doc: &Document, forms: &crate::FormSet) -> String {
+    // Synced blocks read as what they show.
+    let doc = &*crate::expand_synced(doc, &|_| None);
     let mut out = String::new();
     for id in doc.flat() {
         let Some(block) = doc.get(id) else { continue };
