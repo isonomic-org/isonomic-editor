@@ -6,6 +6,8 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
+- `editor-service`, a headless crate with the document tools for agents and other languages: `doc.read`, `doc.edit` and `doc.stream` as JSON calls, with their JSON Schemas.
+- Live editing, in `isonomic_editor::live` (guide: `docs/live.md`): `Editor::link` joins an editor to a channel over a `Transport` the app gives, and the `Link` sends edits and carets, merges what arrives, sends again what was lost and tells its `LinkState`. `Agent` edits without a view, apart from the person, and joins a channel too. `LocalChannel` joins editors in one process. New: `Error::Edit`.
 - HTML import through the allow-list: `editor_formats::from_html` and `from_html_with_limits` read paragraphs, headings, lists and to-dos, quotes, code, dividers, tables, marks, links of safe schemes and dates, and leave out everything else, keeping the text of elements they do not know. Held to the limits as the Markdown reader is.
 - HTML for the clipboard: `Editor::selection_html` gives the selection as HTML, as other apps take it, and `Command::PasteHtml` pastes HTML through the allow-list, cell by cell over selected cells and as written in a code block. The editor's own copy and paste keys use them once the platform clipboard carries an HTML flavor (R5).
 - An importer for other apps' exports: `Editor::import` (with `isonomic_editor::import::Format` and `Unknown`) and `editor_formats::import` read canonical JSON, Markdown, HTML or plain text under the limits and list what the editor does not have, kept as text, as a code block or as an unknown block, or left out. Markdown front matter is kept as a code block.

@@ -70,7 +70,7 @@ impl EditorView {
                 state.store.read_rows(table, &rows);
             }
             state.settle();
-            state.refind();
+            state.refind_read();
         });
     }
 
@@ -125,7 +125,7 @@ impl EditorState {
         if read || self.find.as_ref().is_some_and(|find| !find.complete()) {
             // What was read is searched too, and the last slice makes
             // the search complete.
-            self.refind();
+            self.refind_read();
         }
         read || self.store.pending()
     }

@@ -195,19 +195,7 @@ impl EditorView {
         *self.replace_drawn.borrow_mut() = [None, None];
         let find = self.state.read(cx).found()?;
         let input = self.find_input.as_ref()?;
-        let count = match (find.current(), find.matches().len()) {
-            (_, 0) if find.query().is_empty() => String::new(),
-            (_, 0) => "No matches".to_owned(),
-            (Some(at), total) => format!("{} of {total}", at + 1),
-            (None, total) => format!("{total} found"),
-        };
-        // Rows still being read may hold more.
-        let count = match find.complete() {
-            true => count,
-            false if count.is_empty() => count,
-            false if find.matches().is_empty() => "Searching".to_owned(),
-            false => format!("{count}, searching"),
-        };
+        let count = find.summary();
         let replace = self.replace_input.clone()?;
         let buttons = self.replace_buttons(cx);
         let theme = cx.theme();

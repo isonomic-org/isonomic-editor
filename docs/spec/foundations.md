@@ -33,6 +33,7 @@
 | `editor-commands` | Editing commands, input rules, normalization. Pure functions from (snapshot, selection) to a transaction. | model |
 | `editor-formats` | Canonical JSON, Markdown, HTML, plain text, clipboard payloads, importers. | model |
 | `editor-blocks` | Headless specs for the standard block set. | model, commands, formats |
+| `editor-service` | Headless document tools as JSON calls: read, edit, stream (B14). | model, store, formats |
 | `editor-gpui` | `EditorState` entity, `EditorView` element, IME, keymap, chrome, drag and drop, virtualization, block views. | all above, ui |
 | `isonomic-editor` | The stable surface for apps that embed the editor: an `Editor` handle over a document and its view, bytes in and out, sync, changes, commands, selection, modes, theme hooks (`docs/api.md`). | editor-gpui, model, formats, ui |
 | `ui` | Re-export of Isonomic UI. | isonomic-ui |
