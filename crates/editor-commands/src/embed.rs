@@ -3,7 +3,7 @@
 
 //! Putting an embed in a document.
 
-use editor_model::{BlockKind, Document, Embed, IdSource, Selection, Transaction, kinds};
+use editor_model::{BlockId, BlockKind, Document, Embed, IdSource, Selection, Transaction, kinds};
 
 use crate::build::targets;
 
@@ -15,6 +15,14 @@ pub(crate) fn insert_place(doc: &Document, selection: &Selection) -> Option<Sele
     }
     let after = targets(doc, selection).last().copied().or_else(|| selection.table())?;
     Some(Selection::caret(after, 0))
+}
+
+/// Whether block `id` is an empty paragraph, which what is put in at it
+/// takes the place of.
+pub(crate) fn is_blank(doc: &Document, id: BlockId) -> bool {
+    doc.get(id).is_some_and(|block| {
+        block.kind.is(kinds::PARAGRAPH) && block.content.is_empty() && block.children.is_empty()
+    })
 }
 
 /// Puts `embed` in at the selection as a block of its own, as one undo

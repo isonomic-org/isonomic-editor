@@ -67,11 +67,8 @@ pub fn insert_fragment(
     let before = start.offset == 0
         && content(&build.doc, target).is_some_and(|text| text.has_text() && !text.is_empty());
     let base = build.doc.index_in_parent(target)? + usize::from(!before);
-    let (copies, caret) = place_copies(&mut build, fragment, parent, base, ids)?;
-    let empty = build.doc.get(target).is_some_and(|block| {
-        block.kind.is(kinds::PARAGRAPH) && block.content.is_empty() && block.children.is_empty()
-    });
-    if empty && !copies.is_empty() {
+    let (copies, caret) = place_copies(&mut build, fragment, parent, base, ids, false)?;
+    if crate::embed::is_blank(&build.doc, target) && !copies.is_empty() {
         build.push(Op::RemoveBlock { id: target })?;
     }
     if build.ops.is_empty() {
@@ -87,21 +84,24 @@ pub fn insert_fragment(
 /// placed under its nearest copied ancestor that may still take
 /// children, or after the other top-level copies. Returns the copies'
 /// top-level IDs and a caret at the end of the last copy that has
-/// text.
-fn place_copies(
+/// text. With `relinked`, links between the blocks point at the copies.
+pub(crate) fn place_copies(
     build: &mut Builder,
     fragment: &Document,
     parent: Option<BlockId>,
     base: usize,
     ids: &mut dyn IdSource,
+    relinked: bool,
 ) -> Option<(Vec<BlockId>, Option<Selection>)> {
     let limit = build.doc.limits().depth;
-    let mut fresh: HashMap<BlockId, BlockId> = HashMap::new();
+    // Every ID first: a link may point at a block further on.
+    let blocks = fragment.flat();
+    let fresh: HashMap<BlockId, BlockId> = blocks.iter().map(|old| (*old, ids.next_id())).collect();
     let mut top = Vec::new();
     let mut caret = None;
-    for old in fragment.flat() {
+    for old in blocks {
         let block = fragment.get(old)?;
-        let id = ids.next_id();
+        let id = *fresh.get(&old)?;
         let mut draft = BlockDraft::of_kind(id, block.kind.clone())
             // What must not exist twice is cleared by the type (B25).
             .props(build.doc.registry().duplicated(&block.kind, &block.props))
@@ -110,6 +110,9 @@ fn place_copies(
         // A table keeps its row and column IDs: they only need to be
         // unique inside it.
         draft.table = block.content.table().map(Table::to_draft);
+        if relinked {
+            crate::template::relink(&mut draft, &fresh);
+        }
         // The copy of the nearest ancestor that may take a child
         // without passing the depth limit.
         let mut under = fragment.parent(old).and_then(|p| fresh.get(&p).copied());
@@ -117,7 +120,6 @@ fn place_copies(
             let up = build.doc.parent(at);
             under = up.filter(|up| Some(*up) != parent);
         }
-        fresh.insert(old, id);
         let op = match under {
             Some(under) => {
                 let index = build.doc.children(Some(under)).len();
@@ -155,7 +157,7 @@ pub fn duplicate_blocks(
     let mut build = Builder::new(doc);
     let parent = doc.parent(last);
     let base = doc.index_in_parent(last)? + 1;
-    let (top, _) = place_copies(&mut build, &fragment, parent, base, ids)?;
+    let (top, _) = place_copies(&mut build, &fragment, parent, base, ids, false)?;
     Some(Transaction {
         ops: build.ops,
         selection: Some(Selection::Blocks(top)),

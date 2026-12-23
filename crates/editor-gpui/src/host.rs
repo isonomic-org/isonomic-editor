@@ -21,6 +21,7 @@ use ui::{App, AsyncApp, Entity, WeakEntity};
 use crate::guard::Guard;
 pub use crate::host_types::{
     HostError, ImageLoad, Incoming, LinkPreview, MentionHit, Pick, Progress, Source, Stored,
+    TemplateHit,
 };
 use crate::state::{EditorEvent, EditorState};
 use crate::view::EditorView;
@@ -110,6 +111,18 @@ pub trait Host: 'static {
     /// has no view for. `true` when the host opened it.
     fn open_embed(&self, _embed: &Embed, _cx: &mut App) -> bool {
         false
+    }
+
+    /// The templates the insert menu lists (B51), best first; asked once
+    /// each time the menu opens, which then finds in their titles what
+    /// is typed. At most [`crate::MOST_TEMPLATES`] are shown.
+    fn templates(&self, _cx: &mut App) -> HostFuture<Vec<TemplateHit>> {
+        none()
+    }
+
+    /// The blocks of template `id`, as the editor's `fragment` wrote them.
+    fn template(&self, _id: &str, _cx: &mut App) -> HostFuture<Option<Vec<u8>>> {
+        none()
     }
 
     /// Opens what a mention names. `true` when the host opened it.
@@ -325,6 +338,18 @@ impl Hosted {
     /// [`Host::pick_embed`]; nothing when it panics.
     pub(crate) fn pick_embed(&self, engine: &str, cx: &mut App) -> HostFuture<Option<Embed>> {
         let future = self.call(|host| host.pick_embed(engine, cx)).unwrap_or_else(none);
+        self.guard(future, || None)
+    }
+
+    /// [`Host::templates`]; none when it panics.
+    pub(crate) fn templates(&self, cx: &mut App) -> HostFuture<Vec<TemplateHit>> {
+        let future = self.call(|host| host.templates(cx)).unwrap_or_else(none);
+        self.guard(future, Vec::new)
+    }
+
+    /// [`Host::template`]; nothing when it panics.
+    pub(crate) fn template(&self, id: &str, cx: &mut App) -> HostFuture<Option<Vec<u8>>> {
+        let future = self.call(|host| host.template(id, cx)).unwrap_or_else(none);
         self.guard(future, || None)
     }
 

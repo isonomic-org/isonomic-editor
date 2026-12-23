@@ -30,6 +30,7 @@ mod table;
 mod table_commands;
 mod table_keys;
 mod table_select;
+mod template;
 mod text;
 
 pub use blocks::{BlockRange, blocks_between, lift_selection, step_blocks};
@@ -55,7 +56,9 @@ pub use mention::{
     insert_page_link, mention_atom, mention_of, mention_query, mention_trigger, page_link_query,
     page_link_trigger,
 };
-pub use menu::{MENU_TABLE, MENU_TRIGGER, choose_menu_entry, menu_query, menu_trigger};
+pub use menu::{
+    MENU_TABLE, MENU_TRIGGER, choose_menu_entry, clear_menu_query, menu_query, menu_trigger,
+};
 pub use normalize::normalize;
 pub use outline::{OutlineEntry, outline};
 pub use paste::{
@@ -78,4 +81,5 @@ pub use table_keys::{
     table_next_cell, table_previous_cell, table_step_cells,
 };
 pub use table_select::{Toward, cells_between, keep_selection, text_over_table};
+pub use template::{block_link, insert_template, linked_block};
 pub use text::{Unit, delete_backward, delete_forward, delete_selection, insert_text};

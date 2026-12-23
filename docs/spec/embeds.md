@@ -1,4 +1,4 @@
-# Isonomic Editor: Embeds
+# Isonomic Editor: Embeds and templates
 
 ## B50. Embeds
 
@@ -31,3 +31,11 @@ What is embedded is saved by reference: its data lives with its engine and is ne
 **The card.** An embed no view draws (another app opened the document, the engine is suspended or its view failed) is a card: the title or the engine's name, up to 8 lines of the fallback, and with a host an Open control, `Host::open_embed`. Enter on it does the same.
 
 **Choosing.** With a host, the insert menu has a row for each engine under Embeds. It inserts an embed with no reference and asks `Host::pick_embed`. The answer is settled into the block (B25) if it still has no reference: undo takes the whole insert at once. The block keeps its own engine whatever the answer names. When the person chooses nothing the block stays, drawn as a card with a control to choose; deleting it or closing the document drops the question.
+
+## B51. Templates
+
+A template is a fragment the app keeps: canonical JSON of some blocks with what is nested in them, as `Editor::fragment` writes it. The editor stores none.
+
+**Putting one in.** `Command::InsertFragment` (`insert_template`) puts copies of the blocks in at the selection as one undo step: in place of an empty paragraph, otherwise after the block or the last selected one. A template of one paragraph goes in as a block too, unlike a paste. Every copy has a fresh ID and what must not exist twice is cleared by its type (B25), so a template can be put in any number of times. A link from one of its blocks to another points at the copy, with no address before it; other links are kept. A fragment that does not read, or would take the document past a limit, is refused whole. A compact editor holds it to the types it offers.
+
+**In the menu.** Each time the insert menu opens it asks `Host::templates` once and lists the answer, at most 200, under Templates after the block types. What is typed is found in the titles by the editor, so the host is not asked at each key. A menu whose types no longer match stays, unseen, until the answer is there; Enter is the text's meanwhile. Choosing a template takes the typed text away, asks `Host::template` for the bytes and puts them in where the menu was, as an undo step of its own. Where the caret has moved to another block by then, it stays there. Nothing is put in when the block is gone.

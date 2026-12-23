@@ -66,6 +66,12 @@ pub enum Command {
         range: Range<usize>,
         with: String,
     },
+    /// Puts copies of a fragment's blocks in at the selection, as one
+    /// undo step: in place of an empty paragraph, otherwise after the
+    /// block (B51). The bytes are what [`crate::Editor::fragment`] gave;
+    /// nothing happens when they are not a fragment. The copies have IDs
+    /// of their own, and links between the blocks point at the copies.
+    InsertFragment(Vec<u8>),
     Undo,
     Redo,
     SelectAll,

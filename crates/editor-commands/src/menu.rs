@@ -59,6 +59,21 @@ pub fn menu_query(doc: &Document, selection: &Selection, from: Position) -> Opti
     (query.chars().count() <= LONGEST_QUERY).then(|| query.to_owned())
 }
 
+/// Takes away the trigger at `from` and what was typed after it, for a
+/// choice whose blocks come later.
+pub fn clear_menu_query(
+    doc: &Document,
+    selection: &Selection,
+    from: Position,
+) -> Option<Transaction> {
+    menu_query(doc, selection, from)?;
+    let range = from.offset..caret(selection)?.offset;
+    let mut build = Builder::new(doc);
+    build.push(replace_op(doc, from.block, range, InlineText::new())?)?;
+    let selection = Some(Selection::caret(from.block, from.offset));
+    Some(Transaction { ops: build.ops, selection, intent: Intent::Command })
+}
+
 /// The rows and columns of a table inserted from the menu.
 pub const MENU_TABLE: (usize, usize) = (3, 3);
 

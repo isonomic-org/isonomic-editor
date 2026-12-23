@@ -20,35 +20,7 @@ use crate::preset::Preset;
 
 use editor_model::DEFAULT_HIGHLIGHT;
 
-/// What an [`EditorState`] tells its observers.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum EditorEvent {
-    /// The document changed.
-    Edited,
-    /// Only the selection moved.
-    SelectionChanged,
-    /// Enter was pressed under [`SubmitPolicy::Submit`]; the document
-    /// did not change.
-    Submitted,
-    /// Updates from another replica were merged by
-    /// [`EditorState::merge`]. Sent in place of [`EditorEvent::Edited`],
-    /// so a host that forwards its edits does not send them back.
-    Merged,
-    /// An app's view of a block type faulted in a way it had not yet
-    /// (B27). Sent once per type and kind of fault.
-    Faulted(crate::guard::Fault),
-    /// The insert menu made an empty image or file block, for the view
-    /// to ask its host to fill (B29).
-    Choose { block: BlockId, what: crate::host::Pick },
-    /// The insert menu made an embed with nothing chosen for it.
-    ChooseEmbed { block: BlockId },
-    /// The mention menu's query changed, for the view to ask its host;
-    /// `asked` names the answer the state takes (B29).
-    MentionQuery { query: String, asked: u64 },
-    /// The insert menu made an empty bookmark, whose address field the
-    /// view gives the keyboard.
-    Address { block: BlockId },
-}
+pub use crate::events::EditorEvent;
 
 /// One document being edited: its store, its selection and the marks
 /// waiting for the next typed character.
@@ -61,7 +33,7 @@ pub struct EditorState {
     pub(crate) menu: Option<InsertMenu>,
     pub(crate) block_menu: Option<BlockMenu>,
     pub(crate) mention: Option<crate::mentions::MentionMenu>,
-    /// How many mention searches were asked for; each answer names its own.
+    /// How many searches the menus asked for; each answer names its own.
     pub(crate) mention_asks: u64,
     pub(crate) find: Option<Find>,
     pub(crate) announced: Option<crate::announce::Announcement>,

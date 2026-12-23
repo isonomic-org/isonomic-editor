@@ -185,6 +185,7 @@ The editor never opens an address, reads a path or fetches anything. What needs 
 - **Mentions.** Typing `@` asks `search_mentions` once per kind (`user`, `page`, `date` and the app's, `ExtensionsBuilder::mention_kind`), dropping older searches. A choice is saved with its label, so documents read without a host still show it; a click calls `open_mention`. Dates need no host: `@` offers Today, Tomorrow, Yesterday and a typed `2026-12-09` (or `2026-12-09T14:30`), saved as a mention of kind `date` with the ISO date as its ID and drawn as `9 Dec 2026`; today comes from `ExtensionsBuilder::calendar`, the machine's clock in UTC by default, so an app that knows the person's time zone gives its own. Page links are mentions of kind `page`. A mention in view shows the label `mention` gives for it, asked once per kind and ID while the editor lives and never written into the document; `None` keeps the saved label.
 - **Bookmarks.** A bookmark block's preview comes from `preview_link`, asked once for its address and kept in the block.
 
+- **Templates.** Each time the insert menu opens, `templates` gives the ones it lists, by ID and title; choosing one asks `template` for its bytes, which `Editor::fragment` made. `Command::InsertFragment` puts one in without the menu.
 - **Embeds.** `pick_embed` lets the person choose what a new embed shows, and `open_embed` opens one in the app; see below.
 
 ```rust

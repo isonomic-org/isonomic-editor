@@ -12,6 +12,13 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 - Until the view half is in, the block is drawn as an unknown block.
 - Specification: B50 in the new `docs/spec/embeds.md`. Tests: `editor-blocks/tests/embeds.rs`.
 
+## 2026-12-22: templates
+
+- `Editor::fragment(blocks)` writes blocks as a fragment for the app to keep; `Command::InsertFragment` and `editor_commands::insert_template` put copies of them in as one undo step, with fresh IDs and links between the blocks pointing at the copies.
+- `Host::templates` and `Host::template`: the insert menu lists the host's templates under a header of their own.
+- `block_link` and `linked_block` moved to `editor-commands` (still exported by `editor-gpui`), and `EditorEvent` to a file of its own.
+- Specification: B51 in `docs/spec/embeds.md`. Tests: `editor-blocks/tests/templates.rs`, `editor-gpui/tests/templates.rs`, `isonomic-editor/tests/commands.rs`.
+
 ## 2026-12-22: embeds, view half
 
 - `extend::EmbedView`, `EmbedCx` and `EmbedHandle`, registered with `ExtensionsBuilder::embed(engine, title, view)`: an app draws the embeds of an engine it links. The guard, `faults`, `is_suspended` and `resume` go by engine (`embed/grid`). A misnamed or repeated engine is `ExtendError::Embed`.

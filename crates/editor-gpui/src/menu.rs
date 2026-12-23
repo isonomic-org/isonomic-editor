@@ -13,12 +13,13 @@ use ui::component::{ActiveTheme as _, PressTintExt as _, ThemeStyled as _};
 use ui::prelude::FluentBuilder as _;
 use ui::{
     Anchor, AnyElement, Bounds, Context, InteractiveElement as _, IntoElement as _, MouseButton,
-    ParentElement as _, Pixels, Role, StatefulInteractiveElement as _, Styled as _, Window,
-    anchored, canvas, deferred, div, point, rems,
+    ParentElement as _, Pixels, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
+    Window, anchored, canvas, deferred, div, point, rems,
 };
 
-use crate::host::Pick;
+use crate::host::{Pick, TemplateHit};
 use crate::state::{EditorEvent, EditorState};
+use crate::templates::TEMPLATE_GROUP;
 use crate::view::EditorView;
 
 /// The narrowest the menu is drawn, in rems.
@@ -35,8 +36,17 @@ pub struct InsertMenu {
     pub from: Position,
     /// What matches the text typed after it, best first.
     pub entries: Vec<MenuEntry>,
-    /// The entry Enter would choose.
+    /// The host's templates that match it, under the entries (B51).
+    pub templates: Vec<TemplateHit>,
+    /// The row Enter would choose, counted through both.
     pub selected: usize,
+    /// All the host's templates, once it has answered.
+    pub(crate) known: Vec<TemplateHit>,
+    /// The question to the host whose answer the menu takes, and whether
+    /// it is still to come: until then a menu with no rows is kept, but
+    /// not shown.
+    pub(crate) asked: u64,
+    pub(crate) waiting: bool,
 }
 
 impl InsertMenu {
@@ -48,13 +58,28 @@ impl InsertMenu {
                 groups.push(entry.header());
             }
         }
+        if !self.templates.is_empty() {
+            groups.push(TEMPLATE_GROUP);
+        }
         groups
+    }
+
+    /// Every row's title with the header it is under, in order.
+    fn rows(&self) -> impl Iterator<Item = (SharedString, &'static str)> {
+        let entries = self.entries.iter().map(|entry| (entry.title.into(), entry.header()));
+        let title = |hit: &TemplateHit| (hit.title.clone().into(), TEMPLATE_GROUP);
+        entries.chain(self.templates.iter().map(title))
+    }
+
+    fn len(&self) -> usize {
+        self.entries.len() + self.templates.len()
     }
 }
 
 impl EditorState {
+    /// The open insert menu, when it has something to choose.
     pub fn insert_menu(&self) -> Option<&InsertMenu> {
-        self.menu.as_ref()
+        self.menu.as_ref().filter(|menu| menu.len() > 0)
     }
 
     /// Call after text is typed: opens the menu if that text was the
@@ -66,7 +91,20 @@ impl EditorState {
         if let Some(from) = cmd::menu_trigger(&self.snapshot(), self.selection()) {
             let entries = self.offered(self.specs.search(""));
             self.announce(format!("Insert menu, {} choices", entries.len()));
-            self.menu = Some(InsertMenu { from, entries, selected: 0 });
+            self.mention_asks += 1;
+            let (asked, waiting) = (self.mention_asks, self.has_host);
+            self.menu = Some(InsertMenu {
+                from,
+                entries,
+                templates: Vec::new(),
+                selected: 0,
+                known: Vec::new(),
+                asked,
+                waiting,
+            });
+            if waiting {
+                cx.emit(EditorEvent::Templates { asked });
+            }
             cx.notify();
         }
     }
@@ -76,22 +114,25 @@ impl EditorState {
     pub(crate) fn follow_menu(&mut self) {
         let Some(from) = self.menu.as_ref().map(|menu| menu.from) else { return };
         let doc = self.store.snapshot();
-        let entries = cmd::menu_query(&doc, &self.selection, from)
-            .map(|query| self.offered(self.specs.search(&query)))
-            .unwrap_or_default();
+        let Some(query) = cmd::menu_query(&doc, &self.selection, from) else {
+            self.menu = None;
+            return;
+        };
+        let entries = self.offered(self.specs.search(&query));
         let Some(menu) = &mut self.menu else { return };
-        if entries.is_empty() {
+        menu.entries = entries;
+        menu.find_templates(&query);
+        if menu.len() == 0 && !menu.waiting {
             self.menu = None;
         } else {
-            menu.selected = menu.selected.min(entries.len() - 1);
-            menu.entries = entries;
+            menu.selected = menu.selected.min(menu.len().saturating_sub(1));
         }
     }
 
     /// Moves the menu's selection down or up, around the ends.
     pub fn step_menu(&mut self, down: bool, cx: &mut Context<Self>) {
         if let Some(menu) = &mut self.menu {
-            let count = menu.entries.len().max(1);
+            let count = menu.len().max(1);
             menu.selected = (menu.selected + if down { 1 } else { count - 1 }) % count;
             cx.notify();
         }
@@ -106,7 +147,14 @@ impl EditorState {
     /// Applies an entry of the open menu, the selected one by default.
     pub fn choose_menu_entry(&mut self, index: Option<usize>, cx: &mut Context<Self>) {
         let Some(menu) = self.menu.take() else { return };
-        let Some(entry) = menu.entries.get(index.unwrap_or(menu.selected)) else { return };
+        let index = index.unwrap_or(menu.selected);
+        let Some(entry) = menu.entries.get(index) else {
+            let hit = index.checked_sub(menu.entries.len()).and_then(|at| menu.templates.get(at));
+            if let Some(hit) = hit {
+                self.choose_template(&menu, hit.id.clone(), cx);
+            }
+            return;
+        };
         let doc = self.snapshot();
         let tx = cmd::choose_menu_entry(
             &doc,
@@ -174,7 +222,7 @@ impl EditorView {
             (at, at + point(ui::px(0.), leaf.caret_height()))
         };
         // Under the caret when it fits there, above it when it does not.
-        let rows = (menu.entries.len() + menu.groups().len()) as f32;
+        let rows = (menu.len() + menu.groups().len()) as f32;
         let tall = (window.line_height() + window.rem_size() * ROW_PADDING_REMS) * rows
             + window.rem_size() * ROW_PADDING_REMS * 2.;
         let below = under.y + tall <= window.viewport_size().height;
@@ -186,11 +234,12 @@ impl EditorView {
         let header = |group: &'static str| {
             div().px_3().py_1().text_xs().text_color(muted).child(group).into_any_element()
         };
-        let mut rows = Vec::with_capacity(menu.entries.len() * 2);
-        for (index, entry) in menu.entries.iter().enumerate() {
+        let mut rows = Vec::with_capacity(menu.len() * 2);
+        let mut under = None;
+        for (index, (title, group)) in menu.rows().enumerate() {
             // A header before the first row of each group.
-            if index == 0 || menu.entries[index - 1].header() != entry.header() {
-                rows.push(header(entry.header()));
+            if under.replace(group) != Some(group) {
+                rows.push(header(group));
             }
             let on = index == menu.selected;
             let row = div()
@@ -198,7 +247,7 @@ impl EditorView {
                 // A menu item; the selected one is what assistive
                 // technology follows while the text keeps the keyboard.
                 .role(Role::MenuItem)
-                .aria_label(entry.title)
+                .aria_label(title.clone())
                 .aria_selected(on)
                 .when(on, |row| row.aria_active_descendant())
                 .px_3()
@@ -208,7 +257,7 @@ impl EditorView {
                 // while hovered or held unless it is already selected.
                 .pressable(true)
                 .when(index != menu.selected, |row| row.press_tint(cx))
-                .child(entry.title)
+                .child(title)
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {

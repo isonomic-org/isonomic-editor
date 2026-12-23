@@ -326,6 +326,9 @@ impl Editor {
             Command::InsertEmbed(embed) => {
                 state.insert_embed(&embed, cx);
             }
+            Command::InsertFragment(fragment) => {
+                state.insert_fragment(&fragment, cx);
+            }
             Command::PasteHtml(html) => state.paste_html(&html, cx),
             Command::Custom { name, args } => {
                 if let Some(args) = args.value() {
@@ -436,6 +439,14 @@ impl Editor {
         let kind = editor_model::BlockKind::new(kind);
         let view = self.inner.read(cx).view.clone();
         view.update(cx, |view, cx| view.resume(&kind, cx))
+    }
+
+    /// The given blocks, with what is nested in them, as a fragment: a
+    /// template for the app to keep and put in with
+    /// [`Command::InsertFragment`]. `None` when none of them is in the
+    /// document.
+    pub fn fragment(&self, blocks: &[BlockId], cx: &App) -> Option<Vec<u8>> {
+        self.read(cx, |state| state.fragment(blocks))
     }
 
     /// The canonical JSON form.

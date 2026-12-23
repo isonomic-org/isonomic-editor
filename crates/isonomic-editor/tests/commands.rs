@@ -194,3 +194,18 @@ fn a_command_that_cannot_run_does_not_run(cx: &mut TestAppContext) {
     assert!(!cx.update(|cx| editor.run(custom("acme.odd", PropValue::Null), cx)));
     assert_eq!(markdown(&editor, cx), "first\n");
 }
+
+#[ui::test]
+fn blocks_saved_as_a_fragment_go_in_as_copies(cx: &mut TestAppContext) {
+    cx.update(isonomic_editor::init);
+    let editor = cx.update(|cx| Editor::from_markdown("# Plan\n\n- one\n", Options::new(1), cx));
+    let blocks = cx.read(|cx| editor.document(cx).root().to_vec());
+    let saved = cx.read(|cx| editor.fragment(&blocks, cx)).unwrap();
+    assert!(cx.read(|cx| editor.fragment(&[], cx)).is_none());
+    let other = cx.update(|cx| Editor::new(Options::new(2), cx));
+    assert!(cx.update(|cx| other.run(Command::InsertFragment(saved), cx)));
+    assert_eq!(markdown(&other, cx), "# Plan\n\n- one\n");
+    let copies = cx.read(|cx| other.document(cx).root().to_vec());
+    assert!(copies.iter().all(|id| !blocks.contains(id)));
+    assert!(!cx.update(|cx| other.run(Command::InsertFragment(b"{".to_vec()), cx)));
+}
