@@ -1,14 +1,14 @@
 # Integrating the editor
 
-How an app takes the editor in, end to end, as of version 1.0.0. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
+How an app takes the editor in, end to end, as of version 1.1.0. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
 
 ## 1. Setup
 
-1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.0.0` tag:
+1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.1.0` tag:
 
    ```toml
    [dependencies]
-   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.0.0" }
+   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.1.0" }
    ```
 
    The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
