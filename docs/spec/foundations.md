@@ -18,7 +18,7 @@
 8. **The host denies by default.** Images, files, links and lookups go through `Host`.
 9. **Hermetic tests.** No network, no real timers.
 10. **Small files.** Every file under 20 KB.
-11. **Names.** No other product, repository or account name anywhere in the repository except `THIRD_PARTY_NOTICES.md`.
+11. **The engines do not depend on each other.** An adapter between two of them lives where both are already linked.
 12. **A block's replicated sub-objects are created with the block,** in the same operation. Where creation is lazy by nature (table cells), the object is created as a mergeable one. Nothing else is created lazily.
 13. **Third-party code never runs natively.** A third-party block is data plus a view.
 14. **Every limit in B19 is enforced** on load, paste, import and remote update, in the way B19 gives for each.
