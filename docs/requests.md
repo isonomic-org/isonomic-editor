@@ -8,11 +8,7 @@ The editor draws every block through the text seam (`base::text::editor_host`) a
 
 ### R4. Bidirectional text: what is left
 
-The geometry, wrapping in reading order, a base direction from the host, and markers and quote bars at the side a paragraph starts are in the component library at the pinned commit, and the editor uses them. Three things are left:
-
-1. **Glyphs in either order.** `drawn_glyphs` in the framework copy's `bidi_wrap.rs` takes a glyph's width from the next glyph's place, which holds only where a line's glyphs are listed from its left. The Linux text system lists a right-to-left line from its right, so every width is zero and the letters of a wrapped paragraph are drawn over each other. Sorting the glyphs by their place first (a stable sort) mends it. `editor-gpui/tests/e2e_direction` shows it with the real text system.
-2. **The number of a list item** that starts at the right is drawn with its full stop at the right of the number. It belongs at the left.
-3. **Not covered yet:** the optional faster backend, and the base direction of text beside inline atoms in one paragraph, which each piece still takes from its own first letter.
+The geometry, wrapping in reading order, a base direction from the host, and markers and quote bars at the side a paragraph starts are in the component library at the pinned commit, and the editor uses them. Two things are not covered yet: the optional faster backend, and the base direction of text beside inline atoms in one paragraph, which each piece still takes from its own first letter.
 
 ### R5. HTML and custom flavors on the clipboard
 

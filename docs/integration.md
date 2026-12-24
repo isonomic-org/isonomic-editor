@@ -20,7 +20,7 @@ How an app takes the editor in, end to end, as of version 1.0.0. The calls thems
    isonomic-ui = { path = "../isonomic-ui/crates/ui" }
    ```
 
-   The editor names the component library by its current address, `isonomic-ui-kit`. An app that still names the former address, `https://github.com/isonomic-org/isonomic-ui` (which redirects), patches that one too, with the same path: each address is its own source to cargo, and one left unpatched links a second copy. The local copy must be at the editor's pinned commit (`2512428`) or a later one that keeps the parts the editor uses, which were added there. The replication crates the editor builds with are pinned by `editor-store`, so a host needs no lock pins of its own for them.
+   The editor names the component library by its current address, `isonomic-ui-kit`. An app that still names the former address, `https://github.com/isonomic-org/isonomic-ui` (which redirects), patches that one too, with the same path: each address is its own source to cargo, and one left unpatched links a second copy. The local copy must be at the editor's pinned commit (`f086d9a`) or a later one that keeps the parts the editor uses, which were added there. The replication crates the editor builds with are pinned by `editor-store`, so a host needs no lock pins of its own for them.
    For right-to-left text, take the framework from the same commit of the library too, since a patch counts only in the app's own workspace. The feature `bidi-direction` of `isonomic-editor` needs it:
 
    ```toml
