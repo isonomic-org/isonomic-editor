@@ -63,9 +63,12 @@ Keys, typing shortcuts and pointer gestures are listed in `docs/keys.md`.
 ```sh
 cargo test            # headless crates; no GPU needed
 cargo test --workspace  # adds the view crate, in a headless window
+cargo fmt --all
 cargo clippy --all-targets -- -D warnings
 cargo xtask deps      # headless crates stay headless
 cargo xtask sizes     # every file under 20 KB
 ```
 
-The specification is in `docs/spec.md`. Working rules are in `CLAUDE.md`. Current state is in `docs/status.md`.
+A change in behavior comes with a test. A change in a format comes with updated golden files: `UPDATE_GOLDEN=1 cargo test -p editor-blocks --test corpus`.
+
+The specification is in `docs/spec.md`. Current state is in `docs/status.md`.

@@ -58,8 +58,6 @@ The editor draws every block through the text seam (`base::text::editor_host`) a
 
 **Also to decide.** Where the adapter lives. The SDK is Apache-2.0 and this engine is GPL-3.0-or-later, so an adapter that links the engine is GPL. Recommendation: the adapter lives where both are already linked, or in a GPL crate of its own, and the SDK's own code stays free of engine dependencies beyond the feature-gated re-export.
 
-**Label.** A shared-contract change: `needs-master`.
-
 ## To Isonomic Views
 
 ### V1. A host slot component
