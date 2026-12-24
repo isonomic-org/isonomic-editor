@@ -22,7 +22,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Changed
 
-- The component library is pinned at `f086d9a`. An app adds two lines under `[patch.crates-io]` for right-to-left text; without them it builds as before, and long right-to-left paragraphs wrap wrongly. See `docs/integration.md`.
+- The component library is pinned at `1743e54`. An app adds two lines under `[patch.crates-io]` for right-to-left text; without them it builds as before, and long right-to-left paragraphs wrap wrongly. See `docs/integration.md`.
 - The component library is named by its current address, `https://github.com/isonomic-org/isonomic-ui-kit`, at the same commit. An app that patches the library to a local copy patches this address (and the former one if it still names it); see `docs/integration.md`.
 
 ## 1.0.0, 2026-12-13

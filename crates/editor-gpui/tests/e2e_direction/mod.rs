@@ -81,6 +81,9 @@ fn clicks_agree_with_carets() {
         format!("{HEBREW}123 45% "),
         format!("abc {HEBREW}def "),
         format!("{HEBREW}abc {HEBREW}"),
+        // Rows that end in several spaces.
+        "abc   \u{5E9}\u{5DC}\u{5D5}\u{5DD}   def   ".to_owned(),
+        "\u{5E9}\u{5DC}\u{5D5}\u{5DD}   abc   \u{5E2}\u{5D5}\u{5DC}\u{5DD}   ".to_owned(),
     ];
     for unit in &texts {
         // Letters before the text move where its rows are cut.

@@ -36,8 +36,8 @@ editor-service = { path = "crates/editor-service" }
 # reading order. A patch reaches only this workspace; an app adds its own
 # (docs/integration.md).
 [patch.crates-io]
-gpui-pre = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "f086d9a4e549935f85af8c29bd0048d379f34638" }
-gpui-pre-macros = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "f086d9a4e549935f85af8c29bd0048d379f34638" }
+gpui-pre = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "1743e54fa3da4b6a0b9a8a4bdb79d0a3be92b5d4" }
+gpui-pre-macros = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "1743e54fa3da4b6a0b9a8a4bdb79d0a3be92b5d4" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -6,7 +6,7 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 
 ## 2026-12-23: right-to-left text, wrapped and pointed at
 
-- The component library moves to `f086d9a`, with its copy of the framework patched in: right-to-left paragraphs wrap in reading order, and the caret and clicks are where the letters are. It draws list markers and quote bars at the right itself, so the view's own are gone.
+- The component library moves to `1743e54`, with its copy of the framework patched in: right-to-left paragraphs wrap in reading order, and the caret and clicks are where the letters are. It draws list markers and quote bars at the right itself, so the view's own are gone.
 - Home and End go to where the drawn row starts and ends as it is read, in cells too. Left and Right work a drawn row at a time (`editor_model::Reading`). Where two directions meet, the caret stays at the place clicked.
 - `bidi-direction`, an opt-in feature of `isonomic-editor`, sets text without letters in its block's direction. It needs the patch in the app's workspace (`docs/integration.md`).
 - Tests with the real text system: `editor-gpui/tests/e2e_direction`, part of the end-to-end suite. What is left is R4 in `docs/requests.md`.
