@@ -6,6 +6,33 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
+- `bidi-direction`, a feature that is off by default, sets text without letters in its block's direction. It needs the framework patch in the app's workspace (`docs/integration.md`).
+
+### Changed
+
+- The component library is pinned at `1743e54`. For right-to-left text an app adds two lines under `[patch.crates-io]`; without them it builds as before, and long right-to-left paragraphs wrap wrongly. See `docs/integration.md`.
+
+### Fixed
+
+- Right-to-left paragraphs longer than one row wrap in reading order, and the caret, clicks, Home, End, Up and Down follow the drawn row.
+
+## 1.1.0, 2026-12-24
+
+The first release since 1.0.0 with new features. The stable surface only grows: an app written for 1.0.0 compiles unchanged. An app still on 1.0.0-rc.9 also takes the table changes listed under 1.0.0-rc.10, Breaking.
+
+Upgrade every app that shares documents together. 1.0.0 and earlier do not know the new block types (equation, columns, embed, button, synced block): they keep them and draw each as a block they do not know.
+
+### Added
+
+- Embeds (`isonomic_editor::Embed`, `Command::InsertEmbed`): a block that shows something of the app's, drawn by an `extend::EmbedView` the app registers with `ExtensionsBuilder::embed`; `Host::pick_embed` and `Host::open_embed`. An embed nothing draws is a card with its title and fallback text.
+- Synced blocks: one shared document shown and edited in every place that holds it. New: `Host::shared_open`, `keeps_shared` and `shared_create`, `Editor::shared_save`, `shared_version`, `shared_updates_since`, `shared_apply_update`, `shared_documents` and `refresh_fallbacks`, `Change::SharedEdited` (guide: `docs/synced-blocks.md`).
+- Templates: `Editor::fragment`, `Command::InsertFragment`, `Host::templates` and `Host::template`.
+- Buttons: a block that runs an action when pressed, `Command::InsertButton`, `ExtensionsBuilder::buttons`, `Host::pick_button` and `Host::action`.
+- Equations, as a block and inline, kept as TeX and drawn as Unicode text.
+- Columns: drag a block to another's right edge, and drag the bar between columns to set their widths.
+- Other people's carets and selections: `Editor::presence_update`, `receive_presence`, `expire_presence`, `remove_peer`, `peers` and `Peer`.
+- Screen readers: rows, menus and the text that holds the caret have roles, and moves, menu actions and find results are announced.
+- In the crates underneath (not the stable surface): comments, suggestions, version history, a change feed and agent sessions in `editor-store`.
 - `editor-service`, a headless crate with the document tools for agents and other languages: `doc.read`, `doc.edit` and `doc.stream` as JSON calls, with their JSON Schemas.
 - Live editing, in `isonomic_editor::live` (guide: `docs/live.md`): `Editor::link` joins an editor to a channel over a `Transport` the app gives, and the `Link` sends edits and carets, merges what arrives, sends again what was lost and tells its `LinkState`. `Agent` edits without a view, apart from the person, and joins a channel too. `LocalChannel` joins editors in one process. New: `Error::Edit`.
 - HTML import through the allow-list: `editor_formats::from_html` and `from_html_with_limits` read paragraphs, headings, lists and to-dos, quotes, code, dividers, tables, marks, links of safe schemes and dates, and leave out everything else, keeping the text of elements they do not know. Held to the limits as the Markdown reader is.
@@ -18,12 +45,12 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - The insert menu groups its rows under headers (Basic blocks, Advanced blocks, Media, an app's groups, Other). `MenuEntry` has a `group` and a `group` builder; a manifest's menu row may give `group` at API level 3, and `API_LEVEL` is 3.
 - A callout's icon opens a list of icons to choose from, and a callout's children are drawn inside its background.
 - `[[` opens a page-link picker: the mention menu held to the host's pages.
-- Each block reads left to right or right to left by its own text: one that reads right to left has its text, marker, indent, handle and quote bar at the right. Left and Right go over the character drawn on that side in mixed text. Home, End and clicks follow the drawn row, and paragraphs wrap in reading order in an app whose workspace has the framework patch (`docs/integration.md`). The `bidi-direction` feature, off by default, also sets text without letters in its block's direction.
+- Each block reads left to right or right to left by its own text: one that reads right to left has its text, marker, indent, handle and quote bar at the right. Left and Right go over the character drawn on that side in mixed text. In right-to-left text the caret and clicks are still misplaced, and a paragraph longer than one row is not drawn properly, until the component library's text layout changes (R4 in `docs/requests.md`).
 
 ### Changed
 
-- The component library is pinned at `1743e54`. An app adds two lines under `[patch.crates-io]` for right-to-left text; without them it builds as before, and long right-to-left paragraphs wrap wrongly. See `docs/integration.md`.
-- The component library is named by its current address, `https://github.com/isonomic-org/isonomic-ui-kit`, at the same commit. An app that patches the library to a local copy patches this address (and the former one if it still names it); see `docs/integration.md`.
+- Large documents open faster, and find searches only what changed, large documents in the background.
+- The component library is named by its current address, `https://github.com/isonomic-org/isonomic-ui-kit`, now at commit `f086d9a`. An app that patches the library to a local copy patches this address (and the former one if it still names it); see `docs/integration.md`.
 
 ## 1.0.0, 2026-12-13
 
