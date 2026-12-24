@@ -8,7 +8,7 @@ The editor draws every block through the text seam (`base::text::editor_host`) a
 
 ### R4. Bidirectional text: what is left
 
-The geometry, wrapping in reading order, a base direction from the host, and markers and quote bars at the side a paragraph starts are in the component library at the pinned commit, and the editor uses them. Two things are not covered yet: the optional faster backend, and the base direction of text beside inline atoms in one paragraph, which each piece still takes from its own first letter.
+The geometry, wrapping in reading order, a base direction from the host, and markers and quote bars at the side a paragraph starts are in the component library at the pinned commit, and the editor uses them. One thing is wrong: where a left-to-right paragraph's row wraps just after right-to-left text, a click at the right end of that row puts the caret at the text's left end. `BidiRows::hit` answers with the offset before the space hanging past the row, whose caret is drawn beside the text before it; it should answer with the near edge of the text. `editor-gpui/tests/e2e_direction` shows it. Two things are not covered yet: the optional faster backend, and the base direction of text beside inline atoms in one paragraph, which each piece still takes from its own first letter.
 
 ### R5. HTML and custom flavors on the clipboard
 

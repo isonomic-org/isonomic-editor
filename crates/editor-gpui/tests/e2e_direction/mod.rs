@@ -83,8 +83,9 @@ fn clicks_agree_with_carets() {
         format!("{HEBREW}abc {HEBREW}"),
     ];
     for unit in &texts {
-        for times in [1, 30] {
-            let (mut window, id, text) = open("", unit, times);
+        // Letters before the text move where its rows are cut.
+        for (times, shift) in [(1, 0)].into_iter().chain((0..30).step_by(3).map(|n| (30, n))) {
+            let (mut window, id, text) = open(&"i".repeat(shift), unit, times);
             let leaf = leaf(&mut window, id);
             let down = point(px(0.), leaf.line_height() * 0.5);
             for at in offsets(&text) {
