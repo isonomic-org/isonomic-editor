@@ -1634,41 +1634,41 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "editor-blocks"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "editor-commands",
  "editor-formats",
- "editor-model 1.0.0",
- "editor-store 1.0.0",
+ "editor-model 1.1.0",
+ "editor-store 1.1.0",
  "serde_json",
 ]
 
 [[package]]
 name = "editor-commands"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
- "editor-model 1.0.0",
- "editor-store 1.0.0",
+ "editor-model 1.1.0",
+ "editor-store 1.1.0",
 ]
 
 [[package]]
 name = "editor-formats"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
- "editor-model 1.0.0",
+ "editor-model 1.1.0",
  "serde_json",
 ]
 
 [[package]]
 name = "editor-gpui"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "accesskit_consumer",
  "editor-blocks",
  "editor-commands",
  "editor-formats",
- "editor-model 1.0.0",
- "editor-store 1.0.0",
+ "editor-model 1.1.0",
+ "editor-store 1.1.0",
  "ui",
  "unicode-segmentation",
 ]
@@ -1684,7 +1684,7 @@ dependencies = [
 
 [[package]]
 name = "editor-model"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1694,27 +1694,27 @@ dependencies = [
 
 [[package]]
 name = "editor-qa"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "editor-blocks",
  "editor-commands",
  "editor-formats",
- "editor-model 1.0.0",
  "editor-model 1.0.0-rc.1",
+ "editor-model 1.1.0",
  "editor-service",
- "editor-store 1.0.0",
  "editor-store 1.0.0-rc.1",
+ "editor-store 1.1.0",
  "serde_json",
 ]
 
 [[package]]
 name = "editor-service"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "editor-blocks",
  "editor-formats",
- "editor-model 1.0.0",
- "editor-store 1.0.0",
+ "editor-model 1.1.0",
+ "editor-store 1.1.0",
  "serde",
  "serde_json",
 ]
@@ -1730,9 +1730,9 @@ dependencies = [
 
 [[package]]
 name = "editor-store"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
- "editor-model 1.0.0",
+ "editor-model 1.1.0",
  "loro",
  "loro-common",
  "loro-delta",
@@ -1748,7 +1748,7 @@ checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "embed"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "isonomic-editor",
 ]
@@ -4006,14 +4006,14 @@ dependencies = [
 
 [[package]]
 name = "isonomic-editor"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "editor-blocks",
  "editor-commands",
  "editor-formats",
  "editor-gpui",
- "editor-model 1.0.0",
- "editor-store 1.0.0",
+ "editor-model 1.1.0",
+ "editor-store 1.1.0",
  "ui",
 ]
 
@@ -4401,7 +4401,7 @@ checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 
 [[package]]
 name = "live"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "isonomic-editor",
 ]
@@ -8094,7 +8094,7 @@ dependencies = [
 
 [[package]]
 name = "ui"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "isonomic-ui",
 ]
@@ -9612,7 +9612,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde_json",
 ]
