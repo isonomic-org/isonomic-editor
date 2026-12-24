@@ -1,6 +1,6 @@
 # Isonomic Editor: architecture review and optimization plan
 
-Reviewed 5 December 2026 at `73fd0e3` (main after pull request 39): the model, the store, the commands, the formats and the view, against `CLAUDE.md`, `docs/spec.md` and `docs/status.md`. No engine code changed.
+Reviewed 5 December 2026 at `73fd0e3` (main after pull request 39): the model, the store, the commands, the formats and the view, against `docs/spec.md` and `docs/status.md`. No engine code changed.
 
 Claims are of three kinds. **Measured** is a number from a scratch program (release build, a 16-core Linux machine, 10,000 one-line paragraphs unless said; not in the repository). **Read** is established from the cited lines and not run. **Expected** is argued from the code and reproduced by no test yet; each wants a failing test before a fix.
 
