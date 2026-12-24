@@ -10,9 +10,13 @@ license.workspace = true
 test-support = ["isonomic-ui/test-support"]
 # The component library's optional faster backend. Off by default.
 fast = ["isonomic-ui/gpui-fast"]
+# Shapes and wraps each paragraph in the direction the editor gives it.
+# Needs the framework patch in the workspace manifest; does nothing with
+# `fast`.
+bidi-direction = ["isonomic-ui/bidi-direction"]
 
 [dependencies]
-isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "f086d9a4e549935f85af8c29bd0048d379f34638", features = [
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "1743e54fa3da4b6a0b9a8a4bdb79d0a3be92b5d4", features = [
     # Colours code blocks by their language: pure Rust, no syntax tree.
     "syntect",
 ] }

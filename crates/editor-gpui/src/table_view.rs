@@ -190,7 +190,10 @@ impl Rows {
                 let (shift, clicks) = (event.modifiers.shift, event.click_count);
                 let press = state
                     .update(cx, |state, cx| state.press_cell((id, cell), index, shift, clicks, cx));
-                frame.borrow_mut().cell_press = press;
+                let mut frame = frame.borrow_mut();
+                frame.cell_press = press;
+                frame.pressed_at = Some(event.position);
+                window.refresh();
             });
             let role = crate::table_roles::cell_role(header_row, header_column && place == 0);
             let text = table.cell(cell).map(InlineText::text);

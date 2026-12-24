@@ -212,7 +212,8 @@ impl EditorView {
     /// Whether Left or Right takes the caret out of its block's text, and
     /// if so whether to what is read next.
     pub(crate) fn way_out(&self, right: bool, cx: &App) -> Option<bool> {
-        self.state.read(cx).way_out(right, self.caret_side(cx), cx)
+        let row = self.head_row(cx);
+        self.state.read(cx).way_out(right, self.caret_side(cx), row, cx)
     }
 
     /// Left and Right, with Shift when `extend`: over the character drawn
@@ -220,8 +221,9 @@ impl EditorView {
     /// character it went over.
     pub(crate) fn move_on_screen(&mut self, right: bool, extend: bool, cx: &mut Context<Self>) {
         let side = self.caret_side(cx);
+        let row = self.head_row(cx);
         let mut to = Affinity::After;
-        self.edit(cx, |s, cx| to = s.move_visually(right, extend, side, cx));
+        self.edit(cx, |s, cx| to = s.move_visually(right, extend, side, row, cx));
         let before = to == Affinity::Before;
         self.upstream = before.then(|| self.state.read(cx).selection().clone());
     }

@@ -72,4 +72,4 @@ pub use table::{
 };
 pub use tunes::{MOST_TUNES, TuneChoice, TuneDef, TunePolicy};
 pub use value::{PropValue, Props, props_size};
-pub use visual::{Step, visual_collapse, visual_step};
+pub use visual::{Reading, Step, visual_collapse, visual_step};

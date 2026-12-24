@@ -2,6 +2,20 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Added
+
+- `bidi-direction`, a feature that is off by default, sets text without letters in its block's direction. It needs the framework patch in the app's workspace (`docs/integration.md`).
+
+### Changed
+
+- The component library is pinned at `1743e54`. For right-to-left text an app adds two lines under `[patch.crates-io]`; without them it builds as before, and long right-to-left paragraphs wrap wrongly. See `docs/integration.md`.
+
+### Fixed
+
+- Right-to-left paragraphs longer than one row wrap in reading order, and the caret, clicks, Home, End, Up and Down follow the drawn row.
+
 ## 1.1.0, 2026-12-24
 
 The first release since 1.0.0 with new features. The stable surface only grows: an app written for 1.0.0 compiles unchanged. An app still on 1.0.0-rc.9 also takes the table changes listed under 1.0.0-rc.10, Breaking.

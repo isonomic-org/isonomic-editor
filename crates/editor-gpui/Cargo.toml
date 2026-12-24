@@ -10,6 +10,9 @@ license.workspace = true
 # Builds the view on the component library's optional faster backend.
 # A host turns this on for the whole build or not at all.
 fast = ["ui/fast"]
+# Shapes and wraps each block's text in the block's own direction. The
+# host's workspace needs the framework patch (docs/integration.md).
+bidi-direction = ["ui/bidi-direction"]
 # The end-to-end harness: a test window driven by scripted input, for
 # the QA suite (`tests/e2e.rs`, `examples/e2e_window.rs`). Changes
 # nothing the editor does.

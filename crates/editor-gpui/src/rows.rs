@@ -24,7 +24,7 @@ use crate::code::code_block;
 use crate::colors::Highlights;
 use crate::contents::table_of_contents;
 use crate::custom::CustomRows;
-use crate::direction::{draws_marker, list_item, quote, row_from, starts_right};
+use crate::direction::{row_from, starts_right};
 use crate::flat::{Flat, drawn_table};
 use crate::labels::{Labels, MentionKey};
 use crate::nodes::hint_for;
@@ -401,15 +401,11 @@ impl Rows {
             kinds::BOOKMARK => {
                 crate::media_rows::bookmark_row(block, key, &self.custom, state, window, cx)
             }
-            kinds::QUOTE if starts_right(doc, id, cx) => quote(&node, key, flow, rcx, window, cx),
             kind => {
                 let rtl = starts_right(doc, id, cx);
                 let node =
                     node.render_with_id(("editor-block", key as usize), flow, rcx, window, cx);
                 match kind {
-                    _ if draws_marker(block, rtl) => {
-                        list_item(block, self.number(id), node, window, cx)
-                    }
                     kinds::CALLOUT => callout(doc, block, key, node, rtl, state, &self.frame, cx),
                     kinds::EQUATION => crate::contents::equation(block, node, cx),
                     kinds::CODE => code_block(block, key, node, state, &self.frame, cx),

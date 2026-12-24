@@ -64,6 +64,9 @@ pub struct Frame {
     /// The cell a press went down in, and the offset in its text, while
     /// a drag from there may select its text, then cells (B37).
     pub cell_press: Option<crate::cell_drag::CellPress>,
+    /// Where a press put the caret in a cell, until the next frame takes
+    /// the side of its offset from it.
+    pub pressed_at: Option<ui::Point<Pixels>>,
 }
 
 pub type SharedFrame = Rc<RefCell<Frame>>;
@@ -81,7 +84,8 @@ pub struct Head {
     pub row: Option<usize>,
     /// Whether the selection is a caret, which is drawn.
     pub caret: bool,
-    /// Whether it sits at the end of the line above a wrap.
+    /// Whether it is drawn after the character before it: at the end of
+    /// the line above a wrap, or on that side where two directions meet.
     pub upstream: bool,
 }
 

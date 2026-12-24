@@ -12,6 +12,9 @@ test-support = ["ui/test-support"]
 # Builds on the component library's optional faster backend.
 # A host turns this on for the whole build or not at all.
 fast = ["editor-gpui/fast"]
+# Shapes and wraps each block's text in the block's own direction. The
+# app's workspace needs the framework patch (docs/integration.md).
+bidi-direction = ["editor-gpui/bidi-direction"]
 
 [dependencies]
 editor-model.workspace = true
