@@ -4,6 +4,12 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-24: component library moved
+
+- The component library is pinned at `f086d9a` (was `ef4cf32`). No code in this repository changed for it.
+- An app that takes the library from a local copy uses that commit or a later one.
+- Tests: the whole workspace and the window end-to-end suite pass on Linux. macOS and Windows end-to-end run from the pull request's branch.
+
 ## 2026-12-22: synced blocks, the app's side
 
 - `Host::keeps_shared` and `Host::shared_create`: with a host that keeps shared documents, a block's menu has Turn into synced block, and a synced block's has Copy synced block and Unsync. Commands: `TurnIntoSynced`, `InsertSynced`, `Unsync`.

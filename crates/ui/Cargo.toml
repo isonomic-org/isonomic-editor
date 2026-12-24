@@ -12,7 +12,7 @@ test-support = ["isonomic-ui/test-support"]
 fast = ["isonomic-ui/gpui-fast"]
 
 [dependencies]
-isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "ef4cf325862c22bded4d4383eb85e8f59514e955", features = [
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "f086d9a4e549935f85af8c29bd0048d379f34638", features = [
     # Colours code blocks by their language: pure Rust, no syntax tree.
     "syntect",
 ] }
