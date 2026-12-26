@@ -4,6 +4,11 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-26: input method and clipboard scenarios
+
+- Two end-to-end scenarios: `nothing_fires_while_composing` (marked text that looks like `/`, `- ` or `# ` opens no menu and fires no input rule; the committed `/` opens the menu) and `copied_blocks_paste_with_fresh_ids` (blocks copied and pasted come back with IDs of their own). The catalogue has 123 scenarios.
+- With the scenarios for composing, remote edits while composing, Markdown copy and cut, paste as plain text and the typed payload, they are the macOS checks of features 67, 74 and 75, run on GitHub's macOS machines headless and in an ordinary window with the system clipboard.
+
 ## 2026-12-24: release 1.1.0
 
 - The workspace version is 1.1.0; `CHANGELOG.md` has the release notes. The tag `v1.1.0` goes on the release commit on `main`.

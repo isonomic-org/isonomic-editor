@@ -75,6 +75,14 @@ fn cursor(view: &EditorView, want: CursorStyle) -> Result<(), String> {
     if got == want { Ok(()) } else { Err(format!("cursor {got:?}")) }
 }
 
+fn every_id_once((view, cx): Probe) -> Result<(), String> {
+    let flat = view.state().read(cx).snapshot().flat();
+    let mut ids = flat.clone();
+    ids.sort();
+    ids.dedup();
+    if ids.len() == flat.len() { Ok(()) } else { Err(format!("an ID twice in {flat:?}")) }
+}
+
 fn green_kept((view, cx): Probe) -> Result<(), String> {
     let doc = view.state().read(cx).snapshot();
     let id = *doc.flat().get(1).ok_or("no second block")?;
@@ -149,6 +157,23 @@ pub fn scenarios() -> Vec<Scenario> {
             .markdown("漢字한\n")
             .typed("!")
             .markdown("漢字한!\n"),
+        Scenario::new("nothing_fires_while_composing", &[66, 67, 79], "ab\n")
+            .click(Target::End(0))
+            .keys("enter")
+            .then(Step::Mark("/".into()))
+            .expect(Check::InsertMenuOpen(false))
+            .then(Step::Mark("- ".into()))
+            .expect(Check::Kind(1, "paragraph"))
+            .then(Step::Mark("# ".into()))
+            .expect(Check::Kind(1, "paragraph"))
+            .expect(Check::InsertMenuOpen(false))
+            .then(Step::Commit("\u{3042}".into()))
+            .markdown("ab\n\n\u{3042}\n")
+            .keys("enter")
+            .then(Step::Mark("/".into()))
+            .expect(Check::InsertMenuOpen(false))
+            .then(Step::Commit("/".into()))
+            .expect(Check::InsertMenuOpen(true)),
         Scenario::new("clicks_place_extend_and_select", &[68], "one two three\n\nfour\n")
             .click(Target::Text { block: 0, offset: 4 })
             .expect(Check::Caret(0, 4))
@@ -250,6 +275,16 @@ pub fn scenarios() -> Vec<Scenario> {
             .expect(Check::Kind(1, "paragraph"))
             .keys("secondary-z")
             .markdown("\n"),
+        Scenario::new("copied_blocks_paste_with_fresh_ids", &[72, 75], "a\n\nb\n")
+            .then(Step::Remember)
+            .click(Target::End(0))
+            .keys("escape shift-down secondary-c")
+            .expect(Check::Clipboard("a\n\nb\n".to_owned()))
+            .click(Target::End(1))
+            .keys("enter secondary-v")
+            .markdown("a\n\nb\n\na\n\nb\n")
+            .expect(Check::Custom("every block ID once", every_id_once))
+            .expect(Check::NoReusedIds),
         Scenario::new("the_typed_payload_keeps_color", &[75, 96], "alpha\n\nbeta\n")
             .keys("shift-end alt-f10 right right right right right right enter right enter")
             .click(Target::End(0))
