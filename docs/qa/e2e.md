@@ -32,7 +32,7 @@ On Linux without a display, an ordinary window needs a virtual display; the wind
 | `status.md` | One table of steps and results, and one of the logged bugs: still showing, or passing now. |
 | `suite.log` | The suite. |
 | `bugs.log` | The ignored scenarios played. |
-| `window.log` | With `EDITOR_E2E_WINDOW=1`: every scenario again in an ordinary window. |
+| `window.log` | With `EDITOR_E2E_WINDOW=1`: every scenario again in an ordinary window, or those named in `EDITOR_E2E_ONLY`, each stopped and failed after `EDITOR_E2E_LIMIT` seconds (default 120). Started by hand, the workflow's `only` input sets the names. |
 | `shots/` | The screenshots, `<scenario>-<name>.png`. |
 
 The run fails when a scenario fails that is not a logged bug.
