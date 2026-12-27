@@ -1,8 +1,8 @@
 // Copyright 2026 Anud Inc.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The clipboard: the typed payload copied with the text, and paste as
-//! plain text.
+//! The clipboard: the typed payload and HTML copied with the text, HTML
+//! from elsewhere, and paste as plain text.
 
 extern crate ui as gpui;
 
@@ -128,4 +128,43 @@ fn text_pasted_into_a_code_block_goes_in_as_written(cx: &mut TestAppContext) {
     assert_eq!(texts(&view, cx), ["ab**x**\n- y\none\ntwo"]);
     keys(cx, "secondary-z");
     assert_eq!(texts(&view, cx), ["ab**x**\n- y"], "one undo step per paste");
+}
+
+#[ui::test]
+fn copy_puts_html_beside_the_text_and_payload(cx: &mut TestAppContext) {
+    let (_view, cx) = open(cx, "# Title\n\nsome **bold** text\n");
+    keys(cx, "secondary-a secondary-a secondary-a secondary-c");
+    let item = cx.read_from_clipboard().expect("copied");
+    assert!(item.metadata().is_some(), "the payload is still there");
+    let html = cx.update(|_, cx| ui::base::read_clipboard_html(cx)).expect("html");
+    assert!(html.contains("<h1") && html.contains("<strong>bold</strong>"), "{html}");
+    // A later copy without HTML takes it away.
+    cx.write_to_clipboard(ClipboardItem::new_string("other".to_owned()));
+    assert_eq!(cx.update(|_, cx| ui::base::read_clipboard_html(cx)), None);
+}
+
+#[ui::test]
+fn html_from_elsewhere_pastes_through_the_allow_list(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "start\n");
+    keys(cx, "end");
+    cx.update(|_, cx| {
+        let item = ClipboardItem::new_string("fallback".to_owned());
+        ui::base::write_clipboard_html(item, "<h2>Head</h2><p>one <b>two</b></p>", cx);
+    });
+    keys(cx, "secondary-v");
+    let md = markdown(&view, cx);
+    assert!(md.contains("## Head") && md.contains("one **two**"), "{md}");
+    assert!(!md.contains("fallback"), "the HTML is read, not the text: {md}");
+}
+
+#[ui::test]
+fn html_that_holds_nothing_falls_back_to_the_text(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "start\n");
+    keys(cx, "end");
+    cx.update(|_, cx| {
+        let item = ClipboardItem::new_string(" **x**".to_owned());
+        ui::base::write_clipboard_html(item, "<span></span>", cx);
+    });
+    keys(cx, "secondary-v");
+    assert_eq!(markdown(&view, cx), "start**x**\n");
 }

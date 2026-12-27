@@ -4,6 +4,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Changed
+
+- The copy and cut keys put the selection on the clipboard as HTML too, beside the Markdown and the typed payload, so other apps keep its structure and marks. The paste key reads HTML copied in other apps through the allow-list when there is no typed payload. On macOS and Windows this is the system's HTML format. The component library is pinned at 968039e.
+
 ### Fixed
 
 - Two replicas that both turn the last block into one without text, such as a divider, at the same time no longer end up with two empty paragraphs after it: the extra one a repair added is removed (#134).

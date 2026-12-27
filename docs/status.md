@@ -8,6 +8,11 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 
 - BUG-16 (#134) is fixed: a commit in which a repair adds the trailing paragraph names it in its commit message. After an import, undo or redo, of several such empty paragraphs at the end the one with the lowest ID stays, and each replica removes the others it added itself while they are still empty, so text typed into one before a sync is kept. The known issue is gone from `docs/integration.md`. 18 of the 20 logged defects are fixed.
 
+## 2026-12-27: HTML on the clipboard
+
+- The component library is pinned at 968039e, which carries HTML beside the text on the clipboard (R5, met for HTML). Copy and cut put the selection there as HTML as well as Markdown with the typed payload; paste reads the payload first, then HTML from other apps through the allow-list, then the text as Markdown. HTML that holds nothing falls back to the text. `EditorState::paste_clipboard` is the paste with all three.
+- Feature 77 stays partial until a copy into and a paste from other apps is checked by hand on macOS and Windows.
+
 ## 2026-12-26: input method and clipboard scenarios
 
 - Two end-to-end scenarios: `nothing_fires_while_composing` (marked text that looks like `/`, `- ` or `# ` opens no menu and fires no input rule; the committed `/` opens the menu) and `copied_blocks_paste_with_fresh_ids` (blocks copied and pasted come back with IDs of their own). The catalogue has 123 scenarios.
