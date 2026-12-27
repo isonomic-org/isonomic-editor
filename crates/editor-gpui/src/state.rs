@@ -427,6 +427,11 @@ impl EditorState {
             return;
         }
         let doc = self.snapshot();
+        if cmd::code_block_of(&doc, &self.selection).is_some() {
+            // Inside code, Tab indents the lines and the block stays.
+            self.run(cmd::indent_code(&doc, &self.selection), cx);
+            return;
+        }
         if self.run(cmd::indent(&doc, &self.selection), cx) {
             self.announce("Indented");
         }
@@ -438,6 +443,10 @@ impl EditorState {
             return;
         }
         let doc = self.snapshot();
+        if cmd::code_block_of(&doc, &self.selection).is_some() {
+            self.run(cmd::outdent_code(&doc, &self.selection), cx);
+            return;
+        }
         if self.run(cmd::outdent(&doc, &self.selection), cx) {
             self.announce("Outdented");
         }

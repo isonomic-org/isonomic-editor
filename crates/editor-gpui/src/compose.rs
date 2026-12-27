@@ -32,6 +32,11 @@ pub(crate) struct Composing {
     start: Anchor,
     lead: usize,
     text: String,
+    /// What the input method has selected in the marked text, such as
+    /// the clause being converted, from the marked text's start. It is
+    /// not the editor's selection: that stays a caret at its end, so
+    /// nothing is drawn or offered as for selected text.
+    selected: Option<Range<usize>>,
 }
 
 impl EditorState {
@@ -116,10 +121,39 @@ impl EditorState {
             Spot::Block(block) => self.store.anchor(Position::new(block, at)),
             Spot::Cell(table, cell) => self.store.cell_anchor(table, cell, at, Affinity::After),
         };
-        self.composing = (!text.is_empty() && there == Some(text))
-            .then_some(anchor)
-            .flatten()
-            .map(|anchor| Composing { start: anchor, lead: start - at, text: text.to_owned() });
+        self.composing =
+            (!text.is_empty() && there == Some(text)).then_some(anchor).flatten().map(|anchor| {
+                Composing { start: anchor, lead: start - at, text: text.to_owned(), selected: None }
+            });
+    }
+
+    /// Notes what the input method selected in the marked text,
+    /// `from..to` of the text the marked text is in, and puts the caret
+    /// at `to`.
+    pub(crate) fn select_marked(
+        &mut self,
+        spot: Spot,
+        from: usize,
+        to: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((at, range)) = self.composing().filter(|(at, _)| *at == spot) else {
+            return;
+        };
+        let (from, to) = (from.clamp(range.start, range.end), to.clamp(range.start, range.end));
+        self.select_in(at, to, to, cx);
+        if let Some(composing) = self.composing.as_mut() {
+            composing.selected = Some(from - range.start..to - range.start);
+        }
+    }
+
+    /// What the input method selected in the marked text, in the text
+    /// the marked text is in.
+    pub(crate) fn marked_selection(&self) -> Option<(Spot, Range<usize>)> {
+        let (spot, range) = self.composing()?;
+        let selected = self.composing.as_ref()?.selected.clone()?;
+        let end = (range.start + selected.end).min(range.end);
+        Some((spot, (range.start + selected.start).min(end)..end))
     }
 
     /// Ends the composition and returns the text that was marked.

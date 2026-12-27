@@ -10,9 +10,11 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- Tab and Shift-Tab inside a code block indent and outdent its lines by two spaces instead of moving the block (`editor_commands::indent_code`, `outdent_code`).
 - The block menu, a code block's languages and a callout's icons can be used with the keys alone: Command-/ (Control-/ off macOS) opens the block menu, whose Language and Icon rows open those lists, and the arrows, Enter and Escape work in them. New: `BlockAction::Language`, `BlockAction::Icon`, `EditorState::picker_focus`, `open_picker`, `step_picker` and `choose_picker_focus`.
 - Two replicas that both turn the last block into one without text, such as a divider, at the same time no longer end up with two empty paragraphs after it: the extra one a repair added is removed (#134).
 - A small table costs about what its rows and cells need: 10,000 two-by-two tables read from Markdown peak at about 30 MB, down from about 470 MB (#240).
+- With the input methods of macOS, a clause being converted in Japanese no longer shows as selected text or opens the format toolbar, and a Korean word typed syllable by syllable is one undo step again: the range an input method selects in its marked text stays a caret here (#782).
 
 ## 1.1.0, 2026-12-24
 
