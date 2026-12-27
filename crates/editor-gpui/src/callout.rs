@@ -60,6 +60,7 @@ impl EditorState {
             _ if callout && !self.is_read_only() => Some(id),
             _ => None,
         };
+        self.focus_current_choice();
         cx.notify();
     }
 
@@ -163,6 +164,8 @@ pub(crate) fn callout(
         return body.into_any_element();
     }
     let current = callout_icon(block).to_owned();
+    let focus = state.read(cx).picker_focus();
+    let (ring, popover) = (cx.theme().ring, cx.theme().popover);
     let mut list = div()
         .id(("callout-icons", key as usize))
         .flex()
@@ -181,6 +184,9 @@ pub(crate) fn callout(
             .relative()
             .px_1()
             .rounded(radius)
+            // The choice the keys are on has a ring.
+            .border_1()
+            .border_color(if focus == Some(index) { ring } else { popover })
             .pressable(true)
             .press_tint(cx)
             .child(*choice)

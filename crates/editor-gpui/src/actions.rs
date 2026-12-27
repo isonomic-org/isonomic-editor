@@ -81,6 +81,7 @@ ui::actions!(
         ToggleCollapsed,
         ModifiedNewline,
         FocusToolbar,
+        OpenBlockMenu,
     ]
 );
 
@@ -206,6 +207,7 @@ fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new(secondary!("enter"), ToggleCollapsed, context),
         KeyBinding::new("shift-enter", ModifiedNewline, context),
         KeyBinding::new("alt-f10", FocusToolbar, context),
+        KeyBinding::new(secondary!("/"), OpenBlockMenu, context),
     ]
 }
 

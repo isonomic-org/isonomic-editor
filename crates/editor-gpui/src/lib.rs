@@ -77,6 +77,7 @@ mod moves;
 mod nodes;
 mod open;
 mod peers;
+mod picker_keys;
 mod preset;
 mod projection;
 mod row_roles;
