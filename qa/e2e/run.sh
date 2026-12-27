@@ -100,15 +100,19 @@ if [ -n "${EDITOR_E2E_WINDOW:-}" ]; then
     for name in $names; do
       # A scenario that does not end in its time is a failure, so one
       # window that never closes cannot hold up the run.
-      if perl -e 'alarm shift; exec @ARGV' "${EDITOR_E2E_LIMIT:-120}" \
-        "$player" "$name" "${EDITOR_E2E_PACE:-20}" >> "$out/window.log" 2>&1; then
+      perl -e 'alarm shift; exec @ARGV' "${EDITOR_E2E_LIMIT:-120}" \
+        "$player" "$name" "${EDITOR_E2E_PACE:-20}" > "$out/window-one.log" 2>&1
+      rc=$?
+      cat "$out/window-one.log" >> "$out/window.log"
+      if [ "$rc" -eq 0 ]; then
         passed=$((passed + 1))
         echo "window: $name passed"
       else
         failed=$((failed + 1))
-        grep -q "^FAIL $name" "$out/window.log" || echo "FAIL $name: no result" >> "$out/window.log"
-        echo "window: $name FAILED"
-        grep "^FAIL $name" "$out/window.log" | head -n 3
+        grep -q "^FAIL $name" "$out/window-one.log" ||
+          echo "FAIL $name: no result (exit $rc)" >> "$out/window.log"
+        echo "window: $name FAILED (exit $rc)"
+        tail -n 15 "$out/window-one.log"
       fi
     done
     rows+=("| window: every scenario | $passed passed, $failed failed (logged bugs included) | |")
