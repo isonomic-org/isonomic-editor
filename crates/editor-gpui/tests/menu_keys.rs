@@ -112,3 +112,18 @@ fn the_icons_are_chosen_with_the_keys(cx: &mut TestAppContext) {
     let state = view.read_with(cx, |view, _| view.state().clone());
     assert_eq!(state.read_with(cx, |s, _| s.icon_picker()), None);
 }
+
+#[ui::test]
+fn moving_the_caret_closes_a_list_and_gives_the_keys_back(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "```\nx\n```\n");
+    let code = blocks(&view, cx)[0];
+    let button = view.read_with(cx, |view, _| view.language_button_bounds(code));
+    cx.simulate_click(button.expect("the button is drawn").center(), Modifiers::none());
+    settle(cx);
+    let state = view.read_with(cx, |view, _| view.state().clone());
+    assert_eq!(state.read_with(cx, |s, _| s.language_picker()), Some(code));
+    select(&view, Selection::caret(code, 1), cx);
+    assert_eq!(state.read_with(cx, |s, _| s.language_picker()), None);
+    keys(cx, "enter");
+    assert_eq!(markdown(&view, cx), "```\nx\n\n```\n", "Enter is a line break again");
+}

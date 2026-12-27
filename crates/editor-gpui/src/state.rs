@@ -332,6 +332,10 @@ impl EditorState {
     pub fn select(&mut self, selection: Selection, cx: &mut Context<Self>) {
         if self.selection != selection {
             self.selection = selection;
+            // A list of languages or icons keeps the keys only until
+            // the selection moves.
+            self.language_picker = None;
+            self.icon_picker = None;
             self.settle();
             self.pending = None;
             self.follow_menu();
