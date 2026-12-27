@@ -24,7 +24,7 @@ Add Shift to any of these to select as it moves.
 | Backspace, Delete | Remove a character; at a block's start, Backspace unwraps the block before it joins the one above |
 | Word key with Backspace or Delete | Remove a word (Option does this everywhere) |
 | Command with Backspace or Delete (macOS); Control and Shift with them (elsewhere) | Remove to the start or end of the line as it is drawn; a selection is removed as it is |
-| Tab, Shift with Tab | Indent or outdent the block |
+| Tab, Shift with Tab | Indent or outdent the block. Inside a code block: with a caret, Tab puts two spaces at the caret; with a range, it indents every line the range touches by two spaces; Shift with Tab takes up to two spaces from the start of each of those lines. The code block stays where it is |
 | Command with B, I, U | Bold, italic, underline |
 | Command with Shift and X | Strike |
 | Command with E | Code |

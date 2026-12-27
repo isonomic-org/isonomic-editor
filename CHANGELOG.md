@@ -10,6 +10,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- Tab and Shift-Tab inside a code block indent and outdent its lines by two spaces instead of moving the block (`editor_commands::indent_code`, `outdent_code`).
 - Two replicas that both turn the last block into one without text, such as a divider, at the same time no longer end up with two empty paragraphs after it: the extra one a repair added is removed (#134).
 - A small table costs about what its rows and cells need: 10,000 two-by-two tables read from Markdown peak at about 30 MB, down from about 470 MB (#240).
 
