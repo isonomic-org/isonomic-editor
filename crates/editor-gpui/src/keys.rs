@@ -9,7 +9,7 @@ use editor_commands as cmd;
 use editor_model::{Affinity, Selection};
 use ui::{App, Context, Div, InteractiveElement as _, Stateful, Window};
 
-use crate::actions::{FocusToolbar, ModifiedNewline, Newline, ToggleCollapsed};
+use crate::actions::{FocusToolbar, ModifiedNewline, Newline, OpenBlockMenu, ToggleCollapsed};
 use crate::colors::TEXT_COLORS;
 use crate::state::{EditorEvent, EditorState};
 use crate::toolbar::{FORMAT_BUTTONS, FormatButton};
@@ -120,6 +120,9 @@ impl EditorView {
                 this.press_enter(true, window, cx)
             }))
             .on_action(cx.listener(|this, _: &FocusToolbar, _, cx| this.focus_toolbar(cx)))
+            .on_action(
+                cx.listener(|this, _: &OpenBlockMenu, _, cx| this.open_block_menu_by_keys(cx)),
+            )
             .on_action(cx.listener(|this, _: &ToggleCollapsed, _, cx| {
                 this.edit(cx, |s, cx| s.toggle_collapsed(cx))
             }))
@@ -146,6 +149,12 @@ impl EditorView {
             return cx.notify();
         }
         let state = self.state.read(cx);
+        if state.language_picker().is_some() || state.icon_picker().is_some() {
+            self.edit(cx, |s, cx| {
+                s.choose_picker_focus(cx);
+            });
+            return;
+        }
         if state.block_menu().is_some() {
             match state.selected_block_action() {
                 Some(action) => self.press_block_action(action, cx),
@@ -198,6 +207,9 @@ impl EditorView {
                 return cx.notify();
             }
         }
+        if self.step_picker(forward, cx) {
+            return;
+        }
         self.move_on_screen(forward, false, cx);
     }
 
@@ -249,6 +261,9 @@ impl EditorView {
     /// Up and Down step through the insert menu or the block menu
     /// while one is open, and move the caret otherwise.
     pub(crate) fn move_or_step_menu(&mut self, down: bool, cx: &mut Context<Self>) {
+        if self.step_picker(down, cx) {
+            return;
+        }
         let state = self.state.read(cx);
         if state.mention_shown() {
             self.edit(cx, |s, cx| s.step_mention(down, cx));
