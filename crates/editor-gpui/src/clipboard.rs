@@ -5,10 +5,10 @@
 //! is Markdown, with the same blocks as canonical JSON attached to it:
 //! the typed payload, which loses nothing. Paste reads the payload when
 //! it is there and can be read, and the text as Markdown when not.
-//! Paste as plain text reads the text as it is. A copy also gives the
-//! selection as HTML, and HTML from elsewhere pastes through the
-//! allow-list (`paste_html`), for a host that reaches an HTML flavor
-//! on the clipboard; the platform clipboard here carries none yet.
+//! Paste as plain text reads the text as it is. A copy also puts the
+//! selection on the clipboard as HTML, for other apps, and a paste with
+//! no payload reads HTML from elsewhere through the allow-list
+//! (`paste_html`) before it falls back to the text.
 
 use std::collections::HashMap;
 
@@ -30,6 +30,16 @@ pub struct Copied {
     pub markdown: String,
     pub payload: String,
     pub html: String,
+}
+
+/// Writes a copy to the clipboard: its text and payload, with its HTML
+/// beside them when it has any.
+pub(crate) fn write_copied(copied: Copied, cx: &mut App) {
+    let html = copied.html.clone();
+    match html.is_empty() {
+        true => cx.write_to_clipboard(copied.into()),
+        false => ui::base::write_clipboard_html(copied.into(), html, cx),
+    }
 }
 
 impl From<Copied> for ClipboardItem {
@@ -123,19 +133,34 @@ impl EditorState {
         payload: Option<&str>,
         cx: &mut Context<Self>,
     ) {
+        self.paste_clipboard(text, payload, None, cx);
+    }
+
+    /// Pastes what the clipboard holds: the typed payload when it reads
+    /// as a document of this format, otherwise HTML from elsewhere when it
+    /// holds anything, otherwise the text as Markdown.
+    pub fn paste_clipboard(
+        &mut self,
+        text: &str,
+        payload: Option<&str>,
+        html: Option<&str>,
+        cx: &mut Context<Self>,
+    ) {
         self.read_cells();
         let doc = self.snapshot();
-        let read = payload.and_then(|payload| {
-            editor_formats::from_json(payload, doc.registry().clone(), doc.limits().clone()).ok()
-        });
+        let read = payload
+            .and_then(|payload| {
+                editor_formats::from_json(payload, doc.registry().clone(), doc.limits().clone())
+                    .ok()
+            })
+            .filter(|fragment| !fragment.root().is_empty());
         match read {
-            Some(fragment) if !fragment.root().is_empty() && self.selection.table().is_some() => {
+            Some(fragment) if self.selection.table().is_some() => {
                 self.paste_in_table(&fragment, cx);
             }
-            Some(fragment) if !fragment.root().is_empty() => {
-                self.paste_fragment(&doc, &fragment, cx)
-            }
-            _ => self.paste(text, cx),
+            Some(fragment) => self.paste_fragment(&doc, &fragment, cx),
+            None if html.is_some_and(|html| self.pasted_html(html, cx)) => {}
+            None => self.paste(text, cx),
         }
     }
 
@@ -171,13 +196,19 @@ impl EditorState {
     /// block its text goes in as written. HTML past the paste limit is
     /// refused, and HTML that holds nothing pastes nothing.
     pub fn paste_html(&mut self, html: &str, cx: &mut Context<Self>) {
+        self.pasted_html(html, cx);
+    }
+
+    /// Pastes HTML as `paste_html` does, and says whether anything was
+    /// pasted.
+    fn pasted_html(&mut self, html: &str, cx: &mut Context<Self>) -> bool {
         self.read_cells();
         let doc = self.snapshot();
         let (registry, limits) = (doc.registry().clone(), doc.limits().clone());
         let read = editor_formats::from_html_with_limits(html, registry, self.store.ids(), limits);
-        let Ok(read) = read else { return };
+        let Ok(read) = read else { return false };
         if read.doc.root().is_empty() {
-            return;
+            return false;
         }
         if self.selection.table().is_some() {
             self.paste_in_table(&read.doc, cx);
@@ -188,6 +219,7 @@ impl EditorState {
         } else {
             self.paste_fragment(&doc, &read.doc, cx);
         }
+        true
     }
 
     /// Pastes a fragment at the selection. A compact editor holds it to
@@ -220,12 +252,12 @@ impl EditorView {
                     state.copy_live(cx)
                 });
                 if let Some(copied) = copied {
-                    cx.write_to_clipboard(copied.into());
+                    write_copied(copied, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &Cut, _, cx| {
                 if let Some(copied) = this.state.update(cx, |state, cx| state.cut(cx)) {
-                    cx.write_to_clipboard(copied.into());
+                    write_copied(copied, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &Paste, _, cx| {
@@ -237,8 +269,9 @@ impl EditorView {
                 }
                 let Some(text) = item.text() else { return };
                 let payload = item.metadata().cloned();
+                let html = ui::base::read_clipboard_html(cx);
                 this.state.update(cx, |state, cx| {
-                    state.paste_with_payload(&text, payload.as_deref(), cx)
+                    state.paste_clipboard(&text, payload.as_deref(), html.as_deref(), cx)
                 });
             }))
             .on_action(cx.listener(|this, _: &PastePlain, _, cx| {

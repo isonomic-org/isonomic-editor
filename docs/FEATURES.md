@@ -106,7 +106,7 @@ Count: 101 features. 68 done, 24 partial, 9 missing.
 | 74 | Paste as plain text | done | Command-Shift-V, one paragraph per line, one undo step; checked on macOS |
 | 75 | Typed payload attached to copied text | done | Copy and cut attach the fragment as canonical JSON to the Markdown text; paste reads it, with fresh IDs, and falls back to Markdown. Checked with the macOS clipboard |
 | 76 | Paste images through `Host` | done | With a host, an image on the clipboard makes an image block, kept through `Host::store`; an image of more than 32 MiB is left out |
-| 77 | HTML on the clipboard | partial | A copy gives the selection as HTML too (`Editor::selection_html`), and `Command::PasteHtml` pastes HTML through the allow-list, keeping the structure and marks the model has. The platform clipboard carries no HTML flavor yet, so the editor's own copy and paste keys still use Markdown and the typed payload; wiring them to an HTML flavor waits on R5 |
+| 77 | HTML on the clipboard | partial | Copy and cut put the selection on the clipboard as HTML beside the Markdown and the typed payload, and paste reads HTML from other apps through the allow-list when there is no payload, keeping the structure and marks the model has (`Editor::selection_html` and `Command::PasteHtml` for an app's own menus). On macOS and Windows the HTML is the system's own format; on Linux it stays inside the app. Still to check by hand with other apps on macOS and Windows |
 | 78 | Submit policy for compact editors | partial | `SubmitPolicy::Submit`: Enter sends `EditorEvent::Submitted`, Shift-Enter splits; the Compact preset sets it. Tested in headless windows, not yet checked on macOS |
 
 ## Chrome (B11)
