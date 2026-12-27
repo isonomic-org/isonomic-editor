@@ -4,10 +4,6 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
-## 2026-12-27: Tab inside code
-
-- Tab inside a code block indents instead of moving the block, found in the check by hand on macOS. With a caret it puts two spaces (`CODE_INDENT`) at the caret; with a range it indents every line the range touches; Shift-Tab takes up to two spaces from the start of each. One undo step each. Tests: `editor-gpui/tests/code_tab.rs`.
-
 ## 2026-12-27: one trailing paragraph after concurrent repairs
 
 - BUG-16 (#134) is fixed: a commit in which a repair adds the trailing paragraph names it in its commit message. After an import, undo or redo, of several such empty paragraphs at the end the one with the lowest ID stays, and each replica removes the others it added itself while they are still empty, so text typed into one before a sync is kept. The known issue is gone from `docs/integration.md`. 18 of the 20 logged defects are fixed.
