@@ -108,6 +108,7 @@ if [ -n "${EDITOR_E2E_WINDOW:-}" ]; then
         failed=$((failed + 1))
         grep -q "^FAIL $name" "$out/window.log" || echo "FAIL $name: no result" >> "$out/window.log"
         echo "window: $name FAILED"
+        grep "^FAIL $name" "$out/window.log" | head -n 3
       fi
     done
     rows+=("| window: every scenario | $passed passed, $failed failed (logged bugs included) | |")
