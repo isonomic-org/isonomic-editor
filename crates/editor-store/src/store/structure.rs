@@ -108,6 +108,7 @@ impl Store {
         }
 
         // Blocks that are no longer in the tree, with all under them.
+        let mut removals = Vec::new();
         for node in &targets {
             let Some(id) = self.by_node.get(node).copied() else { continue };
             if self.alive(node) {
@@ -119,9 +120,13 @@ impl Store {
                     gone.insert(block.node);
                 }
             }
-            let op = Op::RemoveBlock { id };
-            self.snapshot.apply(&op).ok()?;
-            changes.record(&op);
+            removals.push(Op::RemoveBlock { id });
+        }
+        // Together, so removing many blocks from a long list is not
+        // one shift of the rest of the list per block.
+        self.snapshot.apply_all(&removals).ok()?;
+        for op in &removals {
+            changes.record(op);
         }
 
         for parent in touched.order {

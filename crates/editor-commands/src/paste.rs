@@ -99,6 +99,12 @@ pub(crate) fn place_copies(
     let fresh: HashMap<BlockId, BlockId> = blocks.iter().map(|old| (*old, ids.next_id())).collect();
     let mut top = Vec::new();
     let mut caret = None;
+    // The copies are worked out first and inserted together: each
+    // copy's parent and depth, and how many children it has so far.
+    let mut placed: HashMap<BlockId, (Option<BlockId>, usize, usize)> = HashMap::new();
+    let outer = parent.map_or(0, |parent| build.doc.depth(parent));
+    let mut ops = Vec::with_capacity(blocks.len());
+    let mut olds = Vec::with_capacity(blocks.len());
     for old in blocks {
         let block = fragment.get(old)?;
         let id = *fresh.get(&old)?;
@@ -116,30 +122,40 @@ pub(crate) fn place_copies(
         // The copy of the nearest ancestor that may take a child
         // without passing the depth limit.
         let mut under = fragment.parent(old).and_then(|p| fresh.get(&p).copied());
-        while let Some(at) = under.filter(|at| build.doc.depth(*at) >= limit) {
-            let up = build.doc.parent(at);
+        while let Some(at) = under.filter(|at| placed.get(at).is_some_and(|got| got.1 >= limit)) {
+            let up = placed.get(&at).and_then(|got| got.0);
             under = up.filter(|up| Some(*up) != parent);
         }
-        let op = match under {
-            Some(under) => {
-                let index = build.doc.children(Some(under)).len();
+        let op = match under.and_then(|under| Some((under, placed.get_mut(&under)?))) {
+            Some((under, got)) => {
+                let index = got.2;
+                got.2 += 1;
+                let depth = got.1 + 1;
+                placed.insert(id, (Some(under), depth, 0));
                 Op::InsertBlock { parent: Some(under), index, block: draft }
             }
             None => {
                 let index = base + top.len();
                 top.push(id);
+                placed.insert(id, (parent, outer + 1, 0));
                 Op::InsertBlock { parent, index, block: draft }
             }
         };
-        // A copy the type's hook took past a limit goes in as it was.
-        if build.push(op.clone()).is_none() {
-            let Op::InsertBlock { parent, index, mut block } = op else { return None };
-            block.props = fragment.get(old)?.props.clone();
-            build.push(Op::InsertBlock { parent, index, block })?;
-        }
+        ops.push(op);
+        olds.push(old);
         if build.doc.registry().edits_text(block) {
             caret = Some(Selection::caret(id, block.content.len()));
         }
+    }
+    let mut from = 0;
+    while let Err(at) = build.push_inserts(&ops[from..]) {
+        // A copy the type's hook took past a limit goes in as it was.
+        let Op::InsertBlock { parent, index, mut block } = ops[from + at].clone() else {
+            return None;
+        };
+        block.props = fragment.get(olds[from + at])?.props.clone();
+        build.push(Op::InsertBlock { parent, index, block })?;
+        from += at + 1;
     }
     Some((top, caret))
 }
