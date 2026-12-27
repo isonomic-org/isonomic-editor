@@ -14,6 +14,7 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 - Two replicas that both turn the last block into one without text, such as a divider, at the same time no longer end up with two empty paragraphs after it: the extra one a repair added is removed (#134).
 - A small table costs about what its rows and cells need: 10,000 two-by-two tables read from Markdown peak at about 30 MB, down from about 470 MB (#240).
 - With the input methods of macOS, a clause being converted in Japanese no longer shows as selected text or opens the format toolbar, and a Korean word typed syllable by syllable is one undo step again: the range an input method selects in its marked text stays a caret here (#782).
+- VoiceOver on macOS now says what the editor tells assistive technology, such as what find found and that blocks were moved or turned into another type: the message is the live region's value as well as its name, and the region has a size, so a list that clips does not leave it out.
 
 ## 1.1.0, 2026-12-24
 
