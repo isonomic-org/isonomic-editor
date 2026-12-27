@@ -70,6 +70,33 @@ fn three_concurrent_trailing_repairs_add_one_paragraph() {
     assert_eq!(a.doc().len(), 2, "{} blocks after three repairs", a.doc().len());
 }
 
+/// Text typed into either replica's repair paragraph before they sync
+/// is kept, whichever paragraph has the lower ID.
+#[test]
+fn text_typed_into_a_repair_paragraph_is_kept() {
+    for typist in [0, 1] {
+        let mut a = Session::new(1);
+        a.type_text("x");
+        let mut b = a.join(2);
+        let last = a.doc().root()[0];
+        for session in [&mut a, &mut b] {
+            let doc = session.doc();
+            let tx =
+                cmd::convert_block(&doc, &Selection::caret(last, 0), kinds::DIVIDER, &Props::new());
+            session.run(tx);
+        }
+        let writer = if typist == 0 { &mut a } else { &mut b };
+        let filler = writer.doc().root()[1];
+        writer.selection = Selection::caret(filler, 0);
+        writer.type_text("hi");
+        sync(&mut a, &mut b);
+        assert_eq!(fingerprint(&a.doc()), fingerprint(&b.doc()));
+        let doc = a.doc();
+        assert!(doc.get(filler).is_some_and(|block| block.content.text() == "hi"));
+        assert_valid(&doc, "after sync");
+    }
+}
+
 /// Empty paragraphs a person adds after the repair's are not repairs:
 /// another replica keeps them.
 #[test]

@@ -314,7 +314,7 @@ impl Store {
         // never takes an entry back, nor the step before it.
         self.make_entries(&staged)?;
         let version = self.doc.oplog_vv();
-        let filled = staged.filled;
+        let filled = staged.filled.clone();
         let changes = match self.write(staged) {
             Ok(changes) => changes,
             Err(error) => {
@@ -338,7 +338,7 @@ impl Store {
             // manager, so undo skips it at any point in the history.
             self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
         }
-        self.mark_filler(filled);
+        self.mark_filler(&filled);
         self.doc.commit();
         if self.doc.oplog_vv() == version {
             // Nothing reached the replicated document, so there is no

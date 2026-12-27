@@ -6,7 +6,7 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 
 ## 2026-12-27: one trailing paragraph after concurrent repairs
 
-- BUG-16 (#134) is fixed: a commit in which a repair adds the trailing paragraph is marked with a commit message, and after an import, undo or redo the repair keeps one of several such empty paragraphs at the end, the one with the lowest ID. The known issue is gone from `docs/integration.md`. 18 of the 20 logged defects are fixed.
+- BUG-16 (#134) is fixed: a commit in which a repair adds the trailing paragraph names it in its commit message. After an import, undo or redo, of several such empty paragraphs at the end the one with the lowest ID stays, and each replica removes the others it added itself while they are still empty, so text typed into one before a sync is kept. The known issue is gone from `docs/integration.md`. 18 of the 20 logged defects are fixed.
 
 ## 2026-12-26: input method and clipboard scenarios
 

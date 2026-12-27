@@ -70,8 +70,8 @@ pub(super) struct Staged {
     draft: Document,
     steps: Vec<Step>,
     changes: Tally,
-    /// A repair added a block at the end of the document.
-    pub filled: bool,
+    /// The paragraphs the repairs added at the end of the document.
+    pub filled: Vec<BlockId>,
 }
 
 impl Staged {
@@ -131,7 +131,7 @@ impl Store {
     ) -> Result<Staged, StoreError> {
         let changes = Tally::from(changes);
         let mut staged =
-            Staged { draft: self.snapshot.clone(), steps: Vec::new(), changes, filled: false };
+            Staged { draft: self.snapshot.clone(), steps: Vec::new(), changes, filled: Vec::new() };
         for op in ops {
             staged.push(op)?;
         }
@@ -151,7 +151,11 @@ impl Store {
                 break;
             }
             for op in &repairs {
-                staged.filled |= matches!(op, Op::InsertBlock { parent: None, .. });
+                if let Op::InsertBlock { parent: None, index, block } = op
+                    && *index == staged.draft.root().len()
+                {
+                    staged.filled.push(block.id);
+                }
                 result = staged.push(op);
                 if result.is_err() {
                     break 'passes;

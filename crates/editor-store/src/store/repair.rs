@@ -43,7 +43,7 @@ impl Store {
                 // Set only when there is a commit to make: an origin left
                 // set would mark the next local change as no undo step.
                 self.doc.set_next_commit_origin(SYSTEM_ORIGIN);
-                self.mark_filler(staged.filled);
+                self.mark_filler(&staged.filled);
                 let written = self.write(staged);
                 self.doc.commit();
                 match written {
