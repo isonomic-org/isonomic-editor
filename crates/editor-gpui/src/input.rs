@@ -102,7 +102,14 @@ impl EntityInputHandler for EditorView {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<UTF16Selection> {
-        let (_, head, anchor, text) = self.head_text(cx)?;
+        let (spot, head, anchor, text) = self.head_text(cx)?;
+        // While text is marked, the input method is told what it
+        // selected there.
+        let marked = self.state.read(cx).marked_selection().filter(|(at, _)| *at == spot);
+        if let Some((_, range)) = marked {
+            let range = to_utf16(&text, range.start)..to_utf16(&text, range.end);
+            return Some(UTF16Selection { range, reversed: false });
+        }
         let (start, end) = (anchor.min(head), anchor.max(head));
         Some(UTF16Selection {
             range: to_utf16(&text, start)..to_utf16(&text, end),
@@ -155,7 +162,7 @@ impl EntityInputHandler for EditorView {
             if let Some(selected) = new_selected_range {
                 let from = start + from_utf16(new_text, selected.start);
                 let to = start + from_utf16(new_text, selected.end);
-                state.select_in(spot, from, to, cx);
+                state.select_marked(spot, from, to, cx);
             }
         });
     }
