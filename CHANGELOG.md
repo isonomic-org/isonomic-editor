@@ -4,6 +4,10 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ## Unreleased
 
+### Changed
+
+- The copy and cut keys put the selection on the clipboard as HTML too, beside the Markdown and the typed payload, so other apps keep its structure and marks. The paste key reads HTML copied in other apps through the allow-list when there is no typed payload. On macOS and Windows this is the system's HTML format. The component library is pinned at 968039e.
+
 ### Fixed
 
 - A small table costs about what its rows and cells need: 10,000 two-by-two tables read from Markdown peak at about 30 MB, down from about 470 MB (#240).

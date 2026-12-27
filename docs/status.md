@@ -8,6 +8,11 @@ Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-1
 
 - A table's cells and row revisions stay in one map until it holds 512 entries, and are split into 256 shared pieces only then (#240). Each table used to make 512 pieces on its first cell, about 47 KB however small it was. The `table_memory` example (`cargo run --release -p editor-qa --example table_memory -- 10000`) reads 10,000 two-by-two tables from Markdown: the process peaks at about 30 MB, down from 474 MB. Large tables are split as before, so an edit still copies only the piece it touches.
 
+## 2026-12-27: HTML on the clipboard
+
+- The component library is pinned at 968039e, which carries HTML beside the text on the clipboard (R5, met for HTML). Copy and cut put the selection there as HTML as well as Markdown with the typed payload; paste reads the payload first, then HTML from other apps through the allow-list, then the text as Markdown. HTML that holds nothing falls back to the text. `EditorState::paste_clipboard` is the paste with all three.
+- Feature 77 stays partial until a copy into and a paste from other apps is checked by hand on macOS and Windows.
+
 ## 2026-12-26: input method and clipboard scenarios
 
 - Two end-to-end scenarios: `nothing_fires_while_composing` (marked text that looks like `/`, `- ` or `# ` opens no menu and fires no input rule; the committed `/` opens the menu) and `copied_blocks_paste_with_fresh_ids` (blocks copied and pasted come back with IDs of their own). The catalogue has 123 scenarios.
