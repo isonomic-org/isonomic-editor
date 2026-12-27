@@ -1,6 +1,6 @@
 # Features
 
-Every feature the specification names, and where it stands. The list follows the specification's sections (`docs/spec.md`) and the milestones in B21; `docs/status.md` has the detail of each change.
+Every feature the specification names, and where it stands. The list follows the specification's sections (`docs/spec.md`).
 
 **done**: built and tested. **partial**: built in part, or built and not yet checked where the specification asks (by hand, on macOS). **missing**: not built.
 
