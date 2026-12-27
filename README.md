@@ -23,7 +23,7 @@ The frames above are the real renderer, run offscreen: `cargo run -p editor-gpui
 | `editor-gpui` | The view: state, the rows in view drawn through the text seam, pointer, keyboard, platform text input, the insert menu. |
 | `xtask` | Repository checks. |
 
-The view crates need the component library's system dependencies to build; the headless crates do not. See `docs/status.md` for where things stand.
+The view crates need the component library's system dependencies to build; the headless crates do not.
 
 ## Use
 
@@ -71,4 +71,4 @@ cargo xtask sizes     # every file under 20 KB
 
 A change in behavior comes with a test. A change in a format comes with updated golden files: `UPDATE_GOLDEN=1 cargo test -p editor-blocks --test corpus`.
 
-The specification is in `docs/spec.md`. Current state is in `docs/status.md`.
+The specification is in `docs/spec.md`.
