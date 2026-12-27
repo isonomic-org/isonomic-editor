@@ -4,7 +4,7 @@ Every feature the specification names, and where it stands. The list follows the
 
 **done**: built and tested. **partial**: built in part, or built and not yet checked where the specification asks (by hand, on macOS). **missing**: not built.
 
-Count: 101 features. 66 done, 26 partial, 9 missing.
+Count: 101 features. 68 done, 24 partial, 9 missing.
 
 ## Document model and store (B4, B5)
 
@@ -103,8 +103,8 @@ Count: 101 features. 66 done, 26 partial, 9 missing.
 | 71 | Files dropped from outside go to `Host` | done | With a host, files dropped from outside the app make an image or file block each where they land, one undo step for all, kept through `Host::store`; a line shows where they would go. Without a host nothing changes |
 | 72 | Copy and cut as Markdown | done | |
 | 73 | Paste Markdown as text or blocks | done | |
-| 74 | Paste as plain text | partial | Command-Shift-V, one paragraph per line, one undo step; tested in headless windows, not yet checked on macOS |
-| 75 | Typed payload attached to copied text | partial | Copy and cut attach the fragment as canonical JSON to the Markdown text; paste reads it, with fresh IDs, and falls back to Markdown. Tested in headless windows, not yet checked with the macOS clipboard |
+| 74 | Paste as plain text | done | Command-Shift-V, one paragraph per line, one undo step; checked on macOS |
+| 75 | Typed payload attached to copied text | done | Copy and cut attach the fragment as canonical JSON to the Markdown text; paste reads it, with fresh IDs, and falls back to Markdown. Checked with the macOS clipboard |
 | 76 | Paste images through `Host` | done | With a host, an image on the clipboard makes an image block, kept through `Host::store`; an image of more than 32 MiB is left out |
 | 77 | HTML on the clipboard | partial | A copy gives the selection as HTML too (`Editor::selection_html`), and `Command::PasteHtml` pastes HTML through the allow-list, keeping the structure and marks the model has. The platform clipboard carries no HTML flavor yet, so the editor's own copy and paste keys still use Markdown and the typed payload; wiring them to an HTML flavor waits on R5 |
 | 78 | Submit policy for compact editors | partial | `SubmitPolicy::Submit`: Enter sends `EditorEvent::Submitted`, Shift-Enter splits; the Compact preset sets it. Tested in headless windows, not yet checked on macOS |
