@@ -2,6 +2,12 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Fixed
+
+- Two replicas that both turn the last block into one without text, such as a divider, at the same time no longer end up with two empty paragraphs after it: the extra one a repair added is removed (#134).
+
 ## 1.1.0, 2026-12-24
 
 The first release since 1.0.0 with new features. The stable surface only grows: an app written for 1.0.0 compiles unchanged. An app still on 1.0.0-rc.9 also takes the table changes listed under 1.0.0-rc.10, Breaking.

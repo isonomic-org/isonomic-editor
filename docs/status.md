@@ -4,6 +4,10 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-27: one trailing paragraph after concurrent repairs
+
+- BUG-16 (#134) is fixed: a commit in which a repair adds the trailing paragraph is marked with a commit message, and after an import, undo or redo the repair keeps one of several such empty paragraphs at the end, the one with the lowest ID. The known issue is gone from `docs/integration.md`. 18 of the 20 logged defects are fixed.
+
 ## 2026-12-26: input method and clipboard scenarios
 
 - Two end-to-end scenarios: `nothing_fires_while_composing` (marked text that looks like `/`, `- ` or `# ` opens no menu and fires no input rule; the committed `/` opens the menu) and `copied_blocks_paste_with_fresh_ids` (blocks copied and pasted come back with IDs of their own). The catalogue has 123 scenarios.

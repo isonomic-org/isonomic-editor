@@ -70,6 +70,8 @@ pub(super) struct Staged {
     draft: Document,
     steps: Vec<Step>,
     changes: Tally,
+    /// A repair added a block at the end of the document.
+    pub filled: bool,
 }
 
 impl Staged {
@@ -128,7 +130,8 @@ impl Store {
         also: &Changes,
     ) -> Result<Staged, StoreError> {
         let changes = Tally::from(changes);
-        let mut staged = Staged { draft: self.snapshot.clone(), steps: Vec::new(), changes };
+        let mut staged =
+            Staged { draft: self.snapshot.clone(), steps: Vec::new(), changes, filled: false };
         for op in ops {
             staged.push(op)?;
         }
@@ -148,6 +151,7 @@ impl Store {
                 break;
             }
             for op in &repairs {
+                staged.filled |= matches!(op, Op::InsertBlock { parent: None, .. });
                 result = staged.push(op);
                 if result.is_err() {
                     break 'passes;
@@ -198,7 +202,7 @@ impl Store {
     /// the replicated document holds part of it and the snapshot none;
     /// the caller puts the two back in line.
     pub(super) fn write(&mut self, staged: Staged) -> Result<Changes, StoreError> {
-        let Staged { draft, steps, changes } = staged;
+        let Staged { draft, steps, changes, .. } = staged;
         // Per block, the one stretch its text edits wrote, in the
         // order the blocks were first edited.
         let mut texts: Vec<BlockId> = Vec::new();

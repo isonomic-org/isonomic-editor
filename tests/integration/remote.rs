@@ -3,7 +3,7 @@
 
 use editor_commands as cmd;
 use editor_model::{Limits, Props, Selection, kinds};
-use editor_qa::{Session, assert_valid, fingerprint, flat_paragraphs, sync};
+use editor_qa::{Session, assert_valid, fingerprint, flat_paragraphs, sync, sync_all};
 use editor_store::Store;
 
 /// One replica turns a paragraph into a heading while another nests a
@@ -33,7 +33,6 @@ fn concurrent_child_policy_repairs_agree() {
 /// Both replicas turn the last block into a divider at once; each adds
 /// a paragraph to type in, and after sync the document has one, not two.
 #[test]
-#[ignore = "BUG-16"]
 fn concurrent_trailing_repairs_add_one_paragraph() {
     let mut a = Session::new(1);
     a.type_text("x");
@@ -46,6 +45,52 @@ fn concurrent_trailing_repairs_add_one_paragraph() {
     sync(&mut a, &mut b);
     assert_eq!(fingerprint(&a.doc()), fingerprint(&b.doc()));
     assert_eq!(a.doc().len(), 2, "{} blocks after both repaired", a.doc().len());
+}
+
+/// Three replicas each turn the last block into a divider at once;
+/// after they sync, one paragraph follows it on every one.
+#[test]
+fn three_concurrent_trailing_repairs_add_one_paragraph() {
+    let mut a = Session::new(1);
+    a.type_text("x");
+    let mut b = a.join(2);
+    let mut c = a.join(3);
+    let last = a.doc().root()[0];
+    for session in [&mut a, &mut b, &mut c] {
+        let doc = session.doc();
+        let tx =
+            cmd::convert_block(&doc, &Selection::caret(last, 0), kinds::DIVIDER, &Props::new());
+        session.run(tx);
+    }
+    let mut all = [a, b, c];
+    sync_all(&mut all);
+    let [a, b, c] = &all;
+    assert_eq!(fingerprint(&a.doc()), fingerprint(&b.doc()));
+    assert_eq!(fingerprint(&a.doc()), fingerprint(&c.doc()));
+    assert_eq!(a.doc().len(), 2, "{} blocks after three repairs", a.doc().len());
+}
+
+/// Empty paragraphs a person adds after the repair's are not repairs:
+/// another replica keeps them.
+#[test]
+fn empty_paragraphs_a_person_adds_at_the_end_stay() {
+    let mut a = Session::new(1);
+    a.type_text("x");
+    let last = a.doc().root()[0];
+    let doc = a.doc();
+    a.run(cmd::convert_block(&doc, &Selection::caret(last, 0), kinds::DIVIDER, &Props::new()));
+    let mut b = a.join(2);
+    let filler = b.doc().root()[1];
+    b.selection = Selection::caret(filler, 0);
+    for _ in 0..2 {
+        let doc = b.doc();
+        let tx = cmd::split_block(&doc, &b.selection, b.store.ids());
+        b.run(tx);
+    }
+    assert_eq!(b.doc().len(), 4);
+    sync(&mut a, &mut b);
+    assert_eq!(fingerprint(&a.doc()), fingerprint(&b.doc()));
+    assert_eq!(a.doc().len(), 4, "{} blocks", a.doc().len());
 }
 
 /// A remote keystroke in a block the receiver left out for the block
