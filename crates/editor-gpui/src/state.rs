@@ -67,6 +67,8 @@ pub struct EditorState {
     pub(crate) language_picker: Option<BlockId>,
     /// The callout whose list of icons is open.
     pub(crate) icon_picker: Option<BlockId>,
+    /// The choice the keys are on in the open list of either.
+    pub(crate) picker_focus: Option<usize>,
     /// Blocks picked up by a handle, while its button is held.
     pub(crate) block_drag: Option<crate::drag::BlockDrag>,
     /// The document's revision after the last change made here that
@@ -178,6 +180,7 @@ impl EditorState {
             has_host: false,
             language_picker: None,
             icon_picker: None,
+            picker_focus: None,
             block_drag: None,
             shape_at: 0,
             outside: 0,
@@ -329,6 +332,10 @@ impl EditorState {
     pub fn select(&mut self, selection: Selection, cx: &mut Context<Self>) {
         if self.selection != selection {
             self.selection = selection;
+            // A list of languages or icons keeps the keys only until
+            // the selection moves.
+            self.language_picker = None;
+            self.icon_picker = None;
             self.settle();
             self.pending = None;
             self.follow_menu();
