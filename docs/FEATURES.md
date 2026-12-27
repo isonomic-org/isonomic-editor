@@ -48,7 +48,7 @@ Count: 101 features. 68 done, 24 partial, 9 missing.
 | 31 | Toggle to-do | done | |
 | 32 | Select all in steps: text, block, document | done | |
 | 33 | Duplicate blocks | done | |
-| 34 | Paste a fragment as text or blocks | done | In a table, a paste goes in cell by cell, or as text in a cell (row 50). Time grows linearly with the blocks pasted and the list they go into |
+| 34 | Paste a fragment as text or blocks | done | In a table, a paste goes in cell by cell, or as text in a cell (row 50); linear in the blocks |
 | 35 | Normalization: deterministic, idempotent, no-op on a valid document | done | Runs after every transaction, import, undo and redo |
 | 36 | Leaving containers with Enter or Backspace | done | |
 | 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Escape lifts text to its blocks, Up and Down step, Shift moves the far end from an anchor, so it grows and shrinks back (`lift_selection`, `step_blocks`, `BlockRange`); a selection whose first block is hidden steps from its first block drawn. Tested in headless windows, not yet checked on macOS |
