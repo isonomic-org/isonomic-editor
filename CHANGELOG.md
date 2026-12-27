@@ -2,6 +2,12 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Fixed
+
+- A small table costs about what its rows and cells need: 10,000 two-by-two tables read from Markdown peak at about 30 MB, down from about 470 MB (#240).
+
 ## 1.1.0, 2026-12-24
 
 The first release since 1.0.0 with new features. The stable surface only grows: an app written for 1.0.0 compiles unchanged. An app still on 1.0.0-rc.9 also takes the table changes listed under 1.0.0-rc.10, Breaking.

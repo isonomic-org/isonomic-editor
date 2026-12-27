@@ -129,10 +129,15 @@ pub fn table_steps() -> u64 {
     STEPS.with(std::cell::Cell::get)
 }
 
-/// How many pieces a table's cells and its row revisions are split
-/// into. A snapshot shares every piece with the one it was cloned from
-/// and an edit copies only the piece it touches.
+/// How many pieces a large table's cells and its row revisions are
+/// split into. A snapshot shares every piece with the one it was cloned
+/// from and an edit copies only the piece it touches.
 const SHARDS: usize = 256;
+
+/// The entries a map holds in one piece before it is split into
+/// [`SHARDS`]. A small table keeps one piece, so it costs about what its
+/// entries need; copying that piece on an edit stays cheap.
+const SPLIT_AT: usize = 512;
 
 /// What spreads a key over the pieces.
 pub(crate) trait Spread {
@@ -151,8 +156,8 @@ impl Spread for CellKey {
     }
 }
 
-/// A map split into shared pieces, made only when the first entry
-/// comes in.
+/// A map split into shared pieces: none until the first entry comes
+/// in, one while it is small, [`SHARDS`] once it holds [`SPLIT_AT`].
 #[derive(Clone)]
 pub(crate) struct Shards<K, V> {
     shards: Vec<Arc<HashMap<K, V>>>,
@@ -164,16 +169,37 @@ impl<K: Spread + Hash + Eq + Clone, V: Clone> Shards<K, V> {
         Self { shards: Vec::new(), len: 0 }
     }
 
-    fn at(key: &K) -> usize {
-        (key.spread().wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 56) as usize % SHARDS
+    /// The piece `key` goes in, of `pieces`.
+    fn piece(key: &K, pieces: usize) -> usize {
+        if pieces <= 1 {
+            return 0;
+        }
+        (key.spread().wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 56) as usize % pieces
+    }
+
+    fn at(&self, key: &K) -> usize {
+        Self::piece(key, self.shards.len())
+    }
+
+    /// Spreads the entries of the one piece over [`SHARDS`].
+    fn split(&mut self) {
+        let mut pieces: Vec<HashMap<K, V>> = (0..SHARDS).map(|_| HashMap::new()).collect();
+        for shard in self.shards.drain(..) {
+            let entries = Arc::try_unwrap(shard).unwrap_or_else(|shared| (*shared).clone());
+            for (key, value) in entries {
+                pieces[Self::piece(&key, SHARDS)].insert(key, value);
+            }
+        }
+        self.shards = pieces.into_iter().map(Arc::new).collect();
     }
 
     pub fn get(&self, key: &K) -> Option<&V> {
-        self.shards.get(Self::at(key)).and_then(|shard| shard.get(key))
+        self.shards.get(self.at(key)).and_then(|shard| shard.get(key))
     }
 
     pub fn get_mut(&mut self, key: &K) -> Option<&mut V> {
-        let shard = self.shards.get_mut(Self::at(key))?;
+        let at = self.at(key);
+        let shard = self.shards.get_mut(at)?;
         if !shard.contains_key(key) {
             return None;
         }
@@ -182,15 +208,19 @@ impl<K: Spread + Hash + Eq + Clone, V: Clone> Shards<K, V> {
 
     pub fn insert(&mut self, key: K, value: V) {
         if self.shards.is_empty() {
-            self.shards = (0..SHARDS).map(|_| Arc::default()).collect();
+            self.shards.push(Arc::default());
+        } else if self.shards.len() == 1 && self.len >= SPLIT_AT {
+            self.split();
         }
-        if Arc::make_mut(&mut self.shards[Self::at(&key)]).insert(key, value).is_none() {
+        let at = self.at(&key);
+        if Arc::make_mut(&mut self.shards[at]).insert(key, value).is_none() {
             self.len += 1;
         }
     }
 
     pub fn remove(&mut self, key: &K) -> Option<V> {
-        let shard = self.shards.get_mut(Self::at(key))?;
+        let at = self.at(key);
+        let shard = self.shards.get_mut(at)?;
         if !shard.contains_key(key) {
             return None;
         }
@@ -377,5 +407,34 @@ impl fmt::Debug for Table {
             .field("columns", &self.columns)
             .field("cells", &self.filled_cells())
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{RowId, SHARDS, SPLIT_AT, Shards};
+
+    #[test]
+    fn a_map_keeps_one_piece_until_it_splits_and_loses_nothing() {
+        let mut map: Shards<RowId, u64> = Shards::new();
+        assert!(map.shards.is_empty());
+        let count = SPLIT_AT * 3;
+        for n in 0..count as u128 {
+            map.insert(RowId(n * 7919), n as u64);
+            let pieces = if (n as usize) < SPLIT_AT { 1 } else { SHARDS };
+            assert_eq!(map.shards.len(), pieces, "after {} entries", n + 1);
+        }
+        let copy = map.clone();
+        assert_eq!(map.len(), count);
+        for n in 0..count as u128 {
+            assert_eq!(map.get(&RowId(n * 7919)), Some(&(n as u64)));
+        }
+        for n in (0..count as u128).step_by(2) {
+            assert_eq!(map.remove(&RowId(n * 7919)), Some(n as u64));
+        }
+        assert_eq!(map.len(), count / 2);
+        assert_eq!(map.iter().count(), count / 2);
+        assert_eq!(copy.len(), count, "a clone keeps its entries");
+        assert_eq!(copy.get(&RowId(0)), Some(&0));
     }
 }
