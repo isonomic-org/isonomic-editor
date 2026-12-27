@@ -10,7 +10,7 @@ use editor_commands::{self as cmd, Edit};
 use editor_model::{
     BlockId, Document, Intent, Op, PropValue, Selection, Synced, Transaction, kinds,
 };
-use ui::{App, ClipboardItem, Context, SharedString};
+use ui::{App, Context, SharedString};
 
 use crate::block_menu::BlockAction;
 use crate::clipboard::Copied;
@@ -213,7 +213,7 @@ impl EditorView {
             state.copy_live(cx)
         });
         if let Some(copied) = copied {
-            cx.write_to_clipboard(ClipboardItem::from(copied));
+            crate::clipboard::write_copied(copied, cx);
         }
     }
 }

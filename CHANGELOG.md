@@ -2,6 +2,12 @@
 
 Newest first. Versions follow semantic versioning from 1.0.0; the stable surface is what the `isonomic-editor` crate names (see `docs/api.md`).
 
+## Unreleased
+
+### Changed
+
+- The copy and cut keys put the selection on the clipboard as HTML too, beside the Markdown and the typed payload, so other apps keep its structure and marks. The paste key reads HTML copied in other apps through the allow-list when there is no typed payload. On macOS and Windows this is the system's HTML format. The component library is pinned at 968039e.
+
 ## 1.1.0, 2026-12-24
 
 The first release since 1.0.0 with new features. The stable surface only grows: an app written for 1.0.0 compiles unchanged. An app still on 1.0.0-rc.9 also takes the table changes listed under 1.0.0-rc.10, Breaking.
