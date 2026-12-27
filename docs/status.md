@@ -4,6 +4,12 @@ Newest first.
 
 Earlier entries: [`status-2026-12-13.md`](status-2026-12-13.md), [`status-2026-12-13-1.0.md`](status-2026-12-13-1.0.md), [`status-2026-12-10-rc10.md`](status-2026-12-10-rc10.md), [`status-2026-12-10-rc9.md`](status-2026-12-10-rc9.md), [`status-2026-12-09-media.md`](status-2026-12-09-media.md), [`status-2026-12-09-tables.md`](status-2026-12-09-tables.md), [`status-2026-12-09-rc8.md`](status-2026-12-09-rc8.md), [`status-2026-12-09-rc7.md`](status-2026-12-09-rc7.md), [`status-2026-12-09-m4.md`](status-2026-12-09-m4.md), [`status-2026-12-09-rc6.md`](status-2026-12-09-rc6.md), [`status-2026-12-09-rc5.md`](status-2026-12-09-rc5.md), [`status-2026-12-09-rc4.md`](status-2026-12-09-rc4.md), [`status-2026-12-09-rc3.md`](status-2026-12-09-rc3.md), [`status-2026-12-09.md`](status-2026-12-09.md), [`status-2026-12-08.md`](status-2026-12-08.md), [`status-2026-12-07.md`](status-2026-12-07.md), [`status-2026-12-04.md`](status-2026-12-04.md), [`status-2026-11-29.md`](status-2026-11-29.md), [`status-2026-11-26.md`](status-2026-11-26.md), [`status-2026-11-25.md`](status-2026-11-25.md).
 
+## 2026-12-26: input method and clipboard scenarios
+
+- Two end-to-end scenarios: `nothing_fires_while_composing` (marked text that looks like `/`, `- ` or `# ` opens no menu and fires no input rule; the committed `/` opens the menu) and `copied_blocks_paste_with_fresh_ids` (blocks copied and pasted come back with IDs of their own). The catalogue has 123 scenarios.
+- With the scenarios for composing, remote edits while composing, Markdown copy and cut, paste as plain text and the typed payload, they are the macOS checks of features 67, 74 and 75. On GitHub's macOS machines all 123 scenarios pass headless, and each of those nine passes in an ordinary window on the system clipboard. Features 74 and 75 are done. Feature 67 still wants one pass with the system's Japanese, Chinese and Korean input methods, which a hosted machine cannot type with.
+- `qa/e2e/run.sh` stops a windowed scenario after `EDITOR_E2E_LIMIT` seconds, plays only the scenarios in `EDITOR_E2E_ONLY` (the workflow's `only` input), and prints why one failed. On GitHub's macOS machines a window player sometimes never starts after a few have run, with no output; such a scenario now fails in its time instead of holding up the run.
+
 ## 2026-12-24: release 1.1.0
 
 - The workspace version is 1.1.0; `CHANGELOG.md` has the release notes. The tag `v1.1.0` goes on the release commit on `main`.
