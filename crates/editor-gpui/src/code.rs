@@ -63,6 +63,7 @@ impl EditorState {
             _ if code && !self.is_read_only() => Some(id),
             _ => None,
         };
+        self.focus_current_choice();
         cx.notify();
     }
 
@@ -149,6 +150,8 @@ pub(crate) fn code_block(
     let mut column = div().flex().flex_col().gap_1().child(header);
     if open {
         let current = code_language(block).to_owned();
+        let focus = state.read(cx).picker_focus();
+        let (ring, popover) = (cx.theme().ring, cx.theme().popover);
         let mut list = div()
             .id(("code-languages", key as usize))
             .flex()
@@ -164,6 +167,9 @@ pub(crate) fn code_block(
             let state = state.clone();
             let choice = pressable(div().id(("code-language-choice", index)), cx)
                 .when_chosen(*name == current, cx)
+                // The choice the keys are on has a ring.
+                .border_1()
+                .border_color(if focus == Some(index) { ring } else { popover })
                 .child(*label)
                 .child(noted(frame, move |frame, bounds| {
                     frame.language_choices.insert(index, bounds);

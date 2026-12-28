@@ -83,11 +83,15 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 
 | Key | What it does |
 |---|---|
+| Command with / (Control with / off macOS) | Open the block menu of the block the caret is in, beside it, with the keys on its first row. A code block's menu starts with Language and a callout's with Icon |
 | Up, Down, in the block menu | Move through its rows, around the ends |
 | Enter, in the block menu | Do the row moved to; with none moved to, close the menu |
 | Option-F10 (Alt-F10 off macOS), with text selected | Give the keys to the format toolbar |
 | Left, Right, Enter, in the toolbar | Move through its buttons, around the ends, and press one. Color takes the keys into its row of colors |
 | Escape, in the toolbar | Close the row of colors, then give the keys back to the text |
+| Up, Down, Left, Right, in a code block's languages or a callout's icons | Move through the choices, around the ends; the keys start on the block's own. The choice they are on has a ring and is announced |
+| Enter, in a code block's languages or a callout's icons | Take the choice the keys are on, as one undo step, and close the list |
+| Escape, in either list | Close it and change nothing |
 
 ## Links
 

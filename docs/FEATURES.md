@@ -48,7 +48,7 @@ Count: 101 features. 68 done, 24 partial, 9 missing.
 | 31 | Toggle to-do | done | |
 | 32 | Select all in steps: text, block, document | done | |
 | 33 | Duplicate blocks | done | |
-| 34 | Paste a fragment as text or blocks | done | In a table, a paste goes in cell by cell, or as text in a cell (row 50) |
+| 34 | Paste a fragment as text or blocks | done | In a table, a paste goes in cell by cell, or as text in a cell (row 50); linear in the blocks |
 | 35 | Normalization: deterministic, idempotent, no-op on a valid document | done | Runs after every transaction, import, undo and redo |
 | 36 | Leaving containers with Enter or Backspace | done | |
 | 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Escape lifts text to its blocks, Up and Down step, Shift moves the far end from an anchor, so it grows and shrinks back (`lift_selection`, `step_blocks`, `BlockRange`); a selection whose first block is hidden steps from its first block drawn. Tested in headless windows, not yet checked on macOS |
@@ -117,7 +117,7 @@ Count: 101 features. 68 done, 24 partial, 9 missing.
 | 80 | Block handle with the grab cursor, hover and press | done | The open hand at rest and the closed hand while it drags, as the component library's rule for something a person drags; a press without a drag opens the block menu |
 | 81 | Block menu: turn into, duplicate, move, delete | done | Turn into offers the types of the document's own registry |
 | 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; a command-click on such a link goes to the block, opening the toggles around it (`EditorState::follow_block_link`). A row of alignments and a row of background swatches set or clear the block's alignment and background, by pointer or by Up, Down and Enter |
-| 83 | Moving through the block menu and toolbar with the keys | partial | Up, Down and Enter in the block menu; Option-F10 gives the toolbar the keys, Left, Right, Enter and Escape move, press and leave, into the row of colors too. The row or button the keys are on is marked. Tested in headless windows, not yet checked on macOS |
+| 83 | Moving through the block menu and toolbar with the keys | partial | Command-/ opens the block menu, Up, Down and Enter work in it, and so in its lists of languages and icons; Option-F10 gives the toolbar the keys (`docs/keys.md`). What the keys are on is marked. Not yet checked on macOS |
 | 84 | Format toolbar on selected text | done | |
 | 85 | Link bar | done | |
 | 86 | Placeholder in an empty block | done | While the caret is in it: the paragraph's invitation, and the type's name in headings, lists, to-dos, quotes, callouts and toggles (`hint_for`). Code draws its own leaf and shows none |

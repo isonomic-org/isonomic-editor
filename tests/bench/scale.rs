@@ -32,7 +32,7 @@ fn typing(session: &mut Session, keys: usize) -> Duration {
 }
 
 fn at_size(blocks: usize) {
-    let limits = Limits { blocks: blocks + 10_000, ..Limits::default() };
+    let limits = Limits { blocks: 2 * blocks + 10_000, ..Limits::default() };
     let mut a = Session::with_limits(1, limits.clone());
     let tx = flat_paragraphs(&mut a.store, blocks);
     let (_, build) = time(|| a.store.apply_unrecorded(&tx).expect("build"));
@@ -75,6 +75,19 @@ fn at_size(blocks: usize) {
     println!("  paste 1,000 blocks        {}", per(paste, 1));
     let (_, undo) = time(|| a.undo());
     println!("  undo the paste            {}", per(undo, 1));
+
+    // Every block pasted again at the start: as many as are there.
+    let doc = a.doc();
+    let first = doc.root()[0];
+    let fragment = cmd::copy_fragment(&doc, &Selection::Blocks(doc.root().to_vec())).expect("copy");
+    let caret = Selection::caret(first, 0);
+    let (tx, command) = time(|| cmd::insert_fragment(&doc, &caret, &fragment, a.store.ids()));
+    println!("  paste all at start, cmd   {}", per(command, 1));
+    let (pasted, apply) = time(|| a.run(tx));
+    assert!(pasted, "the paste went in");
+    println!("  paste all at start, apply {}", per(apply, 1));
+    let (_, undo) = time(|| a.undo());
+    println!("  undo that paste           {}", per(undo, 1));
 
     // Remote sync: one key on `a`, sent to `b`, per round.
     let rounds = 100;
