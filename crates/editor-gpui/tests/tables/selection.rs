@@ -228,3 +228,25 @@ fn commands_on_whole_blocks_do_nothing_with_cells_selected(cx: &mut TestAppConte
     assert_eq!(kind.as_deref(), Some("table"), "nor was it turned into a heading");
     assert_eq!(text(&view, cx, key(0, 0)), "0.0");
 }
+
+#[ui::test]
+fn row_and_column_menus_work_from_the_keyboard(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, || EditorState::over(store_with(3, 3, false)));
+    at(&view, cx, caret(key(1, 1), 1));
+    keys(cx, "secondary-alt-r");
+    assert_eq!(selection(&view, cx), cells(&[1], &[0, 1, 2]));
+    keys(cx, "enter");
+    assert_eq!(table_of(&view, cx).rows().len(), 4);
+
+    at(&view, cx, cells(&[1], &[2, 1]));
+    keys(cx, "secondary-alt-c");
+    let table = table_of(&view, cx);
+    let Selection::Cells { rows, columns, .. } = selection(&view, cx) else { panic!() };
+    assert_eq!(rows, table.rows());
+    assert_eq!(columns, vec![col(2), col(1)]);
+    keys(cx, "escape");
+    assert_eq!(table_of(&view, cx).columns().len(), 3);
+    at(&view, cx, caret(key(1, 1), 1));
+    keys(cx, "secondary-alt-c down enter");
+    assert_eq!(table_of(&view, cx).columns().len(), 4);
+}

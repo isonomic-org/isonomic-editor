@@ -250,3 +250,25 @@ fn a_held_back_cell_takes_no_caret(cx: &mut TestAppContext) {
     });
     assert_eq!(selection(&view, cx), Selection::cell(TABLE, key(2, 1)));
 }
+
+#[ui::test]
+fn table_menu_shortcuts_leave_cell_composition_alone(cx: &mut TestAppContext) {
+    let (view, cx) = show(cx, || EditorState::over(store_with(3, 2, false)));
+    let cell = key(2, 0);
+    click_cell(&view, cx, cell);
+    mark(&view, cx, "ka");
+    settle(cx);
+    let before = selection(&view, cx);
+    assert_eq!(before, caret(cell, 5));
+    for shortcut in ["secondary-alt-r", "secondary-alt-c"] {
+        keys(cx, shortcut);
+        assert!(view.read_with(cx, |v, cx| v.state().read(cx).block_menu().is_none()));
+        assert_eq!(selection(&view, cx), before);
+        let marked = view.update_in(cx, |v, window, cx| v.marked_text_range(window, cx));
+        assert_eq!(marked, Some(3..5));
+        assert_eq!(text(&view, cx, cell), "2.0ka");
+    }
+    view.update_in(cx, |view, window, cx| view.replace_text_in_range(None, "か", window, cx));
+    settle(cx);
+    assert_eq!(text(&view, cx, cell), "2.0か");
+}

@@ -10,7 +10,7 @@ Add Shift to any of these to select as it moves.
 |---|---|
 | Left, Right | One character, over the one drawn on that side, whichever way the text reads; at a block's edge, into the next block. In a block that reads right to left, Left goes on and Right goes back |
 | Up, Down | One line as it is drawn; from the last line, into the next block |
-| Home, End | Start or end of the line as it is drawn |
+| Home, End or Command with Left or Right on macOS | Start or end of the line as it is drawn |
 | Word key with Left or Right | Start of the word before, or end of the word after |
 | Command with Up or Down (macOS); Control with Home or End (elsewhere) | Start or end of the document |
 | Command with A | Select the block's text; pressed again, the block, and then more each time up to everything |
@@ -19,7 +19,7 @@ Add Shift to any of these to select as it moves.
 
 | Key | Does |
 |---|---|
-| Enter | Split the block; in an empty list item, lift it out, then turn it into a paragraph. In a compact editor that submits, Enter submits and changes nothing |
+| Enter | In code, start a line with the same leading spaces and tabs up to the caret. Elsewhere, split the block; in an empty list item, lift it out, then turn it into a paragraph. In a compact editor that submits, Enter submits and changes nothing |
 | Shift with Enter | Split the block, in a compact editor that submits too |
 | Backspace, Delete | Remove a character; at a block's start, Backspace unwraps the block before it joins the one above |
 | Word key with Backspace or Delete | Remove a word (Option does this everywhere) |
@@ -62,6 +62,7 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 |---|---|
 | Escape, while dragging blocks by a handle | Put them back where they were |
 | Escape | Select the blocks the text selection is in (after closing a menu or the search) |
+| Enter, with one text block selected | Put the caret at the start of its text |
 | Up, Down, with blocks selected | Select the block above or below instead; with Shift, move the selection's far end: away from where it started it grows, back towards it it shrinks |
 | Command-Enter (Control-Enter off macOS) | Collapse or open the toggle the caret is in |
 | Option-Shift-Up, Option-Shift-Down (Alt off macOS) | Move the selected blocks, with what is nested in them, up or down among their siblings |
@@ -156,6 +157,7 @@ A column with a set width is that many rems wide; the others share the rest of t
 | Sideways wheel or swipe over the table | Scroll the table sideways. Over a table that fits, the wheel goes on to what holds the editor |
 | Shift with the upright wheel over the table | Scroll the table sideways |
 | Scrollbar along the table's bottom edge | Scroll the table sideways. The caret moving to a cell out of view scrolls to it as well |
+| Command-Option-R or Command-Option-C on macOS, Control-Alt-R or Control-Alt-C elsewhere | Open the row or column menu for the current cell or selected cells. Enter runs the focused command. Escape closes the menu |
 | A grip, left of a row or over a column | Select the row or column; with Shift, extend from the ones selected. Letting go opens its menu |
 | Up, Down, Enter, in a row or column menu | Move through its rows, around the ends, and do the row moved to; with none moved to, close the menu |
 | Drag a grip a quarter of a rem or more | Move the selected rows or columns to where the line shows; past the view's top or bottom, or the table's sides, it scrolls; one undo step |
