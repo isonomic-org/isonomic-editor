@@ -58,6 +58,12 @@ impl EditorState {
             cx.emit(EditorEvent::Submitted);
             return;
         }
+        if !modified
+            && let Selection::Blocks(ids) = &self.selection
+            && ids.len() == 1
+        {
+            return self.back_to_text(ids[0], cx);
+        }
         self.newline(cx);
     }
 

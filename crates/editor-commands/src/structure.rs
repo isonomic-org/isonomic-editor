@@ -116,9 +116,17 @@ pub fn split_block(
     let here = Selection::caret(id, 0);
     let enter = build.doc.registry().enter(&block.kind);
     if matches!(block.content, Content::Plain(_)) || enter == Enter::LineBreak {
-        let with = InlineText::plain("\n");
+        let mut line = String::from("\n");
+        if block.kind.is(kinds::CODE) {
+            // Only copy indentation before the split. The suffix stays on the new line.
+            let before = text.text().get(..start.offset)?;
+            let prefix = before.rsplit('\n').next()?;
+            let indent = prefix.len() - prefix.trim_start_matches([' ', '\t']).len();
+            line.push_str(&prefix[..indent]);
+        }
+        let with = InlineText::plain(&line);
         build.push(replace_op(&build.doc, id, start.offset..start.offset, with)?)?;
-        return done(build, Selection::caret(id, start.offset + 1), Intent::Typing);
+        return done(build, Selection::caret(id, start.offset + line.len()), Intent::Typing);
     }
     // A caret inside a grapheme (typed text joined the one after it)
     // splits after that grapheme, which stays whole.
