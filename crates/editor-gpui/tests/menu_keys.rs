@@ -127,3 +127,17 @@ fn moving_the_caret_closes_a_list_and_gives_the_keys_back(cx: &mut TestAppContex
     keys(cx, "enter");
     assert_eq!(markdown(&view, cx), "```\nx\n\n```\n", "Enter is a line break again");
 }
+
+#[ui::test]
+fn enter_returns_to_text_after_selecting_a_block(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "one\n\ntwo\n");
+    let id = blocks(&view, cx)[0];
+    for sequence in ["secondary-/ escape", "escape"] {
+        keys(cx, sequence);
+        assert_eq!(selection(&view, cx), Selection::Blocks(vec![id]));
+        keys(cx, "enter");
+        assert_eq!(selection(&view, cx), Selection::caret(id, 0));
+    }
+    common::type_text(cx, "abc");
+    assert_eq!(markdown(&view, cx), "abcone\n\ntwo\n");
+}
