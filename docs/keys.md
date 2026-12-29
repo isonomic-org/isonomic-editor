@@ -10,7 +10,7 @@ Add Shift to any of these to select as it moves.
 |---|---|
 | Left, Right | One character, over the one drawn on that side, whichever way the text reads; at a block's edge, into the next block. In a block that reads right to left, Left goes on and Right goes back |
 | Up, Down | One line as it is drawn; from the last line, into the next block |
-| Home, End | Start or end of the line as it is drawn; in text with right-to-left characters, of the block's text |
+| Home, End or Command with Left or Right on macOS | Start or end of the line as it is drawn; in text with right-to-left characters, of the block's text |
 | Word key with Left or Right | Start of the word before, or end of the word after |
 | Command with Up or Down (macOS); Control with Home or End (elsewhere) | Start or end of the document |
 | Command with A | Select the block's text; pressed again, the block, and then more each time up to everything |
@@ -19,7 +19,7 @@ Add Shift to any of these to select as it moves.
 
 | Key | Does |
 |---|---|
-| Enter | Split the block; in an empty list item, lift it out, then turn it into a paragraph. In a compact editor that submits, Enter submits and changes nothing |
+| Enter | In code, start a line with the same leading spaces and tabs up to the caret. Elsewhere, split the block; in an empty list item, lift it out, then turn it into a paragraph. In a compact editor that submits, Enter submits and changes nothing |
 | Shift with Enter | Split the block, in a compact editor that submits too |
 | Backspace, Delete | Remove a character; at a block's start, Backspace unwraps the block before it joins the one above |
 | Word key with Backspace or Delete | Remove a word (Option does this everywhere) |
@@ -62,6 +62,7 @@ Type `/` at the start of a block of text, or after a space. Keep typing to narro
 |---|---|
 | Escape, while dragging blocks by a handle | Put them back where they were |
 | Escape | Select the blocks the text selection is in (after closing a menu or the search) |
+| Enter, with one text block selected | Put the caret at the start of its text |
 | Up, Down, with blocks selected | Select the block above or below instead; with Shift, move the selection's far end: away from where it started it grows, back towards it it shrinks |
 | Command-Enter (Control-Enter off macOS) | Collapse or open the toggle the caret is in |
 | Option-Shift-Up, Option-Shift-Down (Alt off macOS) | Move the selected blocks, with what is nested in them, up or down among their siblings |

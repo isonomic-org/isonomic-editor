@@ -10,6 +10,9 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Fixed
 
+- Enter keeps indentation in code blocks (#319). With one text block selected, Enter puts the caret at its start (#329).
+- On macOS, Command-Left and Command-Right move to the line edges. Hold Shift to select (#324).
+
 - Tab and Shift-Tab inside a code block indent and outdent its lines by two spaces instead of moving the block (`editor_commands::indent_code`, `outdent_code`).
 - The block menu, a code block's languages and a callout's icons can be used with the keys alone: Command-/ (Control-/ off macOS) opens the block menu, whose Language and Icon rows open those lists, and the arrows, Enter and Escape work in them. New: `BlockAction::Language`, `BlockAction::Icon`, `EditorState::picker_focus`, `open_picker`, `step_picker` and `choose_picker_focus`.
 - Two replicas that both turn the last block into one without text, such as a divider, at the same time no longer end up with two empty paragraphs after it: the extra one a repair added is removed (#134).

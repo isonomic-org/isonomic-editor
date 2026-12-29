@@ -94,9 +94,9 @@ impl EditorState {
         false
     }
 
-    /// After a choice made by keys, the caret goes back into the
+    /// Enter or a picker choice puts the caret back into the
     /// block's text when the block itself was selected.
-    fn back_to_text(&mut self, id: BlockId, cx: &mut Context<Self>) {
+    pub(crate) fn back_to_text(&mut self, id: BlockId, cx: &mut Context<Self>) {
         if self.selection == Selection::Blocks(vec![id]) && self.snapshot().edits_text(id) {
             self.select(Selection::caret(id, 0), cx);
         }

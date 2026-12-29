@@ -163,6 +163,14 @@ fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("down", MoveDown, context),
         KeyBinding::new("home", MoveToStart, context),
         KeyBinding::new("end", MoveToEnd, context),
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("cmd-left", MoveToStart, context),
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("cmd-right", MoveToEnd, context),
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("cmd-shift-left", SelectToStart, context),
+        #[cfg(target_os = "macos")]
+        KeyBinding::new("cmd-shift-right", SelectToEnd, context),
         KeyBinding::new("shift-left", SelectLeft, context),
         KeyBinding::new("shift-right", SelectRight, context),
         KeyBinding::new("shift-up", SelectUp, context),

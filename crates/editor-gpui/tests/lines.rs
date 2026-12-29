@@ -64,3 +64,18 @@ fn a_wrapped_line_loses_only_its_own_text(cx: &mut TestAppContext) {
     assert_eq!(left.len(), words.trim_end().len() + 1 - 2, "only the two characters of this line");
     assert!(left.starts_with(&words[..wrap]), "the line above is untouched");
 }
+
+#[cfg(target_os = "macos")]
+#[ui::test]
+fn command_arrows_move_and_select_to_line_edges(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "first\n\nalpha beta\n\nlast\n");
+    let id = common::blocks(&view, cx)[1];
+    keys(cx, "down right cmd-left");
+    assert_eq!(selection(&view, cx), editor_model::Selection::caret(id, 0));
+    keys(cx, "cmd-right");
+    assert_eq!(selection(&view, cx), editor_model::Selection::caret(id, 10));
+    keys(cx, "left cmd-shift-left");
+    assert_eq!(selection(&view, cx), editor_model::Selection::range(id, 9, 0));
+    keys(cx, "cmd-shift-right");
+    assert_eq!(selection(&view, cx), editor_model::Selection::range(id, 9, 10));
+}
