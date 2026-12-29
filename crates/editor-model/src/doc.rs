@@ -9,6 +9,7 @@ use crate::{
     Op, Registry, Table, TableDraft,
 };
 
+mod runs;
 mod stores;
 mod tables;
 mod tables_read;
@@ -24,6 +25,8 @@ struct Inner {
     revision: u64,
     /// Cells with text, over all tables.
     cells: usize,
+    /// Empty but while [`Document::apply_all`] runs.
+    gaps: runs::Gaps,
 }
 
 /// An immutable snapshot of a document: a tree of blocks under a root.
@@ -59,6 +62,7 @@ impl Document {
             root: Vec::new(),
             revision: 0,
             cells: 0,
+            gaps: runs::Gaps::default(),
         };
         Self { inner: Arc::new(inner) }
     }
@@ -267,12 +271,12 @@ impl Document {
                     block.id,
                     Node { block: Arc::new(new), parent: *parent, rev: 0, dropped: false },
                 );
-                inner.children_mut(*parent).insert(*index, block.id);
+                inner.insert_child(*parent, *index, block.id);
                 inner.touch(block.id);
             }
             Op::RemoveBlock { id } => {
                 let parent = inner.nodes.get(id).and_then(|node| node.parent);
-                detach(inner.children_mut(parent), id);
+                inner.remove_child(parent, *id);
                 let mut stack = vec![*id];
                 while let Some(current) = stack.pop() {
                     if let Some(node) = inner.nodes.remove(&current) {
@@ -371,7 +375,7 @@ impl Document {
                 if let Some(parent) = parent {
                     known(*parent)?;
                 }
-                if *index > self.children(*parent).len() {
+                if *index > self.children(*parent).len() + self.inner.gaps.held(*parent) {
                     return Err(ModelError::BadIndex);
                 }
                 if self.len() >= limits.blocks {

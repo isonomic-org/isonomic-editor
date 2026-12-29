@@ -15,7 +15,9 @@
 # 3. With EDITOR_E2E_WINDOW=1: every scenario again in an ordinary
 #    window, one process each. Needs a desktop session (on Linux, a
 #    display such as a virtual one). EDITOR_E2E_PACE is the wait between
-#    inputs in milliseconds (default 20).
+#    inputs in milliseconds (default 20), EDITOR_E2E_LIMIT the seconds a
+#    scenario may take (default 120), and EDITOR_E2E_ONLY the names of
+#    the scenarios to play there, separated by spaces (default all).
 #
 # Writes <out>/status.md and one log per step. Exits non-zero when step 1
 # or step 3 fails.
@@ -94,12 +96,23 @@ if [ -n "${EDITOR_E2E_WINDOW:-}" ]; then
     [ -x "$player" ] || player="$player.exe"
     : > "$out/window.log"
     passed=0 failed=0
-    for name in $("$player" --list | tr -d '\r'); do
-      if "$player" "$name" "${EDITOR_E2E_PACE:-20}" >> "$out/window.log" 2>&1; then
+    names=${EDITOR_E2E_ONLY:-$("$player" --list | tr -d '\r')}
+    for name in $names; do
+      # A scenario that does not end in its time is a failure, so one
+      # window that never closes cannot hold up the run.
+      perl -e 'alarm shift; exec @ARGV' "${EDITOR_E2E_LIMIT:-120}" \
+        "$player" "$name" "${EDITOR_E2E_PACE:-20}" > "$out/window-one.log" 2>&1
+      rc=$?
+      cat "$out/window-one.log" >> "$out/window.log"
+      if [ "$rc" -eq 0 ]; then
         passed=$((passed + 1))
+        echo "window: $name passed"
       else
         failed=$((failed + 1))
-        grep -q "^FAIL $name" "$out/window.log" || echo "FAIL $name: no result" >> "$out/window.log"
+        grep -q "^FAIL $name" "$out/window-one.log" ||
+          echo "FAIL $name: no result (exit $rc)" >> "$out/window.log"
+        echo "window: $name FAILED (exit $rc)"
+        tail -n 15 "$out/window-one.log"
       fi
     done
     rows+=("| window: every scenario | $passed passed, $failed failed (logged bugs included) | |")

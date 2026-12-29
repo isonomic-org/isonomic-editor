@@ -67,7 +67,7 @@ Paste as plain text puts the text in the cell as written. A paste that would pas
 - A typed payload with a table goes in as a block, with a new block ID.
 - Pasted text is read as Markdown (B10), so a pipe table becomes a table block.
 - Text with tabs stays text outside a table.
-- **HTML** waits on the clipboard request R5, like all HTML paste. The mapping, for then: a `<table>` becomes a table; `<th>` cells in its first row set `header_row`; a cell that spans puts its text in its top-left cell and leaves the others empty; a table inside a cell is read as its plain text; column widths and styles are not read.
+- **HTML** from another app is read through the allow-list: a `<table>` becomes a table; `<th>` cells in its first row set `header_row`; a cell that spans puts its text in its top-left cell and leaves the others empty; a table inside a cell is read as its plain text; column widths and styles are not read.
 - **Duplicate** of a table block copies rows, columns, settings and cells, with a new block ID.
 
 ## B42. Compatibility

@@ -16,7 +16,7 @@ fast = ["isonomic-ui/gpui-fast"]
 bidi-direction = ["isonomic-ui/bidi-direction"]
 
 [dependencies]
-isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "1743e54fa3da4b6a0b9a8a4bdb79d0a3be92b5d4", features = [
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "968039eb67bc5f5d34885ae2fad48ee566b9708d", features = [
     # Colours code blocks by their language: pure Rust, no syntax tree.
     "syntect",
 ] }

@@ -1,17 +1,17 @@
 # Integrating the editor
 
-How an app takes the editor in, end to end, as of version 1.1.0. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
+How an app takes the editor in, end to end, at this revision. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
 
 ## 1. Setup
 
-1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.1.0` tag:
+1. Depend on the `isonomic-editor` crate only, pinned to an editor commit that includes right-to-left wrapping:
 
    ```toml
    [dependencies]
-   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.1.0" }
+   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", rev = "<editor commit>", features = ["bidi-direction"] }
    ```
 
-   The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
+   Replace `<editor commit>` with the full editor commit ID. The `v1.1.0` tag predates `bidi-direction`. Omit `features` to use the default direction handling. The other crates in this repository are how the editor is built and may change in any version.
 2. Use the UI framework through `isonomic_editor::ui`, not as a dependency of its own, so the app and the editor link one copy. An app that uses the framework's derive macros or test attribute adds `use isonomic_editor::ui as gpui;` at its crate root.
 3. An app that takes the component library `isonomic-ui` from a local copy by path, rather than from git, makes the editor use that copy too, so one copy is linked (two copies refuse to resolve). Name the git source exactly as `crates/ui/Cargo.toml` writes it, in the app's workspace manifest:
 
@@ -20,13 +20,14 @@ How an app takes the editor in, end to end, as of version 1.1.0. The calls thems
    isonomic-ui = { path = "../isonomic-ui/crates/ui" }
    ```
 
-   The editor names the component library by its current address, `isonomic-ui-kit`. An app that still names the former address, `https://github.com/isonomic-org/isonomic-ui` (which redirects), patches that one too, with the same path: each address is its own source to cargo, and one left unpatched links a second copy. The local copy must be at the editor's pinned commit (`1743e54`) or a later one that keeps the parts the editor uses, which were added there. The replication crates the editor builds with are pinned by `editor-store`, so a host needs no lock pins of its own for them.
-   For right-to-left text, take the framework from the same commit of the library too, since a patch counts only in the app's own workspace. The feature `bidi-direction` of `isonomic-editor` needs it:
+   The editor names the component library by its current address, `isonomic-ui-kit`. An app that still names the former address, `https://github.com/isonomic-org/isonomic-ui` (which redirects), patches that one too, with the same path: each address is its own source to cargo, and one left unpatched links a second copy. The local copy must be at the editor's pinned commit (`968039e`). The replication crates the editor builds with are pinned by `editor-store`, so a host needs no lock pins of its own for them.
+
+   For right-to-left wrapping, add both patches below to the root manifest of the app’s workspace, even when the app takes the library from git. Cargo ignores patches in dependencies. The optional `bidi-direction` feature also uses these patches to set the direction of text without letters. Keep both revisions in sync with the library pin in `crates/ui/Cargo.toml`.
 
    ```toml
    [patch.crates-io]
-   gpui-pre = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "<the pinned commit>" }
-   gpui-pre-macros = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "<the pinned commit>" }
+   gpui-pre = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "968039eb67bc5f5d34885ae2fad48ee566b9708d" }
+   gpui-pre-macros = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "968039eb67bc5f5d34885ae2fad48ee566b9708d" }
    ```
 4. Build needs the framework's system packages: on Linux the windowing, font and Vulkan development packages; on macOS, Xcode (its Metal shader compiler is used). The toolchain is the one `rust-toolchain.toml` names.
 5. Call `isonomic_editor::init(cx)` once, before the first editor is made. It registers the key bindings and sets up the component library unless the app already did.
@@ -91,7 +92,6 @@ Found by the stress, integration and end-to-end tests. None of them panics in a 
 | Area | Issue | Tracked in |
 |---|---|---|
 | Speed | A change to the tree from another replica, an undo or redo of one, or a block removed or moved here, while any block is left out for a limit reads the whole document again (tens to hundreds of milliseconds at 10,000 to 100,000 blocks). Undoing thousands of marks in one block takes most of a second. Replace-all in one block and commands on a selection of tens of thousands of blocks now grow about linearly (tens of milliseconds for thousands of matches or 10,000 blocks); replace-all of more than 100,000 matches in a block near 1 MiB still takes seconds. Pasting many blocks near the start of a long document grows faster than linear (seconds for 100,000 blocks); a fix changes how the model holds a block's children and is planned after 1.0. | #136 |
-| Sync | When two replicas add the trailing empty paragraph at the same moment, the document ends with two empty paragraphs. Removing one could lose text typed into it, so both are kept in 1.0; a fix needs a mark on the repair-made paragraph in the saved document and is planned with the next change to the saved format. | #134 |
 | Sync | *data*: Undoing the removal of a block brings it back as it was removed: text another replica typed into it that arrived between the removal and the undo is taken back with it, on every replica (text that arrives after the undo is kept). Replicas end the same. Kept in 1.x until sync between replicas is designed. | spec B5 |
 | Compatibility | An editor from before tables (1.0.0-rc.8 and earlier) keeps a table whole in saved bytes and updates, with no bound, and shows it as an unknown block named `table` (the earliest releases as an empty line of text); a duplicate or paste of it made there has no rows. Reading canonical JSON, it holds a block's properties to 1 MiB, so it leaves out a table whose JSON is larger, as it leaves out any block past a limit: about 10,000 filled cells of a few words. It reads a Markdown pipe table as paragraphs of text. A table it read from canonical JSON into a live document reaches this version as an unknown block, kept whole and not editable; written out as canonical JSON and read here, it is a table again. | spec B42 |
 | Sync | An undo or a redo can fail to return after some long runs of table edits, undos, redos and syncs on two replicas (two seeded runs of 150 steps show it); the editor then stops responding. The loop is inside the replication library, not in the editor, and no ordinary editing has been seen to reach it. | BUG-20 |

@@ -7,7 +7,7 @@ The suite drives the editor's view the way a person does and checks what results
 - **A scenario** (`crates/editor-gpui/src/e2e/script.rs`) is a Markdown document, one editor or two replicas side by side, and a list of steps: typing, key presses, input-method composition (marked text, commit, cancel), clicks with a count and modifiers, drags, block handles, hover, the wheel, the clipboard, a change of preset, exchanging changes between the replicas, and checks. A check reads the document (Markdown, a block's text or type, the block count, IDs, revisions), the selection, the chrome (insert menu, block menu, toolbar, search) or the clipboard.
 - **Targets** are found from the last frame's geometry when the step runs: a caret position, the end of a block, a block's handle, a point left of its text (a to-do's box, a toggle's triangle), a row of the block menu, a toolbar button, a table of contents entry, the code language button and list, the replace buttons.
 - **Every input is a window event.** Keys go through the key bindings and then the input handler, as a platform window sends them; the pointer goes through hit testing. An input method's marked text and commit go through the view's input handler.
-- **The catalogue** (`crates/editor-gpui/src/e2e/catalogue/`) has 121 scenarios, by the sections of `docs/FEATURES.md`. Every feature is either played by at least one scenario or listed in `UNCOVERED` with the reason (not built, or nothing to do in the window); a test fails if one is neither, or both.
+- **The catalogue** (`crates/editor-gpui/src/e2e/catalogue/`) has 123 scenarios, by the sections of `docs/FEATURES.md`. Every feature is either played by at least one scenario or listed in `UNCOVERED` with the reason (not built, or nothing to do in the window); a test fails if one is neither, or both.
 
 ## Running it
 
@@ -32,7 +32,7 @@ On Linux without a display, an ordinary window needs a virtual display; the wind
 | `status.md` | One table of steps and results, and one of the logged bugs: still showing, or passing now. |
 | `suite.log` | The suite. |
 | `bugs.log` | The ignored scenarios played. |
-| `window.log` | With `EDITOR_E2E_WINDOW=1`: every scenario again in an ordinary window. |
+| `window.log` | With `EDITOR_E2E_WINDOW=1`: every scenario again in an ordinary window, or those named in `EDITOR_E2E_ONLY`, each stopped and failed after `EDITOR_E2E_LIMIT` seconds (default 120). Started by hand, the workflow's `only` input sets the names. |
 | `shots/` | The screenshots, `<scenario>-<name>.png`. |
 
 The run fails when a scenario fails that is not a logged bug.

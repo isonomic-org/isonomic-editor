@@ -37,6 +37,18 @@ impl Builder {
         }
     }
 
+    /// Pushes `ops`, blocks inserted one after another, as `push` would
+    /// one at a time, but in time in proportion to how many there are
+    /// when they go into a long list. Stops at the first one refused
+    /// and gives its place in `ops`; the ones before it stay pushed.
+    pub fn push_inserts(&mut self, ops: &[Op]) -> Result<(), usize> {
+        debug_assert!(ops.iter().all(|op| matches!(op, Op::InsertBlock { .. })));
+        let done = self.doc.apply_all(ops).map_err(|(at, _)| at);
+        let pushed = done.err().unwrap_or(ops.len());
+        self.ops.extend_from_slice(&ops[..pushed]);
+        done
+    }
+
     /// Records in a block made or retyped here the version its type is
     /// registered at (B28): `$version` for a type past version 1, none
     /// otherwise. A pasted block keeps the version it carries.

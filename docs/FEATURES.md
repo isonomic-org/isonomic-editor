@@ -1,10 +1,10 @@
 # Features
 
-Every feature the specification names, and where it stands. The list follows the specification's sections (`docs/spec.md`).
+Every feature the specification names, and where it stands. The list follows the specification's sections (`docs/spec.md`); `CHANGELOG.md` has the changes in each release.
 
 **done**: built and tested. **partial**: built in part, or built and not yet checked where the specification asks (by hand, on macOS). **missing**: not built.
 
-Count: 101 features. 66 done, 26 partial, 9 missing.
+Count: 101 features. 68 done, 24 partial, 9 missing.
 
 ## Document model and store (B4, B5)
 
@@ -48,7 +48,7 @@ Count: 101 features. 66 done, 26 partial, 9 missing.
 | 31 | Toggle to-do | done | |
 | 32 | Select all in steps: text, block, document | done | |
 | 33 | Duplicate blocks | done | |
-| 34 | Paste a fragment as text or blocks | done | In a table, a paste goes in cell by cell, or as text in a cell (row 50) |
+| 34 | Paste a fragment as text or blocks | done | In a table, a paste goes in cell by cell, or as text in a cell (row 50); linear in the blocks |
 | 35 | Normalization: deterministic, idempotent, no-op on a valid document | done | Runs after every transaction, import, undo and redo |
 | 36 | Leaving containers with Enter or Backspace | done | |
 | 37 | Block selection: Escape lifts, arrows and Shift extend | partial | Escape lifts text to its blocks, Up and Down step, Shift moves the far end from an anchor, so it grows and shrinks back (`lift_selection`, `step_blocks`, `BlockRange`); a selection whose first block is hidden steps from its first block drawn. Tested in headless windows, not yet checked on macOS |
@@ -66,7 +66,7 @@ Count: 101 features. 66 done, 26 partial, 9 missing.
 | 44 | To-do with a box to tick | done | |
 | 45 | Quote | done | |
 | 46 | Divider | done | |
-| 47 | Code block with a language | partial | A button above the code says its language and opens a list of sixteen, plain text first; choosing one is one undo step (`editor_commands::set_prop`). Read-only shows the name only. Tested in headless windows, not yet checked on macOS. The code is colored by its language: the component library's highlighter, the light one with no syntax tree, knows all sixteen |
+| 47 | Code block with a language | partial | A button above the code says its language and opens a list of sixteen, plain text first; choosing one is one undo step (`editor_commands::set_prop`). Read-only shows the name only. Tested in headless windows, not yet checked on macOS. The code is colored by its language: the component library's highlighter, the light one with no syntax tree, knows all sixteen. Tab and Shift-Tab indent the lines |
 | 49 | Toggle and toggle heading, collapsing their children | partial | One type with a `level` (0 a toggle list, 1 to 3 a toggle heading). The triangle and Command-Enter collapse it; the caret steps over hidden rows and selecting inside opens it. Collapsing is the view's and is not saved with the document; an app that keeps it per user reads `Editor::collapsed_toggles` after each `Change::Folded` and puts it back with `Editor::set_collapsed_toggles`. Tested in headless windows, not yet checked on macOS |
 | 48 | Callout | partial | An `icon` prop, a muted background and the icon before the text. Pressing the icon opens a list of sixteen icons; choosing one is one undo step (`editor_commands::set_prop`), Escape or a second press closes it, and a read-only editor shows the icon with nothing to press. Children are drawn inside the callout's background, from its left edge, the last one closing it. Tested in headless windows, not yet checked on macOS |
 | 50 | Table | partial | In the standard set: an insert menu row (three by three, a header row), its commands run by name, Markdown, JSON and HTML. The view draws it as rows of cells, each cell a text leaf: a click puts the caret in a cell, and typing and input methods work there; cells are read as rows are drawn and in the background; Tab, Enter and the arrows move through the cells and in and out of the table; cells are selected by a drag, Shift-click and Shift with an arrow (row 38). Selected cells copy as a table, cut clears them, and a paste goes in cell by cell, adding rows and columns at the end, or as text in a cell. Find and replace reach the cells, and the rows and cells carry the roles table, row, cell and column or row header, with their places, the table's size and each cell's text as its name. Columns take their set widths in rems and share the rest of the row, never narrower than six rems; a wider table scrolls sideways by wheel, swipe, scrollbar or the caret, builds only the cells in view, and keeps each row as tall as its tallest cell. Grips, bars, menus and drags are row 90. Tested in headless windows, and the 10,000 by 200 table at the cell limit in the scale tests, not yet checked on macOS. The header row does not stay in view while a long table scrolls, and moves of rows and columns are not announced to assistive technology |
@@ -96,17 +96,17 @@ Count: 101 features. 66 done, 26 partial, 9 missing.
 | 64 | Keyboard motion by character, word, line, document | done | |
 | 65 | End and Up/Down at a soft wrap | done | |
 | 66 | Input rules (`# `, `- `, `1. `, `[] `, `> `, ```` ``` ````, `---`) | done | |
-| 67 | IME composition, one undo step, UTF-16 at the boundary | partial | Built; marked text fires no input rule or menu until committed and follows edits from other replicas. Not yet verified on macOS with Japanese, Chinese and Korean |
+| 67 | IME composition, one undo step, UTF-16 at the boundary | partial | Built; marked text fires no input rule or menu until committed and follows edits from other replicas; the input method's selection in it stays a caret. Not yet checked on macOS with Japanese, Chinese and Korean |
 | 68 | Click, Shift-click, double and triple click | done | |
 | 69 | Drag selection with edge auto-scroll | done | |
 | 70 | Drag and drop of blocks by the handle | partial | A press on the handle picks up the block or the block selection it is in; a line shows where it would go (before, after, or a level in as first children), Escape puts it back, letting go is one undo step (`editor_commands::move_blocks`). Tested in headless windows, not yet checked on macOS. Held past the top or bottom, the rows scroll and the line follows the row at the edge |
 | 71 | Files dropped from outside go to `Host` | done | With a host, files dropped from outside the app make an image or file block each where they land, one undo step for all, kept through `Host::store`; a line shows where they would go. Without a host nothing changes |
 | 72 | Copy and cut as Markdown | done | |
 | 73 | Paste Markdown as text or blocks | done | |
-| 74 | Paste as plain text | partial | Command-Shift-V, one paragraph per line, one undo step; tested in headless windows, not yet checked on macOS |
-| 75 | Typed payload attached to copied text | partial | Copy and cut attach the fragment as canonical JSON to the Markdown text; paste reads it, with fresh IDs, and falls back to Markdown. Tested in headless windows, not yet checked with the macOS clipboard |
+| 74 | Paste as plain text | done | Command-Shift-V, one paragraph per line, one undo step; checked on macOS |
+| 75 | Typed payload attached to copied text | done | Copy and cut attach the fragment as canonical JSON to the Markdown text; paste reads it, with fresh IDs, and falls back to Markdown. Checked with the macOS clipboard |
 | 76 | Paste images through `Host` | done | With a host, an image on the clipboard makes an image block, kept through `Host::store`; an image of more than 32 MiB is left out |
-| 77 | HTML on the clipboard | partial | A copy gives the selection as HTML too (`Editor::selection_html`), and `Command::PasteHtml` pastes HTML through the allow-list, keeping the structure and marks the model has. The platform clipboard carries no HTML flavor yet, so the editor's own copy and paste keys still use Markdown and the typed payload; wiring them to an HTML flavor waits on R5 |
+| 77 | HTML on the clipboard | partial | Copy and cut put the selection on the clipboard as HTML too, and paste reads HTML from other apps through the allow-list when there is no payload (`Editor::selection_html` and `Command::PasteHtml` for an app's menus). macOS and Windows use the system's HTML; on Linux it stays in the app. To check by hand with other apps on macOS and Windows |
 | 78 | Submit policy for compact editors | partial | `SubmitPolicy::Submit`: Enter sends `EditorEvent::Submitted`, Shift-Enter splits; the Compact preset sets it. Tested in headless windows, not yet checked on macOS |
 
 ## Chrome (B11)
@@ -117,7 +117,7 @@ Count: 101 features. 66 done, 26 partial, 9 missing.
 | 80 | Block handle with the grab cursor, hover and press | done | The open hand at rest and the closed hand while it drags, as the component library's rule for something a person drags; a press without a drag opens the block menu |
 | 81 | Block menu: turn into, duplicate, move, delete | done | Turn into offers the types of the document's own registry |
 | 82 | Block menu: tunes, copy link to block | partial | Copy link puts `#block-` and the ID on the clipboard; a command-click on such a link goes to the block, opening the toggles around it (`EditorState::follow_block_link`). A row of alignments and a row of background swatches set or clear the block's alignment and background, by pointer or by Up, Down and Enter |
-| 83 | Moving through the block menu and toolbar with the keys | partial | Up, Down and Enter in the block menu; Option-F10 gives the toolbar the keys, Left, Right, Enter and Escape move, press and leave, into the row of colors too. The row or button the keys are on is marked. Tested in headless windows, not yet checked on macOS |
+| 83 | Moving through the block menu and toolbar with the keys | partial | Command-/ opens the block menu, Up, Down and Enter work in it, and so in its lists of languages and icons; Option-F10 gives the toolbar the keys (`docs/keys.md`). What the keys are on is marked. Not yet checked on macOS |
 | 84 | Format toolbar on selected text | done | |
 | 85 | Link bar | done | |
 | 86 | Placeholder in an empty block | done | While the caret is in it: the paragraph's invitation, and the type's name in headings, lists, to-dos, quotes, callouts and toggles (`hint_for`). Code draws its own leaf and shows none |
@@ -151,4 +151,4 @@ Count: 101 features. 66 done, 26 partial, 9 missing.
 
 | # | Feature | Status | Notes |
 |---|---|---|---|
-| 101 | Extension API, agents, comments, presence, change feed, accessibility, bidirectional text | partial | The extension API is stable and always built (rc.8): an app's block types, and views for its types without text, guarded against panics and slowness. Accessibility (B15): roles, the caret's text, changes, find; no macOS reader pass. Direction per block, wrapping and caret as read (R4). Rest: S1 |
+| 101 | Extension API, agents, comments, presence, change feed, accessibility, bidirectional text | partial | The extension API is stable and always built (rc.8): an app's block types, and views for its types without text, guarded against panics and slowness. Accessibility (B15): roles, the caret's text, changes, find; on macOS messages are said, caret moves are not yet. Direction per block, wrapping and caret as read (R4). Rest: S1 |

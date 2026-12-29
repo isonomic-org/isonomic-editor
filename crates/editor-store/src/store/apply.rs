@@ -70,6 +70,8 @@ pub(super) struct Staged {
     draft: Document,
     steps: Vec<Step>,
     changes: Tally,
+    /// The paragraphs the repairs added at the end of the document.
+    pub filled: Vec<BlockId>,
 }
 
 impl Staged {
@@ -92,6 +94,36 @@ impl Staged {
             _ => Vec::new(),
         };
         self.draft.apply(op)?;
+        self.record(op, doomed);
+        Ok(())
+    }
+
+    /// As `push` for each of `ops`, with blocks inserted one after
+    /// another put in together, in time in proportion to how many
+    /// there are.
+    fn push_all(&mut self, ops: &[Op]) -> Result<(), StoreError> {
+        let mut rest = ops;
+        while let Some(first) = rest.first() {
+            let run = rest.iter().take_while(|op| matches!(op, Op::InsertBlock { .. })).count();
+            if run < 2 {
+                self.push(first)?;
+                rest = &rest[1..];
+                continue;
+            }
+            let (inserts, after) = rest.split_at(run);
+            let done = self.draft.apply_all(inserts);
+            let applied = done.as_ref().err().map_or(run, |(at, _)| *at);
+            for op in &inserts[..applied] {
+                self.record(op, Vec::new());
+            }
+            done.map_err(|(_, error)| error)?;
+            rest = after;
+        }
+        Ok(())
+    }
+
+    /// Notes `op`, applied to the draft, among the steps.
+    fn record(&mut self, op: &Op, doomed: Vec<BlockId>) {
         let content = self.draft.get(op.target()).map(|block| &block.content);
         let table = matches!(content, Some(Content::Table(_)));
         let (op, kept) = match (op, content) {
@@ -108,7 +140,6 @@ impl Staged {
         };
         self.changes.record(&op);
         self.steps.push(Step { op, doomed, kept, table });
-        Ok(())
     }
 }
 
@@ -128,10 +159,9 @@ impl Store {
         also: &Changes,
     ) -> Result<Staged, StoreError> {
         let changes = Tally::from(changes);
-        let mut staged = Staged { draft: self.snapshot.clone(), steps: Vec::new(), changes };
-        for op in ops {
-            staged.push(op)?;
-        }
+        let mut staged =
+            Staged { draft: self.snapshot.clone(), steps: Vec::new(), changes, filled: Vec::new() };
+        staged.push_all(ops)?;
         let Some(mut normalizer) = self.normalizer.take() else {
             return Ok(staged);
         };
@@ -148,6 +178,11 @@ impl Store {
                 break;
             }
             for op in &repairs {
+                if let Op::InsertBlock { parent: None, index, block } = op
+                    && *index == staged.draft.root().len()
+                {
+                    staged.filled.push(block.id);
+                }
                 result = staged.push(op);
                 if result.is_err() {
                     break 'passes;
@@ -198,7 +233,7 @@ impl Store {
     /// the replicated document holds part of it and the snapshot none;
     /// the caller puts the two back in line.
     pub(super) fn write(&mut self, staged: Staged) -> Result<Changes, StoreError> {
-        let Staged { draft, steps, changes } = staged;
+        let Staged { draft, steps, changes, .. } = staged;
         // Per block, the one stretch its text edits wrote, in the
         // order the blocks were first edited.
         let mut texts: Vec<BlockId> = Vec::new();

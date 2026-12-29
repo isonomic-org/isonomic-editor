@@ -44,5 +44,9 @@ path = "scale/main.rs"
 name = "scale"
 path = "bench/scale.rs"
 
+[[example]]
+name = "table_memory"
+path = "bench/table_memory.rs"
+
 [lints]
 workspace = true

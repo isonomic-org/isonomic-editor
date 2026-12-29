@@ -94,7 +94,7 @@ cargo xtask sizes     # every file under 20 KB
 
 A change in behavior comes with a test. A change in a format comes with updated golden files: `UPDATE_GOLDEN=1 cargo test -p editor-blocks --test corpus`.
 
-The specification is in `docs/spec.md`.
+The specification is in `docs/spec.md`. `docs/FEATURES.md` lists every feature and where it stands.
 
 ## Licence
 

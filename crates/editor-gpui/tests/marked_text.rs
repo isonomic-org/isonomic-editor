@@ -26,6 +26,15 @@ fn mark(view: &Entity<EditorView>, cx: &mut VisualTestContext, text: &str) {
     });
 }
 
+/// Sends one update with all of the marked text selected, as the input
+/// methods of macOS do for a clause or a syllable.
+fn mark_with_caret(view: &Entity<EditorView>, cx: &mut VisualTestContext, text: &str) {
+    let end = text.encode_utf16().count();
+    view.update_in(cx, |view, window, cx| {
+        view.replace_and_mark_text_in_range(None, text, Some(0..end), window, cx);
+    });
+}
+
 /// Commits the composition.
 fn commit(view: &Entity<EditorView>, cx: &mut VisualTestContext, text: &str) {
     view.update_in(cx, |view, window, cx| view.replace_text_in_range(None, text, window, cx));
@@ -288,4 +297,54 @@ fn a_remote_edit_that_joins_the_composition_into_the_grapheme_before(cx: &mut Te
     assert_eq!(marked(&view, cx), Some(3..5));
     commit(&view, cx, "\u{1f466}");
     assert_eq!(text(&view, cx), "\u{1f469}\u{200d}\u{1f466}");
+}
+
+#[ui::test]
+fn a_korean_word_of_several_syllables_is_one_undo_step(cx: &mut TestAppContext) {
+    // 한국: each syllable selected while composed, then ended as the
+    // next one starts, by a commit, a replaced marked range or unmarking.
+    for end in ["commit", "replace", "unmark"] {
+        let (view, cx) = open(cx, "ab");
+        keys(cx, "right");
+        for syllable in ["\u{d55c}", "\u{ad6d}"] {
+            mark_with_caret(&view, cx, "\u{314e}");
+            mark_with_caret(&view, cx, syllable);
+            match end {
+                "commit" => commit(&view, cx, syllable),
+                "replace" => {
+                    let range = marked(&view, cx);
+                    view.update_in(cx, |view, window, cx| {
+                        view.replace_text_in_range(range, syllable, window, cx)
+                    });
+                }
+                _ => view.update_in(cx, |view, window, cx| view.unmark_text(window, cx)),
+            }
+            settle(cx);
+        }
+        assert_eq!(markdown(&view, cx), "a\u{d55c}\u{ad6d}b\n", "ended by {end}");
+        keys(cx, "secondary-z");
+        assert_eq!(markdown(&view, cx), "ab\n", "one undo takes back the word ({end})");
+    }
+}
+
+#[ui::test]
+fn a_clause_the_input_method_selects_is_no_selection_here(cx: &mut TestAppContext) {
+    // Japanese: while converting, the input method selects the clause
+    // it converts. The editor keeps a caret: no selection is drawn and
+    // the format toolbar does not open.
+    let (view, cx) = open(cx, "ab");
+    let id = blocks(&view, cx)[0];
+    keys(cx, "right");
+    mark_with_caret(&view, cx, "\u{306b}\u{307b}\u{3093}");
+    mark_with_caret(&view, cx, "\u{65e5}\u{672c}");
+    settle(cx);
+    assert_eq!(selection(&view, cx), Selection::caret(id, 1 + 6), "a caret at the clause's end");
+    let told = view.update_in(cx, |view, window, cx| view.selected_text_range(false, window, cx));
+    assert_eq!(told.map(|told| told.range), Some(1..3), "the input method is told its clause");
+    assert!(view.read_with(cx, |view, _| view.format_toolbar_bounds()).is_none());
+    commit(&view, cx, "\u{65e5}\u{672c}");
+    assert_eq!(markdown(&view, cx), "a\u{65e5}\u{672c}b\n");
+    assert_eq!(selection(&view, cx), Selection::caret(id, 7));
+    let told = view.update_in(cx, |view, window, cx| view.selected_text_range(false, window, cx));
+    assert_eq!(told.map(|told| told.range), Some(3..3));
 }

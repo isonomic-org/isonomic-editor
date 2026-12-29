@@ -10,11 +10,19 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Changed
 
-- The component library is pinned at `1743e54`. For right-to-left text an app adds two lines under `[patch.crates-io]`; without them it builds as before, and long right-to-left paragraphs wrap wrongly. See `docs/integration.md`.
+- The copy and cut keys put the selection on the clipboard as HTML too, beside the Markdown and the typed payload, so other apps keep its structure and marks. The paste key reads HTML copied in other apps through the allow-list when there is no typed payload. On macOS and Windows this is the system's HTML format.
+- The component library is pinned at `968039e`. For right-to-left text an app adds two lines under `[patch.crates-io]`; without them it builds as before, and long right-to-left paragraphs wrap wrongly. See `docs/integration.md`.
 
 ### Fixed
 
 - Right-to-left paragraphs longer than one row wrap in reading order, and the caret, clicks, Home, End, Up and Down follow the drawn row.
+- Tab and Shift-Tab inside a code block indent and outdent its lines by two spaces instead of moving the block (`editor_commands::indent_code`, `outdent_code`).
+- The block menu, a code block's languages and a callout's icons can be used with the keys alone: Command-/ (Control-/ off macOS) opens the block menu, whose Language and Icon rows open those lists, and the arrows, Enter and Escape work in them. New: `BlockAction::Language`, `BlockAction::Icon`, `EditorState::picker_focus`, `open_picker`, `step_picker` and `choose_picker_focus`.
+- Two replicas that both turn the last block into one without text, such as a divider, at the same time no longer end up with two empty paragraphs after it: the extra one a repair added is removed (#134).
+- A small table costs about what its rows and cells need: 10,000 two-by-two tables read from Markdown peak at about 30 MB, down from about 470 MB (#240).
+- With the input methods of macOS, a clause being converted in Japanese no longer shows as selected text or opens the format toolbar, and a Korean word typed syllable by syllable is one undo step again: the range an input method selects in its marked text stays a caret here (#782).
+- Pasting many blocks into a long document, and undoing it, take time in proportion to the blocks: 100,000 blocks pasted at the start of a 100,000-block document now take about 0.3 s to work out instead of 3.9 s, and the undo 0.9 s instead of 12.7 s (#136).
+- VoiceOver on macOS now says what the editor tells assistive technology, such as what find found and that blocks were moved or turned into another type: the message is the live region's value as well as its name, and the region has a size, so a list that clips does not leave it out.
 
 ## 1.1.0, 2026-12-24
 

@@ -20,6 +20,10 @@ on:
         description: Also run on macOS (never on the nightly run)
         type: boolean
         default: false
+      only:
+        description: In the ordinary window, play only these scenarios (names separated by spaces)
+        type: string
+        default: ""
 
 concurrency:
   group: editor-e2e-${{ github.ref }}
@@ -34,7 +38,7 @@ jobs:
     # changed in the shared workflow.
     uses: isonomic-org/isonomic-sdk/.github/workflows/ui-qa-shared.yml@203d2f669c2fbf3d75ff9232b204078189a1db4c
     with:
-      command: EDITOR_E2E_WINDOW=${{ inputs.window && '1' || '' }} qa/e2e/run.sh "runs/editor/$RUNNER_OS"
+      command: EDITOR_E2E_WINDOW=${{ inputs.window && '1' || '' }} EDITOR_E2E_ONLY="${{ inputs.only }}" qa/e2e/run.sh "runs/editor/$RUNNER_OS"
       artifacts: runs/editor
       virtual-display: ${{ inputs.window == true }}
       linux: true

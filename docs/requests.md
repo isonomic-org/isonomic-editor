@@ -14,7 +14,7 @@ The geometry, wrapping in reading order, a base direction from the host, and mar
 
 **Need.** To write and read an HTML flavor, and a custom flavor for a typed payload.
 
-**Today.** The clipboard carries text with metadata, images and file paths. The editor copies Markdown and pastes it back, so structure and marks survive inside the editor and in anything that takes Markdown, and nothing richer reaches or comes from other apps. The editor side is ready: a copy gives the selection as HTML (`Editor::selection_html`) and HTML pastes through the allow-list (`Command::PasteHtml`); once the clipboard carries an HTML flavor, the copy and paste keys use them.
+**Met for HTML** by the component library's `write_clipboard_html` and `read_clipboard_html` (the system's own format on macOS and Windows; kept in the app elsewhere). The editor's copy, cut and paste keys use them. The typed payload stays metadata on the text, which already carries it.
 
 **Shared with** Isonomic Grid's request G1.
 
