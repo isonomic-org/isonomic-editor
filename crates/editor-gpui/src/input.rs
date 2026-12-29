@@ -74,7 +74,7 @@ impl EditorView {
     }
 
     /// The leaf that draws a block's or a cell's text in the last frame.
-    fn spot_key(&self, spot: Spot) -> Option<u64> {
+    pub(crate) fn spot_key(&self, spot: Spot) -> Option<u64> {
         match spot {
             Spot::Block(id) => self.keys.borrow().get(id),
             Spot::Cell(table, cell) => self.keys.borrow().get_cell(table, cell),
@@ -130,6 +130,7 @@ impl EntityInputHandler for EditorView {
             if let Some(text) = state.unmark() {
                 state.pending = None;
                 state.typed(&text, cx);
+                cx.notify();
             }
         });
     }
