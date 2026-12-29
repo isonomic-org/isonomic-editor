@@ -9,9 +9,13 @@ use editor_commands as cmd;
 use editor_model::{Affinity, Selection};
 use ui::{App, Context, Div, InteractiveElement as _, Stateful, Window};
 
-use crate::actions::{FocusToolbar, ModifiedNewline, Newline, OpenBlockMenu, ToggleCollapsed};
+use crate::actions::{
+    FocusToolbar, ModifiedNewline, Newline, OpenBlockMenu, OpenColumnMenu, OpenRowMenu,
+    ToggleCollapsed,
+};
 use crate::colors::TEXT_COLORS;
 use crate::state::{EditorEvent, EditorState};
+use crate::table_menu::TableLines;
 use crate::toolbar::{FORMAT_BUTTONS, FormatButton};
 use crate::view::EditorView;
 
@@ -123,6 +127,12 @@ impl EditorView {
             .on_action(
                 cx.listener(|this, _: &OpenBlockMenu, _, cx| this.open_block_menu_by_keys(cx)),
             )
+            .on_action(cx.listener(|this, _: &OpenRowMenu, _, cx| {
+                this.table_menu_by_keys(TableLines::Rows, cx)
+            }))
+            .on_action(cx.listener(|this, _: &OpenColumnMenu, _, cx| {
+                this.table_menu_by_keys(TableLines::Columns, cx)
+            }))
             .on_action(cx.listener(|this, _: &ToggleCollapsed, _, cx| {
                 this.edit(cx, |s, cx| s.toggle_collapsed(cx))
             }))

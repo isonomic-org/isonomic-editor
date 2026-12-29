@@ -156,6 +156,7 @@ A column with a set width is that many rems wide; the others share the rest of t
 | Sideways wheel or swipe over the table | Scroll the table sideways. Over a table that fits, the wheel goes on to what holds the editor |
 | Shift with the upright wheel over the table | Scroll the table sideways |
 | Scrollbar along the table's bottom edge | Scroll the table sideways. The caret moving to a cell out of view scrolls to it as well |
+| Command-Option-R or Command-Option-C on macOS, Control-Alt-R or Control-Alt-C elsewhere | Open the row or column menu for the current cell or selected cells. Enter runs the focused command. Escape closes the menu |
 | A grip, left of a row or over a column | Select the row or column; with Shift, extend from the ones selected. Letting go opens its menu |
 | Up, Down, Enter, in a row or column menu | Move through its rows, around the ends, and do the row moved to; with none moved to, close the menu |
 | Drag a grip a quarter of a rem or more | Move the selected rows or columns to where the line shows; past the view's top or bottom, or the table's sides, it scrolls; one undo step |
