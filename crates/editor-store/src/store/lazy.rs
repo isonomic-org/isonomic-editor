@@ -135,7 +135,7 @@ impl Store {
         for id in read(self) {
             tally.changed(id);
         }
-        for id in self.settle_cells(tally.changes(), false) {
+        for id in self.settle_cells(tally.changes(), None) {
             tally.changed(id);
         }
         let changes = tally.into_changes();
@@ -227,7 +227,7 @@ impl Store {
             return;
         }
         let changes = Changes { changed: out.clone(), ..Changes::default() };
-        for id in self.settle_cells(&changes, false) {
+        for id in self.settle_cells(&changes, None) {
             if !out.contains(&id) {
                 out.push(id);
             }
@@ -288,15 +288,9 @@ impl Store {
     /// table's rows, and reads again what was read before. Opening
     /// (`lazy`) leaves the cells of new tables to be read later; any
     /// other full read reads them.
-    pub(super) fn read_after(&mut self, old: &editor_model::Document, lazy: bool) {
+    pub(super) fn read_after(&mut self, old: &editor_model::Document, lazy: bool, ids: &[BlockId]) {
         let before = std::mem::take(&mut self.census.unread);
-        let tables: Vec<BlockId> = self
-            .snapshot
-            .flat()
-            .into_iter()
-            .filter(|id| table_of(&self.snapshot, *id).is_some())
-            .collect();
-        for id in tables {
+        for &id in ids {
             let Some(handles) = self.handles.get(&id) else { continue };
             let unread = Unread::scan(&handles.meta);
             // Row and column IDs from elsewhere are never drawn here again.

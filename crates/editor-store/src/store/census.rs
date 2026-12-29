@@ -64,13 +64,18 @@ impl Store {
 
     /// Brings the counts up to date after the snapshot changed, for the
     /// tables `changes` names and those whose cells were read, or for
-    /// every table when `all`. Works out anew which cells are held back
+    /// every table when given the full list. Works out anew which cells are held back
     /// when a count changed while one is past a limit or cells are held
     /// back, and flags the tables past a limit only the store sees. The
     /// tables whose reading changed.
-    pub(super) fn settle_cells(&mut self, changes: &Changes, all: bool) -> Vec<BlockId> {
-        let mut named: Vec<BlockId> = if all {
-            self.snapshot.flat()
+    pub(super) fn settle_cells(
+        &mut self,
+        changes: &Changes,
+        all: Option<Vec<BlockId>>,
+    ) -> Vec<BlockId> {
+        let mut named: Vec<BlockId> = if let Some(tables) = all {
+            self.census.read.clear();
+            tables
         } else {
             let mut seen = HashSet::new();
             let ids = changes.added.iter().chain(&changes.changed).chain(&changes.rows).copied();
@@ -80,9 +85,6 @@ impl Store {
                 .filter(|id| seen.insert(*id))
                 .collect()
         };
-        if all {
-            self.census.read.clear();
-        }
         named.retain(|id| table_of(&self.snapshot, *id).is_some());
         // A row or column removed here changed the snapshot alone: the
         // census lets go of its cells too.

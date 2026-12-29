@@ -175,7 +175,7 @@ impl Store {
                 changes.rows(id);
             }
         }
-        for id in self.settle_cells(changes.changes(), false) {
+        for id in self.settle_cells(changes.changes(), None) {
             changes.changed(id);
         }
         Some(changes.into_changes())
@@ -275,34 +275,37 @@ impl Store {
     /// Re-reads the replicated document and reports what differs from
     /// the previous snapshot.
     pub(super) fn rebuild(&mut self) -> Changes {
-        self.read_tree(false)
+        let old = self.read_tree(false);
+        let changes = read::diff(&old, &self.snapshot);
+        for id in &changes.added {
+            self.ids.observe(*id);
+        }
+        changes
     }
 
     /// Re-reads the replicated document as [`Store::rebuild`] does. The
     /// cells of tables are read again as far as they were read before;
     /// those of a table new to the store are read too, unless `lazy`, as
     /// when opening a document, leaves them to be read later (B36).
-    pub(super) fn read_tree(&mut self, lazy: bool) -> Changes {
-        let read::Materialized { doc: snapshot, handles, exact, shut, tables: census } =
-            read::materialize(&self.tree, &self.registry, &self.limits);
-        let old = std::mem::replace(&mut self.snapshot, snapshot);
+    /// Returns the previous snapshot. Only a rebuild needs its diff. Opening
+    /// observes every ID separately, including those of deleted blocks.
+    pub(super) fn read_tree(&mut self, lazy: bool) -> editor_model::Document {
+        let loaded = read::materialize(&self.tree, &self.registry, &self.limits);
+        let read::Materialized { doc, handles, exact, shut, tables, table_order } = loaded;
+        let old = std::mem::replace(&mut self.snapshot, doc);
         self.by_node = handles.iter().map(|(id, block)| (block.node, *id)).collect();
         self.handles = handles;
         self.exact = exact;
         self.shut = shut;
         // The counts start again from what was read.
-        self.census.tables = census;
+        self.census.tables = tables;
         self.census.total = 0;
         self.census.read.clear();
-        self.read_after(&old, lazy);
-        self.settle_cells(&Changes::default(), true);
-        let changes = read::diff(&old, &self.snapshot);
-        for id in &changes.added {
-            self.ids.observe(*id);
-        }
+        self.read_after(&old, lazy, &table_order);
+        self.settle_cells(&Changes::default(), Some(table_order));
         self.full_reads += 1;
         self.all_cells = true;
         self.generation = super::next_generation();
-        changes
+        old
     }
 }
