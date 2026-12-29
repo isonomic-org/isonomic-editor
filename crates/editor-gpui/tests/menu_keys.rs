@@ -86,6 +86,21 @@ fn a_list_opened_with_the_pointer_takes_the_keys_too(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn the_icon_picker_at_the_bottom_scrolls_into_view(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, &"note\n\n".repeat(100));
+    keys(cx, "document-end");
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |s, cx| s.turn_into(kinds::CALLOUT, None, cx))
+    });
+    settle(cx);
+    keys(cx, "secondary-/");
+    keys(cx, "enter");
+    let height = cx.update(|window, _| window.viewport_size().height);
+    let choice = view.read_with(cx, |view, _| view.icon_choice_bounds(0)).unwrap();
+    assert!(choice.bottom() <= height);
+}
+
+#[ui::test]
 fn the_icons_are_chosen_with_the_keys(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, "note\n");
     let id = blocks(&view, cx)[0];

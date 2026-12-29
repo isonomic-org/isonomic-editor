@@ -55,6 +55,7 @@ pub struct Frame {
     /// were drawn.
     pub icon_buttons: HashMap<BlockId, Bounds<Pixels>>,
     pub icon_choices: HashMap<usize, Bounds<Pixels>>,
+    last_choice: Option<(BlockId, usize)>,
     /// Where each row was drawn, and where its text starts.
     pub rows: HashMap<BlockId, (Bounds<Pixels>, Pixels)>,
     /// The rows that start at the right, with their handles there.
@@ -227,7 +228,20 @@ impl Element for Surface {
             let estimate = window.line_height() * ROW_ESTIMATE;
             let _ = self.list.clone().with_uniform_item_height(estimate);
         }
-        match (self.reveal, head, self.head.and_then(|head| head.row)) {
+        // Follow a newly focused choice once, so scrolling by hand still works.
+        let state = self.view.read(cx).state().read(cx);
+        let choice = state.icon_picker().or(state.language_picker()).zip(state.picker_focus());
+        let target = {
+            let mut frame = self.frame.borrow_mut();
+            let changed = frame.last_choice != choice;
+            let bounds = choice.and_then(|(_, at)| {
+                frame.icon_choices.get(&at).or_else(|| frame.language_choices.get(&at)).copied()
+            });
+            frame.last_choice = bounds.and(choice);
+            bounds.filter(|_| changed)
+        };
+        let reveal = target.is_some() || self.reveal;
+        match (reveal, target.or(head), self.head.and_then(|head| head.row)) {
             (true, Some(head), _) => {
                 let (top, bottom) = (head.origin.y, head.origin.y + head.size.height);
                 let (view_top, view_bottom) = (view.origin.y, view.origin.y + view.size.height);

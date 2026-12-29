@@ -82,6 +82,8 @@ ui::actions!(
         ModifiedNewline,
         FocusToolbar,
         OpenBlockMenu,
+        OpenRowMenu,
+        OpenColumnMenu,
     ]
 );
 
@@ -216,6 +218,8 @@ fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("shift-enter", ModifiedNewline, context),
         KeyBinding::new("alt-f10", FocusToolbar, context),
         KeyBinding::new(secondary!("/"), OpenBlockMenu, context),
+        KeyBinding::new(secondary!("alt-r"), OpenRowMenu, context),
+        KeyBinding::new(secondary!("alt-c"), OpenColumnMenu, context),
     ]
 }
 
