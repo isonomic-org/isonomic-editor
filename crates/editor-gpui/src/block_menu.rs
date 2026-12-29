@@ -200,17 +200,26 @@ impl EditorState {
     /// Moves the open block menu's row down or up by one, round from
     /// the last to the first. The first key picks the first or last.
     pub fn step_block_menu(&mut self, down: bool, cx: &mut Context<Self>) {
-        let count = self.block_menu_rows().len();
+        let rows = self.block_menu_rows();
+        let count = rows.len();
         let Some(menu) = self.block_menu.as_mut() else { return };
         if count == 0 {
             return;
         }
-        menu.selected = Some(match (menu.selected, down) {
+        let next = match (menu.selected, down) {
             (None, true) => 0,
             (None, false) => count - 1,
             (Some(at), true) => (at + 1) % count,
             (Some(at), false) => (at + count - 1) % count,
-        });
+        };
+        let title = rows[next].0.clone();
+        let opening = menu.selected.is_none() && menu.lines.is_none();
+        menu.selected = Some(next);
+        if opening {
+            self.announce(format!("Block menu, {title}"));
+        } else {
+            self.announce(title);
+        }
         cx.notify();
     }
 
