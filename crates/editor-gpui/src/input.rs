@@ -29,6 +29,7 @@ impl EditorView {
             // Typed with cells selected, text replaces the anchor cell's
             // (B37), in one step that starts from the cells.
             let spot = state.typing_spot()?;
+            state.read_cells();
             let current = state.spot_text(spot);
             let composing = state.composing().filter(|(at, _)| *at == spot).map(|(_, r)| r);
             // Each update of a composition replaces the last: to the
@@ -36,33 +37,44 @@ impl EditorView {
             state.store.join_next(composing.is_some());
             let range = range_utf16
                 .map(|range| from_utf16(&current, range.start)..from_utf16(&current, range.end))
-                .or(composing.clone());
-            // Selecting the marked text to replace it keeps the marks
-            // armed for it.
-            let pending = state.pending.clone();
-            if let Some(range) = range {
-                state.select_in(spot, range.start, range.end, cx);
-            }
-            if composing.is_some() {
-                state.pending = pending;
-            }
+                .or(composing);
+            // The replacement range belongs to the input method. Keep the actual
+            // caret as the before-selection for undo and contiguous typing.
             let before = state.snapshot().revision();
-            if text.is_empty() {
-                if !state.selection().is_caret() {
-                    state.backspace(false, cx);
-                }
-            } else if marked {
-                state.insert_marked(text, cx);
+            let previous = state.composition_end.take();
+            let replaced = range.as_ref().is_some_and(|r| !r.is_empty());
+            let target = range.map(|r| spot.range(r));
+            let selection = target.as_ref().unwrap_or(state.selection());
+            let mut tx = if text.is_empty() {
+                editor_commands::delete_selection(&state.snapshot(), selection)
             } else {
-                state.insert_text(text, cx);
+                let marks = state.pending.clone();
+                editor_commands::insert_text(&state.snapshot(), selection, text, marks)
+            };
+            // The space after a completed composition is its own undo step.
+            if text == " " && !marked && !replaced && state.selection().is_caret() {
+                let at = state.head_spot().map(|(spot, head, _)| (before, spot, head));
+                if let Some(tx) = tx.as_mut().filter(|_| previous.is_some() && previous == at) {
+                    tx.intent = editor_model::Intent::Command;
+                }
+            }
+            if !marked && !text.is_empty() {
+                state.pending = None;
+            }
+            if state.run(tx, cx) && !marked && !text.is_empty() {
+                state.typed(text, cx);
             }
             state.store.join_next(false);
             let (now, head, _) = state.head_spot()?;
-            let start = match state.snapshot().revision() != before && now == spot {
-                true => head.checked_sub(text.len()),
-                false => None,
-            };
-            Some((spot, start?))
+            let revision = state.snapshot().revision();
+            if revision == before || now != spot {
+                return None;
+            }
+            let start = head.checked_sub(text.len())?;
+            if !text.is_empty() && (marked || replaced) {
+                state.composition_end = Some((revision, spot, head));
+            }
+            Some((spot, start))
         })
     }
 

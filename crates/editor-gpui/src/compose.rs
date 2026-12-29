@@ -75,10 +75,7 @@ impl EditorState {
         end: usize,
         cx: &mut Context<Self>,
     ) {
-        let selection = match spot {
-            Spot::Block(id) => Selection::range(id, start, end),
-            Spot::Cell(table, cell) => Selection::cell_range(table, cell, start, end),
-        };
+        let selection = spot.range(start..end);
         self.select(selection, cx);
     }
 
@@ -162,16 +159,6 @@ impl EditorState {
         self.composing.take().filter(|_| there).map(|composing| composing.text)
     }
 
-    /// Puts in text the input method is composing. Unlike
-    /// [`EditorState::insert_text`], no input rule fires and no menu
-    /// opens: marked text is not typed yet. Marks armed for the next
-    /// typed text stay armed for every update, until the commit.
-    pub(crate) fn insert_marked(&mut self, text: &str, cx: &mut Context<Self>) {
-        let doc = self.snapshot();
-        let marks = self.pending.clone();
-        self.run(cmd::insert_text(&doc, &self.selection, text, marks), cx);
-    }
-
     /// After text is typed or committed: lets an input rule fire, or
     /// opens the insert menu.
     pub(crate) fn typed(&mut self, text: &str, cx: &mut Context<Self>) {
@@ -181,5 +168,15 @@ impl EditorState {
         self.run(rule.filter(|tx| self.offers_tx(tx)), cx);
         self.open_menu_if_triggered(text, cx);
         self.open_mention_if_triggered(text, cx);
+    }
+}
+
+impl Spot {
+    pub(crate) fn range(self, range: Range<usize>) -> Selection {
+        let Range { start, end } = range;
+        match self {
+            Self::Block(id) => Selection::range(id, start, end),
+            Self::Cell(table, cell) => Selection::cell_range(table, cell, start, end),
+        }
     }
 }

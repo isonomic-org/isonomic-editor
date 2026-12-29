@@ -348,3 +348,28 @@ fn a_clause_the_input_method_selects_is_no_selection_here(cx: &mut TestAppContex
     let told = view.update_in(cx, |view, window, cx| view.selected_text_range(false, window, cx));
     assert_eq!(told.map(|told| told.range), Some(3..3));
 }
+
+#[ui::test]
+fn undo_after_explicit_syllable_replacements_restores_a_caret(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "");
+    let id = blocks(&view, cx)[0];
+    // An input method can replace the previous syllable after unmarking it.
+    for (offset, stages) in [(0, ["ㅎ", "하", "한"]), (1, ["ㄱ", "그", "글"])] {
+        for (index, stage) in stages.into_iter().enumerate() {
+            let range = (index != 0).then_some(offset..offset + 1);
+            view.update_in(cx, |view, window, cx| {
+                view.replace_and_mark_text_in_range(range, stage, Some(0..1), window, cx);
+                view.unmark_text(window, cx);
+            });
+        }
+    }
+    commit(&view, cx, " ");
+    assert_eq!(text(&view, cx), "한글 ");
+    keys(cx, "secondary-z");
+    assert_eq!(text(&view, cx), "한글");
+    assert_eq!(selection(&view, cx), Selection::caret(id, 6));
+    keys(cx, "secondary-z");
+    assert_eq!(text(&view, cx), "");
+    assert_eq!(selection(&view, cx), Selection::caret(id, 0));
+    assert_eq!(marked(&view, cx), None);
+}
