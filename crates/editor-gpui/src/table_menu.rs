@@ -101,6 +101,9 @@ impl crate::view::EditorView {
     /// Select the full span like a grip press and open the menu at the head cell.
     pub(crate) fn table_menu_by_keys(&mut self, lines: TableLines, cx: &mut Context<Self>) {
         let state = self.state.read(cx);
+        if state.composing().is_some() {
+            return;
+        }
         if state.is_read_only() || !state.preset().has_block_menu() {
             return;
         }
