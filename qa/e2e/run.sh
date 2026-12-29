@@ -35,7 +35,17 @@ mkdir -p "$out/shots"
 out=$(cd "$out" && pwd)
 cd "$root"
 
-suite=(-p editor-gpui --features e2e,bidi-direction --test e2e)
+# Keep each suite's screenshots and output together on a manual run.
+if [ -z "${EDITOR_DIRECTION_FEATURES:-}" ]; then
+  result=0
+  for features in e2e e2e,bidi-direction; do
+    echo "== $os: $features"
+    EDITOR_DIRECTION_FEATURES="$features" bash "$0" "$out/$features" || result=1
+    grep -E '^test |^running ' "$out/$features/suite.log" || result=1
+  done
+  exit "$result"
+fi
+suite=(--locked -p editor-gpui --features "$EDITOR_DIRECTION_FEATURES" --test e2e)
 status=0
 rows=()
 step() { # name, log file, command...
@@ -87,7 +97,7 @@ done < <(awk '/#\[ignore = "UI-/ { split($0, a, "\""); bug = a[2]; next }
 
 # 3. The same scenarios in an ordinary window.
 if [ -n "${EDITOR_E2E_WINDOW:-}" ]; then
-  example=(-p editor-gpui --features e2e --example e2e_window)
+  example=(--locked -p editor-gpui --features "$EDITOR_DIRECTION_FEATURES" --example e2e_window)
   if step "window: build the player" window-build.log cargo build "${example[@]}"; then
     export EDITOR_E2E_START_MS=${EDITOR_E2E_START_MS:-800} EDITOR_E2E_HOLD_MS=${EDITOR_E2E_HOLD_MS:-100}
     target=$(cargo metadata --format-version 1 --no-deps 2> /dev/null |
