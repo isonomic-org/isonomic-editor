@@ -6,3 +6,7 @@
 //! one place.
 
 pub use isonomic_ui::*;
+
+/// Windows has no default offscreen renderer for recorded tests.
+#[cfg(all(windows, feature = "test-support", not(feature = "fast")))]
+pub use gpui_wgpu::{CosmicTextSystem, WgpuHeadlessRenderer};
