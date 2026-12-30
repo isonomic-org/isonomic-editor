@@ -376,14 +376,23 @@ fn undo_after_explicit_syllable_replacements_restores_a_caret(cx: &mut TestAppCo
 
 #[ui::test]
 fn undo_after_distant_replacement_preserves_typing_and_caret(cx: &mut TestAppContext) {
+    check_replacement_undo(cx, 0..1, "Xbcd");
+}
+
+#[ui::test]
+fn undo_after_suffix_replacement_preserves_typing_and_caret(cx: &mut TestAppContext) {
+    check_replacement_undo(cx, 2..4, "abX");
+}
+
+fn check_replacement_undo(cx: &mut TestAppContext, range: std::ops::Range<usize>, expected: &str) {
     let (view, cx) = open(cx, "");
     let id = blocks(&view, cx)[0];
     commit(&view, cx, "abcd");
     view.update_in(cx, |view, window, cx| {
-        view.replace_text_in_range(Some(0..1), "X", window, cx);
+        view.replace_text_in_range(Some(range), "X", window, cx);
     });
     settle(cx);
-    assert_eq!(text(&view, cx), "Xbcd");
+    assert_eq!(text(&view, cx), expected);
     keys(cx, "secondary-z");
     assert_eq!(text(&view, cx), "abcd");
     assert_eq!(selection(&view, cx), Selection::caret(id, 4));

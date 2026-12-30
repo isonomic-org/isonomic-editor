@@ -32,23 +32,25 @@ impl EditorView {
             state.read_cells();
             let current = state.spot_text(spot);
             let composing = state.composing().filter(|(at, _)| *at == spot).map(|(_, r)| r);
-            // Each update of a composition replaces the last: to the
-            // person typing, all of them are one edit.
+            let before = state.snapshot().revision();
+            let head = state.head_spot().map(|(_, head, _)| head);
+            let previous = state.last_composition.take().filter(|(revision, at, range)| {
+                *revision == before && *at == spot && Some(range.end) == head
+            });
             let explicit = range_utf16
                 .map(|range| from_utf16(&current, range.start)..from_utf16(&current, range.end));
-            // A syllable can be rewritten at the caret after unmarking.
-            // A replacement elsewhere starts a new undo step, even when
-            // the real caret has not moved since the last keystroke.
+            // A marked syllable may be rewritten after unmarking. Only
+            // resume its exact range, never an arbitrary suffix at the caret.
             let separate = explicit.as_ref().is_some_and(|range| {
-                composing.as_ref() != Some(range)
-                    && state.head_spot().is_none_or(|(_, head, _)| head != range.end)
+                let insertion = range.is_empty() && Some(range.start) == head;
+                let resume = marked && previous.as_ref().is_some_and(|(_, _, last)| last == range);
+                composing.as_ref() != Some(range) && !insertion && !resume
             });
-            state.store.join_next(composing.is_some() && !separate);
+            let continuing = composing.is_some() && !separate;
+            state.store.join_next(continuing);
+            // Keep the actual selection for undo. The replacement range
+            // is only the target of this command.
             let range = explicit.or(composing);
-            // The replacement range belongs to the input method. Keep the actual
-            // caret as the before-selection for undo and contiguous typing.
-            let before = state.snapshot().revision();
-            let previous = state.composition_end.take();
             let replaced = range.as_ref().is_some_and(|r| !r.is_empty());
             let target = range.map(|r| spot.range(r));
             let selection = target.as_ref().unwrap_or(state.selection());
@@ -60,8 +62,7 @@ impl EditorView {
             };
             // The space after a completed composition is its own undo step.
             let space = text == " " && !marked && !replaced && state.selection().is_caret();
-            let at = state.head_spot().map(|(spot, head, _)| (before, spot, head));
-            let after_composition = space && previous.is_some() && previous == at;
+            let after_composition = space && previous.is_some();
             if let Some(tx) = tx.as_mut().filter(|_| separate || after_composition) {
                 tx.intent = editor_model::Intent::Command;
             }
@@ -78,8 +79,8 @@ impl EditorView {
                 return None;
             }
             let start = head.checked_sub(text.len())?;
-            if !text.is_empty() && (marked || replaced) {
-                state.composition_end = Some((revision, spot, head));
+            if !text.is_empty() && (marked || continuing) {
+                state.last_composition = Some((revision, spot, start..head));
             }
             Some((spot, start))
         })
