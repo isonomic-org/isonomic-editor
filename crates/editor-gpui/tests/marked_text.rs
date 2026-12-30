@@ -373,3 +373,21 @@ fn undo_after_explicit_syllable_replacements_restores_a_caret(cx: &mut TestAppCo
     assert_eq!(selection(&view, cx), Selection::caret(id, 0));
     assert_eq!(marked(&view, cx), None);
 }
+
+#[ui::test]
+fn undo_after_distant_replacement_preserves_typing_and_caret(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "");
+    let id = blocks(&view, cx)[0];
+    commit(&view, cx, "abcd");
+    view.update_in(cx, |view, window, cx| {
+        view.replace_text_in_range(Some(0..1), "X", window, cx);
+    });
+    settle(cx);
+    assert_eq!(text(&view, cx), "Xbcd");
+    keys(cx, "secondary-z");
+    assert_eq!(text(&view, cx), "abcd");
+    assert_eq!(selection(&view, cx), Selection::caret(id, 4));
+    keys(cx, "secondary-z");
+    assert_eq!(text(&view, cx), "");
+    assert_eq!(selection(&view, cx), Selection::caret(id, 0));
+}

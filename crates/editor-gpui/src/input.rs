@@ -34,10 +34,17 @@ impl EditorView {
             let composing = state.composing().filter(|(at, _)| *at == spot).map(|(_, r)| r);
             // Each update of a composition replaces the last: to the
             // person typing, all of them are one edit.
-            state.store.join_next(composing.is_some());
-            let range = range_utf16
-                .map(|range| from_utf16(&current, range.start)..from_utf16(&current, range.end))
-                .or(composing);
+            let explicit = range_utf16
+                .map(|range| from_utf16(&current, range.start)..from_utf16(&current, range.end));
+            // A syllable can be rewritten at the caret after unmarking.
+            // A replacement elsewhere starts a new undo step, even when
+            // the real caret has not moved since the last keystroke.
+            let separate = explicit.as_ref().is_some_and(|range| {
+                composing.as_ref() != Some(range)
+                    && state.head_spot().is_none_or(|(_, head, _)| head != range.end)
+            });
+            state.store.join_next(composing.is_some() && !separate);
+            let range = explicit.or(composing);
             // The replacement range belongs to the input method. Keep the actual
             // caret as the before-selection for undo and contiguous typing.
             let before = state.snapshot().revision();
@@ -52,11 +59,11 @@ impl EditorView {
                 editor_commands::insert_text(&state.snapshot(), selection, text, marks)
             };
             // The space after a completed composition is its own undo step.
-            if text == " " && !marked && !replaced && state.selection().is_caret() {
-                let at = state.head_spot().map(|(spot, head, _)| (before, spot, head));
-                if let Some(tx) = tx.as_mut().filter(|_| previous.is_some() && previous == at) {
-                    tx.intent = editor_model::Intent::Command;
-                }
+            let space = text == " " && !marked && !replaced && state.selection().is_caret();
+            let at = state.head_spot().map(|(spot, head, _)| (before, spot, head));
+            let after_composition = space && previous.is_some() && previous == at;
+            if let Some(tx) = tx.as_mut().filter(|_| separate || after_composition) {
+                tx.intent = editor_model::Intent::Command;
             }
             if !marked && !text.is_empty() {
                 state.pending = None;
