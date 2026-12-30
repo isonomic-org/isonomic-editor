@@ -228,3 +228,18 @@ fn the_block_menu_announces_each_focused_row(cx: &mut gpui::TestAppContext) {
     keys(cx, "up");
     assert_eq!(said(&view, cx).unwrap().1, rows[0].0.to_string());
 }
+
+#[ui::test]
+fn the_focused_field_keeps_layout_bounds_as_text_changes(cx: &mut gpui::TestAppContext) {
+    let (view, cx) = open(cx, "abc\n");
+    for stroke in ["right", "shift-right", "x"] {
+        keys(cx, stroke);
+        let field = drawn(cx)
+            .into_iter()
+            .find(|node| node.role() == Some(Role::MultilineTextInput))
+            .expect("focused text field");
+        let size = field.bounds().size;
+        assert!(size.width > ui::px(0.) && size.height > ui::px(0.));
+    }
+    assert_eq!(common::markdown(&view, cx), "axc\n");
+}
