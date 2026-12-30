@@ -366,7 +366,7 @@ impl Store {
             }
         }
         let mut changes = changes;
-        for id in self.settle_cells(changes.changes(), false) {
+        for id in self.settle_cells(changes.changes(), None) {
             changes.changed(id);
         }
         Ok(changes.into_changes())

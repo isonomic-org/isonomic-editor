@@ -28,7 +28,8 @@ pub struct EditorState {
     pub(crate) store: Store,
     pub(crate) selection: Selection,
     pub(crate) pending: Option<Marks>,
-    /// Text the platform is still composing.
+    /// Revision, location and byte range of the last composition.
+    pub(crate) last_composition: Option<(u64, crate::compose::Spot, std::ops::Range<usize>)>,
     pub(crate) composing: Option<crate::compose::Composing>,
     pub(crate) menu: Option<InsertMenu>,
     pub(crate) block_menu: Option<BlockMenu>,
@@ -164,6 +165,7 @@ impl EditorState {
             selection: Selection::Blocks(Vec::new()),
             pending: None,
             composing: None,
+            last_composition: None,
             menu: None,
             block_menu: None,
             mention: None,
@@ -286,12 +288,15 @@ impl EditorState {
         };
         if !ok {
             // The first text, a block's or the first cell of a table.
-            let first = doc.flat().into_iter().find_map(|id| match doc.edits_text(id) {
+            let start = |id| match doc.edits_text(id) {
                 true => Some(Selection::caret(id, 0)),
                 false => cmd::table_enter(&doc, id, cmd::Toward::Right).filter(|_| {
                     cmd::table_of(&doc, id).is_some_and(|t| !t.held_back(first_cell(t)))
                 }),
-            });
+            };
+            // Most documents start with text. Avoid listing every block to place one caret.
+            let top = doc.root().first().copied().and_then(start);
+            let first = top.or_else(|| doc.flat().into_iter().skip(1).find_map(start));
             self.selection = first.unwrap_or(Selection::Blocks(Vec::new()));
         }
         self.reveal_selection();

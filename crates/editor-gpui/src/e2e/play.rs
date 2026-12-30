@@ -118,6 +118,11 @@ impl Player {
         }
     }
 
+    /// One frame before the first input, then one after each input.
+    pub(super) fn frame_count(&self) -> usize {
+        self.queue.len() + 1
+    }
+
     /// The editor the keys go to.
     pub fn focus(&self) -> usize {
         self.focus

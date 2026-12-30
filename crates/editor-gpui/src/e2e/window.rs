@@ -85,13 +85,23 @@ impl TestWindow {
     /// one focused.
     pub fn open(scenario: &Scenario) -> Result<Self, String> {
         let shots = std::env::var_os(SHOTS_ENV).map(PathBuf::from);
-        let text = ui::platform::current_platform(true).text_system();
+        let text = || ui::platform::current_platform(true).text_system();
         let mut cx = if shots.is_some() {
-            HeadlessAppContext::with_platform(text, Arc::new(Assets), || {
-                Ok(ui::platform::current_headless_renderer().ok().flatten())
-            })
+            #[cfg(all(windows, not(feature = "fast")))]
+            let context = HeadlessAppContext::with_platform(
+                Arc::new(ui::CosmicTextSystem::new("Segoe UI")),
+                Arc::new(Assets),
+                || Ok(Some(Box::new(ui::WgpuHeadlessRenderer::new()?))),
+            );
+            #[cfg(any(not(windows), feature = "fast"))]
+            let context = HeadlessAppContext::with_platform(
+                text(),
+                Arc::new(Assets),
+                ui::platform::current_headless_renderer,
+            );
+            context
         } else {
-            HeadlessAppContext::with_asset_source(text, Arc::new(Assets))
+            HeadlessAppContext::with_asset_source(text(), Arc::new(Assets))
         };
         cx.update(|cx| {
             ui::init(cx);
@@ -113,10 +123,33 @@ impl TestWindow {
     /// Opens a window for the scenario and plays it to the end. A
     /// screenshot is saved at the end, and where it failed.
     pub fn play(scenario: Scenario) -> Result<Self, Failure> {
-        let fail = |message| Failure { scenario: scenario.name, step: 0, message };
+        let name = scenario.name;
+        let mut frames = 0;
+        let result = Self::play_part(scenario, &mut frames);
+        if frames > 0 {
+            println!("recording {name} {frames}");
+        }
+        result
+    }
+
+    /// Append a window to a case with several parts. Reserve its full
+    /// input sequence before playback so missing frames fail verification.
+    pub fn play_part(scenario: Scenario, frames: &mut usize) -> Result<Self, Failure> {
+        let name = scenario.name;
+        let fail = |message| Failure { scenario: name, step: 0, message };
         let mut this = Self::open(&scenario).map_err(fail)?;
         let mut player = Player::new(scenario);
+        let recording = std::env::var_os("EDITOR_E2E_RECORD").is_some();
+        let mut frame = *frames;
+        if recording {
+            *frames += player.frame_count();
+        }
         loop {
+            if recording {
+                this.shot(&format!("frame-{frame:05}"))
+                    .ok_or_else(|| fail(format!("could not save frame {frame}")))?;
+                frame += 1;
+            }
             let editors = this.editors.clone();
             let outcome = this
                 .cx

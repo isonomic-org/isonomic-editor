@@ -8,7 +8,7 @@
 #   qa/e2e/run.sh [out dir]          default: runs/editor/<os>-<arch>
 #
 # 1. The suite: every scenario in a headless window, a screenshot at the
-#    end of each under <out>/shots where a renderer starts.
+#    end of each and a video per scenario in CI.
 # 2. The logged bugs: the ignored scenarios alone. A bug that no longer
 #    shows is reported, so its entry in docs/qa/ui-bugs.md can close.
 #    This step never fails the run.
@@ -31,11 +31,32 @@ case "$(uname -s)" in
 esac
 root=$(cd "$(dirname "$0")/../.." && pwd)
 out=${1:-$root/runs/editor/$os-$(uname -m)}
-mkdir -p "$out/shots"
-out=$(cd "$out" && pwd)
-cd "$root"
+mkdir -p "$out/shots" || exit 1
+out=$(cd "$out" && pwd) || exit 1
+cd "$root" || exit 1
 
-suite=(-p editor-gpui --features e2e,bidi-direction --test e2e)
+# Use a fresh frame directory. Leftover screenshots cannot complete a short run.
+record=${EDITOR_E2E_RECORD:-${GITHUB_ACTIONS:-false}}
+if [[ ${GITHUB_ACTIONS:-} == true || $record == true ]]; then
+  export EDITOR_E2E_RECORD=true
+  frames=$(mktemp -d "$out/capture-XXXXXXXX") || exit 1
+  mkdir "$frames/shots" || exit 1
+  if [[ ${RUNNER_OS:-} == Windows && ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]; then
+    tools=$(mktemp -d) || exit 1
+    bash qa/e2e/windows-tools.sh "$tools" || exit 1
+    export PATH="$tools:$tools/x64:$PATH"
+    export VK_DRIVER_FILES="$(cygpath -w "$tools/x64/lvp_icd.x86_64.json")"
+  elif ! command -v ffmpeg >/dev/null; then
+    tools=$(mktemp -d) || exit 1
+    bash qa/e2e/encoder.sh "$tools" || exit 1
+    export PATH="$tools:$PATH"
+  fi
+else
+  unset EDITOR_E2E_RECORD
+  frames=$out
+fi
+
+suite=(--locked -p editor-gpui --features e2e,bidi-direction --test e2e)
 status=0
 rows=()
 step() { # name, log file, command...
@@ -59,12 +80,18 @@ step() { # name, log file, command...
 }
 
 # 1. The suite.
-export EDITOR_E2E_SHOTS="$out/shots"
+export EDITOR_E2E_SHOTS="$frames/shots"
 step "suite: every scenario, headless" suite.log cargo test "${suite[@]}" || status=1
 unset EDITOR_E2E_SHOTS
+if [[ -n ${EDITOR_E2E_RECORD:-} ]]; then
+  unset EDITOR_E2E_RECORD
+  cp "$out/suite.log" "$frames/suite.log" || exit 1
+  step "record every scenario" recording.log bash qa/e2e/record.sh "$frames" || status=1
+  rows+=("| videos verified | $(grep -c ' frames$' "$out/recording.log") | |")
+fi
 summary=$(grep -E '^test result:' "$out/suite.log" | tail -1)
 rows+=("| suite totals | ${summary#test result: } | |")
-shots=$(find "$out/shots" -name '*.png' | wc -l | tr -d ' ')
+shots=$(find "$frames/shots" -name '*.png' | wc -l | tr -d ' ')
 rows+=("| screenshots saved | $shots | |")
 
 # 2. The logged bugs, each by its number.

@@ -14,7 +14,7 @@ The suite drives the editor's view the way a person does and checks what results
 | Command | Does |
 |---|---|
 | `cargo test -p editor-gpui --features e2e --test e2e` | Every scenario in a headless window with the real text system. |
-| `EDITOR_E2E_SHOTS=<dir> cargo test …` | The same, with a screenshot at the end of each scenario, at each `shot` step and where one fails. Needs the real renderer: Metal on macOS, Vulkan on Linux (a software driver is enough). Windows has no headless renderer, so no screenshots there. |
+| `EDITOR_E2E_SHOTS=<dir> cargo test …` | The same, with a screenshot at the end of each scenario, at each `shot` step and where one fails. Needs the real renderer: Metal on macOS, Vulkan on Linux (a software driver is enough). On Windows recorded tests use offscreen Vulkan and a system font. |
 | `cargo test … -- --ignored` | Only the scenarios that show a logged bug ([`ui-bugs.md`](ui-bugs.md)). |
 | `cargo run -p editor-gpui --features e2e --example e2e_window -- <scenario> [ms]` | One scenario in an ordinary window, an input every `ms` milliseconds (default 120), for watching or recording. `--list` names them. `EDITOR_E2E_KEEP_GOING=1` plays on past a failed check. |
 | `qa/e2e/run.sh [out]` | One machine's run (below). |
@@ -33,9 +33,13 @@ On Linux without a display, an ordinary window needs a virtual display; the wind
 | `suite.log` | The suite. |
 | `bugs.log` | The ignored scenarios played. |
 | `window.log` | With `EDITOR_E2E_WINDOW=1`: every scenario again in an ordinary window, or those named in `EDITOR_E2E_ONLY`, each stopped and failed after `EDITOR_E2E_LIMIT` seconds (default 120). Started by hand, the workflow's `only` input sets the names. |
-| `shots/` | The screenshots, `<scenario>-<name>.png`. |
+| `shots/` | The screenshots, `<scenario>-<name>.png`, for a local run without video. |
+| `capture-*/` | A fresh directory for each recorded run with the suite log, numbered PNGs and named screenshots in `shots/`, expected counts in `recordings.txt` and one MP4 per scenario in `videos/`. |
+| `recording.log` | Decoded frame counts or the recording error. |
 
-The run fails when a scenario fails that is not a logged bug.
+The run fails when a scenario fails that is not a logged bug. CI also requires video for every executed headless scenario. The catalogue consistency check has no window. The player captures the initial state and each input result. The recording step matches the runner’s results to the planned counts and decodes each video to verify its frame count. Playback is four frames per second, independent of input timing.
+
+For local video, set `EDITOR_E2E_RECORD=true` when running `qa/e2e/run.sh` with FFmpeg and a working renderer. The hosted Windows job uses pinned tools in a temporary directory and registers the software Vulkan driver only on the disposable GitHub-hosted Windows runner. Local and self-hosted Windows machines need their own Vulkan driver and FFmpeg.
 
 `.github/workflows/editor-e2e.yml` runs it every night and by hand on GitHub's Linux and Windows machines, through the organization's shared UI QA workflow (checks `ui-qa / linux` and `ui-qa / windows`); each machine's folder is a run artifact for seven days. Started by hand with the `macos` input (`gh workflow run editor-e2e.yml -f macos=true`), it runs on GitHub's macOS machines too; the nightly run never does. On Linux the shared checks already run the headless suite on every pull request.
 

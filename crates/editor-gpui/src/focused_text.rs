@@ -16,7 +16,7 @@ use ui::base::TestSupportExt as _;
 use ui::base::text::editor_host::Caret;
 use ui::{
     AnyElement, Context, InteractiveElement as _, IntoElement as _, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use unicode_segmentation::UnicodeSegmentation as _;
 
@@ -263,7 +263,8 @@ impl EditorView {
                 }
             })
             .absolute()
-            .size_0()
+            // Keep the field in the clipped layout. Its accessible bounds follow the leaf.
+            .size(px(1.))
             .overflow_hidden()
             .test_support();
         Some(field.into_any_element())
