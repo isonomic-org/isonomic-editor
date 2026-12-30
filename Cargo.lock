@@ -2829,8 +2829,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre"
 version = "0.3.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29db89613527079737f53752eab27fb65c9a7dd94979256c65a0e590c9fd34d8"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=968039eb67bc5f5d34885ae2fad48ee566b9708d#968039eb67bc5f5d34885ae2fad48ee566b9708d"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2887,6 +2886,7 @@ dependencies = [
  "taffy",
  "thiserror 2.0.21",
  "ttf-parser",
+ "unicode-bidi",
  "unicode-segmentation",
  "url",
  "usvg 0.46.0",
@@ -3101,8 +3101,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre-macros"
 version = "0.3.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c7f67904eced61ed42ae3320a9b4b388aed893f8547fffe9161ec425ad162eb"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=968039eb67bc5f5d34885ae2fad48ee566b9708d#968039eb67bc5f5d34885ae2fad48ee566b9708d"
 dependencies = [
  "heck 0.5.0",
  "proc-macro-crate",

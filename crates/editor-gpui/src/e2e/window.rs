@@ -124,14 +124,26 @@ impl TestWindow {
     /// screenshot is saved at the end, and where it failed.
     pub fn play(scenario: Scenario) -> Result<Self, Failure> {
         let name = scenario.name;
+        let mut frames = 0;
+        let result = Self::play_part(scenario, &mut frames);
+        if frames > 0 {
+            println!("recording {name} {frames}");
+        }
+        result
+    }
+
+    /// Append a window to a case with several parts. Reserve its full
+    /// input sequence before playback so missing frames fail verification.
+    pub fn play_part(scenario: Scenario, frames: &mut usize) -> Result<Self, Failure> {
+        let name = scenario.name;
         let fail = |message| Failure { scenario: name, step: 0, message };
         let mut this = Self::open(&scenario).map_err(fail)?;
         let mut player = Player::new(scenario);
         let recording = std::env::var_os("EDITOR_E2E_RECORD").is_some();
+        let mut frame = *frames;
         if recording {
-            println!("recording {} {}", player.name, player.frame_count());
+            *frames += player.frame_count();
         }
-        let mut frame = 0;
         loop {
             if recording {
                 this.shot(&format!("frame-{frame:05}"))

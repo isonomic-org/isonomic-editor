@@ -10,6 +10,10 @@ license.workspace = true
 test-support = ["isonomic-ui/test-support", "dep:gpui-pre-wgpu"]
 # The component library's optional faster backend. Off by default.
 fast = ["isonomic-ui/gpui-fast"]
+# Shapes and wraps each paragraph in the direction the editor gives it.
+# Needs the framework patch in the workspace manifest; does nothing with
+# `fast`.
+bidi-direction = ["isonomic-ui/bidi-direction"]
 
 [target.'cfg(windows)'.dependencies]
 gpui-pre-wgpu = { version = "=0.3.12", optional = true, features = ["test-support"] }

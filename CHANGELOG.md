@@ -6,14 +6,17 @@ Newest first. Versions follow semantic versioning from 1.0.0; the stable surface
 
 ### Added
 
+- `bidi-direction`, a feature that is off by default, sets text without letters in its block's direction. It needs the framework patch in the app's workspace (`docs/integration.md`).
 - Keyboard shortcuts open the row and column menus in a table (#330).
 
 ### Changed
 
-- The copy and cut keys put the selection on the clipboard as HTML too, beside the Markdown and the typed payload, so other apps keep its structure and marks. The paste key reads HTML copied in other apps through the allow-list when there is no typed payload. On macOS and Windows this is the system's HTML format. The component library is pinned at 968039e.
+- The copy and cut keys put the selection on the clipboard as HTML too, beside the Markdown and the typed payload, so other apps keep its structure and marks. The paste key reads HTML copied in other apps through the allow-list when there is no typed payload. On macOS and Windows this is the system's HTML format.
+- The component library is pinned at `968039e`. For right-to-left text an app adds two lines under `[patch.crates-io]`; without them it builds as before, and long right-to-left paragraphs wrap wrongly. See `docs/integration.md`.
 
 ### Fixed
 
+- Right-to-left paragraphs longer than one row wrap in reading order, and the caret, clicks, Home, End, Up and Down follow the drawn row.
 - Enter keeps indentation in code blocks (#319). With one text block selected, Enter puts the caret at its start (#329).
 - On macOS, Command-Left and Command-Right move to the line edges. Hold Shift to select (#324).
 

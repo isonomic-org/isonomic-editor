@@ -56,7 +56,7 @@ else
   frames=$out
 fi
 
-suite=(--locked -p editor-gpui --features e2e --test e2e)
+suite=(--locked -p editor-gpui --features e2e,bidi-direction --test e2e)
 status=0
 rows=()
 step() { # name, log file, command...

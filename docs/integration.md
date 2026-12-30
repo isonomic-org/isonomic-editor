@@ -1,17 +1,17 @@
 # Integrating the editor
 
-How an app takes the editor in, end to end, as of version 1.1.0. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
+How an app takes the editor in, end to end, at this revision. The calls themselves, with examples that are compiled as tests, are in [`api.md`](api.md); this page is the checklist around them: what to set up, where the bytes go, what the app must do itself, the limits it can count on and what is known not to work yet. `examples/embed` does all of it in one small app.
 
 ## 1. Setup
 
-1. Depend on the `isonomic-editor` crate only, pinned to a commit or the `v1.1.0` tag:
+1. Depend on the `isonomic-editor` crate only, pinned to an editor commit that includes right-to-left wrapping:
 
    ```toml
    [dependencies]
-   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", tag = "v1.1.0" }
+   isonomic-editor = { git = "https://github.com/isonomic-org/isonomic-editor", rev = "<editor commit>", features = ["bidi-direction"] }
    ```
 
-   The tag is made on the release commit once it is merged; until then pin `rev = "<commit>"`. The other crates in this repository are how the editor is built and may change in any version.
+   Replace `<editor commit>` with the full editor commit ID. The `v1.1.0` tag predates `bidi-direction`. Omit `features` to use the default direction handling. The other crates in this repository are how the editor is built and may change in any version.
 2. Use the UI framework through `isonomic_editor::ui`, not as a dependency of its own, so the app and the editor link one copy. An app that uses the framework's derive macros or test attribute adds `use isonomic_editor::ui as gpui;` at its crate root.
 3. An app that takes the component library `isonomic-ui` from a local copy by path, rather than from git, makes the editor use that copy too, so one copy is linked (two copies refuse to resolve). Name the git source exactly as `crates/ui/Cargo.toml` writes it, in the app's workspace manifest:
 
@@ -20,7 +20,15 @@ How an app takes the editor in, end to end, as of version 1.1.0. The calls thems
    isonomic-ui = { path = "../isonomic-ui/crates/ui" }
    ```
 
-   The editor names the component library by its current address, `isonomic-ui-kit`. An app that still names the former address, `https://github.com/isonomic-org/isonomic-ui` (which redirects), patches that one too, with the same path: each address is its own source to cargo, and one left unpatched links a second copy. The local copy must be at the editor's pinned commit (`f086d9a`) or a later one that keeps the parts the editor uses, which were added there. The replication crates the editor builds with are pinned by `editor-store`, so a host needs no lock pins of its own for them.
+   The editor names the component library by its current address, `isonomic-ui-kit`. An app that still names the former address, `https://github.com/isonomic-org/isonomic-ui` (which redirects), patches that one too, with the same path: each address is its own source to cargo, and one left unpatched links a second copy. The local copy must be at the editor's pinned commit (`968039e`). The replication crates the editor builds with are pinned by `editor-store`, so a host needs no lock pins of its own for them.
+
+   For right-to-left wrapping, add both patches below to the root manifest of the app’s workspace, even when the app takes the library from git. Cargo ignores patches in dependencies. The optional `bidi-direction` feature also uses these patches to set the direction of text without letters. Keep both revisions in sync with the library pin in `crates/ui/Cargo.toml`.
+
+   ```toml
+   [patch.crates-io]
+   gpui-pre = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "968039eb67bc5f5d34885ae2fad48ee566b9708d" }
+   gpui-pre-macros = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "968039eb67bc5f5d34885ae2fad48ee566b9708d" }
+   ```
 4. Build needs the framework's system packages: on Linux the windowing, font and Vulkan development packages; on macOS, Xcode (its Metal shader compiler is used). The toolchain is the one `rust-toolchain.toml` names.
 5. Call `isonomic_editor::init(cx)` once, before the first editor is made. It registers the key bindings and sets up the component library unless the app already did.
 6. Make an `Editor` (`new`, `from_markdown` or `open`), put `editor.element(cx)` in a view inside a container that scrolls, and `focus` it.
@@ -87,7 +95,7 @@ Found by the stress, integration and end-to-end tests. None of them panics in a 
 | Sync | *data*: Undoing the removal of a block brings it back as it was removed: text another replica typed into it that arrived between the removal and the undo is taken back with it, on every replica (text that arrives after the undo is kept). Replicas end the same. Kept in 1.x until sync between replicas is designed. | spec B5 |
 | Compatibility | An editor from before tables (1.0.0-rc.8 and earlier) keeps a table whole in saved bytes and updates, with no bound, and shows it as an unknown block named `table` (the earliest releases as an empty line of text); a duplicate or paste of it made there has no rows. Reading canonical JSON, it holds a block's properties to 1 MiB, so it leaves out a table whose JSON is larger, as it leaves out any block past a limit: about 10,000 filled cells of a few words. It reads a Markdown pipe table as paragraphs of text. A table it read from canonical JSON into a live document reaches this version as an unknown block, kept whole and not editable; written out as canonical JSON and read here, it is a table again. | spec B42 |
 | Sync | An undo or a redo can fail to return after some long runs of table edits, undos, redos and syncs on two replicas (two seeded runs of 150 steps show it); the editor then stops responding. The loop is inside the replication library, not in the editor, and no ordinary editing has been seen to reach it. | BUG-20 |
-| Languages | In right-to-left text the caret and clicks are misplaced, and a right-to-left paragraph longer than one row is not drawn properly: its beginning is lost or it runs out of its row. What is stored is right. The fix is in the component library's text layout. | R4 in `requests.md` |
+| Languages | Without the patch of step 3, or on the optional faster backend, a right-to-left paragraph longer than one row wraps wrongly. | R4 in `requests.md` |
 | Platforms | The end-to-end suite runs headless every night on Linux and Windows and passes there; on Linux it also runs in a virtual display. On macOS it passes headless when run by hand (all 121 scenarios on 2026-12-13, with screenshots from the Metal renderer); it is not part of the nightly run there. Input methods have been tested only with simulated compositions. | #98 |
 
 Fixed since 1.0.0-rc.1: a transaction applied by the app that changes nothing no longer records an undo step, a refused transaction no longer takes back part of the edit before it, and a replica that reopens or imports its own saved bytes no longer hands out the ID of a block it deleted (#86, #87, #88). Replace-all, bulk marks and commands on large block selections now grow about linearly (#84, #85). The format toolbar no longer opens over the search field for the match the search selected (#95). Blocks pasted with the caret at the start of a block go in before it (#97). When another replica splits the block the caret is in, before the caret, the caret follows its text into the new block (#96). Undo and redo of a structural change, and imports, follow the changes block by block instead of reading the whole document again (#89). A block's properties and tunes have a byte limit (#91).

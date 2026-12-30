@@ -5,13 +5,16 @@
 //! pointer. Where a block is not drawn, movement falls back to the
 //! document's own order.
 
-use editor_model::{BlockId, has_rtl, kinds};
-use ui::base::text::editor_host::Caret;
+use std::ops::Range;
+
+use editor_model::{BlockId, Position, Selection, has_rtl, kinds};
+use ui::base::text::editor_host::{Caret, CaretAffinity, LeafGeometry};
 use ui::{
     App, Context, CursorStyle, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Window,
     point,
 };
 
+use crate::direction::{line_ends, starts_right};
 use crate::view::EditorView;
 
 /// How far before the start of a to-do's text its checkbox reaches, in rems.
@@ -27,10 +30,10 @@ impl EditorView {
         let Some(head) = self.state.read(cx).head() else {
             return self.cell_line_edge(end, extend, cx);
         };
-        // The text seam places offsets in text drawn right to left at the
-        // wrong end of their line (R4), so there the edge is the block's.
-        if has_rtl(&self.state.read(cx).text_of(head.block)) {
-            return self.state.update(cx, |state, cx| state.move_to_edge(end, extend, cx));
+        if let Some(row) = self.head_row(cx) {
+            let to = Position::new(head.block, if end { row.end } else { row.start });
+            self.state.update(cx, |state, cx| state.move_head(to, extend, cx));
+            return self.keep_side(end, cx);
         }
         let aim = {
             let frame = self.frame.borrow();
@@ -48,17 +51,86 @@ impl EditorView {
             return;
         };
         self.state.update(cx, |state, cx| state.move_head(to, extend, cx));
-        self.keep_aimed_line(aim, cx);
+        self.keep_aimed(aim, cx);
     }
 
-    /// After a move aimed at a point: where the head's offset ends the
-    /// line the point is on and also starts the next, a wrap, the caret
-    /// is drawn on the aimed line.
-    fn keep_aimed_line(&mut self, aim: Point<Pixels>, cx: &mut Context<Self>) {
-        let head = self.state.read(cx).head();
-        let below = head.and_then(|head| self.caret_point(head)).is_some_and(|at| aim.y < at.y);
-        self.upstream = below.then(|| self.state.read(cx).selection().clone());
+    /// The part of its text drawn in the caret's row, for text drawn right
+    /// to left, where neither end is always at the same side. `None` when
+    /// it is not drawn.
+    pub(crate) fn head_row(&self, cx: &App) -> Option<Range<usize>> {
+        let state = self.state.read(cx);
+        let (key, offset, text, rtl) = match state.selection() {
+            Selection::CellText { table, cell, head, .. } => {
+                let key = self.keys.borrow().get_cell(*table, *cell);
+                (key, *head, state.cell_text(*table, *cell), false)
+            }
+            selection => {
+                let head = selection.head()?;
+                let key = self.keys.borrow().get(head.block);
+                let rtl = starts_right(&state.snapshot(), head.block, cx);
+                (key, head.offset, state.text_of(head.block), rtl)
+            }
+        };
+        if !rtl && !has_rtl(&text) {
+            return None;
+        }
+        let frame = self.frame.borrow();
+        let leaf = frame.leaves.get(&key?)?;
+        Some(line_ends(leaf, &text, self.head_caret(offset, leaf.len(), cx)))
+    }
+
+    /// Draws the caret after the character before it, or with `before`
+    /// false before the one after it: at a wrap or where two directions
+    /// meet these are two places.
+    pub(crate) fn keep_side(&mut self, before: bool, cx: &mut Context<Self>) {
+        self.upstream = before.then(|| self.state.read(cx).selection().clone());
         cx.notify();
+    }
+
+    /// After a move aimed at a point: where the head's offset has two
+    /// places, at a wrap or where two directions meet, the caret is drawn
+    /// at the one aimed at.
+    pub(crate) fn keep_aimed(&mut self, aim: Point<Pixels>, cx: &mut Context<Self>) {
+        let before = self.aimed_before(aim, cx);
+        self.keep_side(before, cx);
+    }
+
+    /// Before a frame: the side a press in a cell put the caret on.
+    pub(crate) fn take_press(&mut self, cx: &App) {
+        let pressed = self.frame.borrow_mut().pressed_at.take();
+        if let Some(at) = pressed {
+            let before = self.aimed_before(at, cx);
+            self.upstream = before.then(|| self.state.read(cx).selection().clone());
+        }
+    }
+
+    /// Whether a point is nearer the head's place after the character
+    /// before it than the one before the character after it.
+    pub(crate) fn aimed_before(&self, aim: Point<Pixels>, cx: &App) -> bool {
+        let state = self.state.read(cx);
+        let (key, offset) = match state.selection() {
+            Selection::CellText { table, cell, head, .. } => {
+                (self.keys.borrow().get_cell(*table, *cell), *head)
+            }
+            selection => match selection.head() {
+                Some(head) => (self.keys.borrow().get(head.block), head.offset),
+                None => return false,
+            },
+        };
+        let frame = self.frame.borrow();
+        let Some(leaf) = key.and_then(|key| frame.leaves.get(&key)) else { return false };
+        let caret = leaf.caret_for_position(aim);
+        match caret.index == offset {
+            true => caret.affinity == CaretAffinity::Upstream,
+            // The head went elsewhere, to the end of a word say: at a wrap
+            // it stays on the line aimed at.
+            false => aim.y < leaf.position_for_caret(Caret::new(offset.min(leaf.len()))).y,
+        }
+    }
+
+    /// Where the text of block `id` was drawn in the last frame.
+    pub fn leaf_geometry(&self, id: BlockId) -> Option<LeafGeometry> {
+        self.frame.borrow().leaves.get(&self.keys.borrow().get(id)?).cloned()
     }
 
     /// Where the caret is drawn for the head in the last frame: at a wrap,
@@ -72,7 +144,7 @@ impl EditorView {
 
     /// The caret for the head at `offset` in a leaf of `len` bytes, on
     /// the line above a wrap when End put it there.
-    fn head_caret(&self, offset: usize, len: usize, cx: &App) -> Caret {
+    pub(crate) fn head_caret(&self, offset: usize, len: usize, cx: &App) -> Caret {
         let offset = offset.min(len);
         match &self.upstream {
             Some(upstream) if upstream == self.state.read(cx).selection() => {
@@ -137,7 +209,7 @@ impl EditorView {
             Some(to) => {
                 self.state.update(cx, |state, cx| state.move_head(to, extend, cx));
                 if let Some(aim) = target {
-                    self.keep_aimed_line(aim, cx);
+                    self.keep_aimed(aim, cx);
                 }
             }
             // Nothing drawn that way, or the head itself is out of
@@ -195,9 +267,9 @@ impl EditorView {
             3 => state.select_block_at(to, cx),
             _ => state.move_head(to, extend, cx),
         });
-        // A click at the end of a wrapped line keeps the caret there; any
-        // other click places it afresh, even on the same offset.
-        self.keep_aimed_line(event.position, cx);
+        // Where one offset has two places the caret stays at the one
+        // clicked; a click places it afresh, even on the same offset.
+        self.keep_aimed(event.position, cx);
         // A second or third click selects a word or a block, and a
         // drag after it would only undo that.
         self.dragging = event.click_count == 1;

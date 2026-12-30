@@ -12,8 +12,8 @@
 use editor_commands as cmd;
 use editor_commands::Toward;
 use editor_model::{CellKey, Selection};
-use ui::base::text::editor_host::{Caret, LeafGeometry};
-use ui::{Context, Pixels, point};
+use ui::base::text::editor_host::LeafGeometry;
+use ui::{App, Context, Pixels, point};
 
 use crate::view::EditorView;
 
@@ -37,12 +37,13 @@ impl EditorView {
             Selection::CellText { table, cell, head, .. } => {
                 let caret = Selection::cell_caret(table, cell, head);
                 let key = self.keys.borrow().get_cell(table, cell);
-                let aim = key.and_then(|key| self.aim(key, head, down));
+                let aim = key.and_then(|key| self.aim(key, head, down, cx));
                 match aim {
                     // Another line of the same cell.
                     Some((x, Some(y))) => {
                         let index = self.index_in(key, x, y);
                         self.state.update(cx, |state, cx| state.click_cell(table, cell, index, cx));
+                        self.keep_aimed(point(x, y), cx);
                     }
                     aim => {
                         if let Some(to) = cmd::table_leave_cell(&doc, &caret, toward) {
@@ -54,7 +55,7 @@ impl EditorView {
             }
             Selection::Text { anchor, head } if anchor == head => {
                 let key = self.keys.borrow().get(head.block);
-                let aim = key.and_then(|key| self.aim(key, head.offset, down));
+                let aim = key.and_then(|key| self.aim(key, head.offset, down, cx));
                 if let Some((_, Some(_))) = aim {
                     return false;
                 }
@@ -85,10 +86,11 @@ impl EditorView {
             Selection::Cells { .. } => {}
             Selection::CellText { table, cell, head, .. } => {
                 let key = self.keys.borrow().get_cell(table, cell);
-                if let Some((x, Some(y))) = key.and_then(|key| self.aim(key, head, down))
+                if let Some((x, Some(y))) = key.and_then(|key| self.aim(key, head, down, cx))
                     && let Some(index) = self.index_in(key, x, y)
                 {
                     self.state.update(cx, |state, cx| state.extend_in_cell(index, cx));
+                    self.keep_aimed(point(x, y), cx);
                     return true;
                 }
             }
@@ -106,34 +108,48 @@ impl EditorView {
         else {
             return;
         };
-        // As in a block: no line edges in text drawn right to left (R4).
-        if editor_model::has_rtl(&self.state.read(cx).cell_text(table, cell)) {
-            return self.state.update(cx, |state, cx| state.move_to_edge(end, extend, cx));
+        if let Some(row) = self.head_row(cx) {
+            let index = if end { row.end } else { row.start };
+            self.state.update(cx, |state, cx| match extend {
+                true => state.extend_in_cell(index, cx),
+                false => state.click_cell(table, cell, Some(index), cx),
+            });
+            return self.keep_side(end, cx);
         }
         let index = {
             let frame = self.frame.borrow();
             let key = self.keys.borrow().get_cell(table, cell);
             key.and_then(|key| frame.leaves.get(&key)).map(|leaf| {
-                let at = leaf.position_for_caret(Caret::new(head.min(leaf.len())));
+                let at = leaf.position_for_caret(self.head_caret(head, leaf.len(), cx));
                 let bounds = leaf.bounds();
                 let x = if end { bounds.origin.x + bounds.size.width } else { bounds.origin.x };
-                leaf.index_for_position(point(x, at.y + leaf.line_height() * 0.5))
+                let aim = point(x, at.y + leaf.line_height() * 0.5);
+                (leaf.index_for_position(aim), aim)
             })
         };
         self.state.update(cx, |state, cx| match (index, extend) {
-            (Some(index), true) => state.extend_in_cell(index, cx),
-            (Some(index), false) => state.click_cell(table, cell, Some(index), cx),
+            (Some((index, _)), true) => state.extend_in_cell(index, cx),
+            (Some((index, _)), false) => state.click_cell(table, cell, Some(index), cx),
             (None, _) => state.move_to_edge(end, extend, cx),
         });
+        if let Some((_, aim)) = index {
+            self.keep_aimed(aim, cx);
+        }
     }
 
     /// Where the caret at `offset` of leaf `key` is, across, and the
     /// height of the line above or below it when that line is in the
     /// same leaf.
-    fn aim(&self, key: u64, offset: usize, down: bool) -> Option<(Pixels, Option<Pixels>)> {
+    fn aim(
+        &self,
+        key: u64,
+        offset: usize,
+        down: bool,
+        cx: &App,
+    ) -> Option<(Pixels, Option<Pixels>)> {
         let frame = self.frame.borrow();
         let leaf = frame.leaves.get(&key)?;
-        let at = leaf.position_for_caret(Caret::new(offset.min(leaf.len())));
+        let at = leaf.position_for_caret(self.head_caret(offset, leaf.len(), cx));
         let line = leaf.line_height();
         let bounds = leaf.bounds();
         let y = if down { at.y + line * 1.5 } else { at.y - line * 0.5 };
@@ -176,14 +192,18 @@ impl EditorView {
                         } else {
                             Pixels::ZERO
                         };
-                        Some((off, cell, leaf.index_for_position(point(x, edge(leaf)))))
+                        let aim = point(x, edge(leaf));
+                        Some((off, cell, leaf.index_for_position(aim), aim))
                     });
                     drawn.min_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
                 };
                 match found {
-                    Some((_, cell, index)) => self
-                        .state
-                        .update(cx, |state, cx| state.click_cell(table, cell, Some(index), cx)),
+                    Some((_, cell, index, aim)) => {
+                        self.state.update(cx, |state, cx| {
+                            state.click_cell(table, cell, Some(index), cx);
+                        });
+                        self.keep_aimed(aim, cx);
+                    }
                     None => self.state.update(cx, |state, cx| state.select(to, cx)),
                 }
             }
@@ -196,11 +216,11 @@ impl EditorView {
                         .borrow()
                         .get(block)
                         .and_then(|key| frame.leaves.get(&key).cloned());
-                    leaf.map(|leaf| leaf.index_for_position(point(x, edge(&leaf))))
+                    leaf.map(|leaf| (leaf.index_for_position(point(x, edge(&leaf))), edge(&leaf)))
                 };
                 self.state.update(cx, |state, cx| {
                     let to = match index {
-                        Some(index) => {
+                        Some((index, _)) => {
                             let text = state.text_of(block);
                             let mut offset = index.min(text.len());
                             while !text.is_char_boundary(offset) {
@@ -212,6 +232,9 @@ impl EditorView {
                     };
                     state.select(to, cx);
                 });
+                if let Some((_, y)) = index {
+                    self.keep_aimed(point(x, y), cx);
+                }
             }
             _ => self.state.update(cx, |state, cx| state.select(to, cx)),
         }

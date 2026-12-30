@@ -84,8 +84,8 @@ pub struct EditorView {
     /// The head's leaf and offset as of the last frame; a change scrolls
     /// it into view.
     last_head: Option<(u64, usize)>,
-    /// A selection whose head sits at the end of the line above a wrap,
-    /// where End put it. Any other selection drops it.
+    /// A selection whose head is drawn after the character before it: at
+    /// a wrap, on the line above. Any other selection drops it.
     pub(crate) upstream: Option<Selection>,
     /// An app's block views and their guard.
     pub(crate) custom: crate::custom::Custom,
@@ -233,6 +233,7 @@ impl Render for EditorView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.drag_past_edge(window, cx);
         self.ask_block_menu_items(window, cx);
+        self.take_press(cx);
         let doc = self.state.read(cx).snapshot();
         let (selection_color, caret_color) = (cx.theme().selection, cx.theme().caret);
         let order = self.projection.borrow_mut().order(&doc, self.state.read(cx));
