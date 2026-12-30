@@ -86,6 +86,21 @@ fn a_list_opened_with_the_pointer_takes_the_keys_too(cx: &mut TestAppContext) {
 }
 
 #[ui::test]
+fn the_icon_picker_at_the_bottom_scrolls_into_view(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, &"note\n\n".repeat(100));
+    keys(cx, "document-end");
+    view.update(cx, |view, cx| {
+        view.state().update(cx, |s, cx| s.turn_into(kinds::CALLOUT, None, cx))
+    });
+    settle(cx);
+    keys(cx, "secondary-/");
+    keys(cx, "enter");
+    let height = cx.update(|window, _| window.viewport_size().height);
+    let choice = view.read_with(cx, |view, _| view.icon_choice_bounds(0)).unwrap();
+    assert!(choice.bottom() <= height);
+}
+
+#[ui::test]
 fn the_icons_are_chosen_with_the_keys(cx: &mut TestAppContext) {
     let (view, cx) = open(cx, "note\n");
     let id = blocks(&view, cx)[0];
@@ -126,4 +141,18 @@ fn moving_the_caret_closes_a_list_and_gives_the_keys_back(cx: &mut TestAppContex
     assert_eq!(state.read_with(cx, |s, _| s.language_picker()), None);
     keys(cx, "enter");
     assert_eq!(markdown(&view, cx), "```\nx\n\n```\n", "Enter is a line break again");
+}
+
+#[ui::test]
+fn enter_returns_to_text_after_selecting_a_block(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "one\n\ntwo\n");
+    let id = blocks(&view, cx)[0];
+    for sequence in ["secondary-/ escape", "escape"] {
+        keys(cx, sequence);
+        assert_eq!(selection(&view, cx), Selection::Blocks(vec![id]));
+        keys(cx, "enter");
+        assert_eq!(selection(&view, cx), Selection::caret(id, 0));
+    }
+    common::type_text(cx, "abc");
+    assert_eq!(markdown(&view, cx), "abcone\n\ntwo\n");
 }

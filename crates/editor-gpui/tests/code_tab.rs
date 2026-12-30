@@ -62,3 +62,20 @@ fn tab_outside_code_still_indents_the_block(cx: &mut TestAppContext) {
     keys(cx, "tab");
     assert_eq!(markdown(&view, cx), "- one\n  - two\n");
 }
+
+#[ui::test]
+fn enter_keeps_the_current_code_lines_indent(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "```\na\n  λx\n```\n");
+    let code = blocks(&view, cx)[0];
+    select(&view, Selection::caret(code, 6), cx);
+    keys(cx, "enter");
+    assert_eq!(markdown(&view, cx), "```\na\n  λ\n  x\n```\n");
+    assert_eq!(selection(&view, cx), Selection::caret(code, 9));
+    keys(cx, "secondary-z");
+    assert_eq!(markdown(&view, cx), "```\na\n  λx\n```\n");
+
+    select(&view, Selection::caret(code, 3), cx);
+    keys(cx, "enter");
+    assert_eq!(selection(&view, cx), Selection::caret(code, 5));
+    assert_eq!(markdown(&view, cx), "```\na\n \n  λx\n```\n");
+}

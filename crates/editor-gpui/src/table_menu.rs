@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use editor_model::{Align, Block, BlockId, ColumnId, PropValue, RowId, Selection, Table};
+use editor_model::{Align, Block, BlockId, CellKey, ColumnId, PropValue, RowId, Selection, Table};
 use ui::{Context, Pixels, Point, SharedString};
 
 use crate::block_menu::{BlockAction, BlockMenu};
@@ -95,6 +95,43 @@ fn args(spec: &str, table: &Table, selection: &Selection) -> PropValue {
 /// An ID as a command argument: 32 hex digits.
 fn hex(id: u128) -> PropValue {
     PropValue::Text(format!("{id:032x}"))
+}
+
+impl crate::view::EditorView {
+    /// Select the full span like a grip press and open the menu at the head cell.
+    pub(crate) fn table_menu_by_keys(&mut self, lines: TableLines, cx: &mut Context<Self>) {
+        let state = self.state.read(cx);
+        if state.composing().is_some() {
+            return;
+        }
+        if state.is_read_only() || !state.preset().has_block_menu() {
+            return;
+        }
+        let (id, anchor, head) = match state.selection() {
+            Selection::CellText { table, cell, .. } => (*table, *cell, *cell),
+            Selection::Cells { table, rows, columns } => {
+                let (Some(&first), Some(&last)) = (rows.first(), rows.last()) else { return };
+                let (Some(&left), Some(&right)) = (columns.first(), columns.last()) else { return };
+                (*table, CellKey::new(first, left), CellKey::new(last, right))
+            }
+            _ => return,
+        };
+        let Some(bounds) = self.cell_bounds(id, head) else { return };
+        let doc = state.snapshot();
+        let Some(table) = drawn_table(&doc, id) else { return };
+        let line = |cell: CellKey| match lines {
+            TableLines::Rows => cell.row.0,
+            TableLines::Columns => cell.column.0,
+        };
+        let Some(selection) = whole_lines(table, id, lines, line(anchor), line(head)) else {
+            return;
+        };
+        self.edit(cx, |s, cx| {
+            s.select(selection, cx);
+            s.open_table_menu(id, lines, bounds.origin, cx);
+            s.step_block_menu(true, cx);
+        });
+    }
 }
 
 /// The alignment a column menu row sets, when it is one.

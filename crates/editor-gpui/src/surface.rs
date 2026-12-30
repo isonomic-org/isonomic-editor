@@ -11,7 +11,9 @@ use std::ops::Range;
 use std::rc::Rc;
 
 use editor_model::BlockId;
-use ui::base::text::editor_host::{Caret, LeafGeometry, collect_leaf_geometry};
+use ui::base::text::editor_host::{
+    Caret, LeafGeometry, TextLine, TextLineKind, collect_leaf_geometry_with_lines,
+};
 use ui::{
     AnyElement, App, Bounds, DispatchPhase, Element, ElementId, ElementInputHandler, Entity,
     FocusHandle, GlobalElementId, Hsla, InspectorElementId, IntoElement, LayoutId, ListOffset,
@@ -53,6 +55,7 @@ pub struct Frame {
     /// were drawn.
     pub icon_buttons: HashMap<BlockId, Bounds<Pixels>>,
     pub icon_choices: HashMap<usize, Bounds<Pixels>>,
+    last_choice: Option<(BlockId, usize)>,
     /// Where each row was drawn, and where its text starts.
     pub rows: HashMap<BlockId, (Bounds<Pixels>, Pixels)>,
     /// The rows that start at the right, with their handles there.
@@ -119,6 +122,20 @@ pub struct Surface {
 }
 
 impl Surface {
+    /// Paint composition as a temporary line, without changing the document or selection.
+    fn composition_lines(&self, cx: &App) -> HashMap<u64, Vec<(Range<usize>, TextLine)>> {
+        let view = self.view.read(cx);
+        let state = view.state().read(cx);
+        let Some((spot, range)) = state.composing() else { return HashMap::new() };
+        let Some(key) = view.spot_key(spot) else { return HashMap::new() };
+        let clause = state.marked_selection().map(|(_, selected)| selected);
+        let lines = composition_ranges(range, clause)
+            .into_iter()
+            .map(|(part, kind)| (part, TextLine::new(kind, self.caret_color)))
+            .collect();
+        HashMap::from([(key, lines)])
+    }
+
     /// Brings a caret inside a synced block into view in the page, whose
     /// list is laying out this frame and scrolls after it (B53).
     fn reveal_in_page(&self, head: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
@@ -181,7 +198,8 @@ impl Element for Surface {
         cx: &mut App,
     ) -> Option<Bounds<Pixels>> {
         let decorations = std::mem::take(&mut self.decorations);
-        let (_, leaves) = collect_leaf_geometry(decorations, || {
+        let lines = self.composition_lines(cx);
+        let (_, leaves) = collect_leaf_geometry_with_lines(decorations, lines, || {
             if let Some(child) = child {
                 child.prepaint(window, cx);
             }
@@ -214,7 +232,20 @@ impl Element for Surface {
             let estimate = window.line_height() * ROW_ESTIMATE;
             let _ = self.list.clone().with_uniform_item_height(estimate);
         }
-        match (self.reveal, head, self.head.and_then(|head| head.row)) {
+        // Follow a newly focused choice once, so scrolling by hand still works.
+        let state = self.view.read(cx).state().read(cx);
+        let choice = state.icon_picker().or(state.language_picker()).zip(state.picker_focus());
+        let target = {
+            let mut frame = self.frame.borrow_mut();
+            let changed = frame.last_choice != choice;
+            let bounds = choice.and_then(|(_, at)| {
+                frame.icon_choices.get(&at).or_else(|| frame.language_choices.get(&at)).copied()
+            });
+            frame.last_choice = bounds.and(choice);
+            bounds.filter(|_| changed)
+        };
+        let reveal = target.is_some() || self.reveal;
+        match (reveal, target.or(head), self.head.and_then(|head| head.row)) {
             (true, Some(head), _) => {
                 let (top, bottom) = (head.origin.y, head.origin.y + head.size.height);
                 let (view_top, view_bottom) = (view.origin.y, view.origin.y + view.size.height);
@@ -284,5 +315,38 @@ impl Element for Surface {
         {
             window.paint_quad(fill(*caret, self.caret_color));
         }
+    }
+}
+
+/// Show the active conversion clause with a solid line and the rest dotted.
+fn composition_ranges(
+    range: Range<usize>,
+    clause: Option<Range<usize>>,
+) -> Vec<(Range<usize>, TextLineKind)> {
+    use TextLineKind::{DottedUnderline, Underline};
+    let Some(active) = clause.filter(|part| !part.is_empty()) else {
+        return vec![(range, DottedUnderline)];
+    };
+    [
+        (range.start..active.start, DottedUnderline),
+        (active.clone(), Underline),
+        (active.end..range.end, DottedUnderline),
+    ]
+    .into_iter()
+    .filter(|(part, _)| !part.is_empty())
+    .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use TextLineKind::{DottedUnderline, Underline};
+
+    #[test]
+    fn only_the_converting_clause_gets_a_solid_line() {
+        let parts = composition_ranges(1..10, Some(4..7));
+        assert_eq!(parts, [(1..4, DottedUnderline), (4..7, Underline), (7..10, DottedUnderline)]);
+        assert_eq!(composition_ranges(1..4, Some(4..4)), [(1..4, DottedUnderline)]);
+        assert_eq!(composition_ranges(1..4, Some(1..4)), [(1..4, Underline)]);
     }
 }

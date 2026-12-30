@@ -216,3 +216,15 @@ fn an_open_menu_is_followed_in_place_of_the_text(cx: &mut gpui::TestAppContext) 
     keys(cx, "escape");
     assert_eq!(fields(cx).len(), 1);
 }
+
+#[ui::test]
+fn the_block_menu_announces_each_focused_row(cx: &mut gpui::TestAppContext) {
+    let (view, cx) = open(cx, "Text\n");
+    keys(cx, "secondary-/");
+    let rows = state(&view, cx, |s, _| s.open_block_menu_rows());
+    assert_eq!(said(&view, cx).unwrap().1, format!("Block menu, {}", rows[0].0));
+    keys(cx, "down");
+    assert_eq!(said(&view, cx).unwrap().1, rows[1].0.to_string());
+    keys(cx, "up");
+    assert_eq!(said(&view, cx).unwrap().1, rows[0].0.to_string());
+}
