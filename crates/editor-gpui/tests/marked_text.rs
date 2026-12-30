@@ -348,3 +348,55 @@ fn a_clause_the_input_method_selects_is_no_selection_here(cx: &mut TestAppContex
     let told = view.update_in(cx, |view, window, cx| view.selected_text_range(false, window, cx));
     assert_eq!(told.map(|told| told.range), Some(3..3));
 }
+
+#[ui::test]
+fn undo_after_explicit_syllable_replacements_restores_a_caret(cx: &mut TestAppContext) {
+    let (view, cx) = open(cx, "");
+    let id = blocks(&view, cx)[0];
+    // An input method can replace the previous syllable after unmarking it.
+    for (offset, stages) in [(0, ["ㅎ", "하", "한"]), (1, ["ㄱ", "그", "글"])] {
+        for (index, stage) in stages.into_iter().enumerate() {
+            let range = (index != 0).then_some(offset..offset + 1);
+            view.update_in(cx, |view, window, cx| {
+                view.replace_and_mark_text_in_range(range, stage, Some(0..1), window, cx);
+                view.unmark_text(window, cx);
+            });
+        }
+    }
+    commit(&view, cx, " ");
+    assert_eq!(text(&view, cx), "한글 ");
+    keys(cx, "secondary-z");
+    assert_eq!(text(&view, cx), "한글");
+    assert_eq!(selection(&view, cx), Selection::caret(id, 6));
+    keys(cx, "secondary-z");
+    assert_eq!(text(&view, cx), "");
+    assert_eq!(selection(&view, cx), Selection::caret(id, 0));
+    assert_eq!(marked(&view, cx), None);
+}
+
+#[ui::test]
+fn undo_after_distant_replacement_preserves_typing_and_caret(cx: &mut TestAppContext) {
+    check_replacement_undo(cx, 0..1, "Xbcd");
+}
+
+#[ui::test]
+fn undo_after_suffix_replacement_preserves_typing_and_caret(cx: &mut TestAppContext) {
+    check_replacement_undo(cx, 2..4, "abX");
+}
+
+fn check_replacement_undo(cx: &mut TestAppContext, range: std::ops::Range<usize>, expected: &str) {
+    let (view, cx) = open(cx, "");
+    let id = blocks(&view, cx)[0];
+    commit(&view, cx, "abcd");
+    view.update_in(cx, |view, window, cx| {
+        view.replace_text_in_range(Some(range), "X", window, cx);
+    });
+    settle(cx);
+    assert_eq!(text(&view, cx), expected);
+    keys(cx, "secondary-z");
+    assert_eq!(text(&view, cx), "abcd");
+    assert_eq!(selection(&view, cx), Selection::caret(id, 4));
+    keys(cx, "secondary-z");
+    assert_eq!(text(&view, cx), "");
+    assert_eq!(selection(&view, cx), Selection::caret(id, 0));
+}

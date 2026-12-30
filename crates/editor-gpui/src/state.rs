@@ -28,7 +28,8 @@ pub struct EditorState {
     pub(crate) store: Store,
     pub(crate) selection: Selection,
     pub(crate) pending: Option<Marks>,
-    /// Text the platform is still composing.
+    /// Revision, location and byte range of the last composition.
+    pub(crate) last_composition: Option<(u64, crate::compose::Spot, std::ops::Range<usize>)>,
     pub(crate) composing: Option<crate::compose::Composing>,
     pub(crate) menu: Option<InsertMenu>,
     pub(crate) block_menu: Option<BlockMenu>,
@@ -164,6 +165,7 @@ impl EditorState {
             selection: Selection::Blocks(Vec::new()),
             pending: None,
             composing: None,
+            last_composition: None,
             menu: None,
             block_menu: None,
             mention: None,
