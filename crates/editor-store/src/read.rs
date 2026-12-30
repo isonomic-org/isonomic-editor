@@ -194,6 +194,8 @@ pub struct Materialized {
     /// What the store keeps of each table beside the snapshot. Tables
     /// hold their rows, columns and settings, and no cell yet.
     pub tables: HashMap<BlockId, TableCensus>,
+    /// Tables in document order, collected while adopting the blocks.
+    pub table_order: Vec<BlockId>,
 }
 
 /// Reads the whole tree. Nodes that are malformed, duplicated, past
@@ -248,6 +250,7 @@ pub fn materialize(tree: &LoroTree, registry: &Arc<Registry>, limits: &Limits) -
     let mut placed: Vec<Option<BlockId>> = vec![None; nodes.len()];
     let mut shut = HashSet::new();
     let mut tables = HashMap::new();
+    let mut table_order = Vec::new();
     for (place, (parent, node)) in nodes.iter().enumerate() {
         let parent = match parent {
             Some(parent) => match placed[*parent] {
@@ -281,6 +284,7 @@ pub fn materialize(tree: &LoroTree, registry: &Arc<Registry>, limits: &Limits) -
         placed[place] = Some(id);
         if doc.get(id).is_some_and(|block| block.content.table().is_some()) {
             // The cells are read afterwards, all or some (B36).
+            table_order.push(id);
             let census = tables.entry(id).or_default();
             let read = crate::tables::read::lists(&meta, limits);
             let _ = take(&mut doc, census, (id, &meta), read, limits);
@@ -288,7 +292,7 @@ pub fn materialize(tree: &LoroTree, registry: &Arc<Registry>, limits: &Limits) -
         handles.insert(id, Handles { node: *node, meta, text });
     }
     let exact = handles.len() == nodes.len();
-    Materialized { doc, handles, exact, shut, tables }
+    Materialized { doc, handles, exact, shut, tables, table_order }
 }
 
 /// The places of the items that are there, in the order the library

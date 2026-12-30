@@ -69,3 +69,12 @@ async fn undo_does_not_take_away_what_a_document_starts_with(cx: &mut TestAppCon
         }
     });
 }
+
+#[ui::test]
+fn opening_skips_a_leading_divider_when_placing_the_caret(cx: &mut TestAppContext) {
+    let state = cx.new(|cx| EditorState::from_markdown("---\n\nFirst text\n", 1, cx));
+    let saved = state.read_with(cx, |state, _| state.save().unwrap());
+    let opened = EditorState::open(&saved, 2).unwrap();
+    let first_text = opened.snapshot().root()[1];
+    assert_eq!(opened.selection(), &editor_model::Selection::caret(first_text, 0));
+}

@@ -294,3 +294,17 @@ fn the_normalizer_repairs_after_an_import_outside_the_undo_history() {
     one.import(&two.export_since(&one.version()).unwrap()).unwrap();
     assert_same(&one.snapshot(), &two.snapshot());
 }
+
+#[test]
+fn opening_reserves_deleted_ids_even_without_a_change_report() {
+    let mut store = Store::new(registry(), 1);
+    let kept = add(&mut store, None, 0, "kept");
+    let gone = add(&mut store, None, 1, "gone");
+    store.apply(&tx(vec![Op::RemoveBlock { id: gone }]), None).unwrap();
+    let bytes = store.export_snapshot().unwrap();
+    let mut reopened = Store::open(registry(), 1, &bytes).unwrap();
+    assert_eq!(reopened.snapshot().flat(), [kept]);
+    let fresh = add(&mut reopened, None, 1, "new");
+    assert_ne!(fresh, gone);
+    assert_eq!(reopened.snapshot().flat(), [kept, fresh]);
+}
