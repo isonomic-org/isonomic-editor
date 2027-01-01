@@ -2829,8 +2829,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre"
 version = "0.3.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29db89613527079737f53752eab27fb65c9a7dd94979256c65a0e590c9fd34d8"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=c87aaf5d95e2c6ed39d92f914a1b3137e0589374#c87aaf5d95e2c6ed39d92f914a1b3137e0589374"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -2887,6 +2886,7 @@ dependencies = [
  "taffy",
  "thiserror 2.0.21",
  "ttf-parser",
+ "unicode-bidi",
  "unicode-segmentation",
  "url",
  "usvg 0.46.0",
@@ -3101,8 +3101,7 @@ dependencies = [
 [[package]]
 name = "gpui-pre-macros"
 version = "0.3.12"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c7f67904eced61ed42ae3320a9b4b388aed893f8547fffe9161ec425ad162eb"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=c87aaf5d95e2c6ed39d92f914a1b3137e0589374#c87aaf5d95e2c6ed39d92f914a1b3137e0589374"
 dependencies = [
  "heck 0.5.0",
  "proc-macro-crate",
@@ -4020,7 +4019,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=968039eb67bc5f5d34885ae2fad48ee566b9708d#968039eb67bc5f5d34885ae2fad48ee566b9708d"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=c87aaf5d95e2c6ed39d92f914a1b3137e0589374#c87aaf5d95e2c6ed39d92f914a1b3137e0589374"
 dependencies = [
  "gpui-fast",
  "gpui-fast-platform",
@@ -4037,7 +4036,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-assets"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=968039eb67bc5f5d34885ae2fad48ee566b9708d#968039eb67bc5f5d34885ae2fad48ee566b9708d"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=c87aaf5d95e2c6ed39d92f914a1b3137e0589374#c87aaf5d95e2c6ed39d92f914a1b3137e0589374"
 dependencies = [
  "anyhow",
  "gpui-fast",
@@ -4052,7 +4051,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-base"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=968039eb67bc5f5d34885ae2fad48ee566b9708d#968039eb67bc5f5d34885ae2fad48ee566b9708d"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=c87aaf5d95e2c6ed39d92f914a1b3137e0589374#c87aaf5d95e2c6ed39d92f914a1b3137e0589374"
 dependencies = [
  "aho-corasick",
  "anyhow",
@@ -4096,7 +4095,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-component"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=968039eb67bc5f5d34885ae2fad48ee566b9708d#968039eb67bc5f5d34885ae2fad48ee566b9708d"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=c87aaf5d95e2c6ed39d92f914a1b3137e0589374#c87aaf5d95e2c6ed39d92f914a1b3137e0589374"
 dependencies = [
  "anyhow",
  "chrono",
@@ -4122,6 +4121,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "once_cell",
  "paste",
+ "qrcode",
  "raw-window-handle",
  "regex",
  "resvg 0.45.1",
@@ -4146,7 +4146,7 @@ dependencies = [
 [[package]]
 name = "isonomic-ui-macros"
 version = "0.1.0"
-source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=968039eb67bc5f5d34885ae2fad48ee566b9708d#968039eb67bc5f5d34885ae2fad48ee566b9708d"
+source = "git+https://github.com/isonomic-org/isonomic-ui-kit?rev=c87aaf5d95e2c6ed39d92f914a1b3137e0589374#c87aaf5d95e2c6ed39d92f914a1b3137e0589374"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -6129,6 +6129,12 @@ checksum = "7f6d64c71eb498fe9eae14ce4ec935c555749aef511cca85b5568910d6e48001"
 dependencies = [
  "bytemuck",
 ]
+
+[[package]]
+name = "qrcode"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ace1a365f55004297f2cf24acfd96d02966246ca423385273b58a7dc873ee14d"
 
 [[package]]
 name = "quick-error"

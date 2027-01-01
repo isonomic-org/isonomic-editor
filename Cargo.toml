@@ -43,3 +43,7 @@ debug = 0
 
 [profile.dev.package."*"]
 opt-level = 1
+
+[patch.crates-io]
+gpui-pre = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "c87aaf5d95e2c6ed39d92f914a1b3137e0589374" }
+gpui-pre-macros = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "c87aaf5d95e2c6ed39d92f914a1b3137e0589374" }
