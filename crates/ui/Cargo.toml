@@ -15,7 +15,7 @@ fast = ["isonomic-ui/gpui-fast"]
 gpui-pre-wgpu = { version = "=0.3.12", optional = true, features = ["test-support"] }
 
 [dependencies]
-isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "968039eb67bc5f5d34885ae2fad48ee566b9708d", features = [
+isonomic-ui = { git = "https://github.com/isonomic-org/isonomic-ui-kit", rev = "c87aaf5d95e2c6ed39d92f914a1b3137e0589374", features = [
     # Colours code blocks by their language: pure Rust, no syntax tree.
     "syntect",
 ] }
